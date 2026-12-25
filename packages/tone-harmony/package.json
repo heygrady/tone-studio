@@ -1,0 +1,47 @@
+{
+  "name": "@heygrady/tone-harmony",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Music theory as plain functions: scales, chords, voicings, voice leading and progressions",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-harmony"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test": "vp run -t build && vp test"
+  },
+  "dependencies": {
+    "@heygrady/tone-math": "workspace:^",
+    "@heygrady/tone-midi": "workspace:^",
+    "quick-lru": "catalog:"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

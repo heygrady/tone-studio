@@ -1,0 +1,42 @@
+{
+  "name": "@heygrady/tone-midi",
+  "version": "0.1.1",
+  "private": true,
+  "description": "MIDI values as types and plain functions: note numbers, names, velocity curves and events",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-midi"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test": "vp run -t build && vp test"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

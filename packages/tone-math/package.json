@@ -1,0 +1,42 @@
+{
+  "name": "@heygrady/tone-math",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Plain maths for music code: seeded random numbers, musical positions, easing and number helpers",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-math"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test": "vp run -t build && vp test"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

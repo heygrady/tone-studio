@@ -1,0 +1,60 @@
+{
+  "name": "@heygrady/tone-sequencer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Notes on time for SolidJS and Tone.js: the transport, clips, loops and transformers",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-sequencer"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test": "vp run -t build && vp test",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@heygrady/solid-tone": "workspace:^",
+    "@heygrady/tone-core": "workspace:^",
+    "@heygrady/tone-math": "workspace:^",
+    "@heygrady/tone-midi": "workspace:^",
+    "@heygrady/tone-rhythm": "workspace:^",
+    "quick-lru": "catalog:",
+    "tone": "catalog:"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

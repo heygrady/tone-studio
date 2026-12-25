@@ -1,0 +1,37 @@
+# Dependencies and builds
+node_modules/
+dist
+*.tsbuildinfo
+*.tgz
+
+# Yarn, without zero-installs
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# Logs, caches and test results
+*.log
+.cache
+.temp
+coverage
+playwright-report
+test-results
+
+# Secrets
+.env
+.env.*
+
+# Settings of one person's coding agent
+.claude
+
+# Local checkouts, scratch files, and files the operator drops for agents
+.worktrees/
+.local/
+/.operator/*
+!/.operator/README.md
+
+.DS_Store

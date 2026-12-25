@@ -1,0 +1,40 @@
+# https://github.com/changesets/action#with-publishing
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Yarn comes from .yarn/releases (yarnPath), Vite+ from the lockfile.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+
+      - run: yarn install --immutable
+
+      - name: Create Release Pull Request or Publish to Github Package Registry
+        uses: changesets/action@v2.2.0
+        with:
+          # `yarn run`, because `yarn version` is a command of Yarn's own.
+          version-script: yarn run version
+          publish-script: yarn release
+        env:
+          YARN_NPM_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VP_GIT_HOOKS: 0
+          YARN_ENABLE_IMMUTABLE_INSTALLS: false
