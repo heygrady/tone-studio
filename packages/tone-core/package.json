@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-core",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Play Tone.js sounds by name, without lost hits, clicks or clipping. Works with any framework",
   "type": "module",
   "sideEffects": false,
