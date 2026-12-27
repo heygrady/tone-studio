@@ -176,3 +176,436 @@ clap    .... o... .... x...
 rim     .... x... .... x...
 hat     ..o. ..o. ..o. ..oo
 shaker  x.o. x.o. x.o. x.o.
+
+pattern: linn-pop-1
+part: drums
+note: Crisp LinnDrum-inspired pop backbeat with punchy claps and tight eighths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X.o. ....
+snare   .... X... .... X...
+clap    .... x... .... x...
+hat     x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ..o.
+snare   .... X... .... X..o
+clap    .... x... .... x...
+hat     x.o. x.o. x.o. x.oo
+
+pattern: linn-open-1
+part: drums
+note: Classic gated pop groove with bright open-hat lifts before each bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X.o. ....
+snare   .... X... .... X...
+hat     x.x. x.x. x.x. x...
+open    .... .... .... ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X.o. ..o.
+snare   .... X... .... X...
+hat     x.x. x.x. x.x. x...
+open    .... .... .... ..x-
+
+pattern: dmx-clap-1
+part: drums
+note: Fat DMX-style four-on-the-floor with heavy double clap backbeats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+clap    .... X... .... X.o.
+hat     x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X..o X...
+snare   .... X... .... X...
+clap    .... X... .... X.x.
+hat     x.o. x.o. x.o. x.oo
+
+pattern: dmx-tom-1
+part: drums
+note: Heavy analog drum machine groove punctuated by low tom turnarounds.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     x.x. x.x. x.x. x.x.
+tommid  .... .... ..o. ....
+tomlo   .... .... ...o ..x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... X... .... X...
+hat     x.x. x.x. x.x. x.x.
+tommid  .... .... ..o. .o..
+tomlo   .... ..o. ...o ..xX
+
+pattern: tr707-drive-1
+part: drums
+note: Razor-sharp digital clockwork hats over a relentless four-on-the-floor kick.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     xoxx xoxx xoxx xoxx
+tamb    ..o. ..o. ..o. ..o.
+
+pattern: tr707-cowbell-1
+part: drums
+note: Bright eighties machine pulse driven by a syncopated cowbell motif.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+cowbell x..x ..x. x..x ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+cowbell x..x ..x. x.x. .xx.
+
+pattern: tr808-sub-1
+part: drums
+note: Spacious booming sub-kick and crisp rim groove with rolling sixteenth hats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. ..o. ....
+clap    .... X... .... X...
+rim     ..o. .... ..o. ....
+hat     xoxo xoxo xox. xoxo
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ...o ..o. ..o.
+clap    .... X... .... X...
+rim     ..o. .... .... ..o.
+hat     xoxo xxxo xox. xoxx
+
+pattern: tr808-electro-1
+part: drums
+note: Classic syncopated electro pattern leaving wide gaps for funky bass snaps.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ..o. ....
+snare   .... X... .... X...
+clap    .... o... .... x...
+hat     x.x. x.x. x.x. x.x.
+cowbell ..o. ..o. ..x. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ...o X...
+snare   .... X... ..o. X..o
+clap    .... o... .... x...
+hat     x.x. x.x. x.x. x.x.
+cowbell ..o. ..x. ..o. ..x.
+
+pattern: italo-four-1
+part: drums
+note: Glossy Italo-disco four-on-the-floor with sparkling open offbeat hats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... X... .... X...
+hat     x... x... x... x...
+open    ..x. ..x. ..x. ..x.
+
+pattern: italo-clap-1
+part: drums
+note: Driving disco beat with crisp clap-snare stack and bouncy shaker sixteenths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... x... .... x...
+clap    .... X... .... X...
+open    ..x. ..x. ..x. ..x.
+shaker  oooo oooo oooo oooo
+
+pattern: italo-disco-1
+part: drums
+note: Two-bar gleaming Italo groove adding a classic double-kick pickup.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+clap    .... x... .... x...
+hat     x.o. x.o. x.o. x...
+open    ..x. ..x. ..x. ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... X... .... X...
+clap    .... x... .... x.o.
+hat     x.o. x.o. x.o. x...
+open    ..x. ..x. ..x. ..x-
+
+pattern: synthpop-1
+part: drums
+note: Clean bouncy synthpop beat with tambourine sparkle on the offbeats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     x.x. x.x. x.x. x.x.
+tamb    ..x. ..x. ..x. ..x.
+
+pattern: synthpop-ride-1
+part: drums
+note: Uplifting chorus synthpop groove lifting onto a steady ride cymbal.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+clap    .... o... .... o...
+ride    x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X..o X...
+snare   .... X... .... X..o
+clap    .... o... .... o...
+ride    x.o. x.o. x.o. x.oo
+
+pattern: synthpop-rim-1
+part: drums
+note: Tight verse synthpop pocket substituting snappy rim ticks for snare.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+rim     .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+shaker  x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+rim     .... X... ..o. X...
+hat     ..x. ..x. ..x. ..oo
+shaker  x.o. x.o. x.o. x.o.
+
+pattern: tron-march-1
+part: drums
+note: Monumental electronic march with heavy unison kick and low tom hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... o... .... X...
+tommid  .... ..o. .... ..o.
+tomlo   X... X... X... X.x.
+shaker  ..o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X.o. X...
+clap    .... o... .... X...
+tommid  .... ..o. ..x. ..o.
+tomlo   X... X... X... X.X.
+shaker  ..o. ..o. ..o. ..o.
+
+pattern: tron-pulse-1
+part: drums
+note: Minimal geometric suspense beat locking onto sixteenth-note sequences.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+rim     .... x... .... x...
+hat     x.o. x.o. x.o. x.o.
+tomlo   ..o. .... ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ....
+rim     .... x... .... x.o.
+hat     x.o. x.o. x.o. x.oo
+tomlo   ..o. .... ..o. ..x.
+
+pattern: tron-toms-1
+part: drums
+note: Driving cinematic tom-forward groove rolling across all three tom drums.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+tomhi   .... ..o. .... ....
+tommid  ..o. ...o ..o. ..o.
+tomlo   X... .... X... .o.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X..o
+snare   .... X... .... X...
+tomhi   ..o. .... ..o. .o..
+tommid  .... ..o. ...o ..o.
+tomlo   X... .o.. X... ...X
+
+pattern: night-half-1
+part: drums
+note: Slow nocturnal half-time beat with roomy snare and soft open hat lift.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... ..o. ....
+snare   .... .... X... ....
+hat     x.o. x.o. x.o. x...
+open    .... .... .... ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ...o ..o. ....
+snare   .... .... X... ...o
+hat     x.o. x.o. x.o. x...
+open    .... .... .... ..x-
+
+pattern: night-rim-1
+part: drums
+note: Late-night cruising groove with soft rim backbeat and airy shaker pulse.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ....
+rim     .... x... .... x...
+shaker  ..x. ..x. ..x. ..x.
+tamb    .... .... .... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ..o.
+rim     .... x... .... x...
+shaker  ..x. ..x. ..x. ..xx
+tamb    .... o... .... ..o.
+
+pattern: night-shaker-1
+part: drums
+note: Ultra-smooth highway cruise anchored by shaker sixteenths and deep kicks.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... o... .... o...
+shaker  xo.o xo.o xo.o xo.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X..o X...
+clap    .... o... .... x...
+shaker  xo.o xo.o xo.o xooo
+
+pattern: electro-break-1
+part: drums
+note: Punchy broken-beat electro groove driven by offbeat kicks and ghost snares.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ...x ..o.
+snare   .... X..o ..o. X...
+hat     x.x. x.x. x.x. x.x.
+open    .... .... ..x- ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. .... X.o.
+snare   .... X..o .o.. X..o
+hat     x.x. x.x. x.x. x.x.
+open    .... .... .... ..x-
+
+pattern: electro-funk-drums-1
+part: drums
+note: Tight syncopated clap and cowbell break for energetic funk basslines.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X..o ..x.
+clap    .... X... .... X...
+hat     xoxo xoxo xoxo xoxo
+cowbell ..o. ..x. ..o. ..x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..x. ..o. X...
+clap    .... X... .o.. X..o
+hat     xoxo xoxo xoxo xox.
+cowbell ..o. ..x. ..x. ..o.
+
+pattern: cyber-stomper-1
+part: drums
+note: Aggressive heavy four-on-the-floor with relentless sixteenth hats and double snare.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X.o. X... X.o. X...
+snare   .... X... .... X..o
+clap    .... X... .... X...
+hat     xxxx xxxx xxxx xxxx
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X.o. X... X.oo X.o.
+snare   .... X..o .... X.o.
+clap    .... X... .... X...
+hat     xxxx xxxx xxxx xxxx
+
+pattern: cyber-break-1
+part: drums
+note: Urgent high-speed breakbeat combining crisp snare ghosts and open hats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ..o. X..o
+snare   .... X..o .o.. X..o
+hat     x.x. x.x. x.x. x...
+open    .... .... .... ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X.o. ..x. ...o X.x.
+snare   .... X..o .o.. X.oo
+hat     x.x. x.x. x... x.x.
+open    .... .... ..x- ....
+
+pattern: rimshot-pocket-1
+part: drums
+note: Crisp understated rimshot pocket leaving plenty of space for vocal leads.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. ..x. ....
+rim     .... X... .... X...
+hat     x.o. x.o. x.o. x.o.
+tamb    .... .... ..o. ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. ..x. ..o.
+rim     .... X... .... X..o
+hat     x.o. x.o. x.o. x.oo
+tamb    .... o... .... ..o.
+
+pattern: clap-sync-1
+part: drums
+note: Syncopated offbeat clap groove lifting energy cleanly without harsh snares.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+clap    .... X..o ..o. X...
+hat     ..x. ..x. ..x. ..x.
+shaker  x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X..o X...
+clap    .... X... ..o. X..o
+hat     ..x. ..x. ..x. ..oo
+shaker  x.o. x.o. x.o. x.o.
+
+pattern: tamb-drive-1
+part: drums
+note: Bright sunlit tambourine-driven groove for soaring melodic sections.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+tamb    xoxo xoxo xoxo xoxo
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..oo
+tamb    xoxo xoxo xoxo xoxX
+
+pattern: velvet-beat-1
+part: drums
+note: Plush low-pressure nocturnal groove with brushed shaker and warm tom pops.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+rim     .... o... .... x...
+tomlo   .... ..o. .... ..o.
+shaker  x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ..o.
+rim     .... o... .... x...
+tomlo   .... ..o. ..o. ..x.
+shaker  x.o. x.o. x.o. x.oo

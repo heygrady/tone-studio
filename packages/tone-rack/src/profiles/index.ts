@@ -15,9 +15,12 @@ import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
 import { hybridStrings } from './hybridStrings.js'
 import { modularArp } from './modularArp.js'
+import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
+import { sh101Bass } from './sh101Bass.js'
+import { slapBass } from './slapBass.js'
 import { subDrone } from './subDrone.js'
 import type {
   DrumProfile,
@@ -43,6 +46,9 @@ export const SYNTHS = {
   'cinema-strings': cinemaStrings,
   'hybrid-strings': hybridStrings,
   'fm-bass': fmBass,
+  'moog-bass': moogBass,
+  'sh101-bass': sh101Bass,
+  'slap-bass': slapBass,
   'dream-bell': dreamBell,
 } as const satisfies Record<string, SynthProfile>
 

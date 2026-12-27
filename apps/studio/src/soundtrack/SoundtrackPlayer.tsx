@@ -1,6 +1,12 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Rig } from '@heygrady/tone-session'
-import { grid, nightdrive, outrun } from '@heygrady/tone-session/rigs'
+import {
+  dreamwave,
+  grid,
+  nightdrive,
+  outrun,
+  tron,
+} from '@heygrady/tone-session/rigs'
 import {
   Soundtrack,
   type SoundtrackStatus,
@@ -160,7 +166,17 @@ const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =
       label: 'nightdrive',
       detail: 'gated snare, FM bass & nocturnal hall',
     },
+    {
+      id: 'tron',
+      label: 'tron',
+      detail: 'hybrid orchestral strings & layered sub/Moog bass',
+    },
     { id: 'grid', label: 'grid', detail: 'cinematic sub, strings & brass' },
+    {
+      id: 'dreamwave',
+      label: 'dreamwave',
+      detail: 'warm VHS Moog bass, chorus pads & bells',
+    },
     { id: 'outrun', label: 'outrun', detail: 'classic 80s synthwave' },
   ]
 
@@ -244,6 +260,8 @@ export function SoundtrackPlayer(): JSX.Element {
     const id = rigId()
     if (id === 'outrun') return outrun
     if (id === 'nightdrive') return nightdrive
+    if (id === 'tron') return tron
+    if (id === 'dreamwave') return dreamwave
     return grid
   })
   const activeRig = createMemo<Rig>(() => {
