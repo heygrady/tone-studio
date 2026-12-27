@@ -20,12 +20,14 @@ import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
 import { auditCatalog, formatScorecard } from './audit.js'
 import { check } from './check.js'
 import { tidy, writeVersion } from './folder.js'
+import { DEFAULT_LABELS_FILE, readLabels, summarizeLabels } from './labels.js'
 import { toWav } from './wav.js'
 
 const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
 studio check --sheet <name> [--style <name>] [--rig <name>] [--bars <n>]
 studio render <file> [--out <file.wav>]  Only records it
 studio audit [--bars <n>] [--rig <name>] [--out <folder>]  Audits all outrun sheets against hit targets
+studio labels [path]                     Summarizes music review labels (default ${DEFAULT_LABELS_FILE})
   --sheet <name> Sheet name from the packed outrun library
   --style <name> Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
   --rig <name>   Rig to play with (${Object.keys(RIGS).join(', ')})
@@ -240,6 +242,12 @@ export async function main(args: string[]): Promise<number> {
       const code = await runAudit(values)
       if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
       return code
+    }
+    if (name === 'labels') {
+      const labelsPath = file ?? DEFAULT_LABELS_FILE
+      const labels = await readLabels(labelsPath)
+      console.log(summarizeLabels(labels))
+      return 0
     }
     const command = COMMANDS[name]
     if (
