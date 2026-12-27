@@ -116,3 +116,172 @@ kick    x... x... X.x. X.x.
 snare   .... .... o.o. xxXX
 tommid  o.o. x.x. x.x. ....
 tomlo   x.x. x.x. X.X. X.X.
+
+pattern: rim-pickup-1
+part: fill
+note: Crisp minimal rimshot turnaround for restrained verses.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+rim     .... .... o.o. x.xX
+hat     .... .... ..o. ..x.
+
+pattern: clap-snap-1
+part: fill
+lands: crash
+note: Punchy clap double-snap leading into a bright chorus drop.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... ..x.
+clap    .... .... ..x. x.XX
+
+pattern: ghost-snare-1
+part: fill
+lands: crash
+note: Subtle rolling ghost-note snare pickup swelling across beat four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... .... x...
+snare   .... .... oooo oxXX
+
+pattern: cowbell-turn-1
+part: fill
+lands: crash
+note: Retro eighties cowbell syncopation kicking back into beat one.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... x...
+cowbell .... .... x.x. .xXX
+
+pattern: open-lift-1
+part: fill
+lands: crash
+note: Double open-hat breath pushing tightly across the barline.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... x... ..x.
+snare   .... .... .... X...
+open    .... .... ..x- ..X-
+
+pattern: tom-gallop-1
+part: fill
+lands: crash
+note: Galloping three-tom run exploding straight into the next phrase.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... x... x...
+tomhi   .... .... xx.. ....
+tommid  .... .... ..xx xx..
+tomlo   .... .... .... ..xX
+
+pattern: linn-drop-1
+part: fill
+lands: crash
+note: Classic gated snare stop-drop on beat three and heavy beat-four slam.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... X...
+snare   .... .... X... .XX.
+clap    .... .... .... .XX.
+
+pattern: halftime-fill-1
+part: fill
+note: Spacious half-time snare-and-tom turnaround with generous silence.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... ....
+snare   .... .... .... o.X.
+tomlo   .... .... ..o. ..x.
+
+pattern: shaker-swell-1
+part: fill
+lands: ride
+note: Rising sixteenth shaker and tambourine shimmer for open bridges.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+shaker  .... oooo xxxx xxXX
+tamb    .... .... ..o. x.xX
+
+pattern: snare-build-2
+part: fill
+lands: crash
+note: Two-bar accelerating snare roll riding above steady four-on-the-floor kicks.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    x... x... x... x...
+snare   .... .... o.o. o.o.
+clap    .... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... x... X... X...
+snare   o.o. x.x. xxxx XXXX
+clap    .... .... .... X.X.
+
+pattern: tom-climb-2
+part: fill
+lands: crash
+note: Two-bar upward tom climb launching out of a low breakdown.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+tomhi   .... .... .... ....
+tommid  .... .... ..o. ..x.
+tomlo   o.o. x.x. x.x. ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... x... X... X...
+tomhi   .... ..xx xxXX ....
+tommid  o.xx x... .... ....
+tomlo   x... .... .... ....
+
+pattern: electro-drop-2
+part: fill
+lands: crash
+note: Two-bar syncopated electro break building into a crisp clap slam.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ..o. ....
+snare   .... X..o .... o.o.
+clap    .... .... .... ....
+hat     x.x. x.x. x.x. ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. X... ....
+snare   .... x.x. ..o. xxxx
+clap    .... .... .... x.XX
+hat     x.x. .... .... ....
+
+pattern: cyber-surge-2
+part: fill
+lands: crash
+note: Two-bar relentless machine surge peaking in a triple-snare blast.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X.o. X.o. X.o. X.o.
+snare   .... o... o.o. x.x.
+clap    .... .... .... ....
+tomlo   o.o. o.o. x.x. x.x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X.x. X.x. X.x. X...
+snare   x.x. xxxx xxxx XXXX
+clap    .... .... .... X.X.
+tomlo   x.x. x.x. X.X. ....
+
+pattern: cinema-roll-2
+part: fill
+lands: crash
+note: Two-bar dramatic orchestral tom and cymbal roll opening into a wide chorus.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+tomhi   .... .... .... ....
+tommid  .... .... ..o. o.x.
+tomlo   o.o. o.o. x.x. x.x.
+tamb    .... .... .... o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... x... X... X...
+tomhi   .... ..o. x.x. X.X.
+tommid  o.o. x.x. x.x. ....
+tomlo   x.x. x.x. X... ....
+tamb    o.o. x.x. x.x. x.XX
