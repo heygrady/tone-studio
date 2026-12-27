@@ -617,6 +617,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@heygrady/tone-rack@workspace:packages/tone-rack":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-rack@workspace:packages/tone-rack"
+  dependencies:
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  peerDependencies:
+    "@solidjs/web": ^2.0.0
+    solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
 "@heygrady/tone-rhythm@workspace:packages/tone-rhythm":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-rhythm@workspace:packages/tone-rhythm"

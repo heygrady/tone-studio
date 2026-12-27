@@ -39,7 +39,7 @@ The six moods are energy, density, tension, brightness, space and variation, eac
 
 | Box | Job |
 | --- | --- |
-| Instrument | Has a profile and four knobs: tone, decay, color and space. Knows nothing of chords, songs or its volume in the mix |
+| Instrument | Has a profile and four knobs: tone, decay, color and space. The knobs go from 0 to 1 and mean the same on every instrument. Knows nothing of chords, songs or its volume in the mix |
 | Drum machine | One instrument with an output for each drum |
 | Pedal | An effect that belongs to one sound, such as chorus or distortion |
 
@@ -73,10 +73,12 @@ The sequencer does the same from step 2 on. So does the tape machine, which has 
 ## Contracts
 
 ```ts
-type Midi = { part: Part; at: Seconds; kind: 'on' | 'off' | 'bend' | 'control'; note?: number; value: number }
+type Midi =
+  | { kind: 'on'; part: Part; at: Seconds; note: number; loudness: number }
+  | { kind: 'off'; part: Part; at: Seconds; note: number }
 type Clip = { part: Part; bars: number; notes: { step: number; length: number; note: number; loudness: number }[] }
 
-interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over: Seconds): void; output: AudioNode }
+interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over?: Seconds): void; output: ToneAudioNode; dispose(): void }
 interface Channel { input: AudioNode; level: Decibel; pan: number; sends: Record<Return, Decibel>; output: AudioNode }
 
 compose(sheet: SongSheet, library: Library, seed: Seed, bars: Range): Clip[] // no sound, no clock
@@ -84,6 +86,9 @@ render(sheet: SongSheet, rig: Rig): Promise<{ mix: Wav; channels: Record<Part, W
 ```
 
 They are a start. When building shows that one is wrong, change it here in the same commit.
+
+- `Midi`, `Clip` and `Part` are in `tone-midi`, so that every box can import them and none has to import another box.
+- `Midi` has no bend and no control. Nothing sends them yet. Knobs have `turn`, and the mix engineer uses that.
 
 ## Equipment is components, music is data
 

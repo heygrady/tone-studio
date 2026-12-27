@@ -66,6 +66,7 @@ Only in this repository, for now:
 | Package | What it is for |
 | --- | --- |
 | [`tone-mixer`](packages/tone-mixer/README.md) | The console: channels, groups, returns and a master. Also 84 instrument presets |
+| [`tone-rack`](packages/tone-rack/README.md) | The live room: instruments with four knobs. One bass so far |
 | [`tone-sequencer`](packages/tone-sequencer/README.md) | The control room: a clock, a sequencer and a keyboard. Notes on time |
 | [`tone-harmony`](packages/tone-harmony/README.md) | Scales, chords, voicings and voice leading |
 | [`tone-rhythm`](packages/tone-rhythm/README.md) | Euclidean rhythms, drum patterns, swing and human timing |
