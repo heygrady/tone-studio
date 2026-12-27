@@ -1,0 +1,371 @@
+import type { Rig } from '@heygrady/tone-session'
+import { songSession } from '@heygrady/tone-session'
+import type { Library, SongSheet } from '@heygrady/tone-song'
+import { listen } from './check.js'
+import { findErrors, type Listening } from './faults.js'
+import { type Measures, rounded } from './measure.js'
+
+export type AuditStatus = 'PASS' | 'WARN' | 'FAIL'
+
+/** Reusable mix and mastering benchmark targets for synthwave/electronic catalogs. */
+export interface AuditTargets {
+  readonly lufsMin: number
+  readonly lufsMax: number
+  readonly lufsSpreadMax: number
+  readonly peakMax: number
+  readonly pushedMax: number
+  readonly widthMin: number
+  readonly crestMin: number
+  readonly crestMax: number
+  /** Maximum acceptable low-end (`< 200 Hz`) relative level (dB) on non-bass/non-drum stems. */
+  readonly nonBassLowMax: number
+  /** Expected mix low-end range relative to total power (dB). */
+  readonly mixLowMin: number
+  readonly mixLowMax: number
+  /** Expected mix high-end range relative to total power (dB). */
+  readonly mixHighMin: number
+  readonly mixHighMax: number
+}
+
+export const SYNTHWAVE_TARGETS: AuditTargets = {
+  lufsMin: -18.5,
+  lufsMax: -13.5,
+  lufsSpreadMax: 4.5,
+  peakMax: -1.0,
+  pushedMax: 0,
+  widthMin: 15,
+  crestMin: 2.0,
+  crestMax: 7.5,
+  nonBassLowMax: -6.0,
+  mixLowMin: -11.0,
+  mixLowMax: -1.0,
+  mixHighMin: -20.0,
+  mixHighMax: -4.0,
+}
+
+const LOW_END_OWNERS = new Set(['bass', 'drums', 'kick', 'sub', 'percussion'])
+
+export interface MetricCheck {
+  readonly metric: string
+  readonly value: string
+  readonly target: string
+  readonly status: AuditStatus
+  readonly note?: string
+}
+
+export interface MaskingFinding {
+  readonly part: string
+  readonly lowDb: number
+  readonly limitDb: number
+}
+
+export interface SheetAudit {
+  readonly name: string
+  readonly status: AuditStatus
+  readonly mix: Measures
+  readonly pushed: number
+  readonly crest: number
+  readonly errors: readonly string[]
+  readonly masking: readonly MaskingFinding[]
+  readonly checks: readonly MetricCheck[]
+  readonly recommendations: readonly string[]
+}
+
+export interface CatalogAudit {
+  readonly rigName: string
+  readonly bars: number
+  readonly targets: AuditTargets
+  readonly status: AuditStatus
+  readonly lufsMin: number
+  readonly lufsMax: number
+  readonly lufsSpread: number
+  readonly spreadStatus: AuditStatus
+  readonly sheets: readonly SheetAudit[]
+  readonly recommendations: readonly string[]
+}
+
+function worstStatus(statuses: readonly AuditStatus[]): AuditStatus {
+  if (statuses.includes('FAIL')) return 'FAIL'
+  if (statuses.includes('WARN')) return 'WARN'
+  return 'PASS'
+}
+
+/** Checks a single rendered sheet against the benchmark targets. */
+export function evaluateSheet(
+  name: string,
+  listening: Pick<Listening, 'mix' | 'pushed' | 'parts'> & {
+    errors?: readonly string[]
+  },
+  targets: AuditTargets = SYNTHWAVE_TARGETS
+): SheetAudit {
+  const { mix, pushed, parts } = listening
+  const errors = listening.errors ?? []
+  const crest = rounded(mix.loudest - mix.loudness)
+  const recommendations: string[] = []
+
+  const masking: MaskingFinding[] = []
+  for (const [part, measures] of Object.entries(parts)) {
+    if (LOW_END_OWNERS.has(part)) continue
+    if (measures.loudness <= -55) continue
+    if (measures.low > targets.nonBassLowMax) {
+      masking.push({
+        part,
+        lowDb: measures.low,
+        limitDb: targets.nonBassLowMax,
+      })
+    }
+  }
+
+  const lufsStatus: AuditStatus =
+    mix.loudness < targets.lufsMin - 2 || mix.loudness > targets.lufsMax + 2
+      ? 'FAIL'
+      : mix.loudness < targets.lufsMin || mix.loudness > targets.lufsMax
+        ? 'WARN'
+        : 'PASS'
+  if (mix.loudness < targets.lufsMin) {
+    recommendations.push(
+      `${name}: raise loudness from ${mix.loudness} LUFS toward ${targets.lufsMin}..${targets.lufsMax} LUFS`
+    )
+  } else if (mix.loudness > targets.lufsMax) {
+    recommendations.push(
+      `${name}: lower loudness from ${mix.loudness} LUFS to keep headroom`
+    )
+  }
+
+  const peakStatus: AuditStatus =
+    pushed > targets.pushedMax || mix.peak > 0
+      ? 'FAIL'
+      : mix.peak > targets.peakMax
+        ? 'WARN'
+        : 'PASS'
+  if (peakStatus !== 'PASS') {
+    recommendations.push(
+      `${name}: tame peak (${mix.peak} dBFS, pushed ${pushed} dBFS) below ${targets.peakMax} dBFS`
+    )
+  }
+
+  const widthStatus: AuditStatus =
+    mix.width < targets.widthMin * 0.6
+      ? 'FAIL'
+      : mix.width < targets.widthMin
+        ? 'WARN'
+        : 'PASS'
+  if (widthStatus !== 'PASS') {
+    recommendations.push(
+      `${name}: widen stereo image (${mix.width}% < ${targets.widthMin}%) with chorus/panning`
+    )
+  }
+
+  const crestStatus: AuditStatus =
+    crest < targets.crestMin || crest > targets.crestMax ? 'WARN' : 'PASS'
+  if (crest < targets.crestMin) {
+    recommendations.push(
+      `${name}: dynamic range is flat/brickwalled (${crest} dB < ${targets.crestMin} dB)`
+    )
+  } else if (crest > targets.crestMax) {
+    recommendations.push(
+      `${name}: dynamic range is wide (${crest} dB > ${targets.crestMax} dB); tighten calm-vs-peak balance`
+    )
+  }
+
+  const spectralLowBad =
+    mix.low < targets.mixLowMin || mix.low > targets.mixLowMax
+  const spectralHighBad =
+    mix.high < targets.mixHighMin || mix.high > targets.mixHighMax
+  const spectralStatus: AuditStatus =
+    spectralLowBad || spectralHighBad ? 'WARN' : 'PASS'
+  if (mix.low > targets.mixLowMax) {
+    recommendations.push(
+      `${name}: mix is low-heavy (${mix.low} dB > ${targets.mixLowMax} dB); carve sub/low-mid buildup`
+    )
+  } else if (mix.low < targets.mixLowMin) {
+    recommendations.push(
+      `${name}: mix is thin in the lows (${mix.low} dB < ${targets.mixLowMin} dB)`
+    )
+  }
+  if (mix.high > targets.mixHighMax) {
+    recommendations.push(
+      `${name}: mix is bright/brittle (${mix.high} dB > ${targets.mixHighMax} dB); add gentle top-end roll-off`
+    )
+  } else if (mix.high < targets.mixHighMin) {
+    recommendations.push(
+      `${name}: mix is dark/dull (${mix.high} dB < ${targets.mixHighMin} dB)`
+    )
+  }
+
+  const maskingStatus: AuditStatus = masking.length > 0 ? 'WARN' : 'PASS'
+  for (const item of masking) {
+    recommendations.push(
+      `${name}: high-pass '${item.part}' (low energy ${item.lowDb} dB > ${item.limitDb} dB limit) to clear bass/kick`
+    )
+  }
+
+  const errorStatus: AuditStatus = errors.length > 0 ? 'FAIL' : 'PASS'
+  if (errors.length > 0) {
+    recommendations.push(`${name}: fix ${errors.length} error(s): ${errors[0]}`)
+  }
+
+  const checks: MetricCheck[] = [
+    {
+      metric: 'loudness',
+      value: `${mix.loudness} LUFS`,
+      target: `${targets.lufsMin}..${targets.lufsMax} LUFS`,
+      status: lufsStatus,
+    },
+    {
+      metric: 'peak',
+      value: `${mix.peak} dBFS (pushed ${pushed})`,
+      target: `<= ${targets.peakMax} dBFS, pushed <= ${targets.pushedMax}`,
+      status: peakStatus,
+    },
+    {
+      metric: 'width',
+      value: `${mix.width}%`,
+      target: `>= ${targets.widthMin}%`,
+      status: widthStatus,
+    },
+    {
+      metric: 'crest',
+      value: `${crest} dB`,
+      target: `${targets.crestMin}..${targets.crestMax} dB`,
+      status: crestStatus,
+    },
+    {
+      metric: 'spectral',
+      value: `${mix.low} / ${mix.middle} / ${mix.high} dB`,
+      target: `low ${targets.mixLowMin}..${targets.mixLowMax}, high ${targets.mixHighMin}..${targets.mixHighMax}`,
+      status: spectralStatus,
+    },
+    {
+      metric: 'masking',
+      value:
+        masking.length === 0
+          ? 'clean'
+          : masking.map((m) => `${m.part}(${m.lowDb}dB)`).join(', '),
+      target: `non-bass low <= ${targets.nonBassLowMax} dB`,
+      status: maskingStatus,
+    },
+    {
+      metric: 'errors',
+      value: String(errors.length),
+      target: '0',
+      status: errorStatus,
+    },
+  ]
+
+  return {
+    name,
+    status: worstStatus(checks.map((c) => c.status)),
+    mix,
+    pushed,
+    crest,
+    errors,
+    masking,
+    checks,
+    recommendations,
+  }
+}
+
+export interface AuditCatalogOptions {
+  readonly rigName?: string | undefined
+  readonly bars?: number | undefined
+  readonly seed?: string | undefined
+  readonly targets?: AuditTargets | undefined
+  readonly listenFn?:
+    | ((listeningSheet: SongSheet) => Promise<Listening>)
+    | undefined
+}
+
+/** Renders and evaluates a catalog of song sheets against benchmark targets. */
+export async function auditCatalog(
+  sheets: readonly SongSheet[],
+  library: Library,
+  rig: Rig,
+  options: AuditCatalogOptions = {}
+): Promise<CatalogAudit> {
+  const rigName = options.rigName ?? 'default'
+  const bars = options.bars ?? 16
+  const targets = options.targets ?? SYNTHWAVE_TARGETS
+  const results: SheetAudit[] = []
+
+  for (const sheet of sheets) {
+    const piece =
+      options.listenFn !== undefined
+        ? await options.listenFn(sheet)
+        : await listen(
+            songSession(sheet, library, rig, { seed: options.seed, bars })
+          )
+    results.push(
+      evaluateSheet(
+        sheet.name,
+        {
+          mix: piece.mix,
+          pushed: piece.pushed,
+          parts: piece.parts,
+          errors: findErrors(piece),
+        },
+        targets
+      )
+    )
+  }
+
+  const lufsValues = results.map((r) => r.mix.loudness)
+  const lufsMin = lufsValues.length > 0 ? Math.min(...lufsValues) : 0
+  const lufsMax = lufsValues.length > 0 ? Math.max(...lufsValues) : 0
+  const lufsSpread = rounded(lufsMax - lufsMin)
+  const spreadStatus: AuditStatus =
+    lufsSpread > targets.lufsSpreadMax ? 'WARN' : 'PASS'
+
+  const recommendations = results.flatMap((r) => r.recommendations)
+  if (spreadStatus !== 'PASS') {
+    recommendations.unshift(
+      `Catalog LUFS spread is ${lufsSpread} dB (${lufsMin}..${lufsMax} LUFS), above ${targets.lufsSpreadMax} dB target`
+    )
+  }
+
+  return {
+    rigName,
+    bars,
+    targets,
+    status: worstStatus([spreadStatus, ...results.map((r) => r.status)]),
+    lufsMin,
+    lufsMax,
+    lufsSpread,
+    spreadStatus,
+    sheets: results,
+    recommendations,
+  }
+}
+
+/** Formats a catalog audit as a concise Markdown scorecard. */
+export function formatScorecard(audit: CatalogAudit): string {
+  const lines = [
+    `# Studio Audit Scorecard (${audit.rigName}, ${audit.bars} bars)`,
+    '',
+    `**Overall:** ${audit.status} · **LUFS range:** ${audit.lufsMin}..${audit.lufsMax} (spread ${audit.lufsSpread} dB, target <= ${audit.targets.lufsSpreadMax} dB — ${audit.spreadStatus})`,
+    '',
+    '| Sheet | Status | LUFS | Peak | Crest | Width | Low / Mid / High | Masking | Errors |',
+    '| --- | --- | ---: | ---: | ---: | ---: | --- | --- | ---: |',
+  ]
+
+  for (const s of audit.sheets) {
+    const masking =
+      s.masking.length === 0
+        ? 'clean'
+        : s.masking.map((m) => `${m.part} (${m.lowDb})`).join(', ')
+    lines.push(
+      `| ${s.name} | ${s.status} | ${s.mix.loudness} | ${s.mix.peak} | ${s.crest} | ${s.mix.width}% | ${s.mix.low} / ${s.mix.middle} / ${s.mix.high} | ${masking} | ${s.errors.length} |`
+    )
+  }
+
+  if (audit.recommendations.length > 0) {
+    lines.push('', '## Top Recommendations', '')
+    for (const rec of audit.recommendations.slice(0, 12)) {
+      lines.push(`- ${rec}`)
+    }
+  } else {
+    lines.push('', 'All sheets meet every synthwave benchmark target.')
+  }
+
+  return `${lines.join('\n')}\n`
+}
