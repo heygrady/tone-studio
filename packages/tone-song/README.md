@@ -74,6 +74,23 @@ import bass from '@heygrady/tone-song/library/outrun/bass.txt?raw'
 
 What is in `library/outrun` is only there to have something to play, and will be replaced. [`library/pairs`](library/pairs/README.md) has short pieces with and without a fault, for learning what a fault looks like.
 
+## In a game
+
+```ts
+import { startSong } from '@heygrady/tone-song'
+import { library, sheets } from '@heygrady/tone-song/outrun'
+
+const song = startSong(sheets, library, 'a seed for each visit')
+
+// The next bars, whenever the player needs them. They never end.
+song.compose({ from: 0, to: 4 })
+
+// The game may set moods. The notes follow with the next phrase.
+song.compose({ from: 4, to: 8 }, { density: 0.9, tension: 0.7 })
+```
+
+`@heygrady/tone-song/outrun` needs no Node. After a change to `library/outrun`, run `yarn workspace @heygrady/tone-song pack-music`. A test fails if you forget.
+
 ## See what a text becomes
 
 ```sh
@@ -90,9 +107,10 @@ A path is a file or a folder, and counts from the root of the repo. What is in i
 | --- | --- |
 | Text | `readItems`, `writeItem`, `writeItems`, `formatProblems` |
 | Library | `makeLibrary` |
-| Notes | `compose`, `countBars`, `findBar`, `DRUM_NOTES`, `DRUM_VOICES`, `RANGES` |
+| Notes | `startSong` (never ends), `compose` (some bars of a sheet), `countBars`, `findBar`, `RANGES` |
 | Moods | `findMoods` |
 | To look at | `showSheet` (the song), `showBars` (the notes), `readBack` (a pattern in words) |
+| Music as plain data, in `@heygrady/tone-song/outrun` | `library`, `sheets` |
 | Files, in `@heygrady/tone-song/files` | `readFolder`, `LIBRARY_FOLDER` |
 | Types | `Pattern`, `Progression`, `SongSheet`, `Section`, `Layer`, `Moods`, `Ramp`, `Library`, `BarRange`, `Seed` and others |
 

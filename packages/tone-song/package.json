@@ -24,6 +24,10 @@
       "types": "./dist/files.d.ts",
       "default": "./dist/files.js"
     },
+    "./outrun": {
+      "types": "./dist/outrun.d.ts",
+      "default": "./dist/outrun.js"
+    },
     "./library/*": "./library/*"
   },
   "files": [
@@ -38,6 +42,7 @@
     "check": "vp run -t build && vp check",
     "format": "vp run -t build && vp check --fix",
     "lint": "vp run -t build && vp lint",
+    "pack-music": "vp run -t build && node scripts/pack.ts && vp check --fix src/outrun.ts",
     "show": "vp run -t build && node scripts/show.ts",
     "test": "vp run -t build && vp test"
   },
