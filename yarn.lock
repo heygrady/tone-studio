@@ -572,7 +572,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-harmony@workspace:packages/tone-harmony":
+"@heygrady/tone-harmony@workspace:^, @heygrady/tone-harmony@workspace:packages/tone-harmony":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-harmony@workspace:packages/tone-harmony"
   dependencies:
@@ -645,6 +645,18 @@ __metadata:
   peerDependencies:
     "@solidjs/web": ^2.0.0
     solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-song@workspace:packages/tone-song":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-song@workspace:packages/tone-song"
+  dependencies:
+    "@heygrady/tone-harmony": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-rhythm": "workspace:^"
+    vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
