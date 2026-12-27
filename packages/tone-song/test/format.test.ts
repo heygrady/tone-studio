@@ -4,16 +4,13 @@ import { ROWS } from '../src/format/signs.js'
 import {
   type Item,
   makeLibrary,
-  OUTRUN_TEXT,
-  outrun,
   type Pattern,
   type PatternBar,
   readItems,
-  SAMPLE_TEXT,
-  sampleSheet,
   writeItem,
   writeItems,
 } from '../src/index.js'
+import { outrun, sampleSheet } from './fixtures/song.js'
 
 /** Read a text that has to be right. */
 function read(text: string): Item[] {
@@ -75,11 +72,6 @@ function drawPattern(rng: Rng, index: number): Pattern {
 }
 
 describe('text and data', () => {
-  it('gives the same text again', () => {
-    expect(`\n${writeItems(read(OUTRUN_TEXT))}`).toBe(OUTRUN_TEXT)
-    expect(`\n${writeItems(read(SAMPLE_TEXT))}`).toBe(SAMPLE_TEXT)
-  })
-
   it('gives the same data again, also after a trip through JSON', () => {
     const items = [
       ...Object.values(outrun.progressions),

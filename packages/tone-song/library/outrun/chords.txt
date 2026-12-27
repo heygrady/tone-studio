@@ -1,0 +1,23 @@
+pattern: hold-1
+part: chords
+note: One long chord in each bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+pattern: pulse-1
+part: chords
+note: Short chords between the beats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   ..x. ..x. ..x. ..x.
+
+pattern: push-1
+part: chords
+note: Pushes ahead of beat 3, and leaves the second bar more open.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ..X- ---- x.x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ..X- ---- ----

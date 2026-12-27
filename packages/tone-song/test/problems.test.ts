@@ -1,12 +1,7 @@
 import { Rng } from '@heygrady/tone-math'
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  formatProblems,
-  OUTRUN_TEXT,
-  outrun,
-  readItems,
-  SAMPLE_TEXT,
-} from '../src/index.js'
+import { formatProblems, readItems, writeItems } from '../src/index.js'
+import { outrun, sampleSheet } from './fixtures/song.js'
 
 const DRUMS = `pattern: groove-1
 part: drums
@@ -438,7 +433,11 @@ describe('reading', () => {
   it('never fails, whatever is in the text', () => {
     const rng = new Rng('mess')
     const signs = 'xXo.-~^v|:# \n19iV'.split('')
-    const source = OUTRUN_TEXT + SAMPLE_TEXT
+    const source = writeItems([
+      ...Object.values(outrun.progressions),
+      ...Object.values(outrun.patterns),
+      sampleSheet,
+    ])
     for (let round = 0; round < 300; round++) {
       const letters = source.split('')
       for (let change = 0; change < 40; change++) {

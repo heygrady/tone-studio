@@ -1,0 +1,32 @@
+pattern: drive-1
+part: drums
+note: The plain groove. Four on the floor, hats between the beats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+
+pattern: drive-2
+part: drums
+note: The big groove. Sixteenth hats, and an open hat that pulls into the next bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X..o
+hat     x.xo x.xo x.xo x...
+open    .... .... .... ..x-
+
+pattern: half-1
+part: drums
+note: Half as fast. The snare is only on beat 3.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... ..x. ....
+snare   .... .... X... ....
+hat     x... x... x... x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ...x ..x. ....
+snare   .... .... X... ....
+hat     x... x... x... x.oo

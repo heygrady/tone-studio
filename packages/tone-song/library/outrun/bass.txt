@@ -1,0 +1,27 @@
+pattern: roll-1
+part: bass
+in: chord
+note: Rolling sixteenths without the second one, so that the kick has room.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.11 1.11
+loud    X..o X..o X..o X..o
+
+pattern: octaves-1
+part: bass
+in: chord
+note: Eighths that jump between the root and the octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.8. 1.8. 1.8. 1.8.
+
+pattern: glide-1
+part: bass
+in: chord
+note: Long roots, and a slide from the fifth into the octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- --1. 1--- 1.1.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- --1. 5--~ 8--~

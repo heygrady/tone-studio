@@ -8,12 +8,11 @@ import {
   DRUM_NOTES,
   makeLibrary,
   type Moods,
-  outrun,
   RANGES,
   readItems,
-  sampleSheet,
   type SongSheet,
 } from '../src/index.js'
+import { outrun, sampleSheet } from './fixtures/song.js'
 
 const CALM: Moods = {
   energy: 0.5,

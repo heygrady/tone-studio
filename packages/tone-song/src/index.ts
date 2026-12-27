@@ -23,12 +23,6 @@ export {
   type Seed,
   type SongSheet,
 } from './types.js'
-export {
-  OUTRUN_TEXT,
-  outrun,
-  SAMPLE_TEXT,
-  sampleSheet,
-} from './library/outrun.js'
 export { readBack } from './show/readBack.js'
 export { showBars } from './show/showBars.js'
 export { showSheet } from './show/showSheet.js'

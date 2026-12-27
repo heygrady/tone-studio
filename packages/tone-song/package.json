@@ -19,11 +19,17 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
+    "./library/*": "./library/*"
   },
   "files": [
     "dist",
     "docs",
+    "library",
     "src"
   ],
   "scripts": {

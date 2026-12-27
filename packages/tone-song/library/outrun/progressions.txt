@@ -1,0 +1,9 @@
+progression: night-1
+mode: minor
+note: The minor chord first, then three major ones that never quite arrive.
+harmony: i | VI | III | VII
+
+progression: dawn-1
+mode: major
+note: Open and hopeful. The minor chord comes late.
+harmony: I | V | vi | IV

@@ -1,0 +1,38 @@
+pattern: call-1
+part: lead
+in: chord
+note: A question in the first bar, and room for an answer in the second.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5--- --3- 5--- 8---
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ---- ---- ..5. 3.2.
+
+pattern: hook-1
+part: lead
+in: key
+note: Four bars that start alike and end differently. Bar 4 is almost empty.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   3--. 4.5- ---- ..7.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- 4-3- ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   3--. 4.5- ---- ..8.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   7--- ---- ---- ....
+
+pattern: long-1
+part: lead
+in: chord
+note: One long note in each bar, for the big sections.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ---- --3.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3--- ---- ---- ----

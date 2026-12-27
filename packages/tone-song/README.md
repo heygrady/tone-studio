@@ -30,31 +30,45 @@ Use it from another package in this repository:
 import {
   compose,
   formatProblems,
-  makeLibrary,
-  outrun,
   readItems,
-  sampleSheet,
   showSheet,
   writeItem,
 } from '@heygrady/tone-song'
+import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
+
+// The patterns, progressions and songs of a folder, and what is wrong with them.
+const { library, sheets, problems } = readFolder(`${LIBRARY_FOLDER}/outrun`)
+const [song] = sheets
+if (!song) throw new Error(problems)
 
 // The notes of the first four bars, one clip for each part.
-export const clips = compose(sampleSheet, outrun, 'my-seed', { from: 0, to: 4 })
+export const clips = compose(song, library, 'my-seed', { from: 0, to: 4 })
 
 // What the song becomes, as text.
-console.log(showSheet(sampleSheet, outrun))
+console.log(showSheet(song, library))
 
 // Read what somebody wrote, and say what is wrong with it.
 const text = `progression: dusk-1
 mode: minor
 harmony: i | bVI | III | VII`
-const { items, problems } = readItems(text, outrun)
-console.log(formatProblems(problems, text))
+const reading = readItems(text, library)
+console.log(formatProblems(reading.problems, text))
 
-// Put it on top of the library, and write it down again.
-export const library = makeLibrary([...Object.values(outrun.patterns), ...items])
-export const saved = items.map(writeItem)
+// Write it down again.
+export const saved = reading.items.map(writeItem)
 ```
+
+Only `@heygrady/tone-song/files` needs Node. The rest runs anywhere.
+
+## The library
+
+The music is in text files, one for each part: `library/outrun/bass.txt`, `library/outrun/songs/sample-1.txt`. People, agents and the app write the same files. `readFolder` reads them in Node. A browser app imports one as text:
+
+```ts
+import bass from '@heygrady/tone-song/library/outrun/bass.txt?raw'
+```
+
+What is in `library/outrun` is only there to have something to play, and will be replaced.
 
 ## See what a text becomes
 
@@ -64,7 +78,7 @@ yarn workspace @heygrady/tone-song show my-song.txt --seed 7    # your own, in a
 yarn workspace @heygrady/tone-song show my-song.txt --bars 9-12 # every note of some bars
 ```
 
-Paths count from the root of the repo. It has the parts over the bars, the chords by name, and marks where the music varies and where the fills are. Problems come first, each with its line, what is wrong and what would be right.
+A path is a file or a folder, and counts from the root of the repo. What is in it goes on top of `library/outrun`. The answer has the parts over the bars, the chords by name, and marks where the music varies and where the fills are. Problems come first, each with its line, what is wrong and what would be right.
 
 ## API Overview
 
@@ -74,7 +88,7 @@ Paths count from the root of the repo. It has the parts over the bars, the chord
 | Library | `makeLibrary` |
 | Notes | `compose`, `countBars`, `findBar`, `DRUM_NOTES`, `DRUM_VOICES`, `RANGES` |
 | To look at | `showSheet` (the song), `showBars` (the notes), `readBack` (a pattern in words) |
-| To play with | `outrun`, `sampleSheet`, and the same as text: `OUTRUN_TEXT`, `SAMPLE_TEXT` |
+| Files, in `@heygrady/tone-song/files` | `readFolder`, `LIBRARY_FOLDER` |
 | Types | `Pattern`, `Progression`, `SongSheet`, `Section`, `Moods`, `Library`, `BarRange`, `Seed` and others |
 
 [The composer](docs/composer.md) says how a note comes about, what the moods do, and what a player can count on.

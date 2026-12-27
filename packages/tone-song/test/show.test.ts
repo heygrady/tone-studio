@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  outrun,
-  readBack,
-  sampleSheet,
-  showBars,
-  showSheet,
-} from '../src/index.js'
+import { readBack, showBars, showSheet } from '../src/index.js'
+import { outrun, sampleSheet } from './fixtures/song.js'
 
 describe('showSheet', () => {
   const lines = showSheet(sampleSheet, outrun).split('\n')

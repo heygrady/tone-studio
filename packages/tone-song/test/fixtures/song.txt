@@ -1,13 +1,3 @@
-import { formatProblems } from '../format/Problem.js'
-import { readItems } from '../format/readItems.js'
-import { makeLibrary } from '../makeLibrary.js'
-import type { Item, Library, SongSheet } from '../types.js'
-
-/**
- * A small library to have something to play. It is not finished music: better
- * patterns will replace it. It is written in the format of `docs/format.md`.
- */
-export const OUTRUN_TEXT = `
 progression: night-1
 mode: minor
 note: The minor chord first, then three major ones that never quite arrive.
@@ -195,10 +185,7 @@ notes   5--- ---- ---- --3.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   3--- ---- ---- ----
-`
 
-/** A song of 64 bars that uses the library. */
-export const SAMPLE_TEXT = `
 sheet: sample-1
 style: outrun
 key: A minor
@@ -263,20 +250,3 @@ bass: glide-1
 chords: hold-1
 arp: wave-1
 moods: energy 0.2, density 0.4, tension 0.2, brightness 0.2, space 0.9, variation 0.1
-`
-
-function read(text: string, library?: Library): Item[] {
-  const { items, problems } = readItems(text, library)
-  if (problems.length > 0) throw new Error(formatProblems(problems, text))
-  return items
-}
-
-/** The patterns and progressions of `OUTRUN_TEXT`. */
-export const outrun: Library = makeLibrary(read(OUTRUN_TEXT))
-
-/** The song of `SAMPLE_TEXT`, to be played with `outrun`. */
-export const sampleSheet: SongSheet = ((): SongSheet => {
-  const sheet = read(SAMPLE_TEXT, outrun).find((item) => item.kind === 'sheet')
-  if (!sheet) throw new Error('SAMPLE_TEXT has no sheet')
-  return sheet
-})()
