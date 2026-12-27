@@ -42,7 +42,8 @@ export const Track: ParentComponent<TrackProps> = (props) => {
   const inputGain = new Tone.Gain(1)
   onCleanup(() => disposeNode(inputGain))
   const { instance: channel } = createAudioNode(props, {
-    factory: () => new Tone.Channel(),
+    // One channel is the default, and makes stereo sounds mono.
+    factory: () => new Tone.Channel({ channelCount: 2 }),
     sync: syncChannel,
   })
   inputGain.connect(channel)

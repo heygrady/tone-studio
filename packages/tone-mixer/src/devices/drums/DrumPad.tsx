@@ -157,7 +157,8 @@ export function DrumPad(props: DrumPadProps): JSX.Element {
 
   // Create a channel node for per-pad volume/pan
   const { Provider } = createAudioNode(props, {
-    factory: () => new Tone.Channel(),
+    // One channel is the default, and makes stereo sounds mono.
+    factory: () => new Tone.Channel({ channelCount: 2 }),
     sync: syncChannel,
   })
 

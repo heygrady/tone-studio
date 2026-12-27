@@ -29,3 +29,4 @@ A fix changes how a mix with an effect sounds. So render the mixes before and af
   - The examples for return tracks were wrong as well. An effect inside a return track has no input, so it was silent, also outside of tracks. The effect goes around the return track, where the sends arrive.
   - The default mute of `DeviceChain` ("advisory") asks each effect to mute itself. No effect does, so it mutes nothing.
   - One mix was recorded before and after. It waits for the owner's ear, and is all that is left here.
+- 2026-12-26: two more reasons why an effect was not heard as it should, both fixed. A track, a bus and a drum pad made everything mono, so a chorus lost its width there. And `Chorus` never moved, because Tone.js wants it started. The tests can now record in stereo.

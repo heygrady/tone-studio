@@ -2,7 +2,9 @@
  * Mounts the mixer on a real Web Audio engine and listens to what comes out.
  */
 import {
+  Chorus,
   Filter,
+  renderChannels,
   renderOffline,
   Sound,
   Synth,
@@ -90,6 +92,23 @@ it('plays an instrument through the effect around it, inside a track', async () 
 
   expect(await change('C2')).toBeCloseTo(0, 0)
   expect(await change('C6')).toBeLessThan(-30)
+})
+
+it('keeps a stereo effect inside a track in stereo', async () => {
+  const [left, right] = await renderChannels(
+    1,
+    () => (
+      <Track id="track">
+        <Chorus wet={1}>
+          <Tone1 id="a" />
+        </Chorus>
+      </Track>
+    ),
+    { events: [[0, start('a')]] }
+  )
+  const sides = left?.map((sample, i) => sample - (right?.[i] ?? 0))
+
+  expect(peak(sides ?? new Float32Array(), 0.3, 1)).toBeGreaterThan(0.1)
 })
 
 it('plays what is sent to a bus through the effect around it', async () => {

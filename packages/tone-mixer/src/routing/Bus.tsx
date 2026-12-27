@@ -66,7 +66,8 @@ export function Bus(props: BusProps): JSX.Element {
   const id = untrack(() => props.id)
 
   const preFaderGain = new Tone.Gain(1)
-  const channel = new Tone.Channel()
+  // One channel is the default, and makes stereo sounds mono.
+  const channel = new Tone.Channel({ channelCount: 2 })
   onCleanup(() => {
     disposeNode(preFaderGain)
     disposeNode(channel)
