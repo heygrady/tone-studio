@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vite-plus/test'
+import {
+  outrun,
+  readBack,
+  sampleSheet,
+  showBars,
+  showSheet,
+} from '../src/index.js'
+
+describe('showSheet', () => {
+  const lines = showSheet(sampleSheet, outrun).split('\n')
+  const line = (start: string) => lines.find((l) => l.startsWith(start)) ?? ''
+
+  it('says what the song is', () => {
+    expect(lines[0]).toBe('sample-1   outrun, A minor, tempo 104, seed 1984')
+    expect(lines[1]).toBe('64 bars, 2:28')
+  })
+
+  it('has one sign for each bar of each part', () => {
+    expect(line('lead').slice(11)).toMatch(/^\.{24}[x*]{8}\.{8}[x*]{16}\.{8}$/)
+    expect(line('drums').slice(11)).toMatch(/^\.{7}fx.{6}f.{7}f.{7}f/)
+    expect(line('energy').slice(11, 11 + 9)).toBe('333333336')
+  })
+
+  it('has the names of the chords over the notes of each bar', () => {
+    const start = lines.indexOf('drive, bars 9 to 24')
+    expect(
+      lines.slice(start + 1, start + 4).map((l) => l.split(/\s+/))
+    ).toEqual([
+      ['bar', '9', '10', '11', '12', '13', '14', '15', '16'],
+      ['harmony', 'night-1', 'Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G'],
+      expect.arrayContaining(['drums', 'drive-1', '11', '12f']),
+    ])
+  })
+
+  it('keeps its columns with long names and several chords in a bar', () => {
+    const { 'roll-1': bass } = outrun.patterns
+    const [, section] = sampleSheet.sections
+    if (!bass || !section) throw new Error('missing parts of the sample')
+    const name = 'a-very-long-name-1'
+    const sheet = {
+      ...sampleSheet,
+      sections: [
+        {
+          ...section,
+          harmony: [['i', 'VII', 'VImaj7', 'V7'], ['i']],
+          patterns: { bass: name },
+        },
+      ],
+    }
+    const library = { ...outrun, patterns: { [name]: { ...bass, name } } }
+    const table = showSheet(sheet, library).split('\n')
+    const start = table.indexOf('drive, bars 1 to 16') + 1
+
+    const header = table[start] ?? ''
+    for (const bar of [1, 2, 3, 8]) {
+      const column = header.indexOf(` ${bar}`) + 1
+      for (const line of table.slice(start, start + 3)) {
+        expect(line.slice(column - 2, column + 1)).toMatch(/^ {2}\S$/)
+      }
+    }
+  })
+
+  it('never has a line that is too long to read', () => {
+    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('showBars', () => {
+  it('has the played notes by their names', () => {
+    expect(showBars(sampleSheet, outrun, 1984, { from: 33, to: 34 })).toBe(
+      `bar 34   rest, its bar 2   G7
+count    1   e   +   a   2   e   +   a   3   e   +   a   4   e   +   a
+kick     X   .   .   .   .   .   .   x   .   .   x   .   .   .   .   .
+snare    .   .   .   .   .   .   .   .   X   .   .   .   .   .   .   .
+hat      x   .   .   .   x   .   .   .   x   .   .   .   x   .   .   .
+bass     G1  -   -   -   -   -   G1  .   D2  -   -   ~   G2  -   -   ~
+arp      E4  .   A4  E4  .   A4  E4  .   A4  E4  .   F4  E4  .   A5  .
+chords   x   -   -   -   -   -   -   -   -   -   -   -   -   -   -   -
+         1: G3 D4 F4 B4
+`
+    )
+  })
+
+  it('is empty after the end', () => {
+    expect(showBars(sampleSheet, outrun, 1, { from: 64, to: 70 })).toBe('')
+  })
+})
+
+describe('readBack', () => {
+  it('says which beats a pattern has', () => {
+    const { 'drive-2': drums, 'glide-1': bass } = outrun.patterns
+    if (!drums || !bass) throw new Error('missing patterns')
+    expect(readBack(drums)).toBe(`drive-2, 1 bar for drums
+bar 1
+  kick   1 loud, 2 loud, 3 loud, 4 loud
+  snare  2 loud, 4 loud, 4a soft
+  hat    1, 1+, 1a soft, 2, 2+, 2a soft, 3, 3+, 3a soft, 4
+  open   4+
+`)
+    expect(readBack(bass)).toContain('  notes  1=1, 2+=1, 3=5, 4=8\n')
+  })
+})
