@@ -13,6 +13,7 @@ import { dreamBell } from './dreamBell.js'
 import { fmBass } from './fmBass.js'
 import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
+import { hybridStrings } from './hybridStrings.js'
 import { modularArp } from './modularArp.js'
 import { neonLead } from './neonLead.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
@@ -40,6 +41,7 @@ export const SYNTHS = {
   'modular-arp': modularArp,
   'analog-brass': analogBrass,
   'cinema-strings': cinemaStrings,
+  'hybrid-strings': hybridStrings,
   'fm-bass': fmBass,
   'dream-bell': dreamBell,
 } as const satisfies Record<string, SynthProfile>
