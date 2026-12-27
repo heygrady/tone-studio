@@ -524,8 +524,12 @@ function SoundtrackRoom(props: {
     () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).tempo
   )
 
+  // Quantize mix-engineer updates to beat boundaries (every 4 sixteenth steps)
+  // to cut Web Audio parameter churn 4x while keeping mood ramps & 8-bar sweeps smooth.
+  const mixStep = createMemo(() => Math.floor(step() / 4) * 4)
+
   const effectiveMoods = createMemo((): SoundMoods => {
-    const sheetMoods = props.window.findMoods(step() / STEPS_PER_BAR)
+    const sheetMoods = props.window.findMoods(mixStep() / STEPS_PER_BAR)
     const override = props.moods
     return {
       energy: override?.energy ?? sheetMoods.energy,
@@ -562,7 +566,7 @@ function SoundtrackRoom(props: {
         const mixedRig = createMemo(() =>
           props.mixEngineer(dnaRig(), {
             moods: effectiveMoods(),
-            phrasePhase: phrasePhaseAt(step()),
+            phrasePhase: phrasePhaseAt(mixStep()),
           })
         )
         return (

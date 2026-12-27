@@ -671,6 +671,8 @@ export function assembleSongWithMotifs(
     },
     seed
   )
+  const useBassAnchor =
+    new Rng(`motif-bass-enable/${style}/${seedKey}`).next() < 0.35
   let singleCount = 0
   const withMotifs: SongSheet = {
     ...sheet,
@@ -696,7 +698,11 @@ export function assembleSongWithMotifs(
           patterns: [arpEcho.name],
         }
       }
-      if (BASS_ANCHOR_SECTIONS.has(section.name) && nextLayers.bass) {
+      if (
+        useBassAnchor &&
+        BASS_ANCHOR_SECTIONS.has(section.name) &&
+        nextLayers.bass
+      ) {
         const existing = nextLayers.bass.patterns
         if (!existing.includes(bassAnchor.name)) {
           nextLayers.bass = {

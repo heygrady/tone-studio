@@ -18,10 +18,23 @@ import {
 } from '@heygrady/tone-song'
 import { library, sheets } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from 'solid-js'
+import {
+  formatUrlState,
+  parseUrlState,
+  type RigId,
+  STEM_PARTS,
+  type StemPart,
+  type SwitchMode,
+} from './urlState.js'
 
-type RigId = 'nightdrive' | 'grid' | 'outrun'
-type SwitchMode = 'phrase' | 'instant'
 type Verdict = 'star' | 'up' | 'down'
 
 const MUSIC_TAGS = [
@@ -140,9 +153,6 @@ const FORM_LABELS: Readonly<Record<FormName, string>> = {
   'driving-opener': 'Driving-Opener',
 }
 
-const STEM_PARTS = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
-type StemPart = (typeof STEM_PARTS)[number]
-
 const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =
   [
     {
@@ -160,27 +170,56 @@ const findSheet = (name: string): SongSheet | undefined =>
 /** Dedicated audition console for live endless `<Soundtrack>` music. */
 export function SoundtrackPlayer(): JSX.Element {
   const startAudio = useStartAudio()
+  const initialUrl = parseUrlState(
+    typeof window === 'undefined' ? '' : window.location.search
+  )
+  const initialGenerated = initialUrl.gen
+    ? assembleSongWithMotifs(
+        library,
+        {
+          style: initialUrl.style,
+          ...(initialUrl.form !== undefined && { form: initialUrl.form }),
+          name: `gen-${initialUrl.seed}`,
+        },
+        initialUrl.seed
+      ).sheet
+    : undefined
+
   const [playing, setPlaying] = createSignal(false)
-  const [seed, setSeed] = createSignal(42)
-  const [volume, setVolume] = createSignal(0)
-  const [tempoBars, setTempoBars] = createSignal<number>(4)
-  const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
-  const [timbreDna, setTimbreDna] = createSignal(true)
-  const [form, setForm] = createSignal<FormName | undefined>(undefined)
+  const [seed, setSeed] = createSignal(initialUrl.seed)
+  const [volume, setVolume] = createSignal(initialUrl.vol)
+  const [tempoBars, setTempoBars] = createSignal<number>(initialUrl.glide)
+  const [switchMode, setSwitchMode] = createSignal<SwitchMode>(
+    initialUrl.switchMode
+  )
+  const [timbreDna, setTimbreDna] = createSignal(initialUrl.dna)
+  const [form, setForm] = createSignal<FormName | undefined>(initialUrl.form)
   const [mountId, setMountId] = createSignal(1)
-  const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
+  const [sheetName, setSheetName] = createSignal<string>(
+    initialGenerated?.name ?? initialUrl.sheet
+  )
   const [generatedSheet, setGeneratedSheet] = createSignal<
     SongSheet | undefined
-  >(undefined)
-  const [style, setStyle] = createSignal<StyleName>('nightdrive')
-  const [rigId, setRigId] = createSignal<RigId>('nightdrive')
-  const [activePreset, setActivePreset] = createSignal<string>('Night Drive')
-  const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>({})
-  const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(new Set())
-  const [soloed, setSoloed] = createSignal<ReadonlySet<StemPart>>(new Set())
+  >(initialGenerated)
+  const [style, setStyle] = createSignal<StyleName>(initialUrl.style)
+  const [rigId, setRigId] = createSignal<RigId>(initialUrl.rig)
+  const [activePreset, setActivePreset] = createSignal<string>(
+    typeof window !== 'undefined' && window.location.search.length > 0
+      ? ''
+      : 'Night Drive'
+  )
+  const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>(
+    initialUrl.moods
+  )
+  const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(
+    new Set(initialUrl.mute)
+  )
+  const [soloed, setSoloed] = createSignal<ReadonlySet<StemPart>>(
+    new Set(initialUrl.solo)
+  )
   const [status, setStatus] = createSignal<SoundtrackStatus>({
     bar: 0,
-    activeSheet: 'nightdrive-1',
+    activeSheet: initialGenerated?.name ?? initialUrl.sheet,
   })
 
   // Review & label mining state
@@ -386,6 +425,45 @@ export function SoundtrackPlayer(): JSX.Element {
     toastTimer = setTimeout(() => setToast(undefined), 2800)
   }
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      flashToast('Copied link')
+    } catch {
+      flashToast('Could not copy link')
+    }
+  }
+
+  // Keep window.location.search continuously synced with audition state.
+  createEffect(
+    () =>
+      formatUrlState({
+        sheet: sheetName(),
+        style: style(),
+        rig: rigId(),
+        seed: seed(),
+        form: form(),
+        dna: timbreDna(),
+        glide: tempoBars(),
+        switchMode: switchMode(),
+        gen: generatedSheet() !== undefined,
+        vol: volume(),
+        mute: STEM_PARTS.filter((part) => muted().has(part)),
+        solo: STEM_PARTS.filter((part) => soloed().has(part)),
+        moods: moodOverrides(),
+      }),
+    (query) => {
+      if (typeof window === 'undefined') return
+      const nextUrl = `${window.location.pathname}${query}${window.location.hash}`
+      if (
+        nextUrl !==
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      ) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    }
+  )
+
   const saveLabel = async (verdict: Verdict) => {
     const trimmedNote = note().trim()
     const payload = {
@@ -508,6 +586,10 @@ export function SoundtrackPlayer(): JSX.Element {
         <div class="transport-controls">
           <button type="button" class="pill active" onClick={generateNewSong}>
             Generate Song
+          </button>
+
+          <button type="button" class="pill" onClick={() => void copyLink()}>
+            Copy Link
           </button>
 
           <div class="glide-control">

@@ -17,12 +17,22 @@ export interface StripProps {
 }
 
 /** A fader with pan and mute, in stereo. All strips of the console are one. */
-export const createStrip = (props: StripProps) =>
-  createAudioNode(props, {
+export const createStrip = (props: StripProps) => {
+  let lastVolume: number | undefined
+  let lastPan: number | undefined
+  return createAudioNode(props, {
     // One channel is the default, and makes stereo sounds mono.
     factory: () => new Tone.PanVol({ channelCount: 2 }),
     sync: (node, { level = 0, pan = 0, mute = false }) => {
-      safeRamp(node.volume, mute ? -Infinity : level, GLIDE)
-      safeRamp(node.pan, pan, GLIDE)
+      const targetVolume = mute ? -Infinity : level
+      if (targetVolume !== lastVolume) {
+        lastVolume = targetVolume
+        safeRamp(node.volume, targetVolume, GLIDE)
+      }
+      if (pan !== lastPan) {
+        lastPan = pan
+        safeRamp(node.pan, pan, GLIDE)
+      }
     },
   })
+}

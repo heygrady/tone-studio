@@ -240,18 +240,30 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
   const Strip = (own: { part: Part }): JSX.Element => (
     <Show when={props.rig.parts[own.part]}>
       {(part) => {
-        // The mix engineer moves a few of these at every step. The memo keeps
-        // the fader out of it.
+        // Memoize primitives so unchanged channels never re-trigger safeRamp.
         const level = createMemo(() => part().channel.level)
+        const pan = createMemo(() => part().channel.pan)
+        const mute = createMemo(() => part().channel.mute)
+        const duck = createMemo(() => part().channel.duck)
+        const reverbSend = createMemo(() => part().channel.sends.reverb)
+        const delaySend = createMemo(() => part().channel.sends.delay)
+        const sends = createMemo(() => {
+          const reverb = reverbSend()
+          const delay = delaySend()
+          return {
+            ...(reverb !== undefined && { reverb }),
+            ...(delay !== undefined && { delay }),
+          }
+        })
         return (
           <Channel
             name={own.part}
             level={level()}
-            pan={part().channel.pan}
-            mute={part().channel.mute}
-            sends={part().channel.sends}
+            pan={pan()}
+            mute={mute()}
+            sends={sends()}
           >
-            <Ducker depth={part().channel.duck} by={kick()}>
+            <Ducker depth={duck()} by={kick()}>
               <InsertChain inserts={part().channel.inserts}>
                 <Show when={part().profile} keyed>
                   {(profile) => (
@@ -274,15 +286,28 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
     <Show when={props.rig.layers?.[own.name]}>
       {(layer) => {
         const level = createMemo(() => layer().channel.level)
+        const pan = createMemo(() => layer().channel.pan)
+        const mute = createMemo(() => layer().channel.mute)
+        const duck = createMemo(() => layer().channel.duck)
+        const reverbSend = createMemo(() => layer().channel.sends.reverb)
+        const delaySend = createMemo(() => layer().channel.sends.delay)
+        const sends = createMemo(() => {
+          const reverb = reverbSend()
+          const delay = delaySend()
+          return {
+            ...(reverb !== undefined && { reverb }),
+            ...(delay !== undefined && { delay }),
+          }
+        })
         return (
           <Channel
             name={own.name}
             level={level()}
-            pan={layer().channel.pan}
-            mute={layer().channel.mute}
-            sends={layer().channel.sends}
+            pan={pan()}
+            mute={mute()}
+            sends={sends()}
           >
-            <Ducker depth={layer().channel.duck} by={kick()}>
+            <Ducker depth={duck()} by={kick()}>
               <InsertChain inserts={layer().channel.inserts}>
                 <Show when={layer().profile} keyed>
                   {(profile) => (

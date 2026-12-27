@@ -108,6 +108,19 @@ describe('the keys', () => {
     expect(peak(left, 0.9, 1.8)).toBeLessThan(0.001)
   })
 
+  it('handles same-tick overlapping note retriggers without throwing or dropping pitch', async () => {
+    const noGlide: SynthProfile = { ...plain, glide: 0 }
+    const { left } = await listen(noGlide, [
+      [0.1, 0.2, A3],
+      [0.1, 0.6, A3],
+      [0.2, 0.5, C4],
+    ])
+
+    expect(peak(left, 0.35, 0.45)).toBeGreaterThan(0.1)
+    expect(pitchAt(left, 0.55)).toBeCloseTo(220, 0)
+    expect(peak(left, 0.7, 1.2)).toBeLessThan(0.001)
+  })
+
   it('ends a note that is let go in the moment it starts', async () => {
     const { left } = await listen(plain, [[0.1, 0.1, A3]])
 

@@ -70,6 +70,18 @@ describe('the library', () => {
       'climb-1',
       'sub-pulse-1',
       'pedal-turn-1',
+      'offbeat-1',
+      'funk-push-1',
+      'melodic-walk-1',
+      'tron-ostinato-1',
+      'dub-pocket-1',
+      'seq-arp-bass-1',
+      'acid-slide-1',
+      'walkup-1',
+      'heartbeat-1',
+      'dotted-drive-1',
+      'descend-turn-1',
+      'call-response-bass-1',
     ])
   })
 

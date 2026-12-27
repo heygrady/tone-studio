@@ -70,6 +70,7 @@ export function createSequencer(
   let first = 0
 
   const end = (note: SoundingNote, at: number) => {
+    if (!sounding.has(note)) return
     sounding.delete(note)
     // A note may have been sent that is still to come.
     const last = Math.max(at, note.at)
@@ -104,6 +105,11 @@ export function createSequencer(
         end: Math.min(when + held, roundEnd),
       }
       change(when, (time) => {
+        for (const stale of sounding) {
+          if (stale.part === part && stale.note === note) {
+            end(stale, Math.max(time, stale.at))
+          }
+        }
         playing.at = time
         sounding.add(playing)
         to.play({ kind: 'on', part, at: time, note, loudness })
