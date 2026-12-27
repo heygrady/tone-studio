@@ -7,6 +7,21 @@ const TONE_REACH = 0.4
 const COLOR_REACH = 0.2
 /** How far `space` moves what goes to the reverb and the delay, in dB. */
 const SEND_REACH = 10
+/** Maximum 8-bar arp filter sweep opening, in knob units. */
+const ARP_PHRASE_SWEEP = 0.1
+/** Phrase-end reverb/delay throw boost on lead & chords, in dB. */
+const PHRASE_END_THROW_DB = 2
+/** Final bar threshold inside an 8-bar phrase (bar 8 = 7/8 = 0.875). */
+const PHRASE_END_THRESHOLD = 0.875
+
+/**
+ * Normalized position (`0..1`) within a repeating phrase (default 8 bars),
+ * for performed filter sweeps and phrase-end reverb/delay throws.
+ */
+export const phrasePhaseAt = (step: number, phraseBars = 8): number => {
+  const span = phraseBars * STEPS_PER_BAR
+  return (((step % span) + span) % span) / span
+}
 
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value))
@@ -68,14 +83,36 @@ type Settings = Pick<
 
 /**
  * The mix engineer: the only one who turns knobs while music plays. Moods of 0.5
- * leave everything as the rig has it.
+ * leave everything as the rig has it. Optional `phrasePhase` (0..1 across an
+ * 8-bar phrase) adds a subtle arp filter sweep and phrase-end send throw.
  */
-export function turnKnobs(rig: Rig, moods: SoundMoods | undefined): Rig {
-  if (moods === undefined) return rig
-  const tone = (moods.brightness - 0.5) * TONE_REACH
-  const color = (moods.energy - 0.5) * COLOR_REACH
-  const space = (moods.space - 0.5) * SEND_REACH
-  const masterDelta = masterCompensationDb(moods.energy)
+export function turnKnobs(
+  rig: Rig,
+  moods: SoundMoods | undefined,
+  phrasePhase?: number
+): Rig {
+  if (moods === undefined && phrasePhase === undefined) return rig
+  const tone = moods === undefined ? 0 : (moods.brightness - 0.5) * TONE_REACH
+  const color = moods === undefined ? 0 : (moods.energy - 0.5) * COLOR_REACH
+  const space = moods === undefined ? 0 : (moods.space - 0.5) * SEND_REACH
+  const masterDelta =
+    moods === undefined ? 0 : masterCompensationDb(moods.energy)
+
+  const phase =
+    phrasePhase === undefined ? undefined : between0And1(phrasePhase)
+  // Smooth 8-bar arp filter sweep: opens gently to +0.10 across bars 1..8 and
+  // eases back to 0 right before beat 1 of the next phrase.
+  const arpToneLift =
+    phase === undefined
+      ? 0
+      : phase < 0.95
+        ? (phase / 0.95) * ARP_PHRASE_SWEEP
+        : ((1 - phase) / 0.05) * ARP_PHRASE_SWEEP
+  // Final-bar reverb/delay throw on lead and chords.
+  const throwSend =
+    phase !== undefined && phase >= PHRASE_END_THRESHOLD
+      ? PHRASE_END_THROW_DB
+      : 0
 
   const turn = <T extends Settings>(
     part: Part,
@@ -84,12 +121,16 @@ export function turnKnobs(rig: Rig, moods: SoundMoods | undefined): Rig {
     if (own === undefined) return undefined
     const { knobs, channel } = own
     const { reverb, delay } = channel.sends
-    const levelDelta = stemOffsetDb(part, moods.energy)
+    const levelDelta =
+      moods === undefined ? 0 : stemOffsetDb(part, moods.energy)
+    const partTone = tone + (part === 'arp' ? arpToneLift : 0)
+    const partSend =
+      space + (part === 'lead' || part === 'chords' ? throwSend : 0)
     return {
       ...own,
       knobs: {
         ...knobs,
-        tone: between0And1(knobs.tone + tone),
+        tone: between0And1(knobs.tone + partTone),
         color: between0And1(knobs.color + color),
       },
       channel: {
@@ -99,8 +140,12 @@ export function turnKnobs(rig: Rig, moods: SoundMoods | undefined): Rig {
             ? channel.level
             : clampDb(channel.level + levelDelta),
         sends: {
-          ...(reverb !== undefined && { reverb: clampDb(reverb + space) }),
-          ...(delay !== undefined && { delay: clampDb(delay + space) }),
+          ...(reverb !== undefined && {
+            reverb: clampDb(reverb + partSend),
+          }),
+          ...(delay !== undefined && {
+            delay: clampDb(delay + partSend),
+          }),
         },
       },
     }

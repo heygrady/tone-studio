@@ -39,6 +39,7 @@ export function createVoice(
     loudness,
     velocityFilter = 0,
     drift,
+    vibrato,
   } = profile
 
   const saws =
@@ -71,6 +72,11 @@ export function createVoice(
           min: -drift.depth,
           max: drift.depth,
         })
+  const vibratoOsc =
+    vibrato === undefined
+      ? undefined
+      : new Tone.Oscillator({ type: 'sine', frequency: vibrato.rate })
+  const vibratoGain = vibrato === undefined ? undefined : new Tone.Gain(0)
   const filter = new Tone.Filter({
     type: 'lowpass',
     rolloff: -24,
@@ -89,6 +95,10 @@ export function createVoice(
 
   cutoff.connect(filter.frequency)
   driftLfo?.connect(saws.detune)
+  if (vibratoOsc !== undefined && vibratoGain !== undefined) {
+    vibratoOsc.connect(vibratoGain)
+    vibratoGain.connect(saws.detune)
+  }
   saws.connect(filter)
   sub?.connect(filter)
   shimmer?.connect(filter)
@@ -99,6 +109,7 @@ export function createVoice(
   sub?.start(0)
   shimmer?.start(0)
   driftLfo?.start(0)
+  vibratoOsc?.start(0)
   let started = 0
 
   const slideTo: Voice['slideTo'] = (at, note, seconds) => {
@@ -132,11 +143,24 @@ export function createVoice(
           : 1
       level.triggerAttack(at, vel)
       cutoff.triggerAttack(at, filterVel)
+      if (vibrato !== undefined && vibratoGain !== undefined) {
+        vibratoGain.gain.cancelScheduledValues(at)
+        vibratoGain.gain.setValueAtTime(0, at)
+        vibratoGain.gain.setValueAtTime(0, at + vibrato.delay)
+        vibratoGain.gain.linearRampToValueAtTime(
+          vibrato.depth,
+          at + vibrato.delay + 0.25
+        )
+      }
     },
     end(at) {
       const last = Math.max(at, started + SHORTEST)
       level.triggerRelease(last)
       cutoff.triggerRelease(last)
+      if (vibratoGain !== undefined) {
+        vibratoGain.gain.cancelScheduledValues(last)
+        vibratoGain.gain.linearRampToValueAtTime(0, last + 0.05)
+      }
     },
     turnTone(value, over) {
       const cents = (value * 2 - 1) * TONE_REACH
@@ -155,6 +179,8 @@ export function createVoice(
         sub,
         shimmer,
         driftLfo,
+        vibratoOsc,
+        vibratoGain,
         filter,
         cutoff,
         level,

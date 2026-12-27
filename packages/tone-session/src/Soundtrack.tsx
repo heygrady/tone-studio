@@ -32,7 +32,7 @@ import {
   untrack,
 } from 'solid-js'
 import * as Tone from 'tone'
-import { turnKnobs } from './mixEngineer.js'
+import { phrasePhaseAt, turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
@@ -493,7 +493,7 @@ function SoundtrackRoom(props: {
           fade={slot.fade()}
         >
           <RigConsole
-            rig={turnKnobs(slot.rig, effectiveMoods())}
+            rig={turnKnobs(slot.rig, effectiveMoods(), phrasePhaseAt(step()))}
             tempo={delayTempo()}
             patchBay={slot.patchBay}
             onReady={handleReady}

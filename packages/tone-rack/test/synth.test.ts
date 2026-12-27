@@ -207,3 +207,34 @@ describe.each(Object.entries(SYNTHS))('%s', (_name, profile) => {
     )
   })
 })
+
+describe('delayed vibrato', () => {
+  it('stays steady on attack and blooms pitch modulation after delay', async () => {
+    const steady = { attack: 0.002, decay: 0.01, sustain: 1, release: 0.01 }
+    const withVibrato: SynthProfile = {
+      kind: 'synth',
+      description: 'Delayed vibrato test',
+      range: [36, 84],
+      level: -6,
+      oscillator: { type: 'sine', copies: 1, spread: 0 },
+      vibrato: { rate: 6, depth: 40, delay: 0.25 },
+      filter: { ...steady, closed: 4000, octaves: 1, resonance: 0 },
+      loudness: steady,
+    }
+    const { left } = await listen(withVibrato, [[0, 1.0, 69]])
+    const samplePitches = (times: readonly number[]) =>
+      times.map((t) => pitchAt(left, t))
+    const spread = (values: readonly number[]) =>
+      Math.max(...values) - Math.min(...values)
+
+    // Clean, steady 440 Hz during attack before delay (0.04..0.18s).
+    const earlySpread = spread(samplePitches([0.04, 0.08, 0.12, 0.16, 0.2]))
+    expect(earlySpread).toBeLessThan(2)
+
+    // Audible pitch modulation after delay + ramp (0.55..0.90s).
+    const lateSpread = spread(
+      samplePitches([0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9])
+    )
+    expect(lateSpread).toBeGreaterThan(8)
+  })
+})
