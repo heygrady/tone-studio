@@ -100,6 +100,13 @@ describe('the keys', () => {
     expect(peak(left, 0.9, 1.8)).toBeLessThan(0.001)
   })
 
+  it('ends a note that is let go in the moment it starts', async () => {
+    const { left } = await listen(plain, [[0.1, 0.1, A3]])
+
+    expect(peak(left, 0.1, 0.2)).toBeGreaterThan(0.01)
+    expect(peak(left, 0.3, 1)).toBeLessThan(0.001)
+  })
+
   it('is louder for a harder press', async () => {
     const { left } = await listen(plain, [
       [0, 0.4, A3, 40],

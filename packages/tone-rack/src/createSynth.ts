@@ -15,6 +15,11 @@ const COLOR_REACH = [-12, 15] as const
 const USUAL_LEVEL = 0.25
 /** What the shaper can take. More than its input would be cut off. */
 const HEADROOM = 16
+/**
+ * Seconds that a note lasts at least. Tone.js does not end a note in the moment
+ * it starts, and then it sounds forever.
+ */
+const SHORTEST = 0.01
 /** What is lower than this stays in the middle, in Hz. */
 const WIDE_FROM = 220
 /** `space` adds this much of the wide sound. */
@@ -82,6 +87,7 @@ export function createSynth(profile: SynthProfile): Instrument {
 
   /** The notes that are held, the newest last. One may be in here twice. */
   const held: number[] = []
+  let started = 0
 
   const slideTo = (note: number, at: number, seconds: number) => {
     for (const [source, pitch] of [
@@ -134,6 +140,7 @@ export function createSynth(profile: SynthProfile): Instrument {
       if (midi.kind === 'on') {
         slideTo(note, at, held.length > 0 ? profile.glide : 0)
         held.push(note)
+        started = at
         level.triggerAttack(at, midi.loudness / 127)
         cutoff.triggerAttack(at)
         return
@@ -145,8 +152,9 @@ export function createSynth(profile: SynthProfile): Instrument {
       held.splice(index, 1)
       const before = held.at(-1)
       if (before === undefined) {
-        level.triggerRelease(at)
-        cutoff.triggerRelease(at)
+        const end = Math.max(at, started + SHORTEST)
+        level.triggerRelease(end)
+        cutoff.triggerRelease(end)
       } else if (wasSounding) slideTo(before, at, profile.glide)
     },
 
