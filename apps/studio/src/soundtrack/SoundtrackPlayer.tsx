@@ -1,6 +1,6 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Rig } from '@heygrady/tone-session'
-import { grid, outrun } from '@heygrady/tone-session/rigs'
+import { grid, nightdrive, outrun } from '@heygrady/tone-session/rigs'
 import {
   Soundtrack,
   type SoundtrackStatus,
@@ -17,7 +17,7 @@ import { library, sheets } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 
-type RigId = 'grid' | 'outrun'
+type RigId = 'nightdrive' | 'grid' | 'outrun'
 type SwitchMode = 'phrase' | 'instant'
 type Verdict = 'star' | 'up' | 'down'
 
@@ -46,14 +46,14 @@ const PRESETS: readonly PlacePreset[] = [
     label: 'Night Drive',
     sheet: 'nightdrive-1',
     style: 'nightdrive',
-    rig: 'grid',
+    rig: 'nightdrive',
     moods: { energy: 0.65, brightness: 0.55, space: 0.72 },
   },
   {
     label: 'Midnight',
     sheet: 'midnight-1',
     style: 'nightdrive',
-    rig: 'grid',
+    rig: 'nightdrive',
     moods: { energy: 0.52, brightness: 0.45, space: 0.78 },
   },
   {
@@ -121,6 +121,11 @@ type StemPart = (typeof STEM_PARTS)[number]
 
 const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =
   [
+    {
+      id: 'nightdrive',
+      label: 'nightdrive',
+      detail: 'gated snare, FM bass & nocturnal hall',
+    },
     { id: 'grid', label: 'grid', detail: 'cinematic sub, strings & brass' },
     { id: 'outrun', label: 'outrun', detail: 'classic 80s synthwave' },
   ]
@@ -139,7 +144,7 @@ export function SoundtrackPlayer(): JSX.Element {
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
   const [style, setStyle] = createSignal<StyleName>('nightdrive')
-  const [rigId, setRigId] = createSignal<RigId>('grid')
+  const [rigId, setRigId] = createSignal<RigId>('nightdrive')
   const [activePreset, setActivePreset] = createSignal<string>('Night Drive')
   const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>({})
   const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(new Set())
@@ -162,7 +167,12 @@ export function SoundtrackPlayer(): JSX.Element {
     const current = activeSheet()
     return current === undefined ? [] : [current]
   })
-  const baseRig = createMemo(() => (rigId() === 'outrun' ? outrun : grid))
+  const baseRig = createMemo(() => {
+    const id = rigId()
+    if (id === 'outrun') return outrun
+    if (id === 'nightdrive') return nightdrive
+    return grid
+  })
   const activeRig = createMemo<Rig>(() => {
     const rig = baseRig()
     const m = muted()
