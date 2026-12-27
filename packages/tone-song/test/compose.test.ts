@@ -1,11 +1,16 @@
-import { type Clip, type ClipNote, type Part, PARTS } from '@heygrady/tone-midi'
+import {
+  type Clip,
+  type ClipNote,
+  DRUM_NOTES,
+  type Part,
+  PARTS,
+} from '@heygrady/tone-midi'
 import { describe, expect, it } from 'vite-plus/test'
 import { readChord } from '../src/harmony/chord.js'
 import { MODES, readKey } from '../src/harmony/key.js'
 import {
   compose,
   countBars,
-  DRUM_NOTES,
   makeLibrary,
   findMoods,
   type Item,

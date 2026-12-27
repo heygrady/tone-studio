@@ -1,0 +1,148 @@
+import { moodAt } from '../moodAt.js'
+import {
+  type BarRange,
+  type Library,
+  type Moods,
+  PATTERN_PARTS,
+  type PatternPart,
+} from '../types.js'
+import type { FindPlace, Place } from './findBar.js'
+import { setMoods } from './moods.js'
+import { barsOf, findPhrase } from './phrases.js'
+import { makeDice } from './random.js'
+import { type VoicedSpan, voiceSection } from './voiceSection.js'
+
+/** The pattern that a layer plays in one phrase. */
+export interface Pick {
+  name: string
+  /** Whether an earlier phrase of the same section had it too */
+  wasPlayed: boolean
+}
+
+/** What is decided once for a phrase, and then stays. */
+export interface PhrasePlan {
+  /** Its section has the moods with which the phrase is played */
+  place: Place
+  /** The bars of the phrase in its section */
+  bars: BarRange
+  picks: Partial<Record<PatternPart, Pick>>
+}
+
+export interface Planner {
+  /**
+   * Find the phrase that a bar is in, and plan everything up to there.
+   *
+   * @param moods - What the game wants. It counts for the phrases that this plans,
+   * from the one with `from`, and changes nothing that was planned before
+   */
+  findPlan: (
+    bar: number,
+    from?: number,
+    moods?: Partial<Moods>
+  ) => PhrasePlan | undefined
+  /** The chords of the section that a phrase is in. */
+  voice: (plan: PhrasePlan) => VoicedSpan[]
+}
+
+/** Voiced sections to keep. A phrase needs one, and a new mood makes another. */
+const KEPT = 4
+
+/** A fill is only heard at the end of its phrase, and the others all through it. */
+function isHeard(part: PatternPart, phrase: BarRange, bars: BarRange): boolean {
+  return part === 'fill'
+    ? phrase.to > bars.from && phrase.to <= bars.to
+    : phrase.to > bars.from && phrase.from < bars.to
+}
+
+/**
+ * Pick a pattern for each phrase of the music, one phrase after the other.
+ *
+ * The seed picks, and never the same one twice in a row. For that it has to know the
+ * one before, so this starts at the first bar, and remembers what it has picked.
+ * Everything else in the composer looks only at its own bar. At a variation of 0,
+ * the patterns come in their written order, but fills are always picked.
+ */
+export function planPhrases(findPlace: FindPlace, library: Library): Planner {
+  const plans = new Map<number, PhrasePlan>()
+  const voiced = new Map<string, VoicedSpan[]>()
+  /** All phrases before this bar are planned */
+  let planned = 0
+  /** What each part played last */
+  const before = new Map<PatternPart, string>()
+  /** What each part has played in this section, one for each phrase */
+  const played = new Map<PatternPart, string[]>()
+
+  const plan = (place: Place): PhrasePlan => {
+    const { section, sheet, seed, round } = place
+    if (place.bar === 0) played.clear()
+    const bars = findPhrase(section, sheet.phrase, place.bar)
+    const dice = makeDice(seed, section.name, round)
+    const picks: PhrasePlan['picks'] = {}
+    for (const part of PATTERN_PARTS) {
+      const layer = section.layers[part]
+      if (!layer || !isHeard(part, bars, barsOf(section, layer))) continue
+      const pick = (names: readonly string[], why: string): string =>
+        names[Math.floor(dice(part, bars.from, why) * names.length)] ?? ''
+      const { patterns } = layer
+      const names = played.get(part) ?? []
+      let name = patterns[names.length % patterns.length] ?? ''
+      if (part === 'fill' || moodAt(section, 'variation', bars.from) > 0) {
+        name = pick(patterns, 'pick')
+        const last = before.get(part)
+        const others = patterns.filter((other) => other !== last)
+        if (name === last && others.length > 0) name = pick(others, 'other')
+      }
+      picks[part] = { name, wasPlayed: names.includes(name) }
+      played.set(part, [...names, name])
+      before.set(part, name)
+    }
+    return { place, bars, picks }
+  }
+
+  return {
+    findPlan: (bar, from = bar, moods) => {
+      while (planned <= bar) {
+        const place = findPlace(planned)
+        if (!place) return
+        const { to } = findPhrase(place.section, place.sheet.phrase, place.bar)
+        const end = place.start + to
+        const section =
+          moods && end > from ? setMoods(place.section, moods) : place.section
+        plans.set(planned, plan({ ...place, section }))
+        planned = end
+      }
+      const place = findPlace(bar)
+      if (!place) return
+      const phrase = findPhrase(place.section, place.sheet.phrase, place.bar)
+      return plans.get(place.start + phrase.from)
+    },
+
+    voice: ({ place: { start, section } }) => {
+      const place = findPlace(start)
+      if (!place) return []
+      // The game can make chords richer. Which inversion they have is up to the sheet:
+      // another one in the middle of a section would be a jump.
+      const { tension } = section.moods
+      const id = `${start} ${JSON.stringify(tension)}`
+      const known = voiced.get(id)
+      if (known) return known
+      const enrich = (at: Place): Place => ({
+        ...at,
+        section: {
+          ...at.section,
+          moods: { ...at.section.moods, tension },
+        },
+      })
+      const next = findPlace(start + place.section.bars)
+      const isSet = tension !== place.section.moods.tension
+      const spans = voiceSection(
+        enrich(place),
+        next && isSet ? enrich(next) : next,
+        library
+      )
+      voiced.set(id, spans)
+      for (const old of [...voiced.keys()].slice(0, -KEPT)) voiced.delete(old)
+      return spans
+    },
+  }
+}

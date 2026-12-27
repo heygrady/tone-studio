@@ -3,7 +3,7 @@
  * sheets. All of it is plain data, and `docs/format.md` shows the same as text.
  */
 
-import type { DrumVoice } from './drums.js'
+import type { DrumVoice } from '@heygrady/tone-midi'
 
 /** What a pattern can be for. A fill is played by the drums. */
 export const PATTERN_PARTS = [

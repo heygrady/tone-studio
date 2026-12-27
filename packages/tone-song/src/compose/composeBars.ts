@@ -1,0 +1,156 @@
+import {
+  type Clip,
+  type ClipNote,
+  type Part,
+  PARTS,
+  STEPS_PER_BAR,
+} from '@heygrady/tone-midi'
+import { keyOf } from '../harmony/key.js'
+import { findPattern } from '../makeLibrary.js'
+import type {
+  BarRange,
+  Library,
+  Moods,
+  Pattern,
+  PatternPart,
+} from '../types.js'
+import { composeChords } from './composeChords.js'
+import { addFill, composeDrums, land } from './composeDrums.js'
+import { composeTune } from './composeTune.js'
+import { barsOf, findPass } from './phrases.js'
+import type { PhrasePlan, Planner } from './planPhrases.js'
+import { makeDice } from './random.js'
+import { findChange } from './varies.js'
+
+/** The pattern that a part plays in a phrase. */
+function usePattern(
+  part: PatternPart,
+  { picks, place }: PhrasePlan,
+  library: Library
+): Pattern | undefined {
+  const name = picks[part]?.name
+  if (name === undefined) return
+  const pattern = findPattern(library, name)
+  if (pattern?.part === part) return pattern
+  throw new Error(
+    `Section "${place.section.name}": there is no pattern "${name}" for ${part} in the library`
+  )
+}
+
+/** The notes of a part in a bar and around it, in steps of the section. */
+function composePart(
+  part: Part,
+  bar: number,
+  plan: PhrasePlan,
+  planner: Planner,
+  library: Library,
+  varies: boolean
+): ClipNote[] {
+  if (part === 'effects') return []
+  const { place, bars: phrase, picks } = plan
+  const { section, sheet, seed, round } = place
+  const spans = planner.voice(plan)
+
+  const playLayer = (): ClipNote[] => {
+    const layer = section.layers[part]
+    const pattern = usePattern(part, plan, library)
+    if (!layer || !pattern) return []
+    const heard = barsOf(section, layer)
+    if (bar < heard.from || bar >= heard.to) return []
+    const wasPlayed = picks[part]?.wasPlayed ?? false
+    const { length } = pattern.bars
+    const pass = findPass(phrase, length, heard, wasPlayed, bar)
+    const change = varies
+      ? findChange(part, pass, section, makeDice(seed, section.name, round))
+      : undefined
+    if (part === 'drums') return composeDrums(pattern, pass, section, change)
+    return part === 'chords'
+      ? composeChords(pattern, pass, section, heard, spans, change)
+      : composeTune(
+          part,
+          pattern,
+          pass,
+          section,
+          heard,
+          spans,
+          keyOf(sheet),
+          change
+        )
+  }
+
+  const notes = playLayer()
+  if (part !== 'drums') return notes
+  const fill = usePattern('fill', plan, library)
+  return fill && bar >= phrase.to - fill.bars.length
+    ? addFill(notes, fill, phrase, section)
+    : notes
+}
+
+/** The hit that a fill in the bar before leads to, in steps of the section. */
+function findLanding(
+  bar: number,
+  { place }: PhrasePlan,
+  planner: Planner,
+  library: Library
+): ClipNote | undefined {
+  const before = planner.findPlan(bar - 1)
+  if (!before || bar !== before.place.start + before.bars.to) return
+  const lands = usePattern('fill', before, library)?.lands
+  return lands && land(lands, place.section, bar - place.start)
+}
+
+/**
+ * Write the notes of some bars. Everything that has to be remembered from one call to
+ * the next is in the planner.
+ *
+ * @param varies - Whether repeats may change. If not, the seed still picks the patterns
+ * @param moods - What the game wants, for all phrases that nobody has asked for yet
+ */
+export function composeBars(
+  planner: Planner,
+  library: Library,
+  { from, to }: BarRange,
+  varies: boolean,
+  moods?: Partial<Moods>
+): Clip[] {
+  const notes = new Map<Part, ClipNote[]>()
+  for (let bar = from; bar < to; bar++) {
+    const plan = planner.findPlan(bar, from, moods)
+    if (!plan) continue
+    const inSection = bar - plan.place.start
+    const barStart = inSection * STEPS_PER_BAR
+    const landing = findLanding(bar, plan, planner, library)
+
+    for (const part of PARTS) {
+      const inBar = composePart(
+        part,
+        inSection,
+        plan,
+        planner,
+        library,
+        varies
+      ).filter(
+        ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+      )
+      if (part === 'drums' && landing) {
+        const same = inBar.findIndex(
+          ({ step, note }) => step === barStart && note === landing.note
+        )
+        inBar.splice(same === -1 ? 0 : same, same === -1 ? 0 : 1, landing)
+      }
+      inBar.sort((a, b) => a.step - b.step || a.note - b.note)
+
+      const all = notes.get(part) ?? []
+      for (const note of inBar) {
+        const step = note.step - barStart + (bar - from) * STEPS_PER_BAR
+        all.push({ ...note, step })
+      }
+      notes.set(part, all)
+    }
+  }
+
+  return PARTS.flatMap((part) => {
+    const played = notes.get(part) ?? []
+    return played.length > 0 ? [{ part, bars: to - from, notes: played }] : []
+  })
+}

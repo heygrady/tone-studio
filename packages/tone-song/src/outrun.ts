@@ -1,0 +1,335 @@
+/**
+ * The music in `library/outrun` as plain data, for apps that cannot read files.
+ * Written by `yarn workspace @heygrady/tone-song pack-music`. Change the texts instead.
+ */
+
+import type { Library, SongSheet } from './types.js'
+
+/** All patterns and progressions of the style. */
+export const library: Library = {
+  patterns: {
+    'rise-1': {
+      kind: 'pattern',
+      name: 'rise-1',
+      part: 'arp',
+      bars: [{ notes: '1358135813581358', loud: 'X.......X.......' }],
+      in: 'chord',
+      note: 'Straight up in sixteenths, an octave in every beat.',
+    },
+    'wave-1': {
+      kind: 'pattern',
+      name: 'wave-1',
+      part: 'arp',
+      bars: [{ notes: '1.5.8.3.5.3.8.5.', octave: '......^.^.^.....' }],
+      in: 'chord',
+      note: 'Up and down over two octaves, in eighths.',
+    },
+    'spark-1': {
+      kind: 'pattern',
+      name: 'spark-1',
+      part: 'arp',
+      bars: [{ notes: '5.85.85.85.85.8.', octave: '..............^.' }],
+      in: 'key',
+      note: 'The same few notes over every chord, in groups of three.',
+    },
+    'roll-1': {
+      kind: 'pattern',
+      name: 'roll-1',
+      part: 'bass',
+      bars: [{ notes: '1.111.111.111.11', loud: 'X..oX..oX..oX..o' }],
+      in: 'chord',
+      note: 'Rolling sixteenths without the second one, so that the kick has room.',
+    },
+    'octaves-1': {
+      kind: 'pattern',
+      name: 'octaves-1',
+      part: 'bass',
+      bars: [{ notes: '1.8.1.8.1.8.1.8.' }],
+      in: 'chord',
+      note: 'Eighths that jump between the root and the octave.',
+    },
+    'glide-1': {
+      kind: 'pattern',
+      name: 'glide-1',
+      part: 'bass',
+      bars: [{ notes: '1-----1.1---1.1.' }, { notes: '1-----1.5--~8--~' }],
+      in: 'chord',
+      note: 'Long roots, and a slide from the fifth into the octave.',
+    },
+    'hold-1': {
+      kind: 'pattern',
+      name: 'hold-1',
+      part: 'chords',
+      bars: [{ chord: 'x---------------' }],
+      note: 'One long chord in each bar.',
+    },
+    'pulse-1': {
+      kind: 'pattern',
+      name: 'pulse-1',
+      part: 'chords',
+      bars: [{ chord: '..x...x...x...x.' }],
+      note: 'Short chords between the beats.',
+    },
+    'push-1': {
+      kind: 'pattern',
+      name: 'push-1',
+      part: 'chords',
+      bars: [{ chord: 'X---..X-----x.x.' }, { chord: 'X---..X---------' }],
+      note: 'Pushes ahead of beat 3, and leaves the second bar more open.',
+    },
+    'drive-1': {
+      kind: 'pattern',
+      name: 'drive-1',
+      part: 'drums',
+      bars: [
+        {
+          kick: 'X...X...X...X...',
+          snare: '....X.......X...',
+          hat: '..x...x...x...x.',
+        },
+      ],
+      note: 'The plain groove. Four on the floor, hats between the beats.',
+    },
+    'drive-2': {
+      kind: 'pattern',
+      name: 'drive-2',
+      part: 'drums',
+      bars: [
+        {
+          kick: 'X...X...X...X...',
+          snare: '....X.......X..o',
+          hat: 'x.xox.xox.xox...',
+          open: '..............x-',
+        },
+      ],
+      note: 'The big groove. Sixteenth hats, and an open hat that pulls into the next bar.',
+    },
+    'half-1': {
+      kind: 'pattern',
+      name: 'half-1',
+      part: 'drums',
+      bars: [
+        {
+          kick: 'X.........x.....',
+          snare: '........X.......',
+          hat: 'x...x...x...x.o.',
+        },
+        {
+          kick: 'X......x..x.....',
+          snare: '........X.......',
+          hat: 'x...x...x...x.oo',
+        },
+      ],
+      note: 'Half as fast. The snare is only on beat 3.',
+    },
+    'toms-1': {
+      kind: 'pattern',
+      name: 'toms-1',
+      part: 'fill',
+      bars: [
+        {
+          kick: '............x...',
+          tomhi: '............xx..',
+          tomlo: '..............xX',
+        },
+      ],
+      lands: 'crash',
+      note: 'Down the toms on the last beat.',
+    },
+    'snares-1': {
+      kind: 'pattern',
+      name: 'snares-1',
+      part: 'fill',
+      bars: [{ kick: '........x...x...', snare: '........o.o.xxXX' }],
+      lands: 'crash',
+      note: 'A snare roll that grows over two beats.',
+    },
+    'gap-1': {
+      kind: 'pattern',
+      name: 'gap-1',
+      part: 'fill',
+      bars: [{ kick: '........X.......', snare: '........X....xXX' }],
+      note: 'Everything stops for a beat, and three hits lead back in.',
+    },
+    'call-1': {
+      kind: 'pattern',
+      name: 'call-1',
+      part: 'lead',
+      bars: [{ notes: '5-----3-5---8---' }, { notes: '--------..5.3.2.' }],
+      in: 'chord',
+      note: 'A question in the first bar, and room for an answer in the second.',
+    },
+    'hook-1': {
+      kind: 'pattern',
+      name: 'hook-1',
+      part: 'lead',
+      bars: [
+        { notes: '3--.4.5-----..7.' },
+        { notes: '5-------4-3-....' },
+        { notes: '3--.4.5-----..8.' },
+        { notes: '7-----------....' },
+      ],
+      in: 'key',
+      note: 'Four bars that start alike and end differently. Bar 4 is almost empty.',
+    },
+    'long-1': {
+      kind: 'pattern',
+      name: 'long-1',
+      part: 'lead',
+      bars: [{ notes: '5-------------3.' }, { notes: '3---------------' }],
+      in: 'chord',
+      note: 'One long note in each bar, for the big sections.',
+    },
+  },
+  progressions: {
+    'night-1': {
+      kind: 'progression',
+      name: 'night-1',
+      mode: 'minor',
+      harmony: [['i'], ['VI'], ['III'], ['VII']],
+      note: 'The minor chord first, then three major ones that never quite arrive.',
+    },
+    'dawn-1': {
+      kind: 'progression',
+      name: 'dawn-1',
+      mode: 'major',
+      harmony: [['I'], ['V'], ['vi'], ['IV']],
+      note: 'Open and hopeful. The minor chord comes late.',
+    },
+  },
+}
+
+/** All songs of the style, in the order in which they lead into each other. */
+export const sheets: SongSheet[] = [
+  {
+    kind: 'sheet',
+    name: 'sample-1',
+    style: 'outrun',
+    key: 'A minor',
+    tempo: 104,
+    seed: '1984',
+    phrase: 8,
+    sections: [
+      {
+        name: 'intro',
+        bars: 8,
+        harmony: 'night-1',
+        layers: {
+          fill: { patterns: ['toms-1'] },
+          bass: { patterns: ['glide-1'], bars: { from: 4, to: 8 } },
+          chords: { patterns: ['hold-1'] },
+          arp: { patterns: ['wave-1'] },
+        },
+        moods: {
+          energy: { from: 0.2, to: 0.5 },
+          density: { from: 0.4, to: 0.7 },
+          tension: 0.2,
+          brightness: { from: 0.2, to: 0.5 },
+          space: { from: 0.8, to: 0.5 },
+          variation: 0.1,
+        },
+      },
+      {
+        name: 'drive',
+        bars: 16,
+        harmony: 'night-1',
+        layers: {
+          drums: { patterns: ['drive-1'] },
+          fill: { patterns: ['toms-1', 'snares-1', 'gap-1'] },
+          bass: { patterns: ['roll-1'] },
+          chords: { patterns: ['hold-1', 'push-1'] },
+          arp: { patterns: ['rise-1'], bars: { from: 4, to: 16 } },
+        },
+        moods: {
+          energy: { from: 0.5, to: 0.8 },
+          density: { from: 0.5, to: 1 },
+          tension: 0.3,
+          brightness: { from: 0.5, to: 0.8 },
+          space: { from: 0.5, to: 0.4 },
+          variation: 0.3,
+        },
+      },
+      {
+        name: 'lift',
+        bars: 8,
+        harmony: [['i'], ['i'], ['VI'], ['VII']],
+        layers: {
+          drums: { patterns: ['drive-2'] },
+          fill: { patterns: ['snares-1'] },
+          bass: { patterns: ['octaves-1'] },
+          chords: { patterns: ['pulse-1'] },
+          lead: { patterns: ['hook-1', 'call-1'] },
+        },
+        moods: {
+          energy: 0.8,
+          density: 1,
+          tension: 0.6,
+          brightness: 0.8,
+          space: 0.4,
+          variation: 0.4,
+        },
+      },
+      {
+        name: 'rest',
+        bars: 8,
+        harmony: [['VI'], ['VII'], ['i'], ['i']],
+        layers: {
+          drums: { patterns: ['half-1'], bars: { from: 0, to: 6 } },
+          fill: { patterns: ['gap-1'] },
+          bass: { patterns: ['glide-1'] },
+          chords: { patterns: ['hold-1'] },
+          arp: { patterns: ['spark-1'] },
+        },
+        moods: {
+          energy: { from: 0.6, to: 0.4 },
+          density: { from: 0.8, to: 0.5 },
+          tension: 0.5,
+          brightness: { from: 0.6, to: 0.3 },
+          space: { from: 0.5, to: 0.8 },
+          variation: 0.2,
+        },
+      },
+      {
+        name: 'peak',
+        bars: 16,
+        harmony: 'night-1',
+        layers: {
+          drums: { patterns: ['drive-2'] },
+          fill: { patterns: ['snares-1', 'toms-1'] },
+          bass: { patterns: ['roll-1'] },
+          chords: { patterns: ['push-1', 'pulse-1'] },
+          arp: { patterns: ['rise-1'] },
+          lead: { patterns: ['long-1', 'hook-1'], bars: { from: 4, to: 16 } },
+        },
+        moods: {
+          energy: { from: 0.6, to: 1 },
+          density: { from: 0.6, to: 1 },
+          tension: 0.6,
+          brightness: { from: 0.5, to: 0.9 },
+          space: { from: 0.6, to: 0.4 },
+          variation: 0.4,
+        },
+      },
+      {
+        name: 'outro',
+        bars: 8,
+        harmony: [['VI'], ['VII'], ['i'], ['i']],
+        layers: {
+          bass: { patterns: ['glide-1'] },
+          chords: { patterns: ['hold-1'] },
+          arp: { patterns: ['wave-1'], bars: { from: 0, to: 6 } },
+        },
+        moods: {
+          energy: { from: 0.7, to: 0.4 },
+          density: { from: 0.8, to: 0.5 },
+          tension: 0.2,
+          brightness: { from: 0.7, to: 0.4 },
+          space: { from: 0.5, to: 0.7 },
+          variation: 0.1,
+        },
+      },
+    ],
+    loop: 'drive',
+    note: 'Two builds with a rest between them, and then on from the first one.',
+  },
+]

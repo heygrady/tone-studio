@@ -1,6 +1,18 @@
 import { moodAt } from '../moodAt.js'
-import type { Moods, SongSheet } from '../types.js'
+import { MOODS, type Moods, type Section, type SongSheet } from '../types.js'
 import { findBar } from './findBar.js'
+
+/** All six moods at a bar of a section, also between two bars. */
+export function listMoods(section: Section, bar: number): Moods {
+  return {
+    energy: moodAt(section, 'energy', bar),
+    density: moodAt(section, 'density', bar),
+    tension: moodAt(section, 'tension', bar),
+    brightness: moodAt(section, 'brightness', bar),
+    space: moodAt(section, 'space', bar),
+    variation: moodAt(section, 'variation', bar),
+  }
+}
 
 /**
  * The six moods at a place in the song. They move without steps, so this can be asked
@@ -8,17 +20,18 @@ import { findBar } from './findBar.js'
  */
 export function findMoods(sheet: SongSheet, bar: number): Moods | undefined {
   const spot = findBar(sheet, Math.floor(bar))
-  if (!spot) return
-  const { section } = spot
-  const at = spot.bar + (bar % 1)
-  return {
-    energy: moodAt(section, 'energy', at),
-    density: moodAt(section, 'density', at),
-    tension: moodAt(section, 'tension', at),
-    brightness: moodAt(section, 'brightness', at),
-    space: moodAt(section, 'space', at),
-    variation: moodAt(section, 'variation', at),
+  return spot && listMoods(spot.section, spot.bar + (bar % 1))
+}
+
+/** The same section with some moods set from outside. They stay where they are. */
+export function setMoods(section: Section, moods: Partial<Moods>): Section {
+  const set: Partial<Moods> = {}
+  for (const mood of MOODS) {
+    const level = moods[mood]
+    if (level === undefined || Number.isNaN(level)) continue
+    set[mood] = Math.min(1, Math.max(0, level))
   }
+  return { ...section, moods: { ...section.moods, ...set } }
 }
 
 /** How loud each sign is, as a MIDI velocity. */

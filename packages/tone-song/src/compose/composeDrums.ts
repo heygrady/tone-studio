@@ -1,5 +1,10 @@
-import { type ClipNote, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { DRUM_NOTES, type DrumVoice, DRUM_VOICES } from '../drums.js'
+import {
+  type ClipNote,
+  DRUM_NOTES,
+  DRUM_VOICES,
+  type DrumVoice,
+  STEPS_PER_BAR,
+} from '@heygrady/tone-midi'
 import { moodAt } from '../moodAt.js'
 import type { BarRange, Pattern, Section } from '../types.js'
 import { rankNotes } from './density.js'

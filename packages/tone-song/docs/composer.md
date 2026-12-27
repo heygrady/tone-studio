@@ -23,6 +23,26 @@ There is no sequence of random numbers. Each decision has its own number, made f
 - A choice of patterns looks at the one before, so that nothing comes twice in a row.
 - The last chords of a section, four at most, lead over to the first chord of the next one.
 
+## Music that never ends
+
+`compose` is for some bars of one sheet. A game wants music for as long as somebody plays:
+
+```ts
+import { startSong } from '@heygrady/tone-song'
+
+const song = startSong(sheets, library, seed)
+song.compose({ from: 0, to: 4 })
+song.compose({ from: 4, to: 8 }, { density: 0.9, tension: 0.7 })
+song.findMoods(4.5)
+song.findTempo(4)
+```
+
+- **The bars count up** and never start again. Keep one song through menus, rounds and pauses.
+- **The sheets follow each other,** in the order of the list. The first time, each is played from its start, and after that from its `loop` section. Each round is a new take. The chords lead over from one sheet to the next. The tempo changes there too, so ask for it at every bar.
+- **The game can set moods.** They take the place of what the sheet says, for whole phrases: a phrase that has begun stays as it is, and the next one follows. `brightness` and `space` change no note, and which inversion a chord has is always up to the sheet. `findMoods` always gives the moods of the sheet.
+- **It remembers what it has played,** so a few bars cost the same after ten hours as at the start: about 0.2 ms for four bars on a fast computer. Only the first call takes some milliseconds, because nothing is warm yet. Make that call while the game loads.
+- **It is plain data,** so all of it can run in a worker.
+
 ## The moods
 
 The composer uses four of the six:
@@ -90,4 +110,4 @@ Each round of the harmony is voiced as a loop, also from its last chord back to 
 - **Loudness** goes from 1 to 127. As written, soft is 50, normal 90 and loud 120.
 - **Drums** have the numbers of General MIDI, in `DRUM_NOTES`: kick 36, snare 38, hat 42, open hat 46 and so on. Their length is 1 where nobody has drawn a longer one, so a crash must not be cut off when its note ends.
 - **Ranges** are in `RANGES`: bass E1 to G3, chords D3 to E5, arp C3 to C7, lead G3 to G6. An instrument has to sound good over all of its range.
-- `compose` throws when the sheet names something that the library does not have. `readItems` finds that first, and says where.
+- `compose` and `startSong` throw when a sheet names something that the library does not have. `readItems` finds that first, and says where.

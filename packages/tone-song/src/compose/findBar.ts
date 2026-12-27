@@ -1,4 +1,4 @@
-import type { Section, SongSheet } from '../types.js'
+import type { Section, Seed, SongSheet } from '../types.js'
 
 /** Where a bar of the song is in its sheet. */
 export interface Spot {
@@ -9,58 +9,73 @@ export interface Spot {
   round: number
 }
 
+/** The same, in music that can lead through several sheets. */
+export interface Place extends Spot {
+  sheet: SongSheet
+  /** Every sheet has a seed of its own, so that two never make the same choices */
+  seed: Seed
+  /** The bar of the music at which this section starts */
+  start: number
+}
+
+/** Finds a bar of the music. There is none after the end, or before the start. */
+export type FindPlace = (bar: number) => Place | undefined
+
 /** The bars of a sheet, from its first section to its last. */
 export function countBars(sheet: SongSheet): number {
-  return sheet.sections.reduce((sum, section) => sum + section.bars, 0)
+  return countAll(sheet.sections)
 }
 
-/** The sections before the one that a song goes back to, and the ones that repeat. */
-function splitSections(sheet: SongSheet): [Section[], Section[]] {
-  const target = sheet.sections.findIndex(({ name }) => name === sheet.loop)
-  return target === -1
-    ? [sheet.sections, []]
-    : [sheet.sections.slice(0, target), sheet.sections.slice(target)]
+function countAll(sections: readonly Section[]): number {
+  return sections.reduce((sum, section) => sum + section.bars, 0)
 }
 
-/** Find a bar of the song. After the end of a sheet without `loop`, there is none. */
+type Stop = Pick<Place, 'section' | 'sheet' | 'seed'>
+
+/**
+ * Lay out sheets one after the other. The first time, each is played from its start.
+ * After that, each goes on from its `loop` section, over and over.
+ *
+ * @param isEndless - Whether a sheet without `loop` starts again too. If not, it ends
+ */
+export function layOut(
+  sheets: readonly SongSheet[],
+  seed: Seed,
+  isEndless: boolean
+): FindPlace {
+  const list = (sections: (sheet: SongSheet) => Section[]): Stop[] =>
+    sheets.flatMap((sheet, index) =>
+      sections(sheet).map((section) => ({
+        section,
+        sheet,
+        seed: index === 0 ? seed : `${seed}/${sheet.name}`,
+      }))
+    )
+  const once = list(({ sections }) => sections)
+  const again = list(({ sections, loop }) => {
+    const target = sections.findIndex(({ name }) => name === loop)
+    if (target === -1) return isEndless ? sections : []
+    return sections.slice(target)
+  })
+  const [first, looped] = [once, again].map((stops) =>
+    countAll(stops.map(({ section }) => section))
+  ) as [number, number]
+
+  return (bar) => {
+    const isFirst = bar < first
+    if (bar < 0 || (!isFirst && looped === 0)) return
+    const round = isFirst ? 0 : 1 + Math.floor((bar - first) / looped)
+    let start = isFirst ? 0 : first + (round - 1) * looped
+    for (const stop of isFirst ? once : again) {
+      const { bars } = stop.section
+      if (bar < start + bars) return { ...stop, bar: bar - start, round, start }
+      start += bars
+    }
+    return
+  }
+}
+
+/** Find a bar of a song. After the end of a sheet without `loop`, there is none. */
 export function findBar(sheet: SongSheet, bar: number): Spot | undefined {
-  const total = countBars(sheet)
-  let inSheet = bar
-  let round = 0
-  if (bar >= total) {
-    const [once, again] = splitSections(sheet)
-    const before = countBars({ ...sheet, sections: once })
-    const looped = countBars({ ...sheet, sections: again })
-    if (looped === 0) return
-    round = Math.floor((bar - before) / looped)
-    inSheet = before + ((bar - before) % looped)
-  }
-  for (const section of sheet.sections) {
-    if (inSheet < 0) return
-    if (inSheet < section.bars) return { section, bar: inSheet, round }
-    inSheet -= section.bars
-  }
-  return
-}
-
-/** All sections in the order in which they are played, until a round is over. */
-export function listSections(sheet: SongSheet, lastRound: number): Spot[] {
-  const [, again] = splitSections(sheet)
-  const rounds = again.length === 0 ? 0 : lastRound
-  const spots = sheet.sections.map((section) => ({ section, bar: 0, round: 0 }))
-  for (let round = 1; round <= rounds; round++) {
-    spots.push(...again.map((section) => ({ section, bar: 0, round })))
-  }
-  return spots
-}
-
-/** The first bar of the section that comes after this one. */
-export function findNext(
-  sheet: SongSheet,
-  { section, round }: Spot
-): Spot | undefined {
-  const next = sheet.sections[sheet.sections.indexOf(section) + 1]
-  if (next) return { section: next, bar: 0, round }
-  const [, [again]] = splitSections(sheet)
-  return again && { section: again, bar: 0, round: round + 1 }
+  return layOut([sheet], sheet.seed, false)(bar)
 }

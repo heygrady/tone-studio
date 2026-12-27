@@ -1,5 +1,4 @@
-import { STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { DRUM_VOICES } from '../drums.js'
+import { DRUM_VOICES, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import type { PatternPart } from '../types.js'
 
 /** How a drummer counts the 16 steps of a bar. It is over every bar. */

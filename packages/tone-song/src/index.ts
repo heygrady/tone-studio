@@ -1,7 +1,7 @@
 export { compose } from './compose/compose.js'
 export { countBars, findBar, type Spot } from './compose/findBar.js'
 export { findMoods } from './compose/moods.js'
-export { DRUM_NOTES, DRUM_VOICES, type DrumVoice } from './drums.js'
+export { type Song, startSong } from './compose/startSong.js'
 export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
