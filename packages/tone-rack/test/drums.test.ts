@@ -113,4 +113,42 @@ describe.each(Object.entries(DRUM_MACHINES))('%s', (_name, profile) => {
     expect(left[Math.round(1.25 * 44_100)]).toBeLessThan(0.3)
     expect(peak(left, 2, 3)).toBeLessThan(0.001)
   })
+
+  it('stages toms L -> C -> R with kick and snare centered', async () => {
+    const leanOf = async (drum: DrumVoice) => {
+      const { left, right } = await listen(profile, [[0, drum]], { space: 1 })
+      return dB(rms(left, 0, 0.25) / rms(right, 0, 0.25))
+    }
+
+    expect(await leanOf('tomhi')).toBeGreaterThan(4)
+    expect(await leanOf('tommid')).toBeCloseTo(0, 1)
+    expect(await leanOf('tomlo')).toBeLessThan(-4)
+    expect(await leanOf('kick')).toBeCloseTo(0, 1)
+    expect(await leanOf('snare')).toBeCloseTo(0, 1)
+  })
+
+  it('applies deterministic round-robin micro-variation to hi-hats', async () => {
+    const hits: Hit[] = [
+      [0, 'hat'],
+      [0.3, 'hat'],
+    ]
+    const first = await listen(profile, hits)
+    const second = await listen(profile, hits)
+
+    // Deterministic across runs.
+    expect(first.left.every((sample, i) => sample === second.left[i])).toBe(
+      true
+    )
+    // Consecutive hat hits vary subtly instead of cloning identically.
+    const hit1 = first.left.subarray(0, 4410)
+    const hit2 = first.left.subarray(
+      Math.round(0.3 * 44_100),
+      Math.round(0.3 * 44_100) + 4410
+    )
+    const diff = hit1.reduce(
+      (max, s, i) => Math.max(max, Math.abs(s - (hit2[i] ?? 0))),
+      0
+    )
+    expect(diff).toBeGreaterThan(0.001)
+  })
 })

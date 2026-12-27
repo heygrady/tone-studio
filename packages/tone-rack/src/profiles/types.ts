@@ -56,6 +56,15 @@ export interface SynthProfile extends AnyProfile {
     /** Depth in cents */
     depth: number
   }
+  /** Delayed expressive vibrato that blooms after the initial note attack */
+  vibrato?: {
+    /** Rate in Hz */
+    rate: number
+    /** Peak depth in cents */
+    depth: number
+    /** Seconds after attack before vibrato begins blooming */
+    delay: number
+  }
   /** Optional high-pass filter cutoff in Hz to carve low-end mud from non-bass parts */
   highpass?: number
   /** Optional Juno-style stereo chorus tuning (scaled by the `space` knob) */

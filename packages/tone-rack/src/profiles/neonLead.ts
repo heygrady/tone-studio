@@ -10,6 +10,7 @@ export const neonLead: SynthProfile = {
   glide: 0.045,
   velocityFilter: 0.5,
   drift: { rate: 0.45, depth: 4 },
+  vibrato: { rate: 5.6, depth: 12, delay: 0.2 },
   highpass: 240,
   chorus: { frequency: 0.8, delayTime: 3.2, depth: 0.5, wet: 0.45 },
   filter: {

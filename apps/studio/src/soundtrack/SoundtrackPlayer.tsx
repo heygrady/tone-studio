@@ -445,6 +445,7 @@ export function SoundtrackPlayer(): JSX.Element {
             moods={activeMoods()}
             humanize={{ timing: 0.025, velocity: 0.06 }}
             effects={true}
+            breathe={true}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
           />

@@ -47,10 +47,25 @@ describe('motif engine', () => {
       }
       if (kind === 'answer') {
         const last = next.notes.at(-1)
+        const prev = next.notes.at(-2)
         expect([1, 3, 5, 8]).toContain(last?.digit)
         expect(last?.slides).toBe(false)
+        // Downward tendency-tone suspension prepares the cadence (4→3, 9→8, 2→1, 6→5).
+        if (prev && last) {
+          expect(prev.digit).toBe(last.digit + 1)
+          expect(prev.slides).toBe(false)
+        }
       }
     }
+  })
+
+  it('produces barline anticipation pickups (step 14) on non-ambient motifs', () => {
+    let pushed = 0
+    for (let i = 0; i < 30; i++) {
+      const m = generateMotif(`push-seed-${i}`, 'nightdrive')
+      if (m.notes.some((n) => n.step === 14)) pushed++
+    }
+    expect(pushed).toBeGreaterThanOrEqual(8)
   })
 
   it('synthesizes valid 8-bar A/B lead patterns across all 7 styles', () => {

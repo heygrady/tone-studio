@@ -9,7 +9,7 @@ import {
 } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
 import { createContext, createMemo, useContext } from 'solid-js'
-import { moodsAt, turnKnobs } from './mixEngineer.js'
+import { moodsAt, phrasePhaseAt, turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import { longest, type Session } from './session.js'
 
@@ -39,12 +39,15 @@ function StudioRoom(props: {
 }): JSX.Element {
   const step = useStep()
   const steps = createMemo(() => longest(props.session.clips) * STEPS_PER_BAR)
-  const rig = createMemo(() =>
-    turnKnobs(
+  const rig = createMemo(() => {
+    const currentStep = step()
+    const moods = moodsAt(props.session.moods, currentStep % (steps() || 1))
+    return turnKnobs(
       props.session.rig,
-      moodsAt(props.session.moods, step() % (steps() || 1))
+      moods,
+      moods === undefined ? undefined : phrasePhaseAt(currentStep)
     )
-  )
+  })
 
   return (
     <RigConsole

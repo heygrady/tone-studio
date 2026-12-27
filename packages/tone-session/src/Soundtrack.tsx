@@ -32,7 +32,7 @@ import {
   untrack,
 } from 'solid-js'
 import * as Tone from 'tone'
-import { turnKnobs } from './mixEngineer.js'
+import { phrasePhaseAt, turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
@@ -96,6 +96,8 @@ export interface SoundtrackProps {
   humanize?: HumanizeOptions | undefined
   /** Emit automated transition risers, swells, and drop impacts on the `effects` part. */
   effects?: boolean | undefined
+  /** Enable arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
+  breathe?: boolean | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
@@ -493,7 +495,7 @@ function SoundtrackRoom(props: {
           fade={slot.fade()}
         >
           <RigConsole
-            rig={turnKnobs(slot.rig, effectiveMoods())}
+            rig={turnKnobs(slot.rig, effectiveMoods(), phrasePhaseAt(step()))}
             tempo={delayTempo()}
             patchBay={slot.patchBay}
             onReady={handleReady}
@@ -516,6 +518,7 @@ function SoundtrackPlayer(props: {
   moods?: Partial<Moods> | undefined
   humanize?: HumanizeOptions | undefined
   effects?: boolean | undefined
+  breathe?: boolean | undefined
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
@@ -555,14 +558,18 @@ function SoundtrackPlayer(props: {
 
   const initialHumanize = untrack(() => props.humanize)
   const initialEffects = untrack(() => props.effects)
+  const initialBreathe = untrack(() => props.breathe)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
     untrack(() => props.seed),
-    initialHumanize !== undefined || initialEffects !== undefined
+    initialHumanize !== undefined ||
+      initialEffects !== undefined ||
+      initialBreathe !== undefined
       ? {
           ...(initialHumanize !== undefined && { humanize: initialHumanize }),
           ...(initialEffects !== undefined && { effects: initialEffects }),
+          ...(initialBreathe !== undefined && { breathe: initialBreathe }),
         }
       : undefined
   )
@@ -638,6 +645,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         moods={props.moods}
         humanize={props.humanize}
         effects={props.effects}
+        breathe={props.breathe}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}

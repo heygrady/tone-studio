@@ -9,7 +9,7 @@ import {
   songSession,
   type SoundMoods,
 } from '../src/index.js'
-import { moodsAt, turnKnobs } from '../src/mixEngineer.js'
+import { moodsAt, phrasePhaseAt, turnKnobs } from '../src/mixEngineer.js'
 import { outrun, RIGS } from '../src/rigs/index.js'
 
 const { library, sheets } = readFolder(`${LIBRARY_FOLDER}/outrun`)
@@ -129,4 +129,37 @@ describe('the mix engineer', () => {
     // No faster than the pad itself when it is open.
     expect(biggestStep(opens.mix.left, 1, 7.5)).toBeLessThan(0.1)
   }, 20_000)
+
+  it('performs an 8-bar arp filter sweep and phrase-end send throw', () => {
+    expect(phrasePhaseAt(0)).toBe(0)
+    expect(phrasePhaseAt(64)).toBe(0.5)
+    expect(phrasePhaseAt(112)).toBe(0.875)
+    expect(phrasePhaseAt(128)).toBe(0)
+
+    const start = turnKnobs(outrun, moods({}), 0)
+    const late = turnKnobs(outrun, moods({}), 0.9)
+
+    // Arp filter opens smoothly across the 8-bar phrase.
+    expect(start.parts.arp?.knobs.tone).toBeCloseTo(
+      outrun.parts.arp?.knobs.tone ?? 0
+    )
+    expect(late.parts.arp?.knobs.tone ?? 0).toBeGreaterThan(
+      (start.parts.arp?.knobs.tone ?? 0) + 0.08
+    )
+
+    // Phrase-end bar (>= 0.875) lifts lead & chords sends by +2 dB.
+    expect(late.parts.lead?.channel.sends.reverb).toBeCloseTo(
+      (outrun.parts.lead?.channel.sends.reverb ?? 0) + 2
+    )
+    expect(late.parts.lead?.channel.sends.delay).toBeCloseTo(
+      (outrun.parts.lead?.channel.sends.delay ?? 0) + 2
+    )
+    expect(late.parts.chords?.channel.sends.reverb).toBeCloseTo(
+      (outrun.parts.chords?.channel.sends.reverb ?? 0) + 2
+    )
+    // Bass sends stay tight (no phrase-end mud throw).
+    expect(late.parts.bass?.channel.sends.reverb).toBe(
+      outrun.parts.bass?.channel.sends.reverb
+    )
+  })
 })

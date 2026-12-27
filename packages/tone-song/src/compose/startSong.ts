@@ -22,6 +22,8 @@ export interface StartSongOptions {
   humanize?: HumanizeOptions
   /** Emit automated riser, reverse-swell, and drop-impact `effects` clips. */
   effects?: boolean
+  /** Enable lead/arp conversation ducking and 2-beat pre-drop pocket breaths. */
+  breathe?: boolean
 }
 
 /** How a dynamic transition moves to a new sheet or playlist. */
@@ -256,7 +258,8 @@ export function startSong(
         bars,
         true,
         moods,
-        options?.effects ?? false
+        options?.effects ?? false,
+        options?.breathe ?? false
       )
       return humanizeClips(clips, options?.humanize, seed, bars.from)
     },

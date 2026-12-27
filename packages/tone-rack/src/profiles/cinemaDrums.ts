@@ -19,9 +19,9 @@ const taiko = (hz: number, pan: number): Drum => ({
   ],
 })
 
-const hat = (decay: number, level: number): Drum => ({
+const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
-  pan: 0.28,
+  pan,
   layers: [
     { source: { metal: 610 }, level: 1, decay, above: 7500 },
     { source: 'noise', level: 0.6, decay, above: 8000 },
@@ -95,14 +95,14 @@ export const cinemaDrums: DrumProfile = {
         { source: 'noise', level: 0.35, decay: 0.01, above: 900 },
       ],
     },
-    hat: hat(0.015, -13),
-    open: hat(0.11, -14),
-    tomhi: taiko(140, -0.35),
+    hat: hat(0.015, -13, 0.18),
+    open: hat(0.11, -14, 0.22),
+    tomhi: taiko(140, -0.55),
     tommid: taiko(98, 0),
-    tomlo: taiko(66, 0.35),
+    tomlo: taiko(66, 0.55),
     crash: {
       level: -11,
-      pan: -0.3,
+      pan: -0.15,
       layers: [
         { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 4500 },
         { source: 'noise', level: 0.65, decay: 0.65, above: 4500 },
@@ -111,7 +111,7 @@ export const cinemaDrums: DrumProfile = {
     },
     ride: {
       level: -15,
-      pan: 0.35,
+      pan: -0.25,
       layers: [
         { source: { metal: 680 }, level: 1, decay: 0.32, above: 4500 },
         { source: 'noise', level: 0.22, decay: 0.05, above: 4500 },
