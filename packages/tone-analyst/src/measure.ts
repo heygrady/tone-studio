@@ -44,6 +44,37 @@ export function peakOf({ left, right }: Sound): number {
   return dB(peak * peak)
 }
 
+/**
+ * 4x oversampled True Peak estimate (ITU-R BS.1770 / EBU R128 style) using
+ * Catmull-Rom cubic interpolation between adjacent samples, in dBTP.
+ */
+export function truePeakOf({ left, right }: Sound): number {
+  let peak = 0
+  for (const samples of [left, right]) {
+    const len = samples.length
+    for (let i = 0; i < len; i++) {
+      const p1 = samples[i] ?? 0
+      peak = Math.max(peak, Math.abs(p1))
+      if (i + 1 >= len) continue
+      const p0 = samples[Math.max(0, i - 1)] ?? 0
+      const p2 = samples[i + 1] ?? 0
+      const p3 = samples[Math.min(len - 1, i + 2)] ?? 0
+      for (const t of [0.25, 0.5, 0.75] as const) {
+        const t2 = t * t
+        const t3 = t2 * t
+        const interp =
+          0.5 *
+          (2 * p1 +
+            (-p0 + p2) * t +
+            (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+            (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+        peak = Math.max(peak, Math.abs(interp))
+      }
+    }
+  }
+  return dB(peak * peak)
+}
+
 /** A filter with two poles, as `[b0, b1, b2, a1, a2]`. */
 type Filter = readonly [number, number, number, number, number]
 

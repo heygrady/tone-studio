@@ -3,6 +3,7 @@ import {
   type Accessor,
   createContext,
   createEffect,
+  createMemo,
   createSignal,
   useContext,
 } from 'solid-js'
@@ -15,8 +16,15 @@ export interface ConsoleValue {
   returns: Accessor<Nodes>
   /** What leaves each strip, by its name. For meters and the tape machine */
   outputs: Accessor<Nodes>
+  /** Names of channels currently soloed (Solo-in-Place) */
+  soloed: Accessor<ReadonlySet<string>>
+  /** Whether any channel in the console is soloed */
+  hasSolo: Accessor<boolean>
   setReturns: (change: (nodes: Nodes) => Nodes) => void
   setOutputs: (change: (nodes: Nodes) => Nodes) => void
+  setSoloed: (
+    change: (names: ReadonlySet<string>) => ReadonlySet<string>
+  ) => void
 }
 
 const ConsoleContext = createContext<ConsoleValue>()
@@ -25,8 +33,20 @@ const ConsoleContext = createContext<ConsoleValue>()
 export function Console(props: { children: JSX.Element }): JSX.Element {
   const [returns, setReturns] = createSignal<Nodes>(new Map())
   const [outputs, setOutputs] = createSignal<Nodes>(new Map())
+  const [soloed, setSoloed] = createSignal<ReadonlySet<string>>(new Set())
+  const hasSolo = createMemo(() => soloed().size > 0)
   return (
-    <ConsoleContext value={{ returns, outputs, setReturns, setOutputs }}>
+    <ConsoleContext
+      value={{
+        returns,
+        outputs,
+        soloed,
+        hasSolo,
+        setReturns,
+        setOutputs,
+        setSoloed,
+      }}
+    >
       {props.children}
     </ConsoleContext>
   )

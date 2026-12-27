@@ -87,6 +87,21 @@ function errorsInNotes(session: Session): string[] {
             `rig.parts.${part}.channel.group is "${group}", and rig.groups has no such group.`,
           ]
     }),
+    ...Object.entries(rig.layers ?? {}).flatMap(([name, layer]) => {
+      const errors: string[] = []
+      const group = layer.channel.group
+      if (group !== undefined && !(group in rig.groups)) {
+        errors.push(
+          `rig.layers.${name}.channel.group is "${group}", and rig.groups has no such group.`
+        )
+      }
+      if (!PARTS.includes(layer.role)) {
+        errors.push(
+          `rig.layers.${name}.role is "${layer.role}", which is not a known part.`
+        )
+      }
+      return errors
+    }),
   ]
 }
 

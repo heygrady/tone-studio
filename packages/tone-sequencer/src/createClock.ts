@@ -28,6 +28,8 @@ export interface ClockControl {
   /** @param step - Where to start. Default: at the beginning */
   start: (step?: number) => void
   stop: () => void
+  /** Jump the playback position to `step`, ending currently sounding notes. */
+  seek: (step: number) => void
   /** Which step is heard now, with fractions. Undefined while it stands still */
   position: () => number | undefined
 }
@@ -83,8 +85,11 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
       next = { index: index + 1, at: at + length }
 
       if (at < now - length * STEPS_PER_BAR) {
-        // The page was asleep. What nobody could hear is left out.
+        // The page was asleep. Fast-forward algebraically in O(1) instead of
+        // iterating one 16th note at a time across minutes/hours of silence.
         if (recent.length > 0) stopAll()
+        const skip = Math.max(1, Math.floor((now - at) / length))
+        next = { index: index + skip, at: at + skip * length }
         continue
       }
       const late = at < now
@@ -113,6 +118,16 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
       next = undefined
       context.off('tick', run)
       stopAll()
+    },
+    seek(step) {
+      const target = Math.max(0, Math.floor(step))
+      startAt = target
+      if (!running) return
+      stopAll()
+      next = {
+        index: target,
+        at: present() + (context.isOffline ? 0 : RUN_UP),
+      }
     },
     position() {
       const now = present()

@@ -36,6 +36,7 @@ In the order in which they are done, together with the ones from music.
 | [261226-music-first-style](tickets/open/261226-music-first-style.md) | 4. The first style, up to a song of two minutes |
 | [261226-music-endless](tickets/open/261226-music-endless.md) | 5. Endless music that flows between moods and styles. One style plays without end; more songs come next |
 | [261226-music-in-hexagonoids](tickets/open/261226-music-in-hexagonoids.md) | 6. The soundtrack in Hexagonoids |
+| [261227-music-hexagonoids-1-0-director](tickets/open/261227-music-hexagonoids-1-0-director.md) | 1.0: Hexagonoids music director consolidation and StingerPlayer deduplication |
 
 ## Parked
 

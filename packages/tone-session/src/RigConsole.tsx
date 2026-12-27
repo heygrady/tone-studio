@@ -211,7 +211,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       >
         <Match when={isEffects(own.profile) ? own.profile : undefined}>
           {(profile) => (
-            <EffectsRack profile={profile()} knobs={own.knobs} plug={plug} />
+            <EffectsRack
+              profile={profile()}
+              knobs={own.knobs}
+              tempo={props.tempo}
+              plug={plug}
+            />
           )}
         </Match>
         <Match

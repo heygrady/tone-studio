@@ -61,7 +61,12 @@ function composePart(
   const { place, bars: phrase, picks } = plan
   if (part === 'effects') {
     if (!effects) return []
-    return composeEffects({ ...place, bar }, planner.nextSection(place))
+    const absBar = place.start + bar
+    return composeEffects(
+      { ...place, bar },
+      planner.nextSection(place),
+      planner.transitionAt(absBar)
+    )
   }
   const { section, sheet, seed, round } = place
   const spans = planner.voice(plan)

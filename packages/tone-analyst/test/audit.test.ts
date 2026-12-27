@@ -270,4 +270,48 @@ describe('tone-analyst audit', () => {
     })
     expect(checkDnaSpread([-17.0])).toEqual({ spread: 0, ok: true })
   })
+
+  it('warns when chords outweigh bass beyond chordsOverBassMaxDb and shows new scorecard columns', () => {
+    const imbalanced = evaluateSheet('muddy-chords', {
+      mix: measures(),
+      truePeakDb: -0.5,
+      pushed: -1.5,
+      parts: {
+        bass: measures({ loudness: -22 }),
+        chords: measures({ loudness: -18 }),
+      },
+      leadRestRatio: 0.4,
+      dynamicArcDb: 3.2,
+      interlock: {
+        leadArpCollisionRatio: 0.1,
+        melodyChordClearance: 6,
+        kickBassLockRatio: 0.9,
+      },
+    })
+
+    const balanceCheck = imbalanced.checks.find(
+      (c) => c.metric === 'bassVsChords'
+    )
+    expect(balanceCheck?.status).toBe('WARN')
+    expect(imbalanced.bassVsChordsDb).toBeCloseTo(4.0, 1)
+
+    const peakCheck = imbalanced.checks.find((c) => c.metric === 'peak')
+    expect(peakCheck?.value).toContain('-0.5 dB')
+
+    const md = formatScorecard({
+      rigName: 'test-rig',
+      bars: 8,
+      targets: SYNTHWAVE_TARGETS,
+      status: 'WARN',
+      lufsMin: -16,
+      lufsMax: -16,
+      lufsSpread: 0,
+      spreadStatus: 'PASS',
+      sheets: [imbalanced],
+      recommendations: [],
+    })
+    expect(md).toContain('Rest')
+    expect(md).toContain('Arc')
+    expect(md).toContain('Clearance')
+  })
 })

@@ -14,7 +14,6 @@ import {
 } from '@heygrady/tone-sequencer'
 import {
   type GenrePack,
-  type HumanizeOptions,
   type Library,
   type Moods,
   reinterpretSheet,
@@ -138,16 +137,6 @@ export interface SoundtrackProps {
    * Defaults to `defaultMixEngineer`.
    */
   mixEngineer?: MixEngineer | undefined
-  /** Optional override for deterministic groove humanization. */
-  humanize?: boolean | HumanizeOptions | undefined
-  /** Optional override for automated transition risers, swells, and drop impacts. */
-  effects?: boolean | undefined
-  /** Optional override for arrangement breathing (lead/arp conversation & pocket drops). */
-  breathe?: boolean | undefined
-  /** Optional override for structural multi-part interlocking. */
-  interlock?: boolean | undefined
-  /** Optional override for in-place per-song Timbral DNA (`true`, `false`, or `0..1`). */
-  timbreDna?: boolean | number | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
@@ -317,6 +306,7 @@ function SoundtrackRoom(props: {
   target?: SongSheet | undefined
   tempoBars?: number | undefined
   seed: Seed
+  cue?: MusicCue | undefined
   moods?: Partial<Moods> | undefined
   dnaStrength: number
   mixEngineer: MixEngineer
@@ -410,11 +400,61 @@ function SoundtrackRoom(props: {
     }
   )
 
-  let latestMoods: Partial<Moods> | undefined = untrack(() => props.moods)
+  // Smooth exponential slewing for semantic `cue` changes across beat ticks
+  // so cruise -> build -> peak never jumps instantaneously.
+  const CUE_GLIDE_FACTOR = 0.25
+  const slewCue = (
+    current: Partial<Moods> | undefined,
+    target: Partial<Moods> | undefined
+  ): Partial<Moods> | undefined => {
+    if (target === undefined) return undefined
+    if (current === undefined) return target
+    const glide = (from: number | undefined, to: number | undefined) => {
+      if (to === undefined) return undefined
+      if (from === undefined) return to
+      return Math.abs(to - from) < 0.005
+        ? to
+        : from + (to - from) * CUE_GLIDE_FACTOR
+    }
+    const energy = glide(current.energy, target.energy)
+    const brightness = glide(current.brightness, target.brightness)
+    const space = glide(current.space, target.space)
+    const density = glide(current.density, target.density)
+    const tension = glide(current.tension, target.tension)
+    return {
+      ...(energy !== undefined && { energy }),
+      ...(brightness !== undefined && { brightness }),
+      ...(space !== undefined && { space }),
+      ...(density !== undefined && { density }),
+      ...(tension !== undefined && { tension }),
+    }
+  }
+
+  let currentCueMoods: Partial<Moods> | undefined = untrack(() =>
+    props.cue === undefined ? undefined : cueMoods(props.cue)
+  )
+  let latestMoods: Partial<Moods> | undefined = untrack(() => {
+    const explicit = props.moods
+    if (currentCueMoods === undefined) return explicit
+    if (explicit === undefined) return currentCueMoods
+    return { ...currentCueMoods, ...explicit }
+  })
   createAudioEffect(
-    () => props.moods,
-    (moods) => {
-      latestMoods = moods
+    () => ({ cue: props.cue, moods: props.moods }),
+    ({ cue, moods }) => {
+      const target = cue === undefined ? undefined : cueMoods(cue)
+      currentCueMoods =
+        target === undefined
+          ? undefined
+          : currentCueMoods === undefined
+            ? target
+            : currentCueMoods
+      latestMoods =
+        currentCueMoods === undefined
+          ? moods
+          : moods === undefined
+            ? currentCueMoods
+            : { ...currentCueMoods, ...moods }
     }
   )
 
@@ -528,13 +568,22 @@ function SoundtrackRoom(props: {
   // to cut Web Audio parameter churn 4x while keeping mood ramps & 8-bar sweeps smooth.
   const mixStep = createMemo(() => Math.floor(step() / 4) * 4)
 
+  const slewedCueMoods = createMemo<Partial<Moods> | undefined>(() => {
+    mixStep()
+    const target = props.cue === undefined ? undefined : cueMoods(props.cue)
+    currentCueMoods = slewCue(currentCueMoods, target)
+    return currentCueMoods
+  })
+
   const effectiveMoods = createMemo((): SoundMoods => {
     const sheetMoods = props.window.findMoods(mixStep() / STEPS_PER_BAR)
+    const fromCue = slewedCueMoods()
     const override = props.moods
     return {
-      energy: override?.energy ?? sheetMoods.energy,
-      brightness: override?.brightness ?? sheetMoods.brightness,
-      space: override?.space ?? sheetMoods.space,
+      energy: override?.energy ?? fromCue?.energy ?? sheetMoods.energy,
+      brightness:
+        override?.brightness ?? fromCue?.brightness ?? sheetMoods.brightness,
+      space: override?.space ?? fromCue?.space ?? sheetMoods.space,
     }
   })
 
@@ -597,6 +646,7 @@ function SoundtrackPlayer(props: {
   seed: Seed
   playing: boolean
   volume: number
+  cue?: MusicCue | undefined
   moods?: Partial<Moods> | undefined
   production: ResolvedProduction
   mixEngineer: MixEngineer
@@ -697,6 +747,7 @@ function SoundtrackPlayer(props: {
           target={props.target}
           tempoBars={props.tempoBars}
           seed={props.seed}
+          cue={props.cue}
           moods={props.moods}
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
@@ -739,22 +790,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
-  const production = createMemo(() =>
-    resolveProduction(props.production, {
-      humanize: props.humanize,
-      effects: props.effects,
-      breathe: props.breathe,
-      interlock: props.interlock,
-      timbreDna: props.timbreDna,
-    })
-  )
-  const mergedMoods = createMemo<Partial<Moods> | undefined>(() => {
-    const fromCue = props.cue === undefined ? undefined : cueMoods(props.cue)
-    const explicit = props.moods
-    if (fromCue === undefined) return explicit
-    if (explicit === undefined) return fromCue
-    return { ...fromCue, ...explicit }
-  })
+  const production = createMemo(() => resolveProduction(props.production))
 
   return (
     <Show when={hasSheets()}>
@@ -767,7 +803,8 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         seed={seed()}
         playing={wantPlaying()}
         volume={props.volume ?? 0}
-        moods={mergedMoods()}
+        cue={props.cue}
+        moods={props.moods}
         production={production()}
         mixEngineer={props.mixEngineer ?? defaultMixEngineer}
         ahead={props.ahead ?? DEFAULT_AHEAD}

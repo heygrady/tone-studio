@@ -515,4 +515,86 @@ describe('<Soundtrack>', () => {
     }
     expect(peak(left ?? new Float32Array(), 0.2, 2.4)).toBeGreaterThan(0.05)
   })
+
+  it('slews semantic cue mood changes smoothly across beat ticks', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [cue, setCue] = createSignal<'calm' | 'peak'>('calm')
+    const seenEnergy: number[] = []
+
+    await renderChannels(
+      2.2,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          cue={cue()}
+          mixEngineer={(rig, ctx) => {
+            if (ctx.moods?.energy !== undefined) {
+              seenEnergy.push(ctx.moods.energy)
+            }
+            return rig
+          }}
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            0.5,
+            () => {
+              setCue('peak')
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    // Expect calm start, intermediate slewed values, and upward trend toward peak.
+    const first = seenEnergy[0] ?? 0
+    const last = seenEnergy.at(-1) ?? 0
+    expect(last).toBeGreaterThan(first)
+    expect(seenEnergy.some((e) => e > first + 0.05 && e < 0.9)).toBe(true)
+  })
+
+  it('keeps outgoing rig slot audible through offline crossfade on rig swap', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const altRig = structuredClone(lightRig)
+    altRig.master.level = -3
+    const [activeRig, setActiveRig] = createSignal(lightRig)
+
+    const [left] = await renderChannels(
+      1.8,
+      () => (
+        <Soundtrack
+          rig={activeRig()}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            0.6,
+            () => {
+              setActiveRig(altRig)
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    expect(peak(left ?? new Float32Array(), 0.2, 1.6)).toBeGreaterThan(0.05)
+  })
 })

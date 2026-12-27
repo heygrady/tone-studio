@@ -185,6 +185,176 @@ export const library: Library = {
       in: 'chord',
       note: 'Two-bar cinematic sixteenth wave climbing and settling inside the warm mid register.',
     },
+    'cascade-arp-1': {
+      kind: 'pattern',
+      name: 'cascade-arp-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '8.5.3.1.8.5.3.5.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'X.o...o.X.o...o.',
+        },
+        {
+          notes: '5.3.1.3.5.8.5.3.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: '..o...o.X.o...o.',
+        },
+      ],
+      in: 'chord',
+      note: 'Two-bar warm mid-register descent resolving gracefully upward.',
+    },
+    'triplet-feel-1': {
+      kind: 'pattern',
+      name: 'triplet-feel-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '135.135.135.1358',
+          octave: 'vvv.vvv.vvv.vvvv',
+          loud: 'X.....o.X.....o.',
+        },
+      ],
+      in: 'chord',
+      note: 'Three-note grouping floating across four beats for hypnotic cross-rhythm.',
+    },
+    'bounce-arp-1': {
+      kind: 'pattern',
+      name: 'bounce-arp-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '.1.5.3.8.1.5.8.3',
+          octave: '.v.v.v.v.v.v.v.v',
+          loud: '.o.X.o.o.o.X.o.o',
+        },
+      ],
+      in: 'chord',
+      note: 'Playful syncopated offbeat eighth hops weaving between bass and lead.',
+    },
+    'echo-drop-1': {
+      kind: 'pattern',
+      name: 'echo-drop-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '5---..3.....1---',
+          octave: 'v.....v.....v...',
+          loud: 'o.....o.....o...',
+        },
+        {
+          notes: '..5...8.....3---',
+          octave: '..v...v.....v...',
+          loud: '..o...o.....o...',
+        },
+      ],
+      in: 'key',
+      note: 'Sparse bell-like echo droplets with generous open space between phrases.',
+    },
+    'pulse-eighth-1': {
+      kind: 'pattern',
+      name: 'pulse-eighth-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1.5.1.5.1.8.1.5.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'X.o.o.o.X.o.o.o.',
+        },
+        {
+          notes: '1.5.3.5.1.8.5.3.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'X.o.o.o.X.o.o.o.',
+        },
+      ],
+      in: 'chord',
+      note: 'Steady hypnotic eighth-note pulse alternating root and fifth cleanly.',
+    },
+    'step-climb-1': {
+      kind: 'pattern',
+      name: 'step-climb-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1.2.3.5.6.5.3.2.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'o.o.o.X.o.o.o.o.',
+        },
+        {
+          notes: '1.3.5.6.5.3.2.1.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'o.o.o.X.o.o.o.o.',
+        },
+      ],
+      in: 'key',
+      note: 'Two-bar gentle scale climb settling softly back onto the tonic.',
+    },
+    'velvet-arp-1': {
+      kind: 'pattern',
+      name: 'velvet-arp-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1---5---3-------',
+          octave: 'v...v...v.......',
+          loud: 'o...o...o.......',
+        },
+        {
+          notes: '1---3---5---8---',
+          octave: 'v...v...v...v...',
+          loud: 'o...o...o...o...',
+        },
+      ],
+      in: 'chord',
+      note: 'Soft unhurried nocturnal chord shimmer with long warm decays.',
+    },
+    'grid-lock-1': {
+      kind: 'pattern',
+      name: 'grid-lock-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1155885511335533',
+          octave: 'vvvvvvvvvvvvvvvv',
+          loud: 'X.o.X.o.o.o.X.o.',
+        },
+      ],
+      in: 'chord',
+      note: 'Crisp geometric sixteenth figure locked straight onto the grid.',
+    },
+    'mirror-arp-1': {
+      kind: 'pattern',
+      name: 'mirror-arp-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1.3.5.8.5.3.1.3.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'X.o.o.X.o.o.o.o.',
+        },
+        {
+          notes: '8.5.3.1.3.5.8.5.',
+          octave: 'v.v.v.v.v.v.v.v.',
+          loud: 'X.o.o.o.o.o.X.o.',
+        },
+      ],
+      in: 'chord',
+      note: 'Symmetrical up-and-down mirrored arpeggio spanning two warm bars.',
+    },
+    'stutter-arp-1': {
+      kind: 'pattern',
+      name: 'stutter-arp-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '158..58.135..35.',
+          octave: 'vvv..vv.vvv..vv.',
+          loud: 'X.o..o..X.o..o..',
+        },
+      ],
+      in: 'chord',
+      note: 'Tight syncopated sixteenth burst separated by crisp punchy rests.',
+    },
     'roll-1': {
       kind: 'pattern',
       name: 'roll-1',
@@ -853,6 +1023,67 @@ export const library: Library = {
       part: 'chords',
       bars: [{ chord: 'X---------------' }, { chord: '--------x-------' }],
       note: 'Vast sustained two-bar chord swell anchored on the downbeat.',
+    },
+    'sync-stab-1': {
+      kind: 'pattern',
+      name: 'sync-stab-1',
+      part: 'chords',
+      bars: [{ chord: 'X--...x...o...x.' }, { chord: 'X--...x..o..x---' }],
+      note: 'Syncopated offbeat chord stabs opening breathing room around beat one.',
+    },
+    'offbeat-pad-1': {
+      kind: 'pattern',
+      name: 'offbeat-pad-1',
+      part: 'chords',
+      bars: [{ chord: '..x-..x-..x-..x-' }, { chord: '..X-..x-..o-..x-' }],
+      note: 'Italo-disco offbeat pads lifting gently on every up-beat.',
+    },
+    'gallop-chords-1': {
+      kind: 'pattern',
+      name: 'gallop-chords-1',
+      part: 'chords',
+      bars: [{ chord: 'X--x--x.X--x--o.' }, { chord: 'X--x--x.o-------' }],
+      note: 'Driving dotted-eighth chord push carrying relentless highway energy.',
+    },
+    'triple-hit-1': {
+      kind: 'pattern',
+      name: 'triple-hit-1',
+      part: 'chords',
+      bars: [{ chord: 'X.x.X-----------' }, { chord: 'X.x.o---..x-----' }],
+      note: 'Three bold heroic accents followed by open sustaining space.',
+    },
+    'step-swell-1': {
+      kind: 'pattern',
+      name: 'step-swell-1',
+      part: 'chords',
+      bars: [{ chord: 'o-------x-------' }, { chord: 'x-------X-------' }],
+      note: 'Gradual bar-by-bar swell building gently toward bar two beat three.',
+    },
+    'disco-comp-1': {
+      kind: 'pattern',
+      name: 'disco-comp-1',
+      part: 'chords',
+      bars: [{ chord: 'x..o..x...o...x.' }, { chord: 'x..o..x.x.o...X.' }],
+      note: 'Bouncy crisp chord comping locking tightly with disco offbeat bass.',
+    },
+    'arp-chop-1': {
+      kind: 'pattern',
+      name: 'arp-chop-1',
+      part: 'chords',
+      bars: [{ chord: 'X.oo.x.oX.oo.x.o' }],
+      note: 'Tight rhythmic sixteenth-eighth pulse for tense cyber sequences.',
+    },
+    'wide-horizon-1': {
+      kind: 'pattern',
+      name: 'wide-horizon-1',
+      part: 'chords',
+      bars: [
+        { chord: 'X---------------' },
+        { chord: '----------------' },
+        { chord: 'o---------------' },
+        { chord: '--------x-------' },
+      ],
+      note: 'Spacious four-bar cinematic chord horizon blooming across every second bar.',
     },
     'drive-1': {
       kind: 'pattern',

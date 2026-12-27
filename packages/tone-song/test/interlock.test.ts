@@ -14,20 +14,18 @@ import {
 import * as outrun from '../src/outrun.js'
 
 describe('structural interlocking', () => {
-  it('transposes crowded chord notes beneath the active lead pitch', () => {
+  it('transposes crowded chord notes beneath the active lead while staying above bass', () => {
     const lead = [{ step: 0, length: 8, note: 64, loudness: 100 }]
     const chords = [
-      { step: 0, length: 8, note: 64, loudness: 80 }, // unison -> drop octave to 52
-      { step: 0, length: 8, note: 67, loudness: 80 }, // above -> drop octave to 55
-      { step: 0, length: 8, note: 55, loudness: 80 }, // already clear
+      { step: 0, length: 8, note: 72, loudness: 80 }, // above -> drop octave to 60 (>= 56)
+      { step: 0, length: 8, note: 64, loudness: 80 }, // would drop to 52 (< bass ceiling 55) -> stay clear
+      { step: 0, length: 8, note: 67, loudness: 80 }, // would drop to 55 (<= bass ceiling 55) -> stay clear
       { step: 8, length: 8, note: 72, loudness: 80 }, // lead finished -> untouched
     ]
     const result = interlockChordsUnderLead(chords, lead)
-    expect(result.map((c) => c.note)).toEqual([52, 55, 55, 72])
-    for (const c of result.slice(0, 3)) {
-      expect(c.note).toBeLessThanOrEqual(64 - MELODY_CHORD_CLEARANCE)
-      expect(c.note).toBeGreaterThanOrEqual(RANGES.chords.low)
-    }
+    expect(result.map((c) => c.note)).toEqual([60, 64, 67, 72])
+    expect(result[0]?.note).toBeLessThanOrEqual(64 - MELODY_CHORD_CLEARANCE)
+    expect(result[0]?.note).toBeGreaterThan(RANGES.bass.high)
   })
 
   it('suppresses arp attacks colliding with lead onsets (hocket)', () => {

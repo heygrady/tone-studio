@@ -31,6 +31,7 @@ export {
 export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
+export { exportMidi, type ExportMidiOptions } from './exportMidi.js'
 export {
   type ImportedMidiPattern,
   importMidiPattern,
@@ -82,8 +83,12 @@ export {
   type PatternBar,
   type PatternPart,
   type Progression,
+  PROGRESSION_ROLES,
+  type ProgressionRole,
   type Ramp,
   type Section,
+  SECTION_ROLES,
+  type SectionRole,
   type SectionMoods,
   type Seed,
   type SongSheet,

@@ -63,10 +63,31 @@ export interface Pattern {
 /** The chords of each bar, in numerals. A bar has 1, 2 or 4, all equally long. */
 export type ChordBars = string[][]
 
+export const PROGRESSION_ROLES = [
+  'period',
+  'borrow',
+  'slow',
+  'standard',
+] as const
+
+export type ProgressionRole = (typeof PROGRESSION_ROLES)[number]
+
+export const SECTION_ROLES = [
+  'intro',
+  'verse',
+  'build',
+  'peak',
+  'breakdown',
+  'outro',
+] as const
+
+export type SectionRole = (typeof SECTION_ROLES)[number]
+
 export interface Progression {
   kind: 'progression'
   name: string
   mode: string
+  role?: ProgressionRole
   note?: string
   harmony: ChordBars
 }
@@ -82,6 +103,8 @@ export interface Layer {
 export interface Section {
   name: string
   bars: number
+  /** Semantic structural role driving risers, impacts, and pocket drops. */
+  role?: SectionRole
   /** The name of a progression, or the chords themselves */
   harmony: string | ChordBars
   /** A part that is not here is silent */

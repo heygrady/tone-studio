@@ -107,4 +107,35 @@ describe('createPatchBay', () => {
     expect(bass.events).toEqual([bassEvent])
     expect(arp.events).toEqual([])
   })
+
+  it('supports read-only tap listeners and allNotesOff panic cleanup', () => {
+    const bay = createPatchBay()
+    const lead = makeRecorder()
+    const bass = makeRecorder()
+    const tapped: Midi[] = []
+
+    bay.plug('lead', lead.playable)
+    bay.plug('bass', bass.playable)
+    const untap = bay.tap((midi) => tapped.push(midi))
+
+    const on1 = noteOn('lead', 64, 0)
+    const on2 = noteOn('bass', 40, 0.1)
+    bay.play(on1)
+    bay.play(on2)
+    bay.allNotesOff(0.5)
+
+    expect(tapped).toHaveLength(4)
+    expect(lead.events).toEqual([
+      on1,
+      { kind: 'off', part: 'lead', at: 0.5, note: 64 },
+    ])
+    expect(bass.events).toEqual([
+      on2,
+      { kind: 'off', part: 'bass', at: 0.5, note: 40 },
+    ])
+
+    untap()
+    bay.play(noteOn('lead', 67, 1))
+    expect(tapped).toHaveLength(4)
+  })
 })

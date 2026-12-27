@@ -94,26 +94,35 @@ export function createSynth(profile: SynthProfile): Instrument {
           Q: 0.7,
         })
       : undefined
-  const highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
   const chorusSettings = profile.chorus
-  // The movement of a chorus has to be started, or it is only a delay.
-  const chorus = new Tone.Chorus({
-    frequency: chorusSettings?.frequency ?? 0.7,
-    delayTime: chorusSettings?.delayTime ?? 4,
-    depth: chorusSettings?.depth ?? 0.6,
-    spread: 180,
-    wet: 1,
-  }).start()
   const spaceReach =
     chorusSettings !== undefined
       ? Math.min(1.6, chorusSettings.wet * 1.9)
       : SPACE_REACH
-  const wide = new Tone.Gain(0)
   const output = new Tone.Volume(profile.level)
   const voiceTarget = highpass ?? color.input
   if (highpass !== undefined) highpass.connect(color.input)
   color.output.connect(output)
-  color.output.chain(highs, chorus, wide, output)
+
+  // Lazy-allocate the stereo chorus branch only when `space > 0` so mono bass
+  // and dry channels never allocate or run an idle LFO.
+  let highs: Tone.Filter | undefined
+  let chorus: Tone.Chorus | undefined
+  let wide: Tone.Gain | undefined
+  const ensureWideBranch = (): Tone.Gain => {
+    if (wide !== undefined) return wide
+    highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
+    chorus = new Tone.Chorus({
+      frequency: chorusSettings?.frequency ?? 0.7,
+      delayTime: chorusSettings?.delayTime ?? 4,
+      depth: chorusSettings?.depth ?? 0.6,
+      spread: 180,
+      wet: 1,
+    }).start()
+    wide = new Tone.Gain(0)
+    color.output.chain(highs, chorus, wide, output)
+    return wide
+  }
 
   const first = createVoice(profile, voiceTarget)
   const voices = [
@@ -133,7 +142,9 @@ export function createSynth(profile: SynthProfile): Instrument {
     },
     color: color.turn,
     space(value, over) {
-      safeRamp(wide.gain, value * spaceReach, over, rightNow())
+      if (value <= 0 && wide === undefined) return
+      const target = ensureWideBranch()
+      safeRamp(target.gain, value * spaceReach, over, rightNow())
     },
   }
   withoutRamps(() => {

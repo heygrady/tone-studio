@@ -90,6 +90,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       const { at, loudness } = midi
       const { voice, place } = pad
       if (pad.sample === undefined || pad.longer !== longer) {
+        pad.sample?.dispose()
         pad.sample = Tone.ToneAudioBuffer.fromArray(
           makeDrum(profile.drums[voice], sampleRate, longer)
         )
@@ -119,7 +120,11 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
     trigger,
     dispose() {
       color.dispose()
-      for (const { place } of pads.values()) if (place) disposeNode(place)
+      for (const pad of pads.values()) {
+        pad.sample?.dispose()
+        pad.sample = undefined
+        if (pad.place) disposeNode(pad.place)
+      }
       for (const node of [highs, trigger, output]) disposeNode(node)
     },
   }
