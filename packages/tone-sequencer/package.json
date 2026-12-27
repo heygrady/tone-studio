@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@heygrady/solid-tone": "workspace:^",
+    "@heygrady/tone-core": "workspace:^",
     "@heygrady/tone-midi": "workspace:^",
     "tone": "catalog:"
   },

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Midi } from '@heygrady/tone-midi'
 import { createSignal, flush } from 'solid-js'
+import { getContext } from 'tone'
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { mount } from '../../../test/mount.ts'
 import {
@@ -14,6 +15,12 @@ vi.mock('tone', async (original) => ({
   ...(await original()),
   immediate: () => 1.5,
 }))
+/** What the browser does with the audio of the page. */
+const setAudio = (state: AudioContextState) => {
+  const context = getContext()
+  vi.spyOn(context, 'state', 'get').mockReturnValue(state)
+  context.rawContext.dispatchEvent(new Event('statechange'))
+}
 
 let sent: Midi[]
 let keyboard: Keyboard
@@ -22,9 +29,12 @@ const [lowest, setLowest] = createSignal(36)
 
 beforeEach(() => {
   sent = []
-  keyboard = createKeyboard({ play: (midi) => sent.push(midi) }, () => 'bass')
+  setAudio('running')
   setLowest(36)
-  unmount = mount(() => useComputerKeys(keyboard, lowest))
+  unmount = mount(() => {
+    keyboard = createKeyboard({ play: (midi) => sent.push(midi) }, () => 'bass')
+    useComputerKeys(keyboard, lowest)
+  })
 })
 afterEach(() => unmount())
 
@@ -53,6 +63,22 @@ it('ends the note that a key began, also in another octave', () => {
   flush()
   key('keyup', 'KeyA')
 
+  expect(short()).toEqual([
+    ['on', 36],
+    ['off', 36],
+  ])
+})
+
+it('waits with a key until the browser has started audio', () => {
+  setAudio('suspended')
+  key('keydown', 'KeyA')
+  key('keydown', 'KeyG')
+  key('keyup', 'KeyG')
+  expect(sent).toEqual([])
+
+  setAudio('running')
+  expect(short()).toEqual([['on', 36]])
+  key('keyup', 'KeyA')
   expect(short()).toEqual([
     ['on', 36],
     ['off', 36],

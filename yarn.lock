@@ -545,6 +545,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/saira@npm:^5.0.0":
+  version: 5.3.1
+  resolution: "@fontsource-variable/saira@npm:5.3.1"
+  checksum: 10c0/1ab8a7a5cb4bcbfcef6c5f7350aa0a5517f23cdfb7b743a5d349d6f581c6beca5bc83d7028179516b1a866174bb5c9c6c39c13432f857bc2da7cab65154684db
+  languageName: node
+  linkType: hard
+
 "@heygrady/solid-tone@workspace:^, @heygrady/solid-tone@workspace:packages/solid-tone":
   version: 0.0.0-use.local
   resolution: "@heygrady/solid-tone@workspace:packages/solid-tone"
@@ -559,6 +566,27 @@ __metadata:
   peerDependencies:
     "@solidjs/web": ^2.0.0
     solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/studio@workspace:apps/studio":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/studio@workspace:apps/studio"
+  dependencies:
+    "@fontsource-variable/saira": "npm:^5.0.0"
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-mixer": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-sequencer": "workspace:^"
+    "@heygrady/tone-session": "workspace:^"
+    "@playwright/test": "npm:^1.66.1"
+    "@solidjs/vite-plugin": "catalog:"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite: "catalog:"
+    vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
@@ -667,6 +695,7 @@ __metadata:
   resolution: "@heygrady/tone-sequencer@workspace:packages/tone-sequencer"
   dependencies:
     "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-core": "workspace:^"
     "@heygrady/tone-midi": "workspace:^"
     "@solidjs/web": "catalog:"
     jsdom: "catalog:"
@@ -1105,6 +1134,17 @@ __metadata:
   version: 1.98.0
   resolution: "@oxlint/plugins@npm:1.98.0"
   checksum: 10c0/953c303b4bf8bbbe2ccbdbe35f9dc283aba6e27f79f579a84e0141ee89d78a8fcb12f701eda83330387a052e71eabdead2670d8fc244c5c7ecb4d10544b02ae2
+  languageName: node
+  linkType: hard
+
+"@playwright/test@npm:^1.66.1":
+  version: 1.66.1
+  resolution: "@playwright/test@npm:1.66.1"
+  dependencies:
+    playwright: "npm:1.66.1"
+  bin:
+    playwright: cli.js
+  checksum: 10c0/4b1f0bb01762a97bd96c1d83e425a90537dd116ce0322439d1ba005525733cee1a05ab54f8a68f76b00a264ec5177e46b276028a6a002f7e2c31154afd61cb95
   languageName: node
   linkType: hard
 
@@ -3175,6 +3215,26 @@ __metadata:
   version: 4.0.7
   resolution: "picomatch@npm:4.0.7"
   checksum: 10c0/beb6ae02c43ae44e84883b90830196d9046b1726ead292adcf7f57945e0bb0d992d68563d87e03b484b6f3c9a5c6defda7523477f047d7f0e663f126cc01787f
+  languageName: node
+  linkType: hard
+
+"playwright-core@npm:1.66.1":
+  version: 1.66.1
+  resolution: "playwright-core@npm:1.66.1"
+  bin:
+    playwright-core: cli.js
+  checksum: 10c0/756f1267b1f2d280dce04b21779852c4f39654f42da74270fa3123145a732c44077574f204f7bbc979e54fac8a75ebbf884372b5e1885f07fc2f763b66d55d9b
+  languageName: node
+  linkType: hard
+
+"playwright@npm:1.66.1":
+  version: 1.66.1
+  resolution: "playwright@npm:1.66.1"
+  dependencies:
+    playwright-core: "npm:1.66.1"
+  bin:
+    playwright: cli.js
+  checksum: 10c0/e1083bd9909303333a81b134ed51b11d0f8c8784cc3a5625103b0f7c0eb182bdd67802367c8270680de857e63dc52b809016d4a998f480c1ca8f1334bf112456
   languageName: node
   linkType: hard
 
