@@ -7,6 +7,7 @@ export const modularArp: SynthProfile = {
   level: 0,
   oscillator: { type: 'sawtooth', copies: 2, spread: 12 },
   glide: 0.02,
+  highpass: 220,
   filter: {
     closed: 600,
     octaves: 2.8,

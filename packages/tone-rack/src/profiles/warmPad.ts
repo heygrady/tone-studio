@@ -7,6 +7,8 @@ export const warmPad: SynthProfile = {
   level: -7,
   voices: 8,
   oscillator: { type: 'sawtooth', copies: 3, spread: 24 },
+  highpass: 180,
+  chorus: { frequency: 0.55, delayTime: 4.5, depth: 0.72, wet: 0.75 },
   filter: {
     closed: 900,
     octaves: 1.8,

@@ -85,24 +85,40 @@ function playChords(voices: readonly Voice[]): Hands {
 export function createSynth(profile: SynthProfile): Instrument {
   const { range, voices: count = 1, glide = 0 } = profile
   const color = createColor()
+  const highpass =
+    profile.highpass !== undefined
+      ? new Tone.Filter({
+          type: 'highpass',
+          frequency: profile.highpass,
+          Q: 0.7,
+        })
+      : undefined
   const highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
+  const chorusSettings = profile.chorus
   // The movement of a chorus has to be started, or it is only a delay.
   const chorus = new Tone.Chorus({
-    frequency: 0.7,
-    delayTime: 4,
-    depth: 0.6,
+    frequency: chorusSettings?.frequency ?? 0.7,
+    delayTime: chorusSettings?.delayTime ?? 4,
+    depth: chorusSettings?.depth ?? 0.6,
+    spread: 180,
     wet: 1,
   }).start()
+  const spaceReach =
+    chorusSettings !== undefined
+      ? Math.min(1.2, chorusSettings.wet * 1.5)
+      : SPACE_REACH
   const wide = new Tone.Gain(0)
   const output = new Tone.Volume(profile.level)
+  const voiceTarget = highpass ?? color.input
+  if (highpass !== undefined) highpass.connect(color.input)
   color.output.connect(output)
   color.output.chain(highs, chorus, wide, output)
 
-  const first = createVoice(profile, color.input)
+  const first = createVoice(profile, voiceTarget)
   const voices = [
     first,
     ...Array.from({ length: count - 1 }, () =>
-      createVoice(profile, color.input)
+      createVoice(profile, voiceTarget)
     ),
   ]
   const hands = count === 1 ? playOneNote(first, glide) : playChords(voices)
@@ -116,7 +132,7 @@ export function createSynth(profile: SynthProfile): Instrument {
     },
     color: color.turn,
     space(value, over) {
-      safeRamp(wide.gain, value * SPACE_REACH, over, rightNow())
+      safeRamp(wide.gain, value * spaceReach, over, rightNow())
     },
   }
   withoutRamps(() => {
@@ -137,7 +153,9 @@ export function createSynth(profile: SynthProfile): Instrument {
     dispose() {
       for (const voice of voices) voice.dispose()
       color.dispose()
-      for (const node of [highs, chorus, wide, output]) disposeNode(node)
+      for (const node of [highpass, highs, chorus, wide, output]) {
+        if (node !== undefined) disposeNode(node)
+      }
     },
   }
 }

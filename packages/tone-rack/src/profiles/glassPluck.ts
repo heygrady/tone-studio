@@ -7,6 +7,7 @@ export const glassPluck: SynthProfile = {
   level: -6,
   oscillator: { type: 'square', copies: 2, spread: 10 },
   glide: 0.03,
+  highpass: 220,
   filter: {
     closed: 500,
     octaves: 2.8,

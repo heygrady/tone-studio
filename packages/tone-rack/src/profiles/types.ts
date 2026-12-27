@@ -40,6 +40,15 @@ export interface SynthProfile extends AnyProfile {
   sub?: number
   /** Seconds to slide to the next note, when the last one is still held */
   glide?: number
+  /** Optional high-pass filter cutoff in Hz to carve low-end mud from non-bass parts */
+  highpass?: number
+  /** Optional Juno-style stereo chorus tuning (scaled by the `space` knob) */
+  chorus?: {
+    frequency: number
+    delayTime: number
+    depth: number
+    wet: number
+  }
   /** A lowpass that opens and closes with every note */
   filter: Envelope & {
     /** Where it is when it is closed, in Hz */
