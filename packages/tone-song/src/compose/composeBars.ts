@@ -14,6 +14,11 @@ import type {
   Pattern,
   PatternPart,
 } from '../types.js'
+import {
+  applyPocketDrop,
+  duckArpUnderLead,
+  shouldPocketDrop,
+} from './breathe.js'
 import { composeChords } from './composeChords.js'
 import { addFill, composeDrums, land } from './composeDrums.js'
 import { composeTune } from './composeTune.js'
@@ -117,7 +122,8 @@ export function composeBars(
   { from, to }: BarRange,
   varies: boolean,
   moods?: Partial<Moods>,
-  effects = false
+  effects = false,
+  breathe = false
 ): Clip[] {
   const notes = new Map<Part, ClipNote[]>()
   for (let bar = from; bar < to; bar++) {
@@ -126,19 +132,49 @@ export function composeBars(
     const inSection = bar - plan.place.start
     const barStart = inSection * STEPS_PER_BAR
     const landing = findLanding(bar, plan, planner, library)
+    const fill = breathe ? usePattern('fill', plan, library) : undefined
+    const pocketDrop =
+      breathe &&
+      shouldPocketDrop(
+        { ...plan.place, bar: inSection },
+        planner.nextSection(plan.place),
+        fill
+      )
+    const leadInBar = breathe
+      ? composePart(
+          'lead',
+          inSection,
+          plan,
+          planner,
+          library,
+          varies,
+          effects
+        ).filter(
+          ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+        )
+      : []
 
     for (const part of PARTS) {
-      const inBar = composePart(
-        part,
-        inSection,
-        plan,
-        planner,
-        library,
-        varies,
-        effects
-      ).filter(
-        ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
-      )
+      let inBar =
+        breathe && part === 'lead'
+          ? [...leadInBar]
+          : composePart(
+              part,
+              inSection,
+              plan,
+              planner,
+              library,
+              varies,
+              effects
+            ).filter(
+              ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+            )
+      if (breathe && part === 'arp') {
+        inBar = duckArpUnderLead(inBar, leadInBar)
+      }
+      if (pocketDrop && (part === 'drums' || part === 'bass')) {
+        inBar = applyPocketDrop(part, inBar, barStart)
+      }
       if (part === 'drums' && landing) {
         const same = inBar.findIndex(
           ({ step, note }) => step === barStart && note === landing.note
