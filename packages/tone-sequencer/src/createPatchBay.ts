@@ -12,27 +12,37 @@ export interface PatchBay extends Playable {
 }
 
 export function createPatchBay(): PatchBay {
-  const instruments = new Map<Part, Playable>()
+  const instruments = new Map<Part, Set<Playable>>()
   const failed = new Set<Playable>()
 
   return {
     plug(part, instrument) {
-      instruments.set(part, instrument)
+      let targets = instruments.get(part)
+      if (targets === undefined) {
+        targets = new Set<Playable>()
+        instruments.set(part, targets)
+      }
+      targets.add(instrument)
       return () => {
-        if (instruments.get(part) === instrument) instruments.delete(part)
+        const current = instruments.get(part)
+        if (current === undefined) return
+        current.delete(instrument)
+        if (current.size === 0) instruments.delete(part)
       }
     },
 
     play(midi) {
-      const instrument = instruments.get(midi.part)
-      if (instrument === undefined) return
-      try {
-        instrument.play(midi)
-      } catch (error) {
-        // One broken instrument must not stop the clock for the others.
-        if (failed.has(instrument)) return
-        failed.add(instrument)
-        console.error(`The instrument for ${midi.part} failed:`, error)
+      const targets = instruments.get(midi.part)
+      if (targets === undefined || targets.size === 0) return
+      for (const instrument of targets) {
+        try {
+          instrument.play(midi)
+        } catch (error) {
+          // One broken instrument must not stop siblings or the clock.
+          if (failed.has(instrument)) continue
+          failed.add(instrument)
+          console.error(`The instrument for ${midi.part} failed:`, error)
+        }
       }
     },
   }

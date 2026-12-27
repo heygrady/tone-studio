@@ -9,10 +9,12 @@
 
 export * from './createDrumMachine.js'
 export * from './createEffects.js'
+export * from './createSampler.js'
 export * from './createSynth.js'
 export * from './DrumMachine.js'
 export * from './EffectsRack.js'
 export type * from './Instrument.js'
 export * from './profiles/index.js'
+export * from './Sampler.js'
 export * from './Synth.js'
 export type { InstrumentProps } from './useInstrument.js'
