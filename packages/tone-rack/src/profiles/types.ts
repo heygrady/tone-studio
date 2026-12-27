@@ -18,7 +18,10 @@ export interface SynthProfile {
   description: string
   /** The lowest and the highest MIDI note that it plays */
   range: readonly [low: number, high: number]
-  /** Brings all profiles to about the same loudness, in dB */
+  /**
+   * In dB. Brings every profile to about -18 LUFS, so that one sound can take
+   * the place of another
+   */
   level: number
   oscillator: {
     type: 'sawtooth' | 'square' | 'triangle'

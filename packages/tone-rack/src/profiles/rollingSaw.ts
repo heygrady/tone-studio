@@ -3,7 +3,7 @@ import type { SynthProfile } from './types.js'
 export const rollingSaw: SynthProfile = {
   description: 'Two saws that open and close with every note, over a sub',
   range: [24, 60],
-  level: -6,
+  level: -4,
   oscillator: { type: 'sawtooth', copies: 2, spread: 14 },
   sub: -15,
   glide: 0.05,

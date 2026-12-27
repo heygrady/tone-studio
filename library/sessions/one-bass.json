@@ -42,7 +42,7 @@
           "space": 0.25
         },
         "channel": {
-          "level": -4,
+          "level": 0,
           "group": "rhythm",
           "sends": {
             "reverb": -24
