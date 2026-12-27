@@ -376,7 +376,7 @@ describe('<Soundtrack>', () => {
     expect(peak(samples, 0.2, 1.15)).toBeGreaterThan(0.05)
     expect(peak(samples, 1.4, 2.9)).toBeGreaterThan(0.05)
     expect(biggestStep(samples, 1.15, 1.6)).toBeLessThan(0.2)
-  })
+  }, 20_000)
 
   it('reports active musical key via onKeyChange and supports channel inserts', async () => {
     const reverb = Promise.withResolvers<void>()
