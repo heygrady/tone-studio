@@ -31,7 +31,7 @@ export function shouldPocketDrop(
 ): boolean {
   if (!nextSection) return false
   if (place.bar !== place.section.bars - 1) return false
-  if (!isDropSection(nextSection.section.name)) return false
+  if (!isDropSection(nextSection.section, place.section)) return false
   if (nextSection.section.name === place.section.name) return false
   return !fillCoversPocket(fill)
 }
