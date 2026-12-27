@@ -14,6 +14,7 @@ type RampableValue = number | string | object
  */
 interface RampableSignal {
   cancelAndHoldAtTime(time: number): this
+  cancelScheduledValues?(time: number): this
   setValueAtTime?(value: RampableValue, time: number): this
   rampTo(value: RampableValue, rampTime: number, startTime?: number): this
 }
@@ -57,19 +58,29 @@ export function safeRamp(
   rampTime: number,
   time?: number
 ): void {
+  if (typeof value === 'number' && !Number.isFinite(value)) return
   const t0 = performance.now()
-  if (settling && signal.setValueAtTime !== undefined) {
-    signal.setValueAtTime(value, time ?? now())
+  const startTime = time !== undefined && Number.isFinite(time) ? time : now()
+  const duration = Number.isFinite(rampTime) ? Math.max(0, rampTime) : 0
+
+  if ((settling || duration <= 0) && signal.setValueAtTime !== undefined) {
+    signal.cancelScheduledValues?.(startTime)
+    signal.setValueAtTime(value, startTime)
     return
   }
-  const startTime = time ?? now()
 
   // Freeze the value at its current calculated point (handling mid-ramp state)
-  // and cancel all future scheduled events.
-  signal.cancelAndHoldAtTime(startTime)
+  // and cancel all future scheduled events. Tone.js's Param.cancelAndHoldAtTime
+  // can throw RangeError (NaN) when cancelling an overlapping same-tick ramp;
+  // fall back to cancelScheduledValues so live parameter glides never crash.
+  try {
+    signal.cancelAndHoldAtTime(startTime)
+  } catch {
+    signal.cancelScheduledValues?.(startTime)
+  }
 
   // Schedule the new ramp from this clean slate
-  signal.rampTo(value, rampTime, startTime)
+  signal.rampTo(value, duration, startTime)
 
   audioProbe.onRamp?.(performance.now() - t0)
 }
