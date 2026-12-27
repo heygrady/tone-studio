@@ -187,7 +187,7 @@ loud    X... .... .... ....
 pattern: soar-lead-1
 part: lead
 in: key
-note: Singing four-bar hook built on sliding fifths, soaring octaves, and generous rests.
+note: Eight-bar A/B singing hook with sliding fifths, a rising answer, and generous rests.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   5--~ 8--- ---- ..6.
@@ -206,10 +206,27 @@ bar 4   1e+a 2e+a 3e+a 4e+a
 notes   5--- ---- ---- ....
 loud    X... .... .... ....
 
+bar 5   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 8--- 9---
+octave  .... .... .... ^...
+loud    .... ..o. X... X...
+
+bar 6   1e+a 2e+a 3e+a 4e+a
+notes   8--- --6- 5--- ....
+loud    .... ..o. .... ....
+
+bar 7   1e+a 2e+a 3e+a 4e+a
+notes   3--~ 5--- 6--~ 8---
+loud    .... X... .... X...
+
+bar 8   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ---- ....
+loud    X... .... .... ....
+
 pattern: requiem-1
 part: lead
 in: key
-note: Melancholic four-bar call-and-response with tender slides and suspended resolutions.
+note: Eight-bar A/B melancholic call-and-response with tender slides and suspended resolutions.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   5--- ---- 6-5- 3---
@@ -227,10 +244,26 @@ bar 4   1e+a 2e+a 3e+a 4e+a
 notes   4--- --3- 1--- ....
 loud    .... ..o. o... ....
 
+bar 5   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- 7-5- 6---
+loud    .... .... ..o. o...
+
+bar 6   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ---- ....
+loud    o... .... .... ....
+
+bar 7   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 6--~ 8---
+loud    .... ..o. o... ....
+
+bar 8   1e+a 2e+a 3e+a 4e+a
+notes   5--- --3- 2--- 1---
+loud    .... ..o. o... o...
+
 pattern: skyline-lead-1
 part: lead
 in: chord
-note: Anthemic four-bar night-drive melody balancing crisp pickups with wide breathing room.
+note: Eight-bar A/B anthemic night-drive melody evolving cleanly across the full phrase.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   .... ..3. 5--- 8---
@@ -246,3 +279,19 @@ loud    .... X... X... ....
 bar 4   1e+a 2e+a 3e+a 4e+a
 notes   .... ..5. 1--- ....
 loud    .... ..o. X... ....
+
+bar 5   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 8--- 5---
+loud    .... ..o. X... ....
+
+bar 6   1e+a 2e+a 3e+a 4e+a
+notes   3--- ---- ..5. 3---
+loud    .... .... ..o. o...
+
+bar 7   1e+a 2e+a 3e+a 4e+a
+notes   5--~ 8--- ---- 5-3-
+loud    .... X... .... ..o.
+
+bar 8   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ....
+loud    X... .... .... ....
