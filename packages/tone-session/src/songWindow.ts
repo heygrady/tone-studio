@@ -11,6 +11,7 @@ import {
   type Song,
   type SongSheet,
   startSong,
+  type TransitionOptions,
 } from '@heygrady/tone-song'
 
 /** Bars composed in each chunk. Matches a standard phrase. */
@@ -24,11 +25,6 @@ interface Chunk {
   clips: Clip[]
 }
 
-interface Segment {
-  originBar: number
-  song: Song
-}
-
 export interface WindowUpdate {
   changed: boolean
   from: number
@@ -39,20 +35,28 @@ export interface SongWindow {
   /** Advance the rolling window for `stepIndex`, composing ahead as needed. */
   advance: (stepIndex: number, moods?: Partial<Moods>) => WindowUpdate
   /**
-   * Queue a transition to a new sheet list at the next phrase boundary after
-   * the last scheduled step. Returns an updated window if an unplayed chunk
-   * was replaced.
+   * Transition to a target sheet (or known sheet name) at the next uncomposed
+   * phrase boundary via `startSong.transitionTo`, with voice-led chords and
+   * cosine tempo glide. Returns the bar at which the new sheet begins.
    */
-  switchTo: (
+  transitionTo: (
+    target: SongSheet | string,
+    options?: TransitionOptions
+  ) => number
+  /**
+   * Replace the upcoming playlist at the next uncomposed phrase boundary via
+   * `startSong.setSheets`. Returns the bar at which the new list begins.
+   */
+  setSheets: (
     sheets: readonly SongSheet[],
-    library: Library,
-    seed: Seed,
-    moods?: Partial<Moods>
-  ) => WindowUpdate
+    options?: TransitionOptions
+  ) => number
   /** The sheet's moods at a fractional bar. */
   findMoods: (bar: number) => Moods
-  /** Beats per minute at a bar. */
+  /** Beats per minute at a bar (glides smoothly across transitions). */
   findTempo: (bar: number) => number
+  /** The active sheet at a bar. */
+  findSheet: (bar: number) => SongSheet
 }
 
 /** Merge contiguous chunks into one clip per part, preserving step offsets. */
@@ -93,57 +97,27 @@ export function mergeChunks(chunks: readonly Chunk[]): {
 
 /**
  * Maintains a rolling window of composed clips from `startSong`, advancing
- * smoothly without end and supporting seamless transitions to new sheets at
- * phrase boundaries.
+ * smoothly without end and delegating dynamic track/playlist transitions to
+ * `song.transitionTo` / `song.setSheets`.
  */
 export function createSongWindow(
   initialSheets: readonly SongSheet[],
   initialLibrary: Library,
   initialSeed: Seed
 ): SongWindow {
-  let segments: Segment[] = [
-    {
-      originBar: 0,
-      song: startSong(initialSheets, initialLibrary, initialSeed),
-    },
-  ]
+  const song: Song = startSong(initialSheets, initialLibrary, initialSeed)
   let chunks: Chunk[] = []
   let composedTo = 0
-  let lastStep = -1
-
-  const segmentFor = (bar: number): Segment => {
-    let match = segments[0]
-    for (const segment of segments) {
-      if (segment.originBar <= bar) match = segment
-      else break
-    }
-    if (match === undefined) {
-      throw new Error('SongWindow has no active segment')
-    }
-    return match
-  }
 
   const composeChunk = (fromBar: number, moods?: Partial<Moods>): Chunk => {
-    const segment = segmentFor(fromBar)
-    const localFrom = fromBar - segment.originBar
-    const clips = segment.song.compose(
-      { from: localFrom, to: localFrom + CHUNK_BARS },
+    const clips = song.compose(
+      { from: fromBar, to: fromBar + CHUNK_BARS },
       moods
     )
     return { from: fromBar, bars: CHUNK_BARS, clips }
   }
 
-  const pruneSegments = (oldestBar: number) => {
-    let keepFrom = 0
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i]
-      if (seg !== undefined && seg.originBar <= oldestBar) keepFrom = i
-    }
-    if (keepFrom > 0) segments = segments.slice(keepFrom)
-  }
-
   const advance = (stepIndex: number, moods?: Partial<Moods>): WindowUpdate => {
-    if (stepIndex > lastStep) lastStep = stepIndex
     const currentBar = Math.floor(Math.max(0, stepIndex) / STEPS_PER_BAR)
     let changed = false
 
@@ -168,59 +142,16 @@ export function createSongWindow(
     }
 
     const head = chunks[0]
-    if (head !== undefined) pruneSegments(head.from)
-
     if (!changed) return { changed: false, from: head?.from ?? 0, clips: [] }
     return { changed: true, ...mergeChunks(chunks) }
   }
 
-  const switchTo = (
-    sheets: readonly SongSheet[],
-    library: Library,
-    seed: Seed,
-    moods?: Partial<Moods>
-  ): WindowUpdate => {
-    const nextSong = startSong(sheets, library, seed)
-    // Next phrase boundary strictly after whatever step was already scheduled.
-    const switchBar =
-      lastStep < 0
-        ? 0
-        : (Math.floor(lastStep / (CHUNK_BARS * STEPS_PER_BAR)) + 1) * CHUNK_BARS
-
-    // Replace any pending segment at or after switchBar.
-    segments = [
-      ...segments.filter((s) => s.originBar < switchBar),
-      { originBar: switchBar, song: nextSong },
-    ]
-
-    // Drop any pre-composed chunks at or after switchBar (they have not played yet).
-    const beforeCount = chunks.length
-    chunks = chunks.filter((chunk) => chunk.from < switchBar)
-    const lastKept = chunks.at(-1)
-    composedTo =
-      lastKept !== undefined ? lastKept.from + lastKept.bars : switchBar
-
-    const step = Math.max(0, lastStep)
-    const result = advance(step, moods)
-    if (result.changed) return result
-    if (chunks.length !== beforeCount) {
-      return { changed: true, ...mergeChunks(chunks) }
-    }
-    return { changed: false, from: chunks[0]?.from ?? 0, clips: [] }
-  }
-
   return {
     advance,
-    switchTo,
-    findMoods(bar) {
-      const safeBar = Math.max(0, bar)
-      const segment = segmentFor(Math.floor(safeBar))
-      return segment.song.findMoods(Math.max(0, safeBar - segment.originBar))
-    },
-    findTempo(bar) {
-      const safeBar = Math.max(0, bar)
-      const segment = segmentFor(Math.floor(safeBar))
-      return segment.song.findTempo(Math.max(0, safeBar - segment.originBar))
-    },
+    transitionTo: (target, options) => song.transitionTo(target, options),
+    setSheets: (sheets, options) => song.setSheets(sheets, options),
+    findMoods: (bar) => song.findMoods(Math.max(0, bar)),
+    findTempo: (bar) => song.findTempo(Math.max(0, bar)),
+    findSheet: (bar) => song.findSheet(Math.max(0, bar)),
   }
 }

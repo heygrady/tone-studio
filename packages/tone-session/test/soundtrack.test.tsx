@@ -7,7 +7,7 @@ import {
 } from '@heygrady/solid-tone/primitives'
 import { disposeNode } from '@heygrady/tone-core/nodes'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
-import type { Moods, SongSheet } from '@heygrady/tone-song'
+import type { Moods, SongSheet, StyleName } from '@heygrady/tone-song'
 import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
 import { createSignal, flush, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
@@ -18,7 +18,7 @@ import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
 import { Soundtrack } from '../src/Soundtrack.js'
 
 const { library, sheets } = readFolder(`${LIBRARY_FOLDER}/outrun`)
-const [sheet] = sheets
+const sheet = sheets.find((s) => s.name === 'sample-1') ?? sheets[0]
 if (!sheet) throw new Error('there is no song to play')
 
 /** A variant sheet at a different tempo for testing sheet transitions. */
@@ -93,18 +93,19 @@ describe('songWindow', () => {
     expect(lead?.notes[0]?.step).toBe(4 * STEPS_PER_BAR + 2)
   })
 
-  it('switches to a new sheet at the next phrase boundary', () => {
-    const win = createSongWindow([sheet], library, 7)
+  it('transitions to a new sheet at the next phrase boundary with cosine tempo glide', () => {
+    const win = createSongWindow([sheet, fastSheet], library, 7)
     win.advance(0)
-    // Advance to bar 3 so bars 4..8 are already pre-composed from `sheet`.
-    win.advance(3 * STEPS_PER_BAR)
-    expect(win.findTempo(4)).toBe(sheet.tempo)
-
-    // Switch to `fastSheet`: bar 4 has not started yet, so it replaces bars 4..8.
-    const switched = win.switchTo([fastSheet], library, 7)
-    expect(switched.changed).toBe(true)
-    expect(win.findTempo(3)).toBe(sheet.tempo)
-    expect(win.findTempo(4)).toBe(fastSheet.tempo)
+    // Next uncomposed phrase boundary is at the end of the current phrase (bar 4 or 8).
+    const switchBar = win.transitionTo('fast-variant', { tempoBars: 8 })
+    expect(switchBar).toBeGreaterThanOrEqual(4)
+    expect(win.findSheet(switchBar - 1).name).toBe(sheet.name)
+    expect(win.findSheet(switchBar).name).toBe(fastSheet.name)
+    // Tempo glides smoothly across switchBar..switchBar+8 instead of snapping.
+    expect(win.findTempo(switchBar - 1)).toBe(sheet.tempo)
+    expect(win.findTempo(switchBar + 4)).toBeGreaterThan(sheet.tempo)
+    expect(win.findTempo(switchBar + 4)).toBeLessThan(fastSheet.tempo)
+    expect(win.findTempo(switchBar + 8)).toBe(fastSheet.tempo)
   })
 
   it('recovers cleanly from a large jump ahead (e.g. backgrounded tab)', () => {
@@ -231,7 +232,7 @@ describe('<Soundtrack>', () => {
     expect(peak(samples, 2.9, 4.4)).toBeGreaterThan(0.05)
   })
 
-  it('glides live mood overrides without clicks and supports sheet switching', async () => {
+  it('glides live mood overrides without clicks and supports sheet and style switching', async () => {
     const reverb = Promise.withResolvers<void>()
     const [moods, setMoods] = createSignal<Partial<Moods>>({
       energy: 0.2,
@@ -239,6 +240,7 @@ describe('<Soundtrack>', () => {
       space: 0.2,
     })
     const [target, setTarget] = createSignal<string | undefined>(undefined)
+    const [style, setStyle] = createSignal<StyleName | undefined>(undefined)
 
     const [left] = await renderChannels(
       4,
@@ -247,6 +249,7 @@ describe('<Soundtrack>', () => {
           rig={lightRig}
           sheets={[sheet, fastSheet]}
           targetSheet={target()}
+          style={style()}
           library={library}
           seed={7}
           playing
@@ -263,6 +266,7 @@ describe('<Soundtrack>', () => {
             () => {
               setMoods({ energy: 0.9, brightness: 0.95, space: 0.8 })
               setTarget('fast-variant')
+              setStyle('darksynth')
               flush()
             },
           ],

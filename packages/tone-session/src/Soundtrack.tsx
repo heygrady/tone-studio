@@ -12,7 +12,15 @@ import {
   useClock,
   useStep,
 } from '@heygrady/tone-sequencer'
-import type { Library, Moods, Seed, SongSheet } from '@heygrady/tone-song'
+import {
+  type Library,
+  type Moods,
+  reinterpretSheet,
+  type Seed,
+  type SongSheet,
+  type StyleName,
+  type StyleProfile,
+} from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import * as Tone from 'tone'
@@ -40,9 +48,20 @@ export interface SoundtrackProps {
   sheets?: readonly SongSheet[] | undefined
   /**
    * Optional target sheet (or sheet name from `sheets`) when switching menus,
-   * worlds, or game states. Transitions seamlessly at the next phrase boundary.
+   * worlds, or game states. Transitions at the next phrase boundary via
+   * `startSong.transitionTo` with voice-led chords and cosine tempo glide.
    */
   targetSheet?: SongSheet | string | undefined
+  /**
+   * Optional style preset or custom profile to re-interpret the active sheet(s)
+   * via `reinterpretSheet`. Changing `style` transitions at the next phrase boundary.
+   */
+  style?: StyleName | StyleProfile | undefined
+  /**
+   * Bars over which tempo glides across sheet/style transitions. Default 8.
+   * Pass `0` for an instant tempo change at the phrase boundary.
+   */
+  tempoBars?: number | undefined
   /** Pattern library for the sheets. */
   library: Library
   /** Which take. Default: the first sheet's seed. */
@@ -65,32 +84,63 @@ export interface SoundtrackProps {
   onReady?: (() => void) | undefined
 }
 
-function resolveSheets(
+function baseSheets(
   sheet: SongSheet | undefined,
-  sheets: readonly SongSheet[] | undefined,
-  targetSheet: SongSheet | string | undefined
+  sheets: readonly SongSheet[] | undefined
 ): readonly SongSheet[] {
-  const base =
-    sheets !== undefined && sheets.length > 0
-      ? sheets
-      : sheet !== undefined
-        ? [sheet]
-        : []
-  if (targetSheet === undefined) return base
-  const target =
-    typeof targetSheet === 'string'
-      ? base.find((item) => item.name === targetSheet)
-      : targetSheet
-  if (target === undefined) return base
-  if (base.length === 0) return [target]
-  const rest = base.filter(
-    (item) => item !== target && item.name !== target.name
-  )
-  return [target, ...rest]
+  if (sheets !== undefined && sheets.length > 0) return sheets
+  if (sheet !== undefined) return [sheet]
+  return []
+}
+
+function applyStyle(
+  sheet: SongSheet,
+  style: StyleName | StyleProfile | undefined,
+  library: Library
+): SongSheet {
+  return style === undefined
+    ? sheet
+    : reinterpretSheet(sheet, style, { library })
+}
+
+function resolvePlaylist(
+  base: readonly SongSheet[],
+  targetSheet: SongSheet | string | undefined,
+  style: StyleName | StyleProfile | undefined,
+  library: Library
+): {
+  sheets: readonly SongSheet[]
+  target: SongSheet | undefined
+} {
+  const targetRaw =
+    targetSheet === undefined
+      ? undefined
+      : typeof targetSheet === 'string'
+        ? base.find((item) => item.name === targetSheet)
+        : targetSheet
+
+  const ordered =
+    targetRaw === undefined
+      ? base
+      : [
+          targetRaw,
+          ...base.filter(
+            (item) => item !== targetRaw && item.name !== targetRaw.name
+          ),
+        ]
+
+  const styled = ordered.map((item) => applyStyle(item, style, library))
+  return {
+    sheets: styled,
+    target: targetRaw === undefined ? undefined : styled[0],
+  }
 }
 
 function sameSheets(a: readonly SongSheet[], b: readonly SongSheet[]): boolean {
-  return a.length === b.length && a.every((sheet, i) => sheet === b[i])
+  return (
+    a.length === b.length &&
+    a.every((sheet, i) => sheet === b[i] || sheet.name === b[i]?.name)
+  )
 }
 
 function OutputFader(props: {
@@ -114,8 +164,8 @@ function OutputFader(props: {
 function SoundtrackRoom(props: {
   rig: Rig
   sheets: readonly SongSheet[]
-  library: Library
-  seed: Seed
+  target?: SongSheet | undefined
+  tempoBars?: number | undefined
   moods?: Partial<Moods> | undefined
   window: SongWindow
   patchBay: PatchBay
@@ -156,32 +206,30 @@ function SoundtrackRoom(props: {
   })
   onCleanup(leave)
 
-  // Seamlessly switch to new sheets, library, or seed at the next phrase boundary.
+  // Seamlessly steer to new target sheet, playlist, or style at the next
+  // phrase boundary via startSong.transitionTo / startSong.setSheets.
   let activeSheets: readonly SongSheet[] = untrack(() => props.sheets)
-  let activeLibrary: Library = untrack(() => props.library)
-  let activeSeed: Seed = untrack(() => props.seed)
+  let activeTarget: SongSheet | undefined = untrack(() => props.target)
 
   createAudioEffect(
     () => ({
       sheets: props.sheets,
-      library: props.library,
-      seed: props.seed,
+      target: props.target,
+      tempoBars: props.tempoBars,
     }),
-    ({ sheets, library, seed }) => {
-      if (
-        sheets.length === 0 ||
-        (sameSheets(sheets, activeSheets) &&
-          library === activeLibrary &&
-          seed === activeSeed)
-      ) {
+    ({ sheets, target, tempoBars }) => {
+      if (sheets.length === 0) return
+      const options = tempoBars === undefined ? undefined : { tempoBars }
+      if (target !== undefined && target.name !== activeTarget?.name) {
+        activeTarget = target
+        activeSheets = sheets
+        props.window.transitionTo(target, options)
         return
       }
-      activeSheets = sheets
-      activeLibrary = library
-      activeSeed = seed
-      const update = props.window.switchTo(sheets, library, seed, latestMoods)
-      if (update.changed) {
-        sequencer.load(update.clips, { loop: false, from: update.from })
+      if (!sameSheets(sheets, activeSheets)) {
+        activeSheets = sheets
+        activeTarget = target
+        props.window.setSheets(sheets, options)
       }
     }
   )
@@ -214,6 +262,8 @@ function SoundtrackRoom(props: {
 function SoundtrackPlayer(props: {
   rig: Rig
   sheets: readonly SongSheet[]
+  target?: SongSheet | undefined
+  tempoBars?: number | undefined
   library: Library
   seed: Seed
   playing: boolean
@@ -276,8 +326,8 @@ function SoundtrackPlayer(props: {
         <SoundtrackRoom
           rig={props.rig}
           sheets={props.sheets}
-          library={props.library}
-          seed={props.seed}
+          target={props.target}
+          tempoBars={props.tempoBars}
           moods={props.moods}
           window={songWindow}
           patchBay={patchBay}
@@ -296,15 +346,22 @@ function SoundtrackPlayer(props: {
  *
  * Composes a few bars ahead using `startSong` on its own clock (default 0.3s
  * lookahead, leaving the game's low-latency `lookAhead` untouched), glides
- * live mood overrides smoothly via the mix engineer, fades cleanly on
- * `playing` toggle, and connects to whatever audio node is around it.
+ * live mood overrides smoothly via the mix engineer, transitions smoothly
+ * between sheets and styles via `startSong.transitionTo` with voice-led chords
+ * and cosine tempo glide, fades cleanly on `playing` toggle, and connects to
+ * whatever audio node is around it.
  */
 export function Soundtrack(props: SoundtrackProps): JSX.Element {
-  const sheets = createMemo(() =>
-    resolveSheets(props.sheet, props.sheets, props.targetSheet)
+  const playlist = createMemo(() =>
+    resolvePlaylist(
+      baseSheets(props.sheet, props.sheets),
+      props.targetSheet,
+      props.style,
+      props.library
+    )
   )
-  const hasSheets = createMemo(() => sheets().length > 0)
-  const seed = createMemo(() => props.seed ?? sheets()[0]?.seed ?? 0)
+  const hasSheets = createMemo(() => playlist().sheets.length > 0)
+  const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
 
@@ -312,7 +369,9 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
     <Show when={hasSheets()}>
       <SoundtrackPlayer
         rig={props.rig}
-        sheets={sheets()}
+        sheets={playlist().sheets}
+        target={playlist().target}
+        tempoBars={props.tempoBars}
         library={props.library}
         seed={seed()}
         playing={wantPlaying()}
