@@ -31,6 +31,11 @@ export {
 export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
+export {
+  type ImportedMidiPattern,
+  importMidiPattern,
+  type ImportMidiOptions,
+} from './importMidi.js'
 export { makeLibrary } from './makeLibrary.js'
 export {
   assembleSongWithMotifs,

@@ -338,3 +338,471 @@ loud    X.o. X.o. o.o. X...
 bar 4   1e+a 2e+a 3e+a 4e+a
 notes   8.7. 5-3. 5.3. 1---
 loud    X.o. o.o. o.o. X...
+
+pattern: italo-pump-1
+part: bass
+in: chord
+note: Classic Italo-disco offbeat octave jump pushing against a steady kick.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   ..1. ..8. ..1. ..8.
+loud    ..X. ..o. ..X. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ..1. ..8. ..5. ..8.
+loud    ..X. ..o. ..X. ..X.
+
+pattern: disco-flip-1
+part: bass
+in: chord
+note: Bouncy octave-fifth disco groove with a crisp beat-four turnaround.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.8. 1.5. 1.8. 5.3.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.8. 1.5. 8.5. 3.5.
+loud    X.o. o.o. X.o. o.X.
+
+pattern: electro-sync-1
+part: bass
+in: chord
+note: Crisp syncopated electro-funk pocket with sharp rests and octave snaps.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1..1 .8.. 1.5. .8.1
+loud    X..o .X.. X.o. .o.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1..5 .8.. 3.5. .7.8
+loud    X..o .X.. o.o. .o.X
+
+pattern: slap-pop-1
+part: bass
+in: chord
+note: Percussive octave-seventh pop bass built for punchy bright rigs.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8..1 .5.8 ..1.
+loud    X.o. X..o .o.X ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 7..5 .8.5 ..3.
+loud    X.o. X..o .X.o ..o.
+
+pattern: funk-bridge-1
+part: bass
+in: chord
+note: Four-bar funk progression with ghost pickups and an energetic bar-four bounce.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--. ..1. .5.1 ..5.
+loud    X... ..o. .o.X ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--. ..8. .5.3 ..1.
+loud    X... ..X. .o.o ..o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--. ..1. .3.5 ..7.
+loud    X... ..o. .o.X ..o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8.5. 3.5. 1.5. 8.5.
+loud    X.o. o.o. X.o. X.o.
+
+pattern: new-wave-1
+part: bass
+in: key
+note: Driving four-bar eighth-note melodic line inspired by eighties post-punk.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 1.1. 3.3. 3.5.
+loud    X.o. o.o. X.o. o.X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5.5. 5.5. 6.6. 5.3.
+loud    X.o. o.o. X.o. o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   4.4. 4.4. 5.5. 6.7.
+loud    X.o. o.o. X.o. o.X.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8.8. 7.5. 3.2. 1.5.
+loud    X.o. o.o. o.o. X.o.
+
+pattern: lyrical-step-1
+part: bass
+in: key
+note: Singing four-bar bass counter-melody arching smoothly across the upper octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- 5--- 6--- 5.3.
+loud    X... o... o... o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   4--- 3--- 2--- 1.2.
+loud    X... o... o... o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   3--- 5--- 7--- 8.7.
+loud    X... o... X... o.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   6--- 5--- 3--- 2.1.
+loud    X... o... o... o.o.
+
+pattern: dorian-stride-1
+part: bass
+in: key
+note: Steady modal four-bar stride moving through root, third, fourth, fifth, and sixth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 3.1. 4.1. 5.3.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 3.4. 5.6. 5.4.
+loud    X.o. o.o. X.o. o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   6.6. 5.4. 3.1. 2.3.
+loud    X.o. o.o. X.o. o.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   4.5. 6.5. 4.3. 2.1.
+loud    X.o. X.o. o.o. o.o.
+
+pattern: ostinato-pulse-1
+part: bass
+in: chord
+note: Accented sixteenth-note filter-stepped ostinato with deliberate micro-rests.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   11.1 15.1 11.1 18.1
+loud    Xo.o Xo.o Xo.o Xo.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   11.1 15.1 17.5 13.1
+loud    Xo.o Xo.o Xo.o Xo.o
+
+pattern: ostinato-climb-1
+part: bass
+in: key
+note: Rising four-bar sixteenth ostinato escalating from root through fifth to octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1111 1111 1121 1131
+loud    Xo.o X.o. Xo.o X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3131 3131 3141 3151
+loud    Xo.o X.o. Xo.o X.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5151 5151 5161 5171
+loud    Xo.o X.o. Xo.o X.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8181 7151 6151 3121
+loud    Xo.o X.o. Xo.o X.o.
+
+pattern: cyber-march-1
+part: bass
+in: chord
+note: Stern mechanical bass marching on dotted sixteenths and accented fifths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.11 .15. 1.11 .18.
+loud    X.oo .oX. X.oo .oX.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.11 .17. 1.51 .31.
+loud    X.oo .oX. X.oo .oo.
+
+pattern: dub-deep-1
+part: bass
+in: chord
+note: Ultra-spacious low sub anchor with deep silences and a soft beat-four pickup.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- --5.
+loud    X... .... .... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ...1 --3.
+loud    X... .... ...o ..o.
+
+pattern: halftime-drop-1
+part: bass
+in: chord
+note: Four-bar slow half-time sub breathing wide beneath sparse snare hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    X... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ..1- ---- 5--- ----
+loud    ..X. .... o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ..3.
+loud    X... .... .... ..o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- 1--- ----
+loud    X... .... o... ....
+
+pattern: velvet-sub-1
+part: bass
+in: chord
+note: Four-bar warm sustaining sub line with gentle fifth and octave swells.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- --5.
+loud    X... .... o... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 3--- ----
+loud    X... .... o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- ----
+loud    X... .... o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- 5--- 1---
+loud    X... .... o... o...
+
+pattern: seq-triad-1
+part: bass
+in: chord
+note: Steady sequenced triad arpeggio cycling root, third, fifth, and octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5.8. 1.3. 5.8.
+loud    X.o. o.X. X.o. o.X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5.8. 7.5. 3.5.
+loud    X.o. o.X. X.o. o.o.
+
+pattern: seq-fifth-1
+part: bass
+in: chord
+note: Hypnotic root-fifth-octave sixteenth sequence driving cleanly forward.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1585 1585 1585 1575
+loud    X.o. X.o. X.o. X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1585 1585 3585 7535
+loud    X.o. X.o. o.X. o.o.
+
+pattern: seq-cascade-1
+part: bass
+in: key
+note: Four-bar sequenced bassline cascading cleanly up and down the scale.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5.3. 1.3. 5.7.
+loud    X.o. o.o. X.o. o.X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   8.6. 5.3. 2.3. 5.3.
+loud    X.o. o.o. o.o. o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8.5. 1.4. 6.4.
+loud    X.o. X.o. X.o. o.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5.7. 8.7. 5.3. 2.1.
+loud    X.o. X.o. o.o. o.o.
+
+pattern: acid-squelch-1
+part: bass
+in: chord
+note: Rubbery syncopated slide bass built for resonant lowpass synth sweeps.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1~5. .1~8 1.5~ 8.1.
+loud    X.o. .o.X X.o. X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1~3. .5~8 7.5~ 3.1.
+loud    X.o. .o.X X.o. o.o.
+
+pattern: acid-bounce-1
+part: bass
+in: chord
+note: Bouncy acid line gliding between root, fifth, seventh, and octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1~ 8.5~ 1.7~ 8.5.
+loud    X.o. X.o. X.o. X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.3~ 5.8~ 7.5~ 3.5.
+loud    X.o. o.X. X.o. o.o.
+
+pattern: acid-climb-1
+part: bass
+in: key
+note: Escalating four-bar acid sequence rising tightly into a bar-four climax.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1~3. .1.1 1~5. .1.3
+loud    X.o. .o.o X.o. .o.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1~5. .3.5 3~6. .3.5
+loud    X.o. .o.o X.o. .o.o
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5~7. .5.6 5~8. .5.7
+loud    X.o. .o.o X.o. .o.o
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8~7. 5~3. 2~5. 3~1.
+loud    X.o. X.o. o.X. o.o.
+
+pattern: walkup-octave-1
+part: bass
+in: key
+note: Driving eighth-note pulse climbing five-six-seven-eight into bar two.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 1.1. 5.6. 7.8.
+loud    X.o. o.o. X.o. o.X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   8.8. 5.5. 3.2. 1.5.
+loud    X.o. o.o. o.o. X.o.
+
+pattern: walkdown-1
+part: bass
+in: key
+note: Steady root pulse stepping downward eight-seven-six-five on the turnaround.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 1.5. 1.1. 1.5.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   8.8. 7.7. 6.6. 5.3.
+loud    X.o. o.o. o.o. o.o.
+
+pattern: walk-arc-1
+part: bass
+in: key
+note: Four-bar rising-and-falling walking bassline with even eighth-note momentum.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.2. 3.4. 5.4. 3.2.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5.6. 7.6. 5.3.
+loud    X.o. o.o. X.o. o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.2. 3.5. 6.7. 8.7.
+loud    X.o. o.o. X.o. o.X.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   6.5. 4.3. 2.3. 5.1.
+loud    X.o. o.o. o.o. X.o.
+
+pattern: nocturne-pedal-1
+part: bass
+in: chord
+note: Moody four-bar sustained pedal with only a quiet lift near the turn.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    X... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    o... .... .... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    X... .... o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- 8---
+loud    o... .... o... o...
+
+pattern: shadow-turn-1
+part: bass
+in: key
+note: Dark low hold breaking into a dramatic scalar turnaround on bar four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    X... .... o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    X... .... .... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- ----
+loud    X... .... o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5.6. 7.8. 7.6. 5.3.
+loud    X.o. o.X. o.o. o.o.
+
+pattern: tresillo-1
+part: bass
+in: chord
+note: Hypnotic three-three-two tresillo bass groove adding forward tension.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --5- 1--1 --8-
+loud    X..o ..X. X..o ..X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --3- 5--7 --5-
+loud    X..o ..o. X..o ..o.
+
+pattern: clave-bass-1
+part: bass
+in: chord
+note: Syncopated three-two clave bass pocket locking tightly with offbeat hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --5. ..1. 5---
+loud    X..o ..X. ..o. o...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--3 --5. ..8. 5---
+loud    X..o ..X. ..X. o...
+
+pattern: anthem-bass-1
+part: bass
+in: chord
+note: Wide four-bar chorus bass anchoring big-room hooks with octave answers.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8.1. 1.1. 5.1.
+loud    X.o. X.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8.1. 1.5. 8.5.
+loud    X.o. X.o. X.o. X.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8.1. 1.3. 5.3.
+loud    X.o. X.o. X.o. o.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8.5. 8--- 5.1.
+loud    X.o. X.o. X... o.o.
