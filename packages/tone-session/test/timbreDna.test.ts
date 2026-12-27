@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { grid, mutateRig, nightdrive, outrun } from '../src/rigs/index.js'
+import { readSession } from '../src/index.js'
+import {
+  dreamwave,
+  grid,
+  mutateRig,
+  nightdrive,
+  outrun,
+  tron,
+} from '../src/rigs/index.js'
 
 describe('mutateRig (Per-Song Timbral DNA)', () => {
   it('is 100% deterministic for the same rig, seed, and strength', () => {
@@ -94,5 +102,48 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
         expect(mutated.returns.delay.feedback).toBeLessThanOrEqual(0.42)
       }
     }
+  })
+
+  it('deterministically rotates interchangeable bass voices at strength >= 0.7 without touching sub-drone or non-bass parts', () => {
+    const counts = new Map<string, number>()
+    for (let seed = 0; seed < 60; seed++) {
+      const mutated = mutateRig(nightdrive, `bass-rot:${seed}`, 1)
+      const bassProfile = mutated.parts.bass?.profile ?? ''
+      counts.set(bassProfile, (counts.get(bassProfile) ?? 0) + 1)
+
+      // Non-bass parts never rotate.
+      expect(mutated.parts.drums?.profile).toBe(nightdrive.parts.drums?.profile)
+      expect(mutated.parts.chords?.profile).toBe(
+        nightdrive.parts.chords?.profile
+      )
+      expect(mutated.parts.arp?.profile).toBe(nightdrive.parts.arp?.profile)
+      expect(mutated.parts.lead?.profile).toBe(nightdrive.parts.lead?.profile)
+
+      // sub-drone in grid/tron never rotates.
+      expect(mutateRig(grid, `bass-rot:${seed}`, 1).parts.bass?.profile).toBe(
+        'sub-drone'
+      )
+      expect(mutateRig(tron, `bass-rot:${seed}`, 1).parts.bass?.profile).toBe(
+        'sub-drone'
+      )
+      // Below 0.7 strength, bass stays on base profile.
+      expect(
+        mutateRig(nightdrive, `bass-rot:${seed}`, 0.5).parts.bass?.profile
+      ).toBe('fm-bass')
+    }
+
+    // All three sibling voices appear across 60 seeds.
+    expect(counts.get('fm-bass') ?? 0).toBeGreaterThan(10)
+    expect(counts.get('moog-bass') ?? 0).toBeGreaterThan(5)
+    expect(counts.get('sh101-bass') ?? 0).toBeGreaterThan(5)
+  })
+
+  it('validates tron and dreamwave multi-layer rigs via readSession', () => {
+    for (const rig of [tron, dreamwave]) {
+      const result = readSession({ tempo: 108, clips: [], rig })
+      expect(result.errors).toBeUndefined()
+    }
+    expect(tron.layers?.['strings-halo']?.profile).toBe('cinema-strings')
+    expect(tron.layers?.['bass-bite']?.profile).toBe('moog-bass')
   })
 })
