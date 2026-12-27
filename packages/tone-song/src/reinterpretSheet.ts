@@ -537,7 +537,8 @@ function swapLayerPatterns(
   layer: Layer,
   style: StyleProfile,
   library: Library | undefined,
-  maxBars: number
+  maxBars: number,
+  sheet: Pick<SongSheet, 'patterns' | 'progressions'>
 ): Layer {
   const map = style.swapPatterns?.[part]
   if (!map || !library) return { ...layer, patterns: [...layer.patterns] }
@@ -546,7 +547,7 @@ function swapLayerPatterns(
   for (const name of layer.patterns) {
     const replacements = map[name]
     const valid = replacements?.filter((candidate) => {
-      const pattern = findPattern(library, candidate)
+      const pattern = findPattern(library, candidate, sheet)
       return pattern?.part === part && pattern.bars.length <= maxBars
     })
     const chosen = valid && valid.length > 0 ? valid : [name]
@@ -635,7 +636,8 @@ export function reinterpretSheet(
         layer,
         profile,
         options?.library,
-        sheet.phrase
+        sheet.phrase,
+        sheet
       )
     }
     return {

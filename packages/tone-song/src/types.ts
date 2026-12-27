@@ -105,6 +105,10 @@ export interface SongSheet {
   /** The section to go on with after the last one. Without it, the song ends */
   loop?: string
   note?: string
+  /** Optional sheet-local patterns overriding `library.patterns` (makes generated sheets self-contained). */
+  patterns?: Record<string, Pattern>
+  /** Optional sheet-local progressions overriding `library.progressions`. */
+  progressions?: Record<string, Progression>
   sections: Section[]
 }
 

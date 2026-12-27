@@ -32,7 +32,12 @@ import {
   untrack,
 } from 'solid-js'
 import * as Tone from 'tone'
-import { phrasePhaseAt, turnKnobs } from './mixEngineer.js'
+import { cueMoods, type MusicCue } from './director.js'
+import {
+  defaultMixEngineer,
+  type MixEngineer,
+  phrasePhaseAt,
+} from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
@@ -44,6 +49,114 @@ const DEFAULT_AHEAD = 0.3
 const DEFAULT_FADE = 0.25
 /** Glide time when changing volume while already playing, in seconds. */
 const VOLUME_GLIDE = 0.05
+
+/** Calibrated studio groove humanization defaults. */
+export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
+  timing: 0.025,
+  velocity: 0.06,
+  swing: 0,
+}
+
+/** Fine-grained production pipeline toggles for `<Soundtrack>`. */
+export interface ProductionOptions {
+  /** Groove humanization (`true` uses `STUDIO_HUMANIZE`, `false` disables). */
+  readonly humanize?: boolean | HumanizeOptions | undefined
+  /** Automated transition risers, swells, and sub-boom drop impacts. */
+  readonly effects?: boolean | undefined
+  /** Arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
+  readonly breathe?: boolean | undefined
+  /** Structural interlocking (melody-aware voicing, lead-arp hocket, kick-locked bass). */
+  readonly interlock?: boolean | undefined
+  /** Per-song deterministic Timbral DNA strength (`true` = 1, `false` = 0, or `0..1`). */
+  readonly timbreDna?: boolean | number | undefined
+}
+
+/**
+ * High-level production preset or custom pipeline overrides for `<Soundtrack>`.
+ * - `'studio'` (default): full calibrated studio pipeline (`effects`, `breathe`,
+ *   `interlock`, `timbreDna`, and subtle `humanize`).
+ * - `'raw'`: disables all production layers for raw score/note auditioning.
+ */
+export type ProductionMode = 'studio' | 'raw' | ProductionOptions
+
+/** Resolved numeric/boolean production settings consumed internally. */
+export interface ResolvedProduction {
+  readonly humanize: HumanizeOptions | undefined
+  readonly effects: boolean
+  readonly breathe: boolean
+  readonly interlock: boolean
+  readonly timbreDna: number
+}
+
+const RAW_PRODUCTION: ResolvedProduction = {
+  humanize: undefined,
+  effects: false,
+  breathe: false,
+  interlock: false,
+  timbreDna: 0,
+}
+
+/** Calibrated studio production defaults. */
+export const STUDIO_PRODUCTION: ResolvedProduction = {
+  humanize: STUDIO_HUMANIZE,
+  effects: true,
+  breathe: true,
+  interlock: true,
+  timbreDna: 1,
+}
+
+const normalizeDna = (value: boolean | number | undefined): number => {
+  if (value === undefined || value === false) return 0
+  if (value === true) return 1
+  return Math.min(1, Math.max(0, value))
+}
+
+const normalizeHumanize = (
+  value: boolean | HumanizeOptions | undefined
+): HumanizeOptions | undefined => {
+  if (value === undefined || value === false) return undefined
+  if (value === true) return STUDIO_HUMANIZE
+  return value
+}
+
+/** Resolve `production` preset plus optional fine-grained prop overrides. */
+export function resolveProduction(
+  production: ProductionMode | undefined,
+  overrides: ProductionOptions = {}
+): ResolvedProduction {
+  const base: ResolvedProduction =
+    production === 'raw'
+      ? RAW_PRODUCTION
+      : production === 'studio' || production === undefined
+        ? STUDIO_PRODUCTION
+        : {
+            humanize:
+              production.humanize === undefined
+                ? STUDIO_PRODUCTION.humanize
+                : normalizeHumanize(production.humanize),
+            effects: production.effects ?? STUDIO_PRODUCTION.effects,
+            breathe: production.breathe ?? STUDIO_PRODUCTION.breathe,
+            interlock: production.interlock ?? STUDIO_PRODUCTION.interlock,
+            timbreDna:
+              production.timbreDna === undefined
+                ? STUDIO_PRODUCTION.timbreDna
+                : normalizeDna(production.timbreDna),
+          }
+
+  return {
+    humanize:
+      overrides.humanize === undefined
+        ? base.humanize
+        : normalizeHumanize(overrides.humanize),
+    effects: overrides.effects ?? base.effects,
+    breathe: overrides.breathe ?? base.breathe,
+    interlock: overrides.interlock ?? base.interlock,
+    timbreDna:
+      overrides.timbreDna === undefined
+        ? base.timbreDna
+        : normalizeDna(overrides.timbreDna),
+  }
+}
 
 /** Live playback position and pending transition status from `<Soundtrack>`. */
 export interface SoundtrackStatus {
@@ -88,26 +201,36 @@ export interface SoundtrackProps {
   /** Output volume in dB. Smoothly ramped. Default 0. */
   volume?: number | undefined
   /**
+   * Semantic game-state cue (`'calm' | 'cruise' | 'build' | 'peak' | 'breather' | 'tension'`).
+   * Merged beneath explicit `moods` overrides.
+   */
+  cue?: MusicCue | undefined
+  /**
    * Live mood overrides from the game (each 0 to 1).
    * `energy`, `brightness`, and `space` glide knobs and sends immediately.
    * `energy`, `density`, `tension`, and `variation` feed into upcoming phrases.
    */
   moods?: Partial<Moods> | undefined
-  /** Optional deterministic groove humanization (micro-timing, velocity, swing). */
-  humanize?: HumanizeOptions | undefined
-  /** Emit automated transition risers, swells, and drop impacts on the `effects` part. */
+  /**
+   * Production pipeline preset or overrides. Defaults to `'studio'` (full
+   * calibrated humanize, effects, breathe, interlock, and in-place Timbral DNA).
+   * Pass `'raw'` to disable all production layers.
+   */
+  production?: ProductionMode | undefined
+  /**
+   * Pluggable mix engineer transforming the rig for live moods and phrase phase.
+   * Defaults to `defaultMixEngineer`.
+   */
+  mixEngineer?: MixEngineer | undefined
+  /** Optional override for deterministic groove humanization. */
+  humanize?: boolean | HumanizeOptions | undefined
+  /** Optional override for automated transition risers, swells, and drop impacts. */
   effects?: boolean | undefined
-  /** Enable arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
+  /** Optional override for arrangement breathing (lead/arp conversation & pocket drops). */
   breathe?: boolean | undefined
-  /**
-   * Enable structural multi-part interlocking (melody-aware chord voicing,
-   * lead-arp hocket, and kick-locked bass).
-   */
+  /** Optional override for structural multi-part interlocking. */
   interlock?: boolean | undefined
-  /**
-   * Per-song deterministic timbral DNA fingerprinting via `mutateRig`.
-   * Pass `true` for full strength (`1`) or a number in `0..1`.
-   */
+  /** Optional override for in-place per-song Timbral DNA (`true`, `false`, or `0..1`). */
   timbreDna?: boolean | number | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
@@ -275,7 +398,10 @@ function SoundtrackRoom(props: {
   sheets: readonly SongSheet[]
   target?: SongSheet | undefined
   tempoBars?: number | undefined
+  seed: Seed
   moods?: Partial<Moods> | undefined
+  dnaStrength: number
+  mixEngineer: MixEngineer
   fade: number
   window: SongWindow
   onStepIndex: (index: number) => void
@@ -490,6 +616,10 @@ function SoundtrackRoom(props: {
     }
   })
 
+  const activeSheetName = createMemo(
+    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name
+  )
+
   let readyFired = false
   const handleReady = () => {
     if (readyFired) return
@@ -499,20 +629,39 @@ function SoundtrackRoom(props: {
 
   return (
     <For each={slots()}>
-      {(slot) => (
-        <SlotFader
-          initialGain={slot.initialGain}
-          gain={slot.gain()}
-          fade={slot.fade()}
-        >
-          <RigConsole
-            rig={turnKnobs(slot.rig, effectiveMoods(), phrasePhaseAt(step()))}
-            tempo={delayTempo()}
-            patchBay={slot.patchBay}
-            onReady={handleReady}
-          />
-        </SlotFader>
-      )}
+      {(slot) => {
+        // Apply per-song Timbral DNA in-place from the actually playing sheet
+        // so switching songs glides knobs smoothly without rebuilding RigConsole.
+        const dnaRig = createMemo(() =>
+          props.dnaStrength > 0
+            ? mutateRig(
+                slot.rig,
+                `${activeSheetName()}:${props.seed}`,
+                props.dnaStrength
+              )
+            : slot.rig
+        )
+        const mixedRig = createMemo(() =>
+          props.mixEngineer(dnaRig(), {
+            moods: effectiveMoods(),
+            phrasePhase: phrasePhaseAt(step()),
+          })
+        )
+        return (
+          <SlotFader
+            initialGain={slot.initialGain}
+            gain={slot.gain()}
+            fade={slot.fade()}
+          >
+            <RigConsole
+              rig={mixedRig()}
+              tempo={delayTempo()}
+              patchBay={slot.patchBay}
+              onReady={handleReady}
+            />
+          </SlotFader>
+        )
+      }}
     </For>
   )
 }
@@ -527,10 +676,8 @@ function SoundtrackPlayer(props: {
   playing: boolean
   volume: number
   moods?: Partial<Moods> | undefined
-  humanize?: HumanizeOptions | undefined
-  effects?: boolean | undefined
-  breathe?: boolean | undefined
-  interlock?: boolean | undefined
+  production: ResolvedProduction
+  mixEngineer: MixEngineer
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
@@ -568,27 +715,46 @@ function SoundtrackPlayer(props: {
     }
   )
 
-  const initialHumanize = untrack(() => props.humanize)
-  const initialEffects = untrack(() => props.effects)
-  const initialBreathe = untrack(() => props.breathe)
-  const initialInterlock = untrack(() => props.interlock)
+  const initialProd = untrack(() => props.production)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
     untrack(() => props.seed),
-    initialHumanize !== undefined ||
-      initialEffects !== undefined ||
-      initialBreathe !== undefined ||
-      initialInterlock !== undefined
+    initialProd.humanize !== undefined ||
+      initialProd.effects ||
+      initialProd.breathe ||
+      initialProd.interlock
       ? {
-          ...(initialHumanize !== undefined && { humanize: initialHumanize }),
-          ...(initialEffects !== undefined && { effects: initialEffects }),
-          ...(initialBreathe !== undefined && { breathe: initialBreathe }),
-          ...(initialInterlock !== undefined && {
-            interlock: initialInterlock,
+          ...(initialProd.humanize !== undefined && {
+            humanize: initialProd.humanize,
           }),
+          ...(initialProd.effects && { effects: true }),
+          ...(initialProd.breathe && { breathe: true }),
+          ...(initialProd.interlock && { interlock: true }),
         }
       : undefined
+  )
+
+  let optionsMounted = false
+  createAudioEffect(
+    () => ({
+      humanize: props.production.humanize,
+      effects: props.production.effects,
+      breathe: props.production.breathe,
+      interlock: props.production.interlock,
+    }),
+    (next) => {
+      if (!optionsMounted) {
+        optionsMounted = true
+        return
+      }
+      songWindow.setOptions({
+        humanize: next.humanize ?? { timing: 0, velocity: 0, swing: 0 },
+        effects: next.effects,
+        breathe: next.breathe,
+        interlock: next.interlock,
+      })
+    }
   )
 
   return (
@@ -608,7 +774,10 @@ function SoundtrackPlayer(props: {
           sheets={props.sheets}
           target={props.target}
           tempoBars={props.tempoBars}
+          seed={props.seed}
           moods={props.moods}
+          dnaStrength={props.production.timbreDna}
+          mixEngineer={props.mixEngineer}
           fade={props.fade}
           window={songWindow}
           onStepIndex={(index) => {
@@ -626,13 +795,11 @@ function SoundtrackPlayer(props: {
 /**
  * Live endless music player for games.
  *
- * Composes a few bars ahead using `startSong` on its own clock (default 0.3s
- * lookahead, leaving the game's low-latency `lookAhead` untouched), glides
- * live mood overrides smoothly via the mix engineer, transitions smoothly
- * between sheets and styles via `startSong.transitionTo` with voice-led chords
- * and cosine tempo glide, crossfades smoothly between rigs with equal-power
- * A/B slots, fades cleanly on `playing` toggle, and connects to whatever audio
- * node is around it.
+ * Defaults to `production="studio"` (calibrated groove humanization, transition
+ * risers/booms, arrangement breathing, structural interlocking, and in-place
+ * per-song Timbral DNA). Supports semantic `cue` direction, live `moods`
+ * overrides, pluggable `mixEngineer`, phrase-boundary sheet/style transitions,
+ * equal-power A/B rig crossfading, and clean fades on `playing` toggle.
  */
 export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const playlist = createMemo(() =>
@@ -647,24 +814,27 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
-  const dnaStrength = createMemo(() => {
-    const raw = props.timbreDna
-    if (raw === undefined || raw === false) return 0
-    if (raw === true) return 1
-    return Math.min(1, Math.max(0, raw))
-  })
-  const activeRig = createMemo(() => {
-    const strength = dnaStrength()
-    if (strength <= 0) return props.rig
-    const current = playlist().target ?? playlist().sheets[0]
-    const key = `${current?.name ?? 'song'}:${seed()}`
-    return mutateRig(props.rig, key, strength)
+  const production = createMemo(() =>
+    resolveProduction(props.production, {
+      humanize: props.humanize,
+      effects: props.effects,
+      breathe: props.breathe,
+      interlock: props.interlock,
+      timbreDna: props.timbreDna,
+    })
+  )
+  const mergedMoods = createMemo<Partial<Moods> | undefined>(() => {
+    const fromCue = props.cue === undefined ? undefined : cueMoods(props.cue)
+    const explicit = props.moods
+    if (fromCue === undefined) return explicit
+    if (explicit === undefined) return fromCue
+    return { ...fromCue, ...explicit }
   })
 
   return (
     <Show when={hasSheets()}>
       <SoundtrackPlayer
-        rig={activeRig()}
+        rig={props.rig}
         sheets={playlist().sheets}
         target={playlist().target}
         tempoBars={props.tempoBars}
@@ -672,11 +842,9 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         seed={seed()}
         playing={wantPlaying()}
         volume={props.volume ?? 0}
-        moods={props.moods}
-        humanize={props.humanize}
-        effects={props.effects}
-        breathe={props.breathe}
-        interlock={props.interlock}
+        moods={mergedMoods()}
+        production={production()}
+        mixEngineer={props.mixEngineer ?? defaultMixEngineer}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}

@@ -91,6 +91,11 @@ export interface Song {
     sheets: readonly SongSheet[],
     options?: TransitionOptions
   ) => number
+  /**
+   * Reactively update `humanize`, `effects`, `breathe`, or `interlock` options
+   * without recreating the song window or losing phrase history.
+   */
+  setOptions: (options: Partial<StartSongOptions>) => void
 }
 
 const DEFAULT_TEMPO_BARS = 8
@@ -106,10 +111,10 @@ interface Segment {
 function check(sheet: SongSheet, library: Library): void {
   if (countBars(sheet) === 0) throw new Error(`"${sheet.name}" has no bars`)
   for (const section of sheet.sections) {
-    layChords(section, keyOf(sheet), library)
+    layChords(section, keyOf(sheet), library, sheet)
     for (const part of PATTERN_PARTS) {
       for (const name of section.layers[part]?.patterns ?? []) {
-        if (findPattern(library, name)?.part === part) continue
+        if (findPattern(library, name, sheet)?.part === part) continue
         throw new Error(
           `Section "${section.name}": there is no pattern "${name}" for ${part} in the library`
         )
@@ -151,6 +156,8 @@ export function startSong(
     check(sheet, library)
     known.set(sheet.name, sheet)
   }
+
+  let currentOptions: StartSongOptions = { ...options }
 
   let segments: Segment[] = [
     {
@@ -260,11 +267,11 @@ export function startSong(
         bars,
         true,
         moods,
-        options?.effects ?? false,
-        options?.breathe ?? false,
-        options?.interlock ?? false
+        currentOptions.effects ?? false,
+        currentOptions.breathe ?? false,
+        currentOptions.interlock ?? false
       )
-      return humanizeClips(clips, options?.humanize, seed, bars.from)
+      return humanizeClips(clips, currentOptions.humanize, seed, bars.from)
     },
     findMoods: (bar) => {
       const { section, start } = at(bar)
@@ -283,5 +290,8 @@ export function startSong(
     },
     transitionTo,
     setSheets,
+    setOptions: (next) => {
+      currentOptions = { ...currentOptions, ...next }
+    },
   }
 }

@@ -1,4 +1,5 @@
 export { type AssembleOptions, assembleSong } from './assembleSong.js'
+export { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 export { compose, type ComposeOptions } from './compose/compose.js'
 export { EFFECT_NOTES } from './compose/effects.js'
 export { countBars, findBar, type Spot } from './compose/findBar.js'
@@ -33,6 +34,8 @@ export { writeItem, writeItems } from './format/writeItem.js'
 export { makeLibrary } from './makeLibrary.js'
 export {
   assembleSongWithMotifs,
+  deriveArpEcho,
+  deriveBassAnchor,
   generateMotif,
   type Motif,
   type MotifNote,
