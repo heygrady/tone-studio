@@ -26,8 +26,8 @@ Needs [261226-music-first-style](261226-music-first-style.md) and a second style
 
 - **How it works.** `src/compose/findBar.ts` says which bar is where. `planPhrases.ts` decides once for each phrase what it plays, and remembers it. `composeBars.ts` makes the notes. `compose` and `startSong` use the same three, so there is one composer.
 - **Why it remembers.** No pattern comes twice in a row, so each choice needs the one before. All plans are kept, a few hundred bytes for a phrase, so a bar that is asked for again is the same. Chords are worked out again when needed, and only the last four sections are kept.
-- **Jumping far ahead** plans everything up to there, once: about 25 ms for ten hours.
-- **Moods from the game also move the chords.** A new `tension` or `variation` voices the section again. If they change in the middle of a section, the step from one phrase to the next can be a little wider than usual. The jump was not measured.
+- **Jumping far ahead** plans everything up to there, once: about 6 ms for 16,000 bars, which is more than ten hours.
+- **Tension from the game also moves the chords,** and the section is voiced again. With the moods of the sheet, no voice moves by more than 4 half steps. With a new, random `tension` in every phrase it was 7 at most, in 20 takes of 256 bars. `variation` from the game leaves the inversions alone, because that gave jumps of 9.
 - **The first sheet uses the seed itself,** and each other one the seed and its own name. So `compose` and `startSong` give the same notes for the first sheet, and two sheets do not make the same choices.
 - **A test keeps the notes of one song** as a number (`gives the notes that it gave when this test was written`). If it fails, songs that people keep have changed.
 - **Speed** for four bars: 0.2 ms in Node, 0.1 ms in Chromium with a worst case of 0.8 ms. The very first call takes 5 to 9 ms, so make it while the game loads.

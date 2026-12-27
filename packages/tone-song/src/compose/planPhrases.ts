@@ -117,13 +117,29 @@ export function planPhrases(findPlace: FindPlace, library: Library): Planner {
       return plans.get(place.start + phrase.from)
     },
 
-    voice: ({ place }) => {
-      const { section, start } = place
-      const id = `${start} ${JSON.stringify(section.moods)}`
+    voice: ({ place: { start, section } }) => {
+      const place = findPlace(start)
+      if (!place) return []
+      // The game can make chords richer. Which inversion they have is up to the sheet:
+      // another one in the middle of a section would be a jump.
+      const { tension } = section.moods
+      const id = `${start} ${JSON.stringify(tension)}`
       const known = voiced.get(id)
       if (known) return known
-      const next = findPlace(start + section.bars)
-      const spans = voiceSection({ ...place, bar: 0 }, next, library)
+      const enrich = (at: Place): Place => ({
+        ...at,
+        section: {
+          ...at.section,
+          moods: { ...at.section.moods, tension },
+        },
+      })
+      const next = findPlace(start + place.section.bars)
+      const isSet = tension !== place.section.moods.tension
+      const spans = voiceSection(
+        enrich(place),
+        next && isSet ? enrich(next) : next,
+        library
+      )
       voiced.set(id, spans)
       for (const old of [...voiced.keys()].slice(0, -KEPT)) voiced.delete(old)
       return spans
