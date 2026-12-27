@@ -392,6 +392,164 @@ describe('a mistake in a sheet', () => {
     expect(problemsOf(SHEET, change)).toEqual(expected)
   })
 
+  const placed: [string, string, string[]][] = [
+    [
+      'a range with a line',
+      'bass: roll-1 bars 5-8',
+      [
+        '13: `bars 5-8` cannot be read → `roll-1 bars 5 to 8`, counted from the start of the section',
+      ],
+    ],
+    [
+      'only a start',
+      'bass: roll-1 from bar 5',
+      [
+        '13: `from bar 5` cannot be read → `roll-1 bars 5 to 8`, counted from the start of the section',
+      ],
+    ],
+    [
+      'only an end',
+      'bass: roll-1 until bar 4',
+      [
+        '13: `until bar 4` cannot be read → `roll-1 bars 1 to 4`, counted from the start of the section',
+      ],
+    ],
+    [
+      'a range in brackets',
+      'bass: roll-1 (bars 5 to 8)',
+      [
+        '13: `(bars 5 to 8)` cannot be read → `roll-1 bars 5 to 8`, counted from the start of the section',
+      ],
+    ],
+    [
+      'one bar',
+      'bass: roll-1 bar 5',
+      [
+        '13: `bar 5` cannot be read → `roll-1 bars 5 to 8`, counted from the start of the section',
+      ],
+    ],
+    [
+      'bars of the whole song',
+      'bass: roll-1 bars 13 to 16',
+      [
+        '13: `bars 13 to 16` goes past the end, because the section has 8 bars → bars from 1 to 8. They count from 1 again in each section',
+      ],
+    ],
+    [
+      'bars from zero',
+      'bass: roll-1 bars 0 to 4',
+      [
+        '13: `bars 0 to 4` are no bars → the first bar and the last one, such as `bars 5 to 8`',
+      ],
+    ],
+    [
+      'bars the wrong way round',
+      'bass: roll-1 bars 8 to 5',
+      [
+        '13: `bars 8 to 5` are no bars → the first bar and the last one, such as `bars 5 to 8`',
+      ],
+    ],
+    [
+      'a choice without a comma',
+      'bass: roll-1 glide-1',
+      [
+        '13: `glide-1` cannot be read → a comma between names: `roll-1, glide-1`',
+      ],
+    ],
+    [
+      'a choice with a word',
+      'bass: roll-1 or glide-1',
+      [
+        '13: `or glide-1` cannot be read → a comma between names: `roll-1, glide-1`',
+      ],
+    ],
+    [
+      'the same pattern twice',
+      'bass: roll-1, roll-1',
+      ['13: `roll-1` is here twice → each pattern once'],
+    ],
+    [
+      'a wrong name in a choice',
+      'bass: roll-1, glde-1 bars 5 to 8',
+      [
+        '13: there is no pattern `glde-1` → a pattern for bass: `glide-1`. The others are `roll-1`, `octaves-1`',
+      ],
+    ],
+    [
+      'a fill away from the end of a phrase',
+      'fill: toms-1 bars 1 to 4',
+      [
+        '13: no phrase ends in `bars 1 to 4`, so the fill never plays → bars with the end of a phrase, which here is bar 8',
+      ],
+    ],
+  ]
+  it.each(placed)('is explained: %s', (_, line, expected) => {
+    expect(problemsOf(SHEET, ['bass: roll-1', line])).toEqual(expected)
+  })
+
+  it('is explained: bars that are counted from the start of the song', () => {
+    const second = SHEET.slice(SHEET.indexOf('section:'))
+      .replace('verse', 'chorus')
+      .replace('roll-1', 'roll-1 bars 13 to 16')
+    const { problems } = readItems(`${SHEET}\n\n${second}`, outrun)
+    expect(problems.map(({ right }) => right)).toEqual([
+      '`bars 5 to 8`, because bars count from 1 again in each section',
+    ])
+  })
+
+  const moving: [string, string, string[]][] = [
+    [
+      'an arrow',
+      'density 0.4 -> 0.8',
+      [
+        '14: `0.4 -> 0.8` is not a number for `density` → `density 0.4`, or `density 0.4 to 0.8` if it moves through the section',
+      ],
+    ],
+    [
+      'a line',
+      'density 0.4-0.8',
+      [
+        '14: `0.4-0.8` is not a number for `density` → `density 0.4`, or `density 0.4 to 0.8` if it moves through the section',
+      ],
+    ],
+    [
+      'no second number',
+      'density 0.4 to',
+      [
+        '14: `0.4 to` is not a number for `density` → `density 0.4`, or `density 0.4 to 0.8` if it moves through the section',
+      ],
+    ],
+    [
+      'a second number that is too high',
+      'density 0.4 to 1.2',
+      ['14: `1.2` is too high for `density` → a number from 0 to 1'],
+    ],
+    [
+      'the word from',
+      'density from 0.4 to 0.8',
+      [
+        '14: `from 0.4 to 0.8` is not a number for `density` → `density 0.4`, or `density 0.4 to 0.8` if it moves through the section',
+      ],
+    ],
+    [
+      'three numbers',
+      'density 0.4 to 0.8 to 0.2',
+      [
+        '14: `0.4 to 0.8 to 0.2` is not a number for `density` → `density 0.4`, or `density 0.4 to 0.8` if it moves through the section',
+      ],
+    ],
+    [
+      'another name',
+      'densty 0.8',
+      [
+        '14: `densty` is not a mood → `density`. The others are `energy`, `tension`, `brightness`, `space`, `variation`',
+      ],
+    ],
+  ]
+  it.each(moving)('is explained: a mood with %s', (_, mood, expected) => {
+    expect(problemsOf(SHEET, ['density 0.8', mood])).toEqual(expected)
+  })
+
   it('is explained: a pattern that is longer than a phrase', () => {
     const text = SHEET.replace('phrase: 8', 'phrase: 2')
     expect(problemsOf(text, ['bass: roll-1', 'lead: hook-1'])).toEqual([

@@ -1,12 +1,9 @@
 import { NUMERAL_EXAMPLE, readChord } from '../harmony/chord.js'
 import { type Key, MODES, readKey } from '../harmony/key.js'
-import { findPattern, findProgression } from '../makeLibrary.js'
+import { findProgression } from '../makeLibrary.js'
 import {
   type ChordBars,
   type Library,
-  type Mood,
-  MOODS,
-  type Moods,
   PATTERN_PARTS,
   type Section,
   type SongSheet,
@@ -16,13 +13,12 @@ import { choices, nearest } from './nearest.js'
 import type { Report } from './Problem.js'
 import { NAME, readFields, readName, readNumber } from './readFields.js'
 import { readHarmony } from './readHarmony.js'
+import { readLayer } from './readLayer.js'
+import { isMood, MOODS_EXAMPLE, readMoods } from './readMoods.js'
 
 export const TEMPO_RANGE = [40, 220] as const
 export const PHRASE_RANGE = [1, 32] as const
 export const SECTION_RANGE = [1, 256] as const
-
-const MOODS_EXAMPLE =
-  '`moods: energy 0.5, density 0.8, tension 0.3, brightness 0.5, space 0.5, variation 0.3`'
 
 const SHEET_LINES: Record<string, string> = {
   style: '`style: outrun`',
@@ -36,80 +32,6 @@ const SECTION_LINES: Record<string, string> = {
   bars: '`bars: 16`',
   harmony: `\`harmony: ${NUMERAL_EXAMPLE}\`, or the name of a progression`,
   moods: MOODS_EXAMPLE,
-}
-
-function isMood(name: string): name is Mood {
-  return (MOODS as readonly string[]).includes(name)
-}
-
-function readMoods(field: Field, report: Report): Moods | undefined {
-  const { value } = field
-  const moods: Partial<Moods> = {}
-  let isRight = true
-  let name: string | undefined
-  let at = value
-  const missesNumber = (): void => {
-    if (name === undefined) return
-    isRight = false
-    report(
-      at,
-      `\`${name}\` has no number`,
-      `a number from 0 to 1, such as \`${name} 0.5\``
-    )
-  }
-
-  for (const match of value.text.matchAll(/[^\s,:=]+/g)) {
-    const [word] = match
-    const here = {
-      text: word,
-      line: value.line,
-      column: value.column + match.index,
-      width: word.length,
-    }
-    const number = Number(word)
-    if (Number.isNaN(number)) {
-      missesNumber()
-      name = word
-      at = here
-      if (!isMood(word)) {
-        isRight = false
-        report(here, `\`${word}\` is not a mood`, choices(word, MOODS))
-      } else if (moods[word] !== undefined) {
-        isRight = false
-        report(here, `\`${word}\` is here twice`, 'each of the six moods once')
-      }
-      continue
-    }
-    if (name === undefined || number < 0 || number > 1) {
-      isRight = false
-      report(
-        here,
-        name === undefined
-          ? `\`${word}\` belongs to no mood`
-          : `\`${word}\` is too ${number < 0 ? 'low' : 'high'} for \`${name}\``,
-        name === undefined
-          ? 'the name of a mood, then its number'
-          : 'a number from 0 to 1'
-      )
-    } else if (isMood(name)) {
-      moods[name] = number
-    }
-    name = undefined
-  }
-  missesNumber()
-
-  const missing = MOODS.filter((mood) => moods[mood] === undefined)
-  if (isRight && missing.length > 0) {
-    isRight = false
-    report(
-      field.key,
-      `${missing.map((mood) => `\`${mood}\``).join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing`,
-      `all six moods: ${MOODS_EXAMPLE}`
-    )
-  }
-  if (!isRight) return
-  // In a fixed order, so that the text is always the same.
-  return Object.fromEntries(MOODS.map((mood) => [mood, moods[mood]])) as Moods
 }
 
 function need(
@@ -152,7 +74,11 @@ interface SectionBlock {
 
 function readSection(
   { start, fields }: SectionBlock,
-  { key, phrase }: { key: Key | undefined; phrase: number | undefined },
+  {
+    key,
+    phrase,
+    first,
+  }: { key: Key | undefined; phrase: number | undefined; first: number },
   library: Library | undefined,
   isBroken: (name: string) => boolean,
   report: Report
@@ -213,7 +139,7 @@ function readSection(
     }
   }
 
-  const patterns: Section['patterns'] = {}
+  const layers: Section['layers'] = {}
   for (const part of PATTERN_PARTS) {
     const field = found.get(part)
     if (!field) continue
@@ -226,41 +152,22 @@ function readSection(
       )
       continue
     }
-    const wanted = readName(field, report)
-    if (wanted === undefined) continue
-    patterns[part] = wanted
-    if (!library || isBroken(wanted)) continue
-
-    const pattern = findPattern(library, wanted)
-    const others = Object.values(library.patterns)
-      .filter((p) => p.part === part)
-      .map((p) => p.name)
-    if (!pattern) {
-      report(
-        field.value,
-        `there is no pattern \`${wanted}\``,
-        `a pattern for ${part}: ${choices(wanted, others)}`
-      )
-    } else if (pattern.part !== part) {
-      report(
-        field.value,
-        `\`${wanted}\` is a pattern for ${pattern.part}, not for ${part}`,
-        `a pattern for ${part}: ${choices(wanted, others)}`
-      )
-    } else if (phrase && pattern.bars.length > phrase) {
-      report(
-        field.value,
-        `\`${wanted}\` has ${pattern.bars.length} bars, and a phrase has ${phrase}`,
-        `a pattern of up to ${phrase} bars, because it starts again with each phrase`
-      )
-    }
+    const layer = readLayer(
+      part,
+      field,
+      { start: first, bars, phrase },
+      library,
+      isBroken,
+      report
+    )
+    if (layer) layers[part] = layer
   }
 
   const moodsField = found.get('moods')
   const moods = moodsField && readMoods(moodsField, report)
   if (name === undefined || !bars || harmony === undefined || !moods) return
 
-  const section: Section = { name, bars, harmony, patterns, moods }
+  const section: Section = { name, bars, harmony, layers, moods }
   const note = found.get('note')
   if (note) section.note = note.value.text
   return section
@@ -340,13 +247,14 @@ export function readSheet(
 
   const sections: Section[] = []
   const starts = new Map<string, Field>()
+  let first = 0
   for (const sectionBlock of blocks) {
     const { value } = sectionBlock.start
-    const first = starts.get(value.text)
-    if (first) {
+    const other = starts.get(value.text)
+    if (other) {
       report(
         value,
-        `there are two sections \`${value.text}\`, the first in line ${first.value.line}`,
+        `there are two sections \`${value.text}\`, the first in line ${other.value.line}`,
         `a name of its own, such as \`${value.text}-2\``
       )
     } else {
@@ -354,12 +262,15 @@ export function readSheet(
     }
     const section = readSection(
       sectionBlock,
-      { key, phrase },
+      { key, phrase, first },
       library,
       isBroken,
       report
     )
     if (section) sections.push(section)
+    // Also when something else in the section is wrong.
+    const bars = sectionBlock.fields.find(({ key: k }) => k.text === 'bars')
+    first += Number(bars?.value.text) || 0
   }
   if (blocks.length === 0) {
     report(

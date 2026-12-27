@@ -7,6 +7,7 @@ import { DRUM_NOTES, DRUM_VOICES } from '../drums.js'
 import { countStep } from '../format/signs.js'
 import { nameNote, readKey } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
+import { moodAt } from '../moodAt.js'
 import type { BarRange, Library, Seed, SongSheet } from '../types.js'
 
 const LABEL = 9
@@ -63,7 +64,11 @@ export function showBars(
     const spot = findBar(sheet, bar)
     if (!spot) break
     const { section } = spot
-    const { energy } = section.moods
+    const hit = ({ step, loudness }: ClipNote): string =>
+      writeHit(
+        loudness,
+        moodAt(section, 'energy', spot.bar + step / STEPS_PER_BAR)
+      )
     const clips = compose(sheet, library, seed, { from: bar, to: bar + 1 })
     const notesOf = (part: Part): ClipNote[] =>
       clips.find((clip) => clip.part === part)?.notes ?? []
@@ -83,7 +88,7 @@ export function showBars(
     for (const voice of DRUM_VOICES) {
       const hits = notesOf('drums').filter((n) => n.note === DRUM_NOTES[voice])
       if (hits.length === 0) continue
-      lines.push(writeCells(voice, hits, (n) => writeHit(n.loudness, energy)))
+      lines.push(writeCells(voice, hits, hit))
     }
     for (const part of ['bass', 'arp', 'lead'] as const) {
       const notes = notesOf(part)
@@ -95,9 +100,7 @@ export function showBars(
     if (played.length > 0) {
       const strikes = Map.groupBy(played, (note) => note.step)
       const tops = [...strikes.values()].flatMap((notes) => notes.slice(0, 1))
-      lines.push(
-        writeCells('chords', tops, (n) => writeHit(n.loudness, energy))
-      )
+      lines.push(writeCells('chords', tops, hit))
       let last = ''
       for (const [step, notes] of strikes) {
         const names = notes.map(({ note }) => name(note)).join(' ')

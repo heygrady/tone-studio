@@ -29,6 +29,7 @@ Use it from another package in this repository:
 ```ts
 import {
   compose,
+  findMoods,
   formatProblems,
   readItems,
   showSheet,
@@ -43,6 +44,9 @@ if (!song) throw new Error(problems)
 
 // The notes of the first four bars, one clip for each part.
 export const clips = compose(song, library, 'my-seed', { from: 0, to: 4 })
+
+// The six moods in the middle of the third bar, for the sound.
+export const moods = findMoods(song, 2.5)
 
 // What the song becomes, as text.
 console.log(showSheet(song, library))
@@ -78,7 +82,7 @@ yarn workspace @heygrady/tone-song show my-song.txt --seed 7    # your own, in a
 yarn workspace @heygrady/tone-song show my-song.txt --bars 9-12 # every note of some bars
 ```
 
-A path is a file or a folder, and counts from the root of the repo. What is in it goes on top of `library/outrun`. The answer has the parts over the bars, the chords by name, and marks where the music varies and where the fills are. Problems come first, each with its line, what is wrong and what would be right.
+A path is a file or a folder, and counts from the root of the repo. What is in it goes on top of `library/outrun`. The answer has the parts over the bars, the patterns that this take has, the chords by name, and marks where a repeat ends differently and where the fills are. Problems come first, each with its line, what is wrong and what would be right.
 
 ## API Overview
 
@@ -87,9 +91,10 @@ A path is a file or a folder, and counts from the root of the repo. What is in i
 | Text | `readItems`, `writeItem`, `writeItems`, `formatProblems` |
 | Library | `makeLibrary` |
 | Notes | `compose`, `countBars`, `findBar`, `DRUM_NOTES`, `DRUM_VOICES`, `RANGES` |
+| Moods | `findMoods` |
 | To look at | `showSheet` (the song), `showBars` (the notes), `readBack` (a pattern in words) |
 | Files, in `@heygrady/tone-song/files` | `readFolder`, `LIBRARY_FOLDER` |
-| Types | `Pattern`, `Progression`, `SongSheet`, `Section`, `Moods`, `Library`, `BarRange`, `Seed` and others |
+| Types | `Pattern`, `Progression`, `SongSheet`, `Section`, `Layer`, `Moods`, `Ramp`, `Library`, `BarRange`, `Seed` and others |
 
 [The composer](docs/composer.md) says how a note comes about, what the moods do, and what a player can count on.
 

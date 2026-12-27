@@ -1,17 +1,17 @@
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { findProgression } from '../makeLibrary.js'
+import { moodAt } from '../moodAt.js'
 import type { ChordBars, Library, Section } from '../types.js'
 import { addTension, type Chord, readChord } from './chord.js'
 import type { Key } from './key.js'
-import { voiceChords } from './voiceChords.js'
 
 /** A chord from one step of a section to another. */
 export interface ChordSpan {
   chord: Chord
-  /** The notes with which the chord part plays it */
-  voicing: number[]
   from: number
   to: number
+  /** Which time through the harmony of the section it belongs to, from 0 */
+  round: number
 }
 
 function findHarmony(section: Section, library: Library): ChordBars {
@@ -33,40 +33,29 @@ export function layChords(
   key: Key,
   library: Library
 ): ChordSpan[] {
-  // One round of the harmony. A chord that is written again just goes on.
-  const round: { chord: Chord; length: number }[] = []
-  for (const bar of findHarmony(section, library)) {
-    for (const numeral of bar) {
-      const { chord } = readChord(numeral, key)
-      if (!chord) {
+  const harmony = findHarmony(section, library)
+  if (harmony.length === 0) {
+    throw new Error(`Section "${section.name}" has no chords`)
+  }
+  const spans: ChordSpan[] = []
+  for (let bar = 0; bar < section.bars; bar++) {
+    const numerals = harmony[bar % harmony.length] ?? []
+    const round = Math.floor(bar / harmony.length)
+    for (const [index, numeral] of numerals.entries()) {
+      const { chord: plain } = readChord(numeral, key)
+      if (!plain) {
         throw new Error(
           `Section "${section.name}": "${numeral}" is not a chord in ${key.tonic} ${key.mode}`
         )
       }
-      const played = addTension(chord, key, section.moods.tension)
-      const length = STEPS_PER_BAR / bar.length
-      const last = round.at(-1)
-      if (last && isSame(last.chord, played)) last.length += length
-      else round.push({ chord: played, length })
-    }
-  }
-  if (round.length === 0) {
-    throw new Error(`Section "${section.name}" has no chords`)
-  }
-
-  const voicings = voiceChords(round.map(({ chord }) => chord))
-  const spans: ChordSpan[] = []
-  const end = section.bars * STEPS_PER_BAR
-  let from = 0
-  while (from < end) {
-    for (const [index, { chord, length }] of round.entries()) {
-      if (from >= end) break
-      const to = Math.min(end, from + length)
-      const voicing = voicings[index] ?? []
+      const place = bar + index / numerals.length
+      const chord = addTension(plain, key, moodAt(section, 'tension', place))
+      const from = place * STEPS_PER_BAR
+      const to = from + STEPS_PER_BAR / numerals.length
+      // A chord that is written again just goes on.
       const last = spans.at(-1)
-      if (last && last.voicing === voicing) last.to = to
-      else spans.push({ chord, voicing, from, to })
-      from = to
+      if (last?.round === round && isSame(last.chord, chord)) last.to = to
+      else spans.push({ chord, from, to, round })
     }
   }
   return spans

@@ -1,14 +1,17 @@
 import { type Clip, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { compose } from '../compose/compose.js'
+import { composeTake } from '../compose/compose.js'
 import { countBars } from '../compose/findBar.js'
 import { findPhrase } from '../compose/phrases.js'
+import { pickPatterns } from '../compose/pickPatterns.js'
 import { BEATS_PER_BAR } from '../format/signs.js'
 import { nameNote, readKey } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
+import { moodAt } from '../moodAt.js'
 import {
   type Library,
   MOODS,
+  type PatternPart,
   type Section,
   type Seed,
   type SongSheet,
@@ -71,31 +74,21 @@ export function showSheet(
   if (!key) throw new Error(`"${sheet.key}" is not a key such as "A minor"`)
   const total = countBars(sheet)
   const all = { from: 0, to: total }
-  const clips = compose(sheet, library, seed, all)
-  const asWritten = compose(
-    {
-      ...sheet,
-      sections: sheet.sections.map((section) => ({
-        ...section,
-        moods: { ...section.moods, variation: 0 },
-      })),
-    },
-    library,
-    seed,
-    all
-  )
+  const clips = composeTake(sheet, library, seed, all, true)
+  const asWritten = composeTake(sheet, library, seed, all, false)
+  const findPick = pickPatterns(sheet, seed, total - 1)
 
-  // The first bar of each section, and whether a bar has a fill.
+  // The first bar of each section, and for each bar where it is and its fill.
   const starts: number[] = []
-  const sectionOf: Section[] = []
-  const hasFill: boolean[] = []
+  const places: { section: Section; bar: number; isFill: boolean }[] = []
   for (const section of sheet.sections) {
-    starts.push(sectionOf.length)
-    const fill = findPattern(library, section.patterns.fill ?? '')
+    starts.push(places.length)
     for (let bar = 0; bar < section.bars; bar++) {
-      const { to } = findPhrase(section, sheet.phrase, bar)
-      sectionOf.push(section)
-      hasFill.push(fill !== undefined && bar >= to - fill.bars.length)
+      const phrase = findPhrase(section, sheet.phrase, bar)
+      const pick = findPick('fill', { section, bar, round: 0 }, phrase)
+      const fill = pick && findPattern(library, pick.name)
+      const isFill = !!fill && bar >= phrase.to - fill.bars.length
+      places.push({ section, bar, isFill })
     }
   }
 
@@ -111,7 +104,7 @@ export function showSheet(
       )
       const bars = played.map((bar, index): PartBar => {
         const isVaried = bar.join() !== (written[index] ?? []).join()
-        const isFill = part === 'drums' && hasFill[index]
+        const isFill = part === 'drums' && places[index]?.isFill
         return {
           // A chord is one thing, however many notes it has. Drums are not.
           notes: part === 'drums' ? bar.length : countStrikes(bar),
@@ -149,15 +142,17 @@ export function showSheet(
       lines.push(row([part, LABEL], [signs.join(''), 0]))
     }
     for (const mood of MOODS) {
-      const digits = sectionOf
+      const digits = places
         .slice(from, to)
-        .map((section) => Math.min(9, Math.floor(section.moods[mood] * 10)))
+        .map(({ section, bar }) =>
+          Math.min(9, Math.floor(moodAt(section, mood, bar) * 10 + 1e-9))
+        )
       lines.push(row([mood, LABEL], [digits.join(''), 0]))
     }
     lines.push('')
   }
   lines.push(
-    'x plays as written, * varies, f fill, . silent. Moods from 0 to 9.',
+    'x plays as written, * ends differently, f fill, . silent. Moods from 0 to 9.',
     ''
   )
 
@@ -174,18 +169,30 @@ export function showSheet(
         .join(' ')
     const harmony = typeof section.harmony === 'string' ? section.harmony : ''
 
-    // Wide enough for the longest name, and for the longest chords of a bar.
-    const names = [
-      harmony,
-      ...PARTS_SHOWN.map((p) => section.patterns[p] ?? ''),
-    ]
-    const nameWidth = Math.max(...names.map((name) => name.length)) + 2
+    // The patterns that the seed picked for some bars, in their order.
+    const namesOf = (part: PatternPart, bars: readonly number[]): string => {
+      const names = bars.flatMap((bar) => {
+        const phrase = findPhrase(section, sheet.phrase, bar)
+        const spot = { section, bar, round: 0 }
+        return findPick(part, spot, phrase)?.name ?? []
+      })
+      return names.filter((n, i) => n !== names[i - 1]).join(', ')
+    }
     const all = Array.from({ length: section.bars }, (_, bar) => bar)
     const width = Math.max(4, ...all.map((bar) => chordsOf(bar).length)) + 2
 
-    lines.push(`${section.name}, bars ${start + 1} to ${start + section.bars}`)
+    // Wide enough for the longest names.
+    const rows: number[][] = []
     for (let from = 0; from < section.bars; from += SECTION_BARS) {
-      const bars = all.slice(from, from + SECTION_BARS)
+      rows.push(all.slice(from, from + SECTION_BARS))
+    }
+    const shown = [...PARTS_SHOWN, 'fill'] as const
+    const names = rows.flatMap((bars) => shown.map((p) => namesOf(p, bars)))
+    const nameWidth =
+      Math.max(harmony.length, ...names.map((name) => name.length)) + 2
+
+    lines.push(`${section.name}, bars ${start + 1} to ${start + section.bars}`)
+    for (const bars of rows) {
       const line = (
         label: string,
         name: string,
@@ -199,13 +206,15 @@ export function showSheet(
       lines.push(line('bar', '', (bar) => start + bar + 1))
       lines.push(line('harmony', harmony, chordsOf))
       for (const [part, played] of parts) {
-        const pattern = section.patterns[part] ?? ''
+        const pattern = namesOf(part, bars)
         const count = (bar: number): string => {
           const { notes, sign } = played[start + bar] ?? { notes: 0, sign: '.' }
           return notes === 0 ? '.' : `${notes}${sign === 'x' ? '' : sign}`
         }
         if (pattern === '' && bars.every((bar) => count(bar) === '.')) continue
         lines.push(line(part, pattern, count))
+        const fill = part === 'drums' ? namesOf('fill', bars) : ''
+        if (fill !== '') lines.push(row(['fill', LABEL], [fill, 0]))
       }
     }
     lines.push('')

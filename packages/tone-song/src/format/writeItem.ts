@@ -1,4 +1,11 @@
-import type { Item, Pattern, Progression, SongSheet } from '../types.js'
+import type {
+  Item,
+  Layer,
+  Pattern,
+  Progression,
+  Ramp,
+  SongSheet,
+} from '../types.js'
 import { MOODS, PATTERN_PARTS } from '../types.js'
 import { writeHarmony } from './readHarmony.js'
 import { tidyBar } from './readPattern.js'
@@ -47,6 +54,19 @@ function writeProgression(progression: Progression): string {
   ])
 }
 
+function writeLayer(layer: Layer | undefined): string | undefined {
+  if (!layer) return
+  const names = layer.patterns.join(', ')
+  if (!layer.bars) return names
+  return `${names} bars ${layer.bars.from + 1} to ${layer.bars.to}`
+}
+
+function writeLevel(level: number | Ramp): string {
+  return typeof level === 'number'
+    ? String(level)
+    : `${level.from} to ${level.to}`
+}
+
 function writeSheet(sheet: SongSheet): string {
   const head = writeFields([
     ['sheet', sheet.name],
@@ -68,10 +88,14 @@ function writeSheet(sheet: SongSheet): string {
           ? section.harmony
           : writeHarmony(section.harmony),
       ],
-      ...PATTERN_PARTS.map((part) => [part, section.patterns[part]] as const),
+      ...PATTERN_PARTS.map(
+        (part) => [part, writeLayer(section.layers[part])] as const
+      ),
       [
         'moods',
-        MOODS.map((mood) => `${mood} ${section.moods[mood]}`).join(', '),
+        MOODS.map((mood) => `${mood} ${writeLevel(section.moods[mood])}`).join(
+          ', '
+        ),
       ],
       ['note', section.note],
     ])

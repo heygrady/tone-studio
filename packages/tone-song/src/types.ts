@@ -28,7 +28,18 @@ export const MOODS = [
 ] as const
 
 export type Mood = (typeof MOODS)[number]
+
+/** The moods at one moment. */
 export type Moods = Record<Mood, number>
+
+/** A mood that moves in a straight line, from the start of a section to its end. */
+export interface Ramp {
+  from: number
+  to: number
+}
+
+/** The moods of a section. Each stays where it is, or moves. */
+export type SectionMoods = Record<Mood, number | Ramp>
 
 /**
  * One bar of a pattern: a row for each voice, with 16 signs, one for each step.
@@ -60,14 +71,22 @@ export interface Progression {
   harmony: ChordBars
 }
 
+/** What one part plays in a section. */
+export interface Layer {
+  /** The names of its patterns. With more than one, each phrase gets one of them */
+  patterns: string[]
+  /** The bars of the section in which it plays. Without them, it plays in all */
+  bars?: BarRange
+}
+
 export interface Section {
   name: string
   bars: number
   /** The name of a progression, or the chords themselves */
   harmony: string | ChordBars
-  /** The name of the pattern that each part plays. A part that is not here is silent */
-  patterns: Partial<Record<PatternPart, string>>
-  moods: Moods
+  /** A part that is not here is silent */
+  layers: Partial<Record<PatternPart, Layer>>
+  moods: SectionMoods
   note?: string
 }
 
@@ -99,7 +118,7 @@ export interface Library {
 /** The same seed gives the same notes. Another one gives another take. */
 export type Seed = string | number
 
-/** Bars of the song, counted from 0. `to` is the first bar that is left out. */
+/** Bars, counted from 0. `to` is the first bar that is left out. */
 export interface BarRange {
   from: number
   to: number

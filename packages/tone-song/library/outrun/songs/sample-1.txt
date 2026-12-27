@@ -4,25 +4,27 @@ key: A minor
 tempo: 104
 seed: 1984
 phrase: 8
-note: Two builds, with a rest between them.
+loop: drive
+note: Two builds with a rest between them, and then on from the first one.
 
 section: intro
 bars: 8
 harmony: night-1
 fill: toms-1
+bass: glide-1 bars 5 to 8
 chords: hold-1
 arp: wave-1
-moods: energy 0.3, density 0.5, tension 0.2, brightness 0.3, space 0.8, variation 0.1
+moods: energy 0.2 to 0.5, density 0.4 to 0.7, tension 0.2, brightness 0.2 to 0.5, space 0.8 to 0.5, variation 0.1
 
 section: drive
 bars: 16
 harmony: night-1
 drums: drive-1
-fill: toms-1
+fill: toms-1, snares-1, gap-1
 bass: roll-1
-chords: hold-1
-arp: rise-1
-moods: energy 0.6, density 0.8, tension 0.3, brightness 0.5, space 0.5, variation 0.3
+chords: hold-1, push-1
+arp: rise-1 bars 5 to 16
+moods: energy 0.5 to 0.8, density 0.5 to 1, tension 0.3, brightness 0.5 to 0.8, space 0.5 to 0.4, variation 0.3
 
 section: lift
 bars: 8
@@ -31,34 +33,34 @@ drums: drive-2
 fill: snares-1
 bass: octaves-1
 chords: pulse-1
-lead: hook-1
+lead: hook-1, call-1
 moods: energy 0.8, density 1, tension 0.6, brightness 0.8, space 0.4, variation 0.4
 
 section: rest
 bars: 8
 harmony: VI | VII | i | i
-drums: half-1
+drums: half-1 bars 1 to 6
 fill: gap-1
 bass: glide-1
 chords: hold-1
 arp: spark-1
-moods: energy 0.3, density 0.6, tension 0.5, brightness 0.3, space 0.8, variation 0.2
+moods: energy 0.6 to 0.4, density 0.8 to 0.5, tension 0.5, brightness 0.6 to 0.3, space 0.5 to 0.8, variation 0.2
 
 section: peak
 bars: 16
 harmony: night-1
 drums: drive-2
-fill: snares-1
+fill: snares-1, toms-1
 bass: roll-1
-chords: push-1
+chords: push-1, pulse-1
 arp: rise-1
-lead: long-1
-moods: energy 0.9, density 1, tension 0.6, brightness 0.9, space 0.5, variation 0.5
+lead: long-1, hook-1 bars 5 to 16
+moods: energy 0.6 to 1, density 0.6 to 1, tension 0.6, brightness 0.5 to 0.9, space 0.6 to 0.4, variation 0.4
 
 section: outro
 bars: 8
 harmony: VI | VII | i | i
 bass: glide-1
 chords: hold-1
-arp: wave-1
-moods: energy 0.2, density 0.4, tension 0.2, brightness 0.2, space 0.9, variation 0.1
+arp: wave-1 bars 1 to 6
+moods: energy 0.7 to 0.4, density 0.8 to 0.5, tension 0.2, brightness 0.7 to 0.4, space 0.5 to 0.7, variation 0.1

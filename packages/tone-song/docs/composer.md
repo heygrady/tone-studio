@@ -5,11 +5,11 @@
 ## From a sheet to a note
 
 1. **Find the bar.** The sheet says which section a bar is in. After the last section it goes on with the `loop` section, or there are no more notes.
-2. **Lay the chords.** The harmony repeats until the section is full. High `tension` adds sevenths and ninths. A chord that is written twice in a row is one long chord.
-3. **Voice the chords.** The chord part plays four notes for every chord. They are picked for a whole round of the harmony at once, so that all voices move as little as possible, also from the last chord back to the first.
-4. **Repeat the patterns.** Each starts with the phrase and repeats until the phrase ends.
+2. **Pick the patterns.** Each phrase gets one pattern for each part. Where the sheet gives a choice, the seed picks, and never the same twice in a row.
+3. **Lay the chords.** The harmony repeats until the section is full. High `tension` adds sevenths and ninths. A chord that is written twice in a row is one long chord.
+4. **Voice the chords.** The chord part plays four notes for every chord, so that the voices move as little as possible.
 5. **Take notes away** by `density`.
-6. **Vary** what is left by `variation`, but not the first time in a phrase.
+6. **Vary** some repeats, by `variation`.
 7. **Find the pitch.** Each number becomes a note of the chord or the key, inside the range of its part.
 8. **Set the loudness** by the signs and `energy`.
 9. **Put in the fill,** and the hit that it lands on.
@@ -18,7 +18,10 @@
 
 The same sheet, library, seed and bars give the same notes, on any machine and in any order. Bars 100 to 104 come out the same whether or not the hundred before were asked for.
 
-There is no sequence of random numbers. Each decision has its own number, made from the seed, the section, how often the song has looped, the part and the step. So a change stays where it is made: a new bass leaves the drums alone, and a longer intro leaves the verse alone.
+There is no sequence of random numbers. Each decision has its own number, made from the seed, the section, how often the song has looped, the part and the bar. So a change stays where it is made: a new bass leaves the drums alone, and a longer intro leaves the verse alone. There are two exceptions, both at a border:
+
+- A choice of patterns looks at the one before, so that nothing comes twice in a row.
+- The last chords of a section, four at most, lead over to the first chord of the next one.
 
 ## The moods
 
@@ -27,23 +30,51 @@ The composer uses four of the six:
 | Mood | In the notes | Left to the sound |
 | --- | --- | --- |
 | `density` | which notes of a pattern play | |
-| `variation` | how often a note changes | |
+| `variation` | how many of the repeats change | |
 | `tension` | sevenths and ninths in the chords | |
 | `energy` | how hard the notes are played, from 20 below to 20 above the written loudness | everything else that makes music big |
 | `brightness` | | all of it |
 | `space` | | all of it |
 
-What `variation` can do, at most at 1:
+A mood can move through a section. Then every note is played with the mood of its own moment: `energy` and `density` of its step, `tension` of the start of its chord, `variation` of the start of its repeat. `findMoods(sheet, bar)` gives all six at any place, also between bars, so that the sound can move along.
 
-| Part | Change |
+### Density
+
+Notes on a beat and loud notes always play, and so does the whole lead: a melody with holes is another melody. All other notes of a pattern stand in a line, and `density` says how far along the line they play:
+
+1. eighths between the beats
+2. sixteenths, first the ones right before a beat
+3. soft notes
+
+Inside each group, the notes of the last beat come first and the ones of the first beat last. So notes come in one after the other, evenly from 0 to 1.
+
+### Variation
+
+The first time a pattern plays in a phrase, it plays as written. A pattern that is as long as the phrase plays as written the first time in the section. Of the repeats after that, some change:
+
+| `variation` | Repeats that change |
 | --- | --- |
-| Drums | One in five hits rests, and hats and snare get soft extra hits where density allows them. The kick never changes |
-| Bass | One in three notes jumps to the octave, or back to the root |
-| Arp | One in three notes takes the next note of the chord, or two steps up or down in the key |
-| Lead | One in four notes takes the next note of the chord or the key |
-| Chords | One in five short chords rests |
+| 0 | none |
+| 0.1 | 2 in 10 |
+| 0.3 | 5 in 10 |
+| 0.5 | 7 or 8 in 10 |
+| 1 | all |
 
-Only notes that are not loud and not on a beat ever change.
+A repeat keeps its first half, and does one thing in its second half:
+
+| Part | What it does |
+| --- | --- |
+| Drums | Two soft snares between the others, an open hat before the next bar, or no hats in the last beat. The kick never changes |
+| Bass | The notes off the beat jump an octave, go to the fifth, or rest at the end |
+| Arp | Its notes backwards, an octave higher, or a step of the chord up or down |
+| Lead | Its notes backwards, one or two steps up or down, or silence after the first one |
+| Chords | A long chord is struck once more, softly. Of short ones, one rests |
+
+Notes off the beat also get a little louder or softer in repeats. And as many rounds of the harmony as repeats are played in one of two other inversions.
+
+## Voices
+
+Each round of the harmony is voiced as a loop, also from its last chord back to its first. So the same chords sound the same, wherever they are. Where something else comes next, another inversion, richer chords or a new section, the last chords of the round are voiced again to lead there. In the sample song, no voice ever moves by more than four half steps.
 
 ## Two rules for pitches
 

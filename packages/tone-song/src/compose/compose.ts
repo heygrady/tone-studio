@@ -6,14 +6,12 @@ import {
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
 import { type Key, readKey } from '../harmony/key.js'
-import { type ChordSpan, layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
 import type {
   BarRange,
   Library,
   Pattern,
   PatternPart,
-  Section,
   Seed,
   SongSheet,
 } from '../types.js'
@@ -21,71 +19,88 @@ import { composeChords } from './composeChords.js'
 import { addFill, composeDrums, land } from './composeDrums.js'
 import { composeTune } from './composeTune.js'
 import { findBar, type Spot } from './findBar.js'
-import { findPass, findPhrase } from './phrases.js'
+import { barsOf, findPass, findPhrase } from './phrases.js'
+import { type FindPick, pickPatterns } from './pickPatterns.js'
 import { type Dice, makeDice } from './random.js'
-
-function usePattern(
-  { name, patterns }: Section,
-  part: PatternPart,
-  library: Library
-): Pattern | undefined {
-  const wanted = patterns[part]
-  if (wanted === undefined) return
-  const pattern = findPattern(library, wanted)
-  if (pattern?.part === part) return pattern
-  throw new Error(
-    `Section "${name}": there is no pattern "${wanted}" for ${part} in the library`
-  )
-}
+import { findChange } from './varies.js'
+import { type VoicedSpan, voiceSection } from './voiceSection.js'
 
 /** Everything that the bars of one section have in common. */
 interface Stage {
-  section: Section
-  key: Key
-  phrase: number
+  sheet: SongSheet
   library: Library
-  spans: ChordSpan[]
+  key: Key
+  spans: VoicedSpan[]
   dice: Dice
+  findPick: FindPick
+  /** Whether repeats may change */
+  varies: boolean
+}
+
+/** The pattern that a part plays in the phrase of a bar. */
+function usePattern(
+  part: PatternPart,
+  spot: Spot,
+  sheet: SongSheet,
+  library: Library,
+  findPick: FindPick
+): { pattern: Pattern; phrase: BarRange; wasPlayed: boolean } | undefined {
+  const phrase = findPhrase(spot.section, sheet.phrase, spot.bar)
+  const pick = findPick(part, spot, phrase)
+  if (!pick) return
+  const { name, wasPlayed } = pick
+  const pattern = findPattern(library, name)
+  if (pattern?.part === part) return { pattern, phrase, wasPlayed }
+  throw new Error(
+    `Section "${spot.section.name}": there is no pattern "${name}" for ${part} in the library`
+  )
 }
 
 /** The notes of a part that belong to a bar, in steps of the section. */
-function composePart(part: Part, bar: number, stage: Stage): ClipNote[] {
-  const { section, key, library, spans, dice } = stage
-  const phrase = findPhrase(section, stage.phrase, bar)
-
-  if (part === 'drums') {
-    const groove = usePattern(section, 'drums', library)
-    const notes = groove
-      ? composeDrums(groove, findPass(phrase, groove, bar), section.moods, dice)
-      : []
-    const fill = usePattern(section, 'fill', library)
-    return fill && bar >= phrase.to - fill.bars.length
-      ? addFill(notes, fill, phrase, section.moods)
-      : notes
-  }
+function composePart(part: Part, spot: Spot, stage: Stage): ClipNote[] {
   if (part === 'effects') return []
+  const { section, bar } = spot
+  const { sheet, library, findPick, spans, key, dice } = stage
 
-  const pattern = usePattern(section, part, library)
-  if (!pattern) return []
-  const pass = findPass(phrase, pattern, bar)
-  return part === 'chords'
-    ? composeChords(pattern, pass, section.moods, spans, dice)
-    : composeTune(part, pattern, pass, section, spans, key, dice)
+  const playLayer = (): ClipNote[] => {
+    const layer = section.layers[part]
+    const used = layer && usePattern(part, spot, sheet, library, findPick)
+    if (!used) return []
+    const heard = barsOf(section, layer)
+    if (bar < heard.from || bar >= heard.to) return []
+    const { pattern, phrase, wasPlayed } = used
+    const bars = pattern.bars.length
+    const pass = findPass(phrase, bars, heard, wasPlayed, bar)
+    const change = stage.varies
+      ? findChange(part, pass, section, dice)
+      : undefined
+    if (part === 'drums') return composeDrums(pattern, pass, section, change)
+    return part === 'chords'
+      ? composeChords(pattern, pass, section, heard, spans, change)
+      : composeTune(part, pattern, pass, section, heard, spans, key, change)
+  }
+
+  const notes = playLayer()
+  if (part !== 'drums') return notes
+  const fill = usePattern('fill', spot, sheet, library, findPick)
+  return fill && bar >= fill.phrase.to - fill.pattern.bars.length
+    ? addFill(notes, fill.pattern, fill.phrase, section)
+    : notes
 }
 
-/** The hit that a fill in the bar before leads to. */
+/** The hit that a fill in the bar before leads to, in steps of the section. */
 function findLanding(
   sheet: SongSheet,
   library: Library,
+  findPick: FindPick,
   bar: number,
-  spot: Spot
+  { section, bar: at }: Spot
 ): ClipNote | undefined {
   const before = findBar(sheet, bar - 1)
-  if (!before) return
-  const { to } = findPhrase(before.section, sheet.phrase, before.bar)
-  if (before.bar !== to - 1) return
-  const lands = usePattern(before.section, 'fill', library)?.lands
-  return lands && land(lands, 0, spot.section.moods.energy)
+  const fill = before && usePattern('fill', before, sheet, library, findPick)
+  if (!fill || before.bar !== fill.phrase.to - 1) return
+  const { lands } = fill.pattern
+  return lands && land(lands, section, at)
 }
 
 /**
@@ -110,23 +125,40 @@ export function compose(
   sheet: SongSheet,
   library: Library,
   seed: Seed,
-  { from, to }: BarRange
+  bars: BarRange
+): Clip[] {
+  return composeTake(sheet, library, seed, bars, true)
+}
+
+/**
+ * The same as `compose`, and it can leave out what the seed does to repeats. The seed
+ * still picks the patterns.
+ */
+export function composeTake(
+  sheet: SongSheet,
+  library: Library,
+  seed: Seed,
+  { from, to }: BarRange,
+  varies: boolean
 ): Clip[] {
   const key = readKey(sheet.key)
   if (!key) throw new Error(`"${sheet.key}" is not a key such as "A minor"`)
 
+  const findPick = pickPatterns(sheet, seed, to - 1)
   const stages = new Map<string, Stage>()
-  const stageOf = ({ section, round }: Spot): Stage => {
+  const stageOf = (spot: Spot): Stage => {
+    const { section, round } = spot
     const id = `${section.name}/${round}`
     const known = stages.get(id)
     if (known) return known
     const stage: Stage = {
-      section,
-      key,
-      phrase: sheet.phrase,
+      sheet,
       library,
-      spans: layChords(section, key, library),
+      key,
+      spans: voiceSection(sheet, spot, key, library, seed),
       dice: makeDice(seed, section.name, round),
+      findPick,
+      varies,
     }
     stages.set(id, stage)
     return stage
@@ -138,17 +170,15 @@ export function compose(
     if (!spot) continue
     const stage = stageOf(spot)
     const barStart = spot.bar * STEPS_PER_BAR
-    const landing = findLanding(sheet, library, bar, spot)
+    const landing = findLanding(sheet, library, findPick, bar, spot)
 
     for (const part of PARTS) {
-      const inBar = composePart(part, spot.bar, stage)
-        .filter(
-          ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
-        )
-        .map((note) => ({ ...note, step: note.step - barStart }))
+      const inBar = composePart(part, spot, stage).filter(
+        ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+      )
       if (part === 'drums' && landing) {
         const same = inBar.findIndex(
-          (note) => note.step === 0 && note.note === landing.note
+          ({ step, note }) => step === barStart && note === landing.note
         )
         inBar.splice(same === -1 ? 0 : same, same === -1 ? 0 : 1, landing)
       }
@@ -156,7 +186,8 @@ export function compose(
 
       const all = notes.get(part) ?? []
       for (const note of inBar) {
-        all.push({ ...note, step: note.step + (bar - from) * STEPS_PER_BAR })
+        const step = note.step - barStart + (bar - from) * STEPS_PER_BAR
+        all.push({ ...note, step })
       }
       notes.set(part, all)
     }

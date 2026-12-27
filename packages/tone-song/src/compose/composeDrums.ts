@@ -1,32 +1,41 @@
 import { type ClipNote, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { DRUM_NOTES, type DrumVoice, DRUM_VOICES } from '../drums.js'
-import type { Moods, Pattern } from '../types.js'
-import { mayChange, neededDensity, playLoudness } from './moods.js'
-import type { Pass, Phrase } from './phrases.js'
-import type { Dice } from './random.js'
-import { readRow, type Stroke } from './readRow.js'
+import { moodAt } from '../moodAt.js'
+import type { BarRange, Pattern, Section } from '../types.js'
+import { rankNotes } from './density.js'
+import { playLoudness } from './moods.js'
+import type { Pass } from './phrases.js'
+import { readRow } from './readRow.js'
+import { type Hit, turnDrums } from './turns.js'
+import type { Change } from './varies.js'
 
-/** Drums that get extra soft hits between the others, and how rarely. */
-const GHOSTS: Partial<Record<DrumVoice, number>> = { hat: 12, snare: 20 }
-
-function voicesOf(pattern: Pattern): DrumVoice[] {
-  return DRUM_VOICES.filter((voice) =>
-    pattern.bars.some((bar) => bar[voice] !== undefined)
+function readHits(pattern: Pattern): Hit[] {
+  return DRUM_VOICES.flatMap((voice) =>
+    readRow(pattern, voice).map((stroke) => ({ ...stroke, voice }))
   )
 }
 
+/** The hits of a pattern that the density of the moment leaves. */
+function thin(pattern: Pattern, section: Section, from: number): Hit[] {
+  const needs = rankNotes(pattern, DRUM_VOICES)
+  return readHits(pattern).filter((hit) => {
+    const bar = from + hit.step / STEPS_PER_BAR
+    return moodAt(section, 'density', bar) >= needs(hit.voice, hit)
+  })
+}
+
 function toNote(
-  voice: DrumVoice,
-  stroke: Pick<Stroke, 'step' | 'length' | 'mark'>,
-  start: number,
-  energy: number,
+  { voice, step, length, mark }: Hit,
+  from: number,
+  section: Section,
   change = 0
 ): ClipNote {
+  const bar = from + step / STEPS_PER_BAR
   return {
-    step: start + stroke.step,
-    length: stroke.length,
+    step: from * STEPS_PER_BAR + step,
+    length,
     note: DRUM_NOTES[voice],
-    loudness: playLoudness(stroke.mark, energy, change),
+    loudness: playLoudness(mark, moodAt(section, 'energy', bar), change),
   }
 }
 
@@ -34,53 +43,20 @@ function toNote(
 export function composeDrums(
   pattern: Pattern,
   pass: Pass,
-  { energy, density, variation }: Moods,
-  dice: Dice
+  section: Section,
+  change: Change | undefined
 ): ClipNote[] {
-  const start = pass.from * STEPS_PER_BAR
-  const steps = (pass.to - pass.from) * STEPS_PER_BAR
-  const notes: ClipNote[] = []
-
-  const rows = new Map(
-    voicesOf(pattern).map((voice) => [voice, readRow(pattern, voice)])
+  const end = (pass.to - pass.from) * STEPS_PER_BAR
+  const hits = thin(pattern, section, pass.from).filter(
+    ({ step }) => step < end
   )
-  const isHit = (voice: DrumVoice, step: number): boolean =>
-    rows.get(voice)?.some((s) => step >= s.step && step < s.step + s.length) ??
-    false
-
-  for (const [voice, strokes] of rows) {
-    for (const stroke of strokes) {
-      const { step, mark } = stroke
-      if (step >= steps || density < neededDensity(step, mark)) continue
-      const isLoose = !pass.isFirst && mayChange(step, mark)
-      // The kick is what everything else leans on, so it never leaves.
-      if (
-        isLoose &&
-        voice !== 'kick' &&
-        dice(voice, start + step, 'rest') < variation / 5
-      ) {
-        continue
-      }
-      const change = isLoose
-        ? (dice(voice, start + step, 'loudness') - 0.5) * 16 * variation
-        : 0
-      notes.push(toNote(voice, stroke, start, energy, change))
-    }
-
-    const rarity = GHOSTS[voice]
-    if (rarity === undefined || pass.isFirst) continue
-    if (density < neededDensity(1, 'soft')) continue
-    for (let step = 1; step < steps; step += 2) {
-      if (isHit(voice, step) || (voice === 'hat' && isHit('open', step))) {
-        continue
-      }
-      if (dice(voice, start + step, 'ghost') >= variation / rarity) continue
-      notes.push(
-        toNote(voice, { step, length: 1, mark: 'soft' }, start, energy)
-      )
-    }
-  }
-  return notes
+  const density = moodAt(section, 'density', pass.from)
+  const played = change?.turns
+    ? turnDrums(hits, end, density, change.roll)
+    : hits
+  return played.map((hit) =>
+    toNote(hit, pass.from, section, change?.loudness(hit))
+  )
 }
 
 /**
@@ -90,32 +66,31 @@ export function composeDrums(
 export function addFill(
   groove: readonly ClipNote[],
   fill: Pattern,
-  phrase: Phrase,
-  { energy, density }: Moods
+  phrase: BarRange,
+  section: Section
 ): ClipNote[] {
-  const start = (phrase.to - fill.bars.length) * STEPS_PER_BAR
-  const strokes = voicesOf(fill).flatMap((voice) =>
-    readRow(fill, voice).map((stroke) => ({ voice, stroke }))
-  )
-  const from = start + Math.min(...strokes.map(({ stroke }) => stroke.step))
+  const from = phrase.to - fill.bars.length
+  const first = Math.min(...readHits(fill).map(({ step }) => step))
+  const start = from * STEPS_PER_BAR + first
   return [
     ...groove
-      .filter((note) => note.step < from)
+      .filter(({ step }) => step < start)
       .map((note) => ({
         ...note,
-        length: Math.min(note.length, from - note.step),
+        length: Math.min(note.length, start - note.step),
       })),
-    ...strokes
-      .filter(
-        ({ stroke }) =>
-          start + stroke.step >= phrase.from * STEPS_PER_BAR &&
-          density >= neededDensity(stroke.step, stroke.mark)
-      )
-      .map(({ voice, stroke }) => toNote(voice, stroke, start, energy)),
+    ...thin(fill, section, from)
+      .map((hit) => toNote(hit, from, section))
+      .filter(({ step }) => step >= phrase.from * STEPS_PER_BAR),
   ]
 }
 
 /** The hit on the first beat after a fill. */
-export function land(voice: DrumVoice, step: number, energy: number): ClipNote {
-  return toNote(voice, { step: 0, length: 4, mark: 'loud' }, step, energy)
+export function land(
+  voice: DrumVoice,
+  section: Section,
+  bar: number
+): ClipNote {
+  const hit = { step: 0, length: 4, mark: 'loud', digit: 0, octave: 0 } as const
+  return toNote({ ...hit, voice, slides: false }, bar, section)
 }

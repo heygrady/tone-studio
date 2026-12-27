@@ -11,7 +11,8 @@ export interface Stroke {
   mark: Mark
   /** The number in the pattern, or 0 for drums and chords */
   digit: number
-  octave: -1 | 0 | 1
+  /** How many octaves up, or down if it is negative */
+  octave: number
   /** Whether it slides into the next note */
   slides: boolean
 }
