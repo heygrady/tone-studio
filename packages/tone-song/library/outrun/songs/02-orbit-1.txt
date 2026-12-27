@@ -14,7 +14,7 @@ fill: whisper-1
 bass: breathe-1 bars 5 to 8
 chords: swell-1
 arp: drift-arp-1
-moods: energy 0.25 to 0.4, density 0.35 to 0.55, tension 0.2, brightness 0.4 to 0.55, space 0.8 to 0.65, variation 0.15
+moods: energy 0.45 to 0.58, density 0.5 to 0.65, tension 0.2, brightness 0.48 to 0.6, space 0.8 to 0.65, variation 0.15
 
 section: chart
 bars: 16
@@ -25,7 +25,7 @@ bass: step-1, breathe-1
 chords: hold-1, breathe-chords-1
 arp: orbit-arp-1, pendulum-1
 lead: echo-1 bars 9 to 16
-moods: energy 0.4 to 0.6, density 0.55 to 0.75, tension 0.3, brightness 0.55 to 0.7, space 0.65 to 0.55, variation 0.3
+moods: energy 0.58 to 0.7, density 0.65 to 0.8, tension 0.3, brightness 0.6 to 0.75, space 0.65 to 0.55, variation 0.3
 
 section: sweep
 bars: 16
@@ -36,7 +36,7 @@ bass: bounce-1, step-1
 chords: push-1, breathe-chords-1
 arp: gleam-1, orbit-arp-1
 lead: beacon-1, call-1
-moods: energy 0.6 to 0.7, density 0.75 to 0.85, tension 0.45, brightness 0.7 to 0.8, space 0.55 to 0.5, variation 0.35
+moods: energy 0.7 to 0.78, density 0.8 to 0.9, tension 0.45, brightness 0.75 to 0.85, space 0.55 to 0.5, variation 0.35
 
 section: drift-back
 bars: 8
@@ -46,11 +46,11 @@ fill: whisper-1
 bass: drone-1
 chords: swell-1
 arp: rain-1, gleam-1
-moods: energy 0.7 to 0.4, density 0.85 to 0.55, tension 0.3, brightness 0.8 to 0.55, space 0.5 to 0.7, variation 0.2
+moods: energy 0.78 to 0.52, density 0.9 to 0.6, tension 0.3, brightness 0.85 to 0.58, space 0.5 to 0.7, variation 0.2
 
 section: return
 bars: 8
 harmony: dawn-1
 chords: swell-1
 arp: drift-arp-1
-moods: energy 0.4, density 0.55, tension 0.2, brightness 0.55, space 0.7 to 0.65, variation 0.15
+moods: energy 0.52 to 0.48, density 0.6 to 0.55, tension 0.2, brightness 0.58 to 0.52, space 0.7 to 0.65, variation 0.15

@@ -1,5 +1,5 @@
 import type { Clip } from '@heygrady/tone-midi'
-import { keyOf } from '../harmony/key.js'
+import { keyOf, type Mode } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
 import {
@@ -29,6 +29,18 @@ export interface TransitionOptions {
   tempoBars?: number
 }
 
+/** Active musical key info at a bar, ready for key-locked stingers. */
+export interface SongKey {
+  /** Tonic name, such as `A` or `Bb`. */
+  root: string
+  /** Scale mode, such as `minor`, `major`, `dorian`, or `lydian`. */
+  mode: Mode
+  /** Pitch class from `0` (C) to `11` (B). */
+  pitchClass: number
+  /** Semitone intervals from the root for each degree of the scale. */
+  scale: readonly number[]
+}
+
 /** Music that never ends. Its bars count up from 0, and never start again. */
 export interface Song {
   /**
@@ -44,6 +56,8 @@ export interface Song {
   findTempo: (bar: number) => number
   /** The sheet playing at a bar. */
   findSheet: (bar: number) => SongSheet
+  /** The active key and scale at a bar, for key-locked stingers or UI feedback. */
+  findKey: (bar: number) => SongKey
   /**
    * Smoothly transition to another sheet at the next phrase boundary, voice-leading
    * chords into its first chord and gliding tempo over `tempoBars`. Returns the bar
@@ -232,6 +246,15 @@ export function startSong(
     },
     findTempo: tempoAt,
     findSheet: (bar) => at(bar).sheet,
+    findKey: (bar) => {
+      const key = keyOf(at(bar).sheet)
+      return {
+        root: key.tonic,
+        mode: key.mode,
+        pitchClass: key.root,
+        scale: key.scale,
+      }
+    },
     transitionTo,
     setSheets,
   }

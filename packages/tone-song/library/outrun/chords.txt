@@ -24,13 +24,13 @@ chord   X--- ..X- ---- ----
 
 pattern: swell-1
 part: chords
-note: Wide two-bar pad breathing softly on alternate bars.
+note: Wide two-bar pad breathing steadily with warm presence.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
-chord   o--- ---- ---- ----
+chord   x--- ---- ---- ----
 
 bar 2   1e+a 2e+a 3e+a 4e+a
-chord   x--- ---- ---- ----
+chord   X--- ---- ---- ----
 
 pattern: breathe-chords-1
 part: chords
@@ -68,10 +68,20 @@ chord   X--- ---- ..x. x---
 
 pattern: halo-1
 part: chords
-note: Sparse floating chords entering softly every other bar.
+note: Sparse floating chords entering gently every other bar.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
-chord   .... ..o- ---- ----
+chord   x--- ---- ---- ----
 
 bar 2   1e+a 2e+a 3e+a 4e+a
-chord   o--- ---- ---- ----
+chord   .... ..x- ---- ----
+
+pattern: solemn-1
+part: chords
+note: Vast sustained two-bar chord swell anchored on the downbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- x--- ----

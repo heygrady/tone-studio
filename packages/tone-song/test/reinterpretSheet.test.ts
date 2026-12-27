@@ -171,6 +171,30 @@ describe('style re-interpretation', () => {
     }
   })
 
+  it('shapes grid style with hypnotic arps and dynamic drum restraint', () => {
+    const grid = reinterpretSheet(pulseSheet, 'grid', {
+      library: outrun.library,
+    })
+    expect(grid.style).toBe('grid')
+    expect(grid.tempo).toBeGreaterThanOrEqual(92)
+    expect(grid.tempo).toBeLessThanOrEqual(116)
+    // Calm intro keeps drums restrained or omitted; peak surges with drums and arps.
+    const intro = grid.sections[0]
+    const peak = grid.sections[2]
+    expect(intro?.layers.drums).toBeUndefined()
+    expect(peak?.layers.drums?.patterns.length).toBeGreaterThan(0)
+    expect(
+      grid.sections.some(
+        (s) =>
+          s.layers.arp?.patterns.includes('motor-1') ||
+          s.layers.arp?.patterns.includes('spiral-1')
+      )
+    ).toBe(true)
+    expect(
+      grid.sections.some((s) => s.layers.bass?.patterns.includes('sub-pulse-1'))
+    ).toBe(true)
+  })
+
   it('is deterministic and exposes all style presets', () => {
     expect(Object.keys(STYLES)).toEqual([...STYLE_NAMES])
     const a = reinterpretSheet(pulseSheet, 'dreamwave', {

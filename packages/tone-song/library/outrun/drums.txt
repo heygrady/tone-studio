@@ -140,3 +140,39 @@ snare   .... X... .... X...
 clap    .... x... .... x...
 ride    x.o. x.o. x.o. x.o.
 tamb    ..o. ..o. ..o. ..o.
+
+pattern: taiko-1
+part: drums
+note: Deep cinematic low tom and kick cadence with vast space between hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ..x.
+rim     .... .... ..o. ....
+tommid  .... ..o. .... ....
+tomlo   X... ..x. X... ..X.
+shaker  ..o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..x. X... ....
+rim     .... o... .... ..o.
+tommid  .... .... ..x. ..o.
+tomlo   X... ..x. x... .xX.
+shaker  ..o. ..o. ..o. ..o.
+
+pattern: pulse-drums-1
+part: drums
+note: Restrained electronic suspense groove anchoring hypnotic arpeggios.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+clap    .... o... .... o...
+rim     .... x... .... x...
+hat     ..o. ..o. ..o. ..o.
+shaker  x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ..o.
+clap    .... o... .... x...
+rim     .... x... .... x...
+hat     ..o. ..o. ..o. ..oo
+shaker  x.o. x.o. x.o. x.o.

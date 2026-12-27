@@ -26,6 +26,9 @@ describe('the library', () => {
       'pulse-song-1',
       'ember-1',
       'forge-1',
+      'circuit-1',
+      'abyss-1',
+      'crown-1',
       'sample-1',
     ])
   })
@@ -52,6 +55,7 @@ describe('the library', () => {
       'step-1',
       'stab-1',
       'climb-1',
+      'sub-pulse-1',
     ])
   })
 

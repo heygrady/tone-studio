@@ -3,6 +3,7 @@ export { countBars, findBar, type Spot } from './compose/findBar.js'
 export { findMoods } from './compose/moods.js'
 export {
   type Song,
+  type SongKey,
   startSong,
   type TransitionOptions,
 } from './compose/startSong.js'

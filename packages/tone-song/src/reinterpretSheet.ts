@@ -44,6 +44,16 @@ export interface StyleProfile {
   /** Optional parts removed entirely (for example, drums in beatless ambient). */
   dropParts?: readonly PatternPart[]
   /**
+   * Optional dynamic drum restraint: when a section's average energy (after style
+   * shifts) is below `belowEnergy`, swap busy drums for restrained patterns; below
+   * `dropBelow`, withhold drums and fills altogether.
+   */
+  calmDrums?: {
+    belowEnergy: number
+    dropBelow?: number
+    patterns: readonly string[]
+  }
+  /**
    * Pattern substitutions per part. Applied only when a replacement pattern exists in
    * `options.library` with the matching part; otherwise the original pattern is kept.
    */
@@ -70,6 +80,7 @@ export const STYLE_NAMES = [
   'dreamwave',
   'darksynth',
   'starlight',
+  'grid',
 ] as const
 
 export type StyleName = (typeof STYLE_NAMES)[number]
@@ -311,6 +322,77 @@ export const STYLES: Record<StyleName, StyleProfile> = {
       },
     },
   },
+  grid: {
+    name: 'grid',
+    description:
+      'Cinematic hypnotic 16th-note pulse with deep solemn bass/chords and dynamic drum surges',
+    tempo: { scale: 0.98, min: 92, max: 116 },
+    moods: {
+      energy: { scale: 0.85, offset: 0.08, min: 0.35, max: 0.98 },
+      density: { scale: 0.88, offset: 0.1, min: 0.45, max: 1 },
+      tension: { scale: 0.85, offset: 0.18, min: 0.4, max: 0.95 },
+      brightness: { scale: 0.82, offset: 0.04, min: 0.3, max: 0.88 },
+      space: { scale: 0.65, offset: 0.25, min: 0.45, max: 0.9 },
+      variation: { scale: 0.8, offset: 0.05, min: 0.2, max: 0.65 },
+    },
+    calmDrums: {
+      belowEnergy: 0.65,
+      dropBelow: 0.48,
+      patterns: ['taiko-1', 'pulse-drums-1'],
+    },
+    swapPatterns: {
+      drums: {
+        'soft-1': ['taiko-1', 'pulse-drums-1'],
+        'half-1': ['taiko-1', 'pulse-drums-1'],
+        'walk-1': ['pulse-drums-1', 'taiko-1'],
+        'drive-1': ['pulse-drums-1', 'taiko-1'],
+        'cruise-1': ['soar-1', 'taiko-1'],
+        'toms-groove-1': ['taiko-1', 'rush-1'],
+        'break-1': ['rush-1', 'taiko-1'],
+      },
+      fill: {
+        'whisper-1': ['thunder-1', 'whisper-1'],
+        'toms-1': ['thunder-1', 'cascade-1'],
+        'lift-1': ['thunder-1', 'build-1'],
+        'bell-1': ['thunder-1', 'bell-1'],
+        'snares-1': ['thunder-1', 'build-1'],
+      },
+      bass: {
+        'drone-1': ['sub-pulse-1', 'drone-1'],
+        'breathe-1': ['sub-pulse-1', 'glide-1'],
+        'glide-1': ['sub-pulse-1', 'roll-1'],
+        'step-1': ['sub-pulse-1', 'roll-1'],
+        'bounce-1': ['sub-pulse-1', 'gallop-1'],
+        'octaves-1': ['sub-pulse-1', 'climb-1'],
+      },
+      chords: {
+        'halo-1': ['solemn-1', 'swell-1'],
+        'swell-1': ['solemn-1', 'swell-1'],
+        'hold-1': ['solemn-1', 'hold-1'],
+        'breathe-chords-1': ['solemn-1', 'anthem-1'],
+        'pulse-1': ['anthem-1', 'solemn-1'],
+        'push-1': ['anthem-1', 'solemn-1'],
+      },
+      arp: {
+        'rain-1': ['motor-1', 'drift-arp-1'],
+        'drift-arp-1': ['motor-1', 'spiral-1'],
+        'wave-1': ['spiral-1', 'motor-1'],
+        'orbit-arp-1': ['spiral-1', 'motor-1'],
+        'pendulum-1': ['motor-1', 'spiral-1'],
+        'spark-1': ['motor-1', 'spiral-1'],
+        'rise-1': ['spiral-1', 'motor-1'],
+        'fall-1': ['spiral-1', 'dart-1'],
+        'gleam-1': ['spiral-1', 'gleam-1'],
+      },
+      lead: {
+        'call-1': ['fanfare-1', 'long-1'],
+        'hook-1': ['fanfare-1', 'apex-1'],
+        'beacon-1': ['fanfare-1', 'apex-1'],
+        'stride-1': ['fanfare-1', 'strike-1'],
+        'horizon-lead-1': ['fanfare-1', 'long-1'],
+      },
+    },
+  },
 }
 
 const FLAT_TONICS = [
@@ -467,16 +549,40 @@ export function reinterpretSheet(
   const name = options?.name ?? sanitizeName(`${sheet.name}-${profile.name}`)
 
   const sections: Section[] = sheet.sections.map((section) => {
+    const moods = shiftMoods(section.moods, profile.moods)
+    const energy =
+      typeof moods.energy === 'number'
+        ? moods.energy
+        : (moods.energy.from + moods.energy.to) / 2
+    const calmDrums = !options?.keepDrums ? profile.calmDrums : undefined
+    const dropCalmDrums =
+      calmDrums?.dropBelow !== undefined && energy < calmDrums.dropBelow
+    const restrainDrums =
+      calmDrums !== undefined &&
+      !dropCalmDrums &&
+      energy < calmDrums.belowEnergy
+
     const layers: Section['layers'] = {}
     for (const part of PATTERN_PARTS) {
       const layer = section.layers[part]
       if (!layer || dropped.has(part)) continue
+      if (dropCalmDrums && (part === 'drums' || part === 'fill')) continue
+      const library = options?.library
+      if (restrainDrums && part === 'drums' && library) {
+        const valid = calmDrums.patterns.filter(
+          (candidate) => findPattern(library, candidate)?.part === 'drums'
+        )
+        if (valid.length > 0) {
+          layers[part] = { ...layer, patterns: valid }
+          continue
+        }
+      }
       layers[part] = swapLayerPatterns(part, layer, profile, options?.library)
     }
     return {
       ...section,
       layers,
-      moods: shiftMoods(section.moods, profile.moods),
+      moods,
     }
   })
 

@@ -343,4 +343,22 @@ describe('dynamic transitions', () => {
     expect(song.findSheet(15).name).toBe(sampleSheet.name)
     expect(song.findSheet(16).name).toBe('second')
   })
+
+  it('reports the active key and scale across sheets and transitions', () => {
+    const song = startSong([sampleSheet, second], outrun, 'keys')
+    expect(song.findKey(0)).toEqual({
+      root: 'A',
+      mode: 'minor',
+      pitchClass: 9,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+    })
+    song.transitionTo('second', { atBar: 8 })
+    expect(song.findKey(7).root).toBe('A')
+    expect(song.findKey(8)).toEqual({
+      root: 'D',
+      mode: 'minor',
+      pitchClass: 2,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+    })
+  })
 })
