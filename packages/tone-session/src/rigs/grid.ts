@@ -46,7 +46,7 @@ export const grid: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.7, decay: 0.45, color: 0.15, space: 0.9 },
       channel: {
-        level: -5,
+        level: -7,
         pan: -0.45,
         mute: false,
         duck: 3,

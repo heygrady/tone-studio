@@ -36,6 +36,14 @@ const DEFAULT_FADE = 0.25
 /** Glide time when changing volume while already playing, in seconds. */
 const VOLUME_GLIDE = 0.05
 
+/** Live playback position and pending transition status from `<Soundtrack>`. */
+export interface SoundtrackStatus {
+  bar: number
+  activeSheet: string
+  pendingSheet?: string | undefined
+  switchBar?: number | undefined
+}
+
 export interface SoundtrackProps {
   /** Instruments, channels, groups, returns and master. */
   rig: Rig
@@ -82,6 +90,8 @@ export interface SoundtrackProps {
   fade?: number | undefined
   /** Called when the reverb has made its room. Until then it is silent. */
   onReady?: (() => void) | undefined
+  /** Called as bars advance or a phrase-boundary transition is queued. */
+  onStatus?: ((status: SoundtrackStatus) => void) | undefined
 }
 
 function baseSheets(
@@ -171,6 +181,7 @@ function SoundtrackRoom(props: {
   patchBay: PatchBay
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
+  onStatus?: ((status: SoundtrackStatus) => void) | undefined
 }): JSX.Element {
   const clock = useClock()
   const step = useStep()
@@ -195,12 +206,35 @@ function SoundtrackRoom(props: {
   }
 
   // Advance the rolling window as the clock ticks.
+  let lastReportedBar = -1
+  let pending: { sheet: string; switchBar: number } | undefined
+
+  const emitStatus = (bar: number) => {
+    if (pending !== undefined && bar >= pending.switchBar) {
+      pending = undefined
+    }
+    const activeSheet = props.window.findSheet(bar).name
+    props.onStatus?.({
+      bar,
+      activeSheet,
+      ...(pending !== undefined && {
+        pendingSheet: pending.sheet,
+        switchBar: pending.switchBar,
+      }),
+    })
+  }
+
   const leave = clock.listen({
     onStep({ index }) {
       props.onStepIndex(index)
       const update = props.window.advance(index, latestMoods)
       if (update.changed) {
         sequencer.load(update.clips, { loop: false, from: update.from })
+      }
+      const bar = Math.floor(index / STEPS_PER_BAR)
+      if (bar !== lastReportedBar) {
+        lastReportedBar = bar
+        emitStatus(bar)
       }
     },
   })
@@ -223,13 +257,20 @@ function SoundtrackRoom(props: {
       if (target !== undefined && target.name !== activeTarget?.name) {
         activeTarget = target
         activeSheets = sheets
-        props.window.transitionTo(target, options)
+        const switchBar = props.window.transitionTo(target, options)
+        pending = { sheet: target.name, switchBar }
+        emitStatus(Math.max(0, lastReportedBar))
         return
       }
       if (!sameSheets(sheets, activeSheets)) {
         activeSheets = sheets
         activeTarget = target
-        props.window.setSheets(sheets, options)
+        const switchBar = props.window.setSheets(sheets, options)
+        const nextName = sheets[0]?.name
+        if (nextName !== undefined) {
+          pending = { sheet: nextName, switchBar }
+          emitStatus(Math.max(0, lastReportedBar))
+        }
       }
     }
   )
@@ -274,6 +315,7 @@ function SoundtrackPlayer(props: {
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
+  onStatus?: ((status: SoundtrackStatus) => void) | undefined
 }): JSX.Element {
   const patchBay = createPatchBay()
   const [clockPlaying, setClockPlaying] = createSignal(false)
@@ -337,6 +379,7 @@ function SoundtrackPlayer(props: {
             resumeStep = index + 1
           }}
           onReady={props.onReady}
+          onStatus={props.onStatus}
         />
       </Clock>
     </OutputFader>
@@ -382,6 +425,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}
+        onStatus={props.onStatus}
       />
     </Show>
   )
