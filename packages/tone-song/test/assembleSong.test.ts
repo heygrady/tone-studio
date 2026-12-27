@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vite-plus/test'
+import {
+  assembleSong,
+  compose,
+  countBars,
+  RANGES,
+  readItems,
+  startSong,
+  STYLE_NAMES,
+  writeItem,
+} from '../src/index.js'
+import * as outrun from '../src/outrun.js'
+
+describe('assembleSong', () => {
+  it('is deterministic for the same seed and options', () => {
+    const a = assembleSong(outrun.library, { style: 'nightdrive' }, 'highway-1')
+    const b = assembleSong(outrun.library, { style: 'nightdrive' }, 'highway-1')
+    expect(a).toEqual(b)
+    expect(countBars(a)).toBe(64)
+    expect(a.loop).toBe('cruise')
+    expect(a.sections.map((s) => s.name)).toEqual([
+      'intro',
+      'cruise',
+      'lift',
+      'breakdown',
+      'peak',
+      'outro',
+    ])
+  })
+
+  it('produces genuinely distinct songs across 20 seeds', () => {
+    const keys = new Set<string>()
+    const tempos = new Set<number>()
+    const signatures = new Set<string>()
+    for (let i = 0; i < 20; i++) {
+      const sheet = assembleSong(
+        outrun.library,
+        { style: 'nightdrive' },
+        `seed-${i}`
+      )
+      keys.add(sheet.key)
+      tempos.add(sheet.tempo)
+      signatures.add(
+        JSON.stringify(
+          sheet.sections.map((s) => [
+            s.harmony,
+            s.layers.drums?.patterns,
+            s.layers.bass?.patterns,
+            s.layers.lead?.patterns,
+          ])
+        )
+      )
+    }
+    expect(keys.size).toBeGreaterThanOrEqual(4)
+    expect(tempos.size).toBeGreaterThanOrEqual(5)
+    expect(signatures.size).toBe(20)
+  })
+
+  it('generates valid, playable, range-safe songs for all 7 styles', () => {
+    for (const style of STYLE_NAMES) {
+      const sheet = assembleSong(outrun.library, { style }, `style-${style}`)
+      expect(sheet.style).toBe(style)
+      expect(countBars(sheet)).toBe(64)
+
+      // Clean text format round-trip with zero validation problems.
+      const text = writeItem(sheet)
+      const reading = readItems(text, outrun.library)
+      expect(reading.problems).toEqual([])
+
+      // Plays cleanly with no illegal overlaps and every pitched note in range.
+      const clips = compose(sheet, outrun.library, sheet.seed, {
+        from: 0,
+        to: countBars(sheet),
+      })
+      expect(clips.length).toBeGreaterThan(0)
+      for (const { part, notes } of clips) {
+        if (part === 'drums' || part === 'effects') continue
+        if (part !== 'chords') {
+          for (let i = 0; i < notes.length - 1; i++) {
+            const note = notes[i]
+            const next = notes[i + 1]
+            if (!note || !next) continue
+            const overlap = note.step + note.length - next.step
+            if (overlap > 0) expect(overlap).toBe(0.5)
+          }
+        }
+        const { low, high } = RANGES[part]
+        for (const { note } of notes) {
+          expect(note).toBeGreaterThanOrEqual(low)
+          expect(note).toBeLessThanOrEqual(high)
+        }
+      }
+
+      // Smooth voice leading across the whole generated song.
+      const chords = clips.find((c) => c.part === 'chords')?.notes ?? []
+      const strikes = [...Map.groupBy(chords, ({ step }) => step).values()].map(
+        (notes) => notes.map(({ note }) => note).sort((a, b) => a - b)
+      )
+      for (let i = 0; i < strikes.length - 1; i++) {
+        const a = strikes[i]
+        const b = strikes[i + 1]
+        if (!a || !b) continue
+        for (let v = 0; v < a.length; v++) {
+          expect(
+            Math.abs((b[v] ?? a[v] ?? 0) - (a[v] ?? 0))
+          ).toBeLessThanOrEqual(7)
+        }
+      }
+    }
+  })
+
+  it('respects preferredPatterns and avoidPatterns weights', () => {
+    const avoided = new Set(['roll-1', 'glide-1', 'strike-1'])
+    let preferredHits = 0
+    for (let i = 0; i < 20; i++) {
+      const sheet = assembleSong(
+        outrun.library,
+        {
+          style: 'nightdrive',
+          preferredPatterns: ['soar-lead-1'],
+          avoidPatterns: [...avoided],
+        },
+        `bias-${i}`
+      )
+      const peakBass = sheet.sections[4]?.layers.bass?.patterns ?? []
+      expect(peakBass).not.toContain('roll-1')
+      expect(peakBass).not.toContain('glide-1')
+      const peakLead = sheet.sections[4]?.layers.lead?.patterns ?? []
+      if (peakLead.includes('soar-lead-1')) preferredHits++
+    }
+    expect(preferredHits).toBeGreaterThanOrEqual(10)
+  })
+
+  it('supports seamless transitions from assembled songs via startSong', () => {
+    const a = assembleSong(outrun.library, { style: 'nightdrive' }, 'a')
+    const b = assembleSong(outrun.library, { style: 'grid' }, 'b')
+    const song = startSong([a], outrun.library, 'flow')
+    song.compose({ from: 0, to: 8 })
+    expect(song.transitionTo(b, { tempoBars: 4 })).toBe(8)
+    expect(song.findSheet(8).name).toBe(b.name)
+    expect(song.findKey(8).root).toBe(b.key.split(' ')[0])
+  })
+
+  it('includes 2-bar pre-drop drum breaths and beatless ambient output', () => {
+    const nd = assembleSong(outrun.library, { style: 'nightdrive' }, 'breath')
+    const cruise = nd.sections.find((s) => s.name === 'cruise')
+    const lift = nd.sections.find((s) => s.name === 'lift')
+    const breakdown = nd.sections.find((s) => s.name === 'breakdown')
+    expect(cruise?.layers.drums?.bars).toEqual({ from: 0, to: 14 })
+    expect(lift?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
+    expect(breakdown?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
+
+    const ambient = assembleSong(outrun.library, { style: 'ambient' }, 'calm')
+    expect(
+      ambient.sections.every((s) => !s.layers.drums && !s.layers.fill)
+    ).toBe(true)
+  })
+})

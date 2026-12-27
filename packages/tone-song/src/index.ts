@@ -1,3 +1,4 @@
+export { type AssembleOptions, assembleSong } from './assembleSong.js'
 export { compose } from './compose/compose.js'
 export { countBars, findBar, type Spot } from './compose/findBar.js'
 export { findMoods } from './compose/moods.js'
