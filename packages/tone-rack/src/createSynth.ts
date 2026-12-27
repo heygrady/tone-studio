@@ -8,9 +8,9 @@ import type { SynthProfile } from './profiles/types.js'
 import { rightNow } from './rightNow.js'
 
 /** What is lower than this stays in the middle, in Hz. */
-const WIDE_FROM = 220
+const WIDE_FROM = 180
 /** `space` adds this much of the wide sound. */
-const SPACE_REACH = 0.9
+const SPACE_REACH = 1.35
 
 /** Plays notes on voices. The range is checked before. */
 interface Hands {
@@ -105,7 +105,7 @@ export function createSynth(profile: SynthProfile): Instrument {
   }).start()
   const spaceReach =
     chorusSettings !== undefined
-      ? Math.min(1.2, chorusSettings.wet * 1.5)
+      ? Math.min(1.6, chorusSettings.wet * 1.9)
       : SPACE_REACH
   const wide = new Tone.Gain(0)
   const output = new Tone.Volume(profile.level)

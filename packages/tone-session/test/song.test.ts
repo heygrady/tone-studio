@@ -51,7 +51,9 @@ describe('the mix engineer', () => {
       parts: { ...outrun.parts, effects: undefined },
     })
     const bright = turnKnobs(outrun, moods({ brightness: 1, space: 0 }))
-    expect(bright.parts.lead?.knobs.tone).toBeCloseTo(0.7)
+    expect(bright.parts.lead?.knobs.tone).toBeCloseTo(
+      (outrun.parts.lead?.knobs.tone ?? 0) + 0.2
+    )
     expect(bright.parts.lead?.channel.sends).toEqual({
       reverb: (outrun.parts.lead?.channel.sends.reverb ?? 0) - 5,
       delay: (outrun.parts.lead?.channel.sends.delay ?? 0) - 5,

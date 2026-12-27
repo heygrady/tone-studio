@@ -57,7 +57,7 @@ function stemOffsetDb(part: Part, energy: number): number {
  * remain cohesive with peak combat without clipping at high energy.
  */
 function masterCompensationDb(energy: number): number {
-  return curve(energy, 3.5, 1.5, -1.5)
+  return curve(energy, 2.5, 1, -2)
 }
 
 /** What an instrument and its channel have in common, whatever plays. */
