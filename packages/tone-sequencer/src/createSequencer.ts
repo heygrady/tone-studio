@@ -105,7 +105,7 @@ export function createSequencer(
         end: Math.min(when + held, roundEnd),
       }
       change(when, (time) => {
-        for (const stale of [...sounding]) {
+        for (const stale of sounding) {
           if (stale.part === part && stale.note === note) {
             end(stale, Math.max(time, stale.at))
           }
