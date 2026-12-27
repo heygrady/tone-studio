@@ -28,6 +28,7 @@ test.beforeEach(async ({ page }) => {
     }
   })
   await page.goto('/')
+  await page.getByRole('button', { name: 'Rack' }).click()
   await expect(page.getByRole('slider')).toHaveCount(4)
   expect(await level(page)).toBe(SILENT)
 })

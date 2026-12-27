@@ -26,6 +26,7 @@
     "@heygrady/tone-rack": "workspace:^",
     "@heygrady/tone-sequencer": "workspace:^",
     "@heygrady/tone-session": "workspace:^",
+    "@heygrady/tone-song": "workspace:^",
     "@solidjs/web": "catalog:",
     "solid-js": "catalog:",
     "tone": "catalog:"

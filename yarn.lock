@@ -580,6 +580,7 @@ __metadata:
     "@heygrady/tone-rack": "workspace:^"
     "@heygrady/tone-sequencer": "workspace:^"
     "@heygrady/tone-session": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
     "@playwright/test": "npm:^1.66.1"
     "@solidjs/vite-plugin": "catalog:"
     "@solidjs/web": "catalog:"
