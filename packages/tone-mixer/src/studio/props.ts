@@ -74,11 +74,6 @@ export interface ChannelStripProps {
  * **Solo Safe Behavior:**
  * Return tracks don't mute when other tracks solo. This is standard
  * DAW behavior - you still hear reverb when soloing a vocal.
- *
- * **Context Note:**
- * DeviceChain inside ReturnTrack will have `trackId: null` since
- * Bus doesn't provide RoutingContext. Effects connect via AudioContext
- * fallback, which is correct behavior.
  */
 export interface ReturnTrackProps extends ParentProps {
   /** Unique identifier (used as bus ID for sends) */

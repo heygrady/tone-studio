@@ -6,7 +6,7 @@ Open work, one row for each ticket. The details are in the ticket. The tracks ar
 
 **Running:** nothing.
 
-**Waiting on the owner:** two or three favourite songs for each style ([261226-music-first-style](tickets/open/261226-music-first-style.md)).
+**Waiting on the owner:** which of two recordings of a mix is better ([261225-studio-effect-inside-track](tickets/open/261225-studio-effect-inside-track.md)); two or three favourite songs for each style ([261226-music-first-style](tickets/open/261226-music-first-style.md)).
 
 ## audio
 
@@ -20,7 +20,7 @@ In the order in which they are done, together with the ones from music.
 
 | Ticket | Summary |
 | --- | --- |
-| [261225-studio-effect-inside-track](tickets/open/261225-studio-effect-inside-track.md) | 1. Effects inside a `Track` are skipped |
+| [261225-studio-effect-inside-track](tickets/open/261225-studio-effect-inside-track.md) | 1. Effects inside a `Track` are skipped. Fixed; the owner compares two recordings |
 | [261226-studio-one-sound](tickets/open/261226-studio-one-sound.md) | 1. One sound all the way, from a key to the speakers and to a file |
 | [261226-studio-tape-and-analyst](tickets/open/261226-studio-tape-and-analyst.md) | 2. Recordings and reports, so that an agent can check what it made |
 | [261226-studio-full-rig](tickets/open/261226-studio-full-rig.md) | 2. All instruments, balanced, on a fixed test loop |

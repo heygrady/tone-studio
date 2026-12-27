@@ -39,10 +39,10 @@ import { syncChannel } from './syncChannel.js'
  *
  * @example
  * ```tsx
- * // Create a reverb bus
- * <Bus id="reverb-bus" volume={-6}>
- *   <Reverb decay={2.5} />
- * </Bus>
+ * // Create a reverb bus. The effect goes around it: the sends arrive in the bus.
+ * <Reverb decay={2.5} wet={1}>
+ *   <Bus id="reverb-bus" volume={-6} />
+ * </Reverb>
  *
  * // In another part of the tree, send to the reverb bus
  * <Synth id="lead">
@@ -53,11 +53,12 @@ import { syncChannel } from './syncChannel.js'
  * @example
  * ```tsx
  * // Drum submix bus
- * <Bus id="drums" volume={-3} pan={0}>
- *   <Player id="kick" url="kick.wav" />
- *   <Player id="snare" url="snare.wav" />
- *   <Compressor threshold={-12} ratio={4} />
- * </Bus>
+ * <Compressor threshold={-12} ratio={4}>
+ *   <Bus id="drums" volume={-3} pan={0}>
+ *     <Player id="kick" url="kick.wav" />
+ *     <Player id="snare" url="snare.wav" />
+ *   </Bus>
+ * </Compressor>
  * ```
  */
 export function Bus(props: BusProps): JSX.Element {

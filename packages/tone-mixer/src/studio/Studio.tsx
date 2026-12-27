@@ -110,8 +110,9 @@ function MasterBus(props: {
  * <Studio masterVolume={-6} onReady={() => console.log('Ready!')}>
  *   <Track id="synth-track">
  *     <DeviceChain>
- *       <Synth />
- *       <Filter frequency={800} />
+ *       <Filter frequency={800}>
+ *         <Synth />
+ *       </Filter>
  *     </DeviceChain>
  *     <ChannelStrip volume={-3} />
  *   </Track>

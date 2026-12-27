@@ -3,7 +3,7 @@ title: Effects inside a Track are skipped
 status: open
 track: studio
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 A `Synth` inside a `Filter` inside a `Track` plays without the filter.
@@ -16,11 +16,16 @@ A fix changes how a mix with an effect sounds. So render the mixes before and af
 
 ## Done when
 
-- [ ] A test renders a synth in a filter in a track, and the high notes are quieter.
-- [ ] A test mutes a `DeviceChain` with `muteMode="crossfade"` and hears silence.
-- [ ] The comments, the README and [mixer.md](../../../packages/tone-mixer/docs/mixer.md) say how to nest effects.
+- [x] A test renders a synth in a filter in a track, and the high notes are quieter.
+- [x] A test mutes a `DeviceChain` with `muteMode="crossfade"` and hears silence.
+- [x] The comments, the README and [mixer.md](../../../packages/tone-mixer/docs/mixer.md) say how to nest effects.
 - [ ] The owner has listened to a mix before and after.
 
 ## Log
 
 - 2026-12-25: found during the package split. It was so before the split, and the split did not change it. To be fixed before `tone-session`.
+- 2026-12-26: fixed as planned: a node connects to the component around it, and to nothing else. What else came out:
+  - The volume of a drum pad and of a drum rack did nothing inside a track, for the same reason. They work now, and a test hears it.
+  - The examples for return tracks were wrong as well. An effect inside a return track has no input, so it was silent, also outside of tracks. The effect goes around the return track, where the sends arrive.
+  - The default mute of `DeviceChain` ("advisory") asks each effect to mute itself. No effect does, so it mutes nothing.
+  - One mix was recorded before and after. It waits for the owner's ear, and is all that is left here.

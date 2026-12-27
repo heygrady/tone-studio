@@ -20,10 +20,7 @@
 
 ## What must stay true
 
+- **Sound goes from the inside out.** Every component connects to the one around it. So an effect goes around what it works on, `<Filter><Synth /></Filter>`, and never beside it. The sends arrive in a return track, so its effect goes around it: `<Reverb wet={1}><ReturnTrack id="space" /></Reverb>`.
 - **Do not import `tone-sequencer`.** Share through the contexts and registries of `solid-tone`.
 - **Mute with a ramp.** `safeMute` also owns the volume while it runs.
 - **Mount a bus or a return track before the tracks that send to it,** or together with them.
-
-## Known problem
-
-An effect around an instrument inside a `Track` is skipped: `createAudioNode` connects every node straight to the track's input. The fix changes how a mix sounds, so it needs a listening test. See [the ticket](../../../.devnotes/tickets/open/261225-studio-effect-inside-track.md).

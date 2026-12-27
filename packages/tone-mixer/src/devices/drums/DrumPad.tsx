@@ -45,8 +45,9 @@ import { normalizeNote } from './types.js'
  * @example Pad with effects
  * ```tsx
  * <DrumPad note="D1" name="Snare">
- *   <Sampler id="snare" urls={{ D1: "snare.wav" }} />
- *   <Reverb wet={0.2} decay={0.3} />
+ *   <Reverb wet={0.2} decay={0.3}>
+ *     <Sampler id="snare" urls={{ D1: "snare.wav" }} />
+ *   </Reverb>
  * </DrumPad>
  * ```
  *

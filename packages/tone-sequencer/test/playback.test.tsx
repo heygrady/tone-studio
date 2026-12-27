@@ -10,7 +10,7 @@ import {
 import type { InstrumentControl } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, Show } from 'solid-js'
-import { getDestination, getTransport } from 'tone'
+import { getTransport } from 'tone'
 import { beforeEach, expect, it, vi } from 'vite-plus/test'
 import {
   Clip,
@@ -67,13 +67,7 @@ const Capture = () => {
 const Song = (props: { children?: JSX.Element }) => (
   <TransportProvider>
     <Transport bpm={120}>
-      <RoutingContext
-        value={{
-          trackId: 'track',
-          inputNode: getDestination(),
-          outputNode: getDestination(),
-        }}
-      >
+      <RoutingContext value={{ trackId: 'track' }}>
         <Sequencer>
           <Capture />
           <Clip>

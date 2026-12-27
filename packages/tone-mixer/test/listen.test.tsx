@@ -1,7 +1,12 @@
 /**
  * Mounts the mixer on a real Web Audio engine and listens to what comes out.
  */
-import { Sound, Synth, renderOffline } from '@heygrady/solid-tone/components'
+import {
+  Filter,
+  renderOffline,
+  Sound,
+  Synth,
+} from '@heygrady/solid-tone/components'
 import { InstrumentRegistry } from '@heygrady/solid-tone/primitives'
 import type { JSX } from '@solidjs/web'
 import { createSignal } from 'solid-js'
@@ -50,6 +55,95 @@ it('gives a track its volume, and follows the changes', async () => {
   const loud = peak(samples, 0.3, 0.5)
   expect(loud).toBeGreaterThan(0.1)
   expect(dB(peak(samples, 0.8, 1) / loud)).toBeCloseTo(-12, 0)
+})
+
+/** Lets only low notes pass. */
+const Lowpass = (props: { children: JSX.Element }) => (
+  <Filter type="lowpass" frequency={200} rolloff={-24}>
+    {props.children}
+  </Filter>
+)
+const playing = async (note: string, component: () => JSX.Element) =>
+  peak(
+    await listen(component, [
+      [0, () => InstrumentRegistry.get('a')?.triggerAttack(note)],
+    ]),
+    0.5,
+    1
+  )
+
+it('plays an instrument through the effect around it, inside a track', async () => {
+  const plain = () => (
+    <Track id="track">
+      <Tone1 id="a" />
+    </Track>
+  )
+  const filtered = () => (
+    <Track id="track">
+      <Lowpass>
+        <Tone1 id="a" />
+      </Lowpass>
+    </Track>
+  )
+  const change = async (note: string) =>
+    dB((await playing(note, filtered)) / (await playing(note, plain)))
+
+  expect(await change('C2')).toBeCloseTo(0, 0)
+  expect(await change('C6')).toBeLessThan(-30)
+})
+
+it('plays what is sent to a bus through the effect around it', async () => {
+  // Only the bus is heard: the track itself is muted after its tap.
+  const track = () => (
+    <>
+      <Track id="track" mute>
+        <Tone1 id="a" />
+      </Track>
+      <Send sourceTrackId="track" to="bus" preFader />
+    </>
+  )
+  const plain = await playing('C6', () => (
+    <>
+      <Bus id="bus" />
+      {track()}
+    </>
+  ))
+  const filtered = await playing('C6', () => (
+    <>
+      <Lowpass>
+        <Bus id="bus" />
+      </Lowpass>
+      {track()}
+    </>
+  ))
+
+  expect(dB(filtered / plain)).toBeLessThan(-30)
+})
+
+it('gives a drum pad its own volume, inside a track', async () => {
+  const samples = await listen(
+    () => (
+      <Track id="track">
+        <DrumRack id="kit">
+          <DrumPad note="C1">
+            <Synth envelope={STEADY} />
+          </DrumPad>
+          <DrumPad note="D1" volume={-12}>
+            <Synth envelope={STEADY} />
+          </DrumPad>
+        </DrumRack>
+      </Track>
+    ),
+    ['C1', 'D1'].map((note, i) => [
+      i * 0.5,
+      () => InstrumentRegistry.get('kit')?.triggerAttackRelease(note, 0.4),
+    ])
+  )
+
+  expect(dB(peak(samples, 0.7, 0.9) / peak(samples, 0.2, 0.4))).toBeCloseTo(
+    -12,
+    0
+  )
 })
 
 it.each(['before', 'after'])(
@@ -101,13 +195,15 @@ it('mutes the other tracks while one is soloed', async () => {
   expect(peak(samples, 0.8, 1)).toBeLessThan(0.001)
 })
 
-it('fades a device chain out when it is muted', async () => {
+it('fades a device chain in a track out when it is muted', async () => {
   const [mute, setMute] = createSignal(false)
   const samples = await listen(
     () => (
-      <DeviceChain mute={mute()} muteMode="crossfade">
-        <Tone1 id="a" />
-      </DeviceChain>
+      <Track id="track">
+        <DeviceChain mute={mute()} muteMode="crossfade">
+          <Tone1 id="a" />
+        </DeviceChain>
+      </Track>
     ),
     [
       [0, start('a')],

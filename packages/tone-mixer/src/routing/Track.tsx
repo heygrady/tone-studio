@@ -1,30 +1,3 @@
-/**
- * Track - The Mixer Strip
- *
- * Wraps a Tone.Channel and provides:
- * - Volume, Pan, Mute, Solo controls
- * - RoutingContext for child instruments (hierarchical mixing)
- * - TrackControl registration with TrackRegistry
- *
- * In Ableton terms, this is the vertical lane in Session View.
- *
- * Key architectural decision: Track provides RoutingContext with
- * trackId, inputNode, and outputNode. This enables:
- * - Child instruments to connect to the track's inputNode (start of chain)
- * - DeviceChain's last effect to connect to outputNode (end of chain)
- * - Child components to discover their parent track ID (for registry operations)
- * - ChannelStrip to apply mixer controls to the track's channel
- *
- * Signal flow:
- * [children] → inputGain → channel → [parent]
- *                 ↑            ↑
- *           (inputNode)   (outputNode)
- *
- * The inputNode/outputNode distinction supports the "Chain" metaphor:
- * - inputNode: Where DeviceChain connects its first effect (pre-fader)
- * - outputNode: Where DeviceChain connects its last effect (to fader)
- */
-
 import {
   AudioContext,
   createAudioEffect,
@@ -41,33 +14,23 @@ import { syncChannel } from './syncChannel.js'
 import { type TrackControl, TrackRegistry } from './TrackRegistry.js'
 
 /**
- * Track component - the primary container for instruments in the audio graph.
+ * A strip of the mixer: volume, pan, mute and solo for everything inside it.
  *
- * Track provides RoutingContext to children, enabling:
- * - Automatic audio connection (children → track's inputNode → channel)
- * - Track ID discovery (for registry operations, ChannelStrip)
- *
- * @example
- * ```tsx
- * <Track id="lead-track" volume={-3} pan={-0.5}>
- *   <Synth id="lead" />
- * </Track>
+ * ```
+ * children → input → channel → the component around the track
+ *              ↑         ↑
+ *         pre-fader   post-fader sends
  * ```
  *
+ * An effect goes around the instrument, not beside it:
+ *
  * @example
  * ```tsx
- * // Full track with Brain/Body/Mixer pattern
- * <Track id="bass-track">
- *   <Sequencer>
- *     <Clip>
- *       <BassGenerator />  {/* User-provided component using useClip().emit *\/}
- *     </Clip>
- *   </Sequencer>
- *   <DeviceChain>
- *     <Synth id="bass" />
- *     <Filter frequency={800} />
- *   </DeviceChain>
- *   <ChannelStrip volume={-6} sends={{ reverb: -12 }} />
+ * <Track id="bass" volume={-6}>
+ *   <Filter frequency={800}>
+ *     <Synth id="bass-synth" />
+ *   </Filter>
+ *   <ChannelStrip sends={{ reverb: -12 }} />
  * </Track>
  * ```
  */
@@ -75,7 +38,7 @@ export const Track: ParentComponent<TrackProps> = (props) => {
   // A track keeps the ID it was mounted with.
   const id = untrack(() => props.id)
 
-  // The "jack on the wall" at the start of the track
+  // Where the children connect, and where a pre-fader send taps from
   const inputGain = new Tone.Gain(1)
   onCleanup(() => disposeNode(inputGain))
   const { instance: channel } = createAudioNode(props, {
@@ -117,12 +80,8 @@ export const Track: ParentComponent<TrackProps> = (props) => {
   registerTrackNode(id, { node: channel, preFaderNode: inputGain })
   onCleanup(() => unregisterTrackNode(id))
 
-  // Children connect to `inputGain`. Without it they would skip the track's
-  // volume, pan and mute, and go to the master.
   return (
-    <RoutingContext
-      value={{ trackId: id, inputNode: inputGain, outputNode: channel }}
-    >
+    <RoutingContext value={{ trackId: id }}>
       <AudioContext value={inputGain}>{props.children}</AudioContext>
     </RoutingContext>
   )

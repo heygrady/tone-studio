@@ -2,7 +2,6 @@ import { AudioRoot, useStartAudio } from '@heygrady/solid-tone/components'
 import { RoutingContext } from '@heygrady/solid-tone/primitives'
 import { render } from '@solidjs/web'
 import { createSignal, onSettled, type ParentProps, Show } from 'solid-js'
-import { getDestination } from 'tone'
 import {
   Clip,
   Sequencer,
@@ -20,8 +19,6 @@ const TestTrack = (props: ParentProps<{ id: string }>) => (
       get trackId() {
         return props.id
       },
-      inputNode: getDestination(),
-      outputNode: getDestination(),
     }}
   >
     {props.children}

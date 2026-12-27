@@ -22,10 +22,9 @@ Add it to a package in this repository:
 ## Usage
 
 ```tsx
-import { Reverb, Synth } from '@heygrady/solid-tone/components'
+import { Filter, Reverb, Synth } from '@heygrady/solid-tone/components'
 import {
   ChannelStrip,
-  DeviceChain,
   ReturnTrack,
   Studio,
   Track,
@@ -33,20 +32,20 @@ import {
 
 export const Mix = () => (
   <Studio masterVolume={-6}>
-    <ReturnTrack id="space">
-      <DeviceChain>
-        <Reverb decay={2.5} wet={1} />
-      </DeviceChain>
-    </ReturnTrack>
+    <Reverb decay={2.5} wet={1}>
+      <ReturnTrack id="space" />
+    </Reverb>
     <Track id="lead">
-      <DeviceChain>
+      <Filter frequency={1200}>
         <Synth id="lead-synth" />
-      </DeviceChain>
+      </Filter>
       <ChannelStrip volume={-3} sends={{ space: -12 }} />
     </Track>
   </Studio>
 )
 ```
+
+An effect goes around what it works on: around the synth, or around the return track where the sends arrive. Beside it, it does nothing.
 
 Mount a bus or a return track together with the tracks that send to it, or before them.
 
@@ -65,7 +64,7 @@ const options = getInstrumentOptions(kickMiami)
 - **Devices**: `DeviceChain`, `DrumRack`, `DrumPad`, `VoiceAllocator`, `VoicePool`, `useDeviceChain`, `useDrumRack`
 - **Presets** (`/presets`): the presets, `getPresetById`, `getPresetsByCategory`, `getInstrumentOptions`, `resolveMacro`, `validatePreset`. See [how to write one](docs/presets.md).
 
-[How the mixer works](docs/mixer.md), and what is known to be wrong.
+[How the mixer works](docs/mixer.md).
 
 ## License
 

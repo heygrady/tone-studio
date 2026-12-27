@@ -10,7 +10,6 @@
  *
  * 1. **Wraps Bus, Not Track**
  *    Bus provides audio routing; ReturnTrack adds studio integration.
- *    No RoutingContext is provided - effects use AudioContext fallback.
  *
  * 2. **Dual Registration**
  *    - Bus registers audio node in the routing registry (for Send lookup)
@@ -32,30 +31,21 @@ import type { ReturnTrackProps } from './props.js'
 /**
  * ReturnTrack - A shared effects bus for send/return routing
  *
- * Return tracks receive audio from ChannelStrip sends and apply
- * shared effects (reverb, delay, etc.). They're configured for
- * wet-only operation - effects should use wet={1.0} since the
- * Send already controls the wet/dry balance.
- *
- * **Context Note:** DeviceChain inside ReturnTrack will have
- * `trackId: null` since Bus doesn't provide RoutingContext.
- * Effects connect via AudioContext fallback, which is correct.
+ * The sends of all ChannelStrips come together here, so the shared effect goes
+ * around it. Give the effect wet={1}: the level of each send decides how much
+ * of it is heard.
  *
  * @example
  * ```tsx
  * <Studio>
  *   {/* Return tracks - shared effects buses *\/}
- *   <ReturnTrack id="reverb" name="Hall Reverb">
- *     <DeviceChain>
- *       <Reverb decay={2.5} wet={1.0} />
- *     </DeviceChain>
- *   </ReturnTrack>
+ *   <Reverb decay={2.5} wet={1}>
+ *     <ReturnTrack id="reverb" name="Hall Reverb" />
+ *   </Reverb>
  *
- *   <ReturnTrack id="delay" name="Ping Pong">
- *     <DeviceChain>
- *       <PingPongDelay delayTime="8n" wet={1.0} />
- *     </DeviceChain>
- *   </ReturnTrack>
+ *   <PingPongDelay delayTime="8n" wet={1}>
+ *     <ReturnTrack id="delay" name="Ping Pong" />
+ *   </PingPongDelay>
  *
  *   {/* Tracks send to return tracks via ChannelStrip *\/}
  *   <Track id="synth">

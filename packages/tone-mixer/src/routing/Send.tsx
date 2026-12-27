@@ -41,9 +41,9 @@ import { getBus, getTrackNode } from './routingRegistry.js'
  * @example Inline Mode (inside audio component)
  * ```tsx
  * <Destination>
- *   <Bus id="reverb-bus">
- *     <Reverb decay={2.5} wet={1} />
- *   </Bus>
+ *   <Reverb decay={2.5} wet={1}>
+ *     <Bus id="reverb-bus" />
+ *   </Reverb>
  *
  *   <Synth id="lead">
  *     <Send to="reverb-bus" level={-12} />
