@@ -1,8 +1,4 @@
-import {
-  AudioContext,
-  createAudioNode,
-  useRouting,
-} from '@heygrady/solid-tone/primitives'
+import { AudioContext, createAudioNode } from '@heygrady/solid-tone/primitives'
 import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
 import { createUniqueId, onCleanup, type ParentProps, Show } from 'solid-js'
@@ -72,11 +68,12 @@ export interface DeviceChainProps extends ParentProps {
  * An instrument and its effects as one unit, with one mute.
  *
  * It makes no sound path of its own: an effect goes around the instrument, and
- * the outermost one connects to the component around the chain, such as a track.
+ * the outermost one connects to the component around the chain, such as a
+ * channel.
  *
  * @example
  * ```tsx
- * <Track id="lead">
+ * <Channel name="lead" level={-6}>
  *   <DeviceChain mute={muted()} muteMode="crossfade">
  *     <Reverb wet={0.3}>
  *       <Filter frequency={800}>
@@ -84,20 +81,15 @@ export interface DeviceChainProps extends ParentProps {
  *       </Filter>
  *     </Reverb>
  *   </DeviceChain>
- *   <ChannelStrip volume={-6} />
- * </Track>
+ * </Channel>
  * ```
  */
 export function DeviceChain(props: DeviceChainProps): JSX.Element {
-  const routing = useRouting()
   const generatedId = createUniqueId()
   // Getters, so that a component below that reads them follows the changes.
   const context: DeviceChainContextValue = {
     get chainId() {
       return props.id ?? `chain-${generatedId}`
-    },
-    get trackId() {
-      return routing?.trackId ?? null
     },
     get muted() {
       return props.mute ?? false

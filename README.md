@@ -65,11 +65,11 @@ Only in this repository, for now:
 
 | Package | What it is for |
 | --- | --- |
-| [`tone-mixer`](packages/tone-mixer/README.md) | Tracks, buses, sends, device chains and 84 instrument presets |
-| [`tone-sequencer`](packages/tone-sequencer/README.md) | Clips, loops and the transport: notes on time |
+| [`tone-mixer`](packages/tone-mixer/README.md) | The console: channels, groups, returns and a master. Also 84 instrument presets |
+| [`tone-sequencer`](packages/tone-sequencer/README.md) | The control room: a clock, a sequencer and a keyboard. Notes on time |
 | [`tone-harmony`](packages/tone-harmony/README.md) | Scales, chords, voicings and voice leading |
 | [`tone-rhythm`](packages/tone-rhythm/README.md) | Euclidean rhythms, drum patterns, swing and human timing |
-| [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names and velocity curves |
+| [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names, velocity curves, and clips as data |
 | [`tone-math`](packages/tone-math/README.md) | Musical positions, easing and seeded random numbers |
 
 [How they fit together](docs/architecture.md).

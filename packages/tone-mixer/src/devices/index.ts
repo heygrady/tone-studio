@@ -5,8 +5,7 @@
  * - VoiceAllocator: Polyphonic voice management
  * - DrumRack/DrumPad: Container instrument for drum kits
  *
- * These are device/instrument concepts (MIDI/Note routing),
- * not audio signal routing. That lives in `routing` (Track, Bus, Send).
+ * They play notes. Where the sound goes is up to the console.
  *
  * Domain: Body (The "Instrument")
  * - Operates in Signal

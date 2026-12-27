@@ -58,11 +58,11 @@ One package owns each domain. A package may import only the workspaces in its ro
 | --- | --- | --- |
 | `tone-core` (published) | Playing sounds by name with Tone.js: voices, fades, the output, starting audio | — |
 | `solid-tone` (published) | The same as SolidJS components, and one for every common Tone.js node | tone-core |
-| `tone-mixer` | Tracks, buses, sends, device chains, instrument presets | solid-tone, tone-core, tone-math |
-| `tone-sequencer` | The transport, clips and loops: notes on time | solid-tone, tone-core, tone-math, tone-midi, tone-rhythm |
+| `tone-mixer` | The console: channels, groups, returns, the master. For now also devices and presets | solid-tone, tone-core, tone-math |
+| `tone-sequencer` | The control room: clock, sequencer, keyboard, patch bay. Sends MIDI | solid-tone, tone-midi |
 | `tone-harmony` | Scales, chords, voicings, voice leading | tone-midi, tone-math |
 | `tone-rhythm` | Euclidean rhythms, drum patterns, swing, human timing | tone-math |
-| `tone-midi` | MIDI note numbers, names, velocity curves | — |
+| `tone-midi` | MIDI note numbers, names, velocity curves, and the data that the boxes of the studio pass on | — |
 | `tone-math` | Musical positions, easing, seeded random numbers | — |
 
 Before you write music theory, rhythm or MIDI code, look whether one of the last four has it.
@@ -71,7 +71,7 @@ Before you write music theory, rhythm or MIDI code, look whether one of the last
 
 - **No `!`** (non-null assertion) and **no `any`**. Narrow with a check and an early return, `continue` or throw. The linter rejects both. Fix its warnings as well.
 - **Imports:** relative imports end in `.js`. Tests import from `vite-plus/test`.
-- **Files** are named after what they export: `safeRamp.ts`, `Track.tsx`. A package's `index.ts` exports its public API, and nothing imports around it.
+- **Files** are named after what they export: `safeRamp.ts`, `Channel.tsx`. A package's `index.ts` exports its public API, and nothing imports around it.
 - **The main entries of `tone-core` and `solid-tone` never load Tone.js.** The page loads them long before audio may start. `entries.test.ts` checks it on the built files.
 - **An audio error never reaches the app.** Players catch it and warn once. Components use `createAudioEffect`.
 - **Nothing jumps while it sounds.** Change levels with `safeRamp`, and mute with `safeMute`.

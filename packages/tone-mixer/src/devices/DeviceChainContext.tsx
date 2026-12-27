@@ -3,7 +3,6 @@
  *
  * Provides context for components inside a DeviceChain to:
  * - Access the chain ID for identification
- * - Access the parent track ID (from RoutingContext)
  * - Check mute state for effect processing
  *
  * Domain: Body (The "Instrument")
@@ -25,9 +24,6 @@ export interface DeviceChainContextValue {
   /** Unique identifier for this device chain */
   chainId: string
 
-  /** Associated track ID (from parent RoutingContext, or null if standalone) */
-  trackId: string | null
-
   /** Whether the entire chain is muted (effects should disable processing) */
   muted: boolean
 }
@@ -38,7 +34,6 @@ export interface DeviceChainContextValue {
  * DeviceChain provides this context so children can:
  * - Access chain identification
  * - Check mute state
- * - Know their parent track association
  */
 export const DeviceChainContext = createContext<DeviceChainContextValue | null>(
   null

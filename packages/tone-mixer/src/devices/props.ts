@@ -4,8 +4,7 @@
  * Device components are Body Domain components:
  * - VoiceAllocator: Polyphonic voice management (MIDI/Note routing)
  *
- * These are distinct from the Routing Domain (Track, Bus, Send)
- * which handles audio signal routing.
+ * They play notes. Where the sound goes is up to the console.
  */
 
 import type { JSX } from '@solidjs/web'
