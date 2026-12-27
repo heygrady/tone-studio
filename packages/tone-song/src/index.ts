@@ -11,6 +11,22 @@ export {
   type StartSongOptions,
   type TransitionOptions,
 } from './compose/startSong.js'
+export {
+  hocketArpAroundLead,
+  interlockChordsUnderLead,
+  KICK_BASS_BOOST,
+  lockBassToKick,
+  MELODY_CHORD_CLEARANCE,
+} from './compose/interlock.js'
+export {
+  FORM_NAMES,
+  type FormBlueprint,
+  type FormName,
+  FORMS,
+  type FormSectionSpec,
+  type HarmonyRole,
+  pickFormForStyle,
+} from './forms.js'
 export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
@@ -25,6 +41,15 @@ export {
   transformMotif,
 } from './motif.js'
 export { type GenrePack } from './pack.js'
+export {
+  ambientPack,
+  gridPack,
+  nightdrivePack,
+  outrunPack,
+  PACK_NAMES,
+  type PackName,
+  PACKS,
+} from './packs.js'
 export {
   type ReinterpretOptions,
   reinterpretSheet,

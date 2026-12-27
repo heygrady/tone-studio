@@ -72,3 +72,88 @@ progression: anthem-maj-1
 mode: major
 note: Soaring nostalgic progression that lifts from minor warmth into bright resolution.
 harmony: vi | IV | I | V
+
+progression: period-min-1
+mode: minor
+note: Eight-bar minor period ending on a half-cadence before an authentic V7 to i answer.
+harmony: i | VI | III | V | i | iv | V7 | i
+
+progression: period-min-2
+mode: minor
+note: Eight-bar minor period balancing a suspended dominant against a clean home return.
+harmony: i | VII | VI | Vsus4 | i | VI | VII | i
+
+progression: period-min-3
+mode: minor
+note: Eight-bar soaring minor period moving from open major lift into a firm dominant pull.
+harmony: i | iv | III | VII | i | VI | V7 | i
+
+progression: period-decep-1
+mode: minor
+note: Eight-bar period with a deceptive cadence landing on the warm major six.
+harmony: i | VI | iv | V | i | VII | V | VI
+
+progression: period-maj-1
+mode: major
+note: Eight-bar hopeful major period pausing on V before coming home to I.
+harmony: I | vi | IV | V | I | vi | IV | I
+
+progression: period-maj-2
+mode: major
+note: Eight-bar anthem major period using Vsus4 anticipation into V7 resolution.
+harmony: I | V | vi | Vsus4 | IV | I | V7 | I
+
+progression: period-dor-1
+mode: dorian
+note: Eight-bar Dorian period swinging between minor home and luminous major four.
+harmony: i | IV | III | VII | i | IV | v | i
+
+progression: period-lyd-1
+mode: lydian
+note: Eight-bar Lydian period hovering on major two before returning to tonic glow.
+harmony: I | II | vi | V | I | II | vii | I
+
+progression: borrow-min-1
+mode: minor
+note: Emotional minor progression pulling home through the minor four and dominant seventh.
+harmony: i | iv | VI | V7
+
+progression: borrow-min-2
+mode: minor
+note: Bittersweet minor loop stepping through major three into borrowed dominant color.
+harmony: i | III | iv | V7
+
+progression: borrow-maj-1
+mode: major
+note: Epic major progression borrowing flat-six and flat-seven for wide cinematic lift.
+harmony: I | bVI | bVII | I
+
+progression: borrow-maj-2
+mode: major
+note: Nostalgic major cadence melting through the borrowed minor four back to home.
+harmony: I | IV | iv | I
+
+progression: borrow-maj-3
+mode: major
+note: Twilight turnaround blending relative minor with borrowed flat-six warmth.
+harmony: vi | bVI | I | V
+
+progression: slow-min-1
+mode: minor
+note: Spacious eight-bar slow harmonic rhythm holding chords for two bars into a Vsus4 lift.
+harmony: i | i | VI | VI | III | III | VII | Vsus4
+
+progression: slow-min-2
+mode: minor
+note: Monumental eight-bar slow descent resolving through dominant tension at bar eight.
+harmony: i | i | iv | iv | VI | VI | V | V7
+
+progression: climb-min-1
+mode: minor
+note: Driving four-bar climb accelerating to two chords per bar in the turnaround.
+harmony: i | VI | III VII | iv V7
+
+progression: climb-maj-1
+mode: major
+note: Bright four-bar anthem accelerating to two chords per bar into the dominant push.
+harmony: I | vi | IV V | ii V7

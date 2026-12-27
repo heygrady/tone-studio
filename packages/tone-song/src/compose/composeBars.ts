@@ -23,6 +23,11 @@ import { composeChords } from './composeChords.js'
 import { addFill, composeDrums, land } from './composeDrums.js'
 import { composeTune } from './composeTune.js'
 import { composeEffects } from './effects.js'
+import {
+  hocketArpAroundLead,
+  interlockChordsUnderLead,
+  lockBassToKick,
+} from './interlock.js'
 import { barsOf, findPass } from './phrases.js'
 import type { PhrasePlan, Planner } from './planPhrases.js'
 import { makeDice } from './random.js'
@@ -123,8 +128,10 @@ export function composeBars(
   varies: boolean,
   moods?: Partial<Moods>,
   effects = false,
-  breathe = false
+  breathe = false,
+  interlock = false
 ): Clip[] {
+  const needLeadEarly = breathe || interlock
   const notes = new Map<Part, ClipNote[]>()
   for (let bar = from; bar < to; bar++) {
     const plan = planner.findPlan(bar, from, moods)
@@ -140,7 +147,7 @@ export function composeBars(
         planner.nextSection(plan.place),
         fill
       )
-    const leadInBar = breathe
+    const leadInBar = needLeadEarly
       ? composePart(
           'lead',
           inSection,
@@ -153,29 +160,63 @@ export function composeBars(
           ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
         )
       : []
+    const drumsInBar = interlock
+      ? (() => {
+          const d = composePart(
+            'drums',
+            inSection,
+            plan,
+            planner,
+            library,
+            varies,
+            effects
+          ).filter(
+            ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+          )
+          if (landing) {
+            const same = d.findIndex(
+              ({ step, note }) => step === barStart && note === landing.note
+            )
+            d.splice(same === -1 ? 0 : same, same === -1 ? 0 : 1, landing)
+          }
+          return d
+        })()
+      : []
 
     for (const part of PARTS) {
       let inBar =
-        breathe && part === 'lead'
+        needLeadEarly && part === 'lead'
           ? [...leadInBar]
-          : composePart(
-              part,
-              inSection,
-              plan,
-              planner,
-              library,
-              varies,
-              effects
-            ).filter(
-              ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
-            )
+          : interlock && part === 'drums'
+            ? [...drumsInBar]
+            : composePart(
+                part,
+                inSection,
+                plan,
+                planner,
+                library,
+                varies,
+                effects
+              ).filter(
+                ({ step }) =>
+                  step >= barStart && step < barStart + STEPS_PER_BAR
+              )
+      if (interlock && part === 'chords') {
+        inBar = interlockChordsUnderLead(inBar, leadInBar)
+      }
+      if (interlock && part === 'arp') {
+        inBar = hocketArpAroundLead(inBar, leadInBar)
+      }
+      if (interlock && part === 'bass') {
+        inBar = lockBassToKick(inBar, drumsInBar)
+      }
       if (breathe && part === 'arp') {
         inBar = duckArpUnderLead(inBar, leadInBar)
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
       }
-      if (part === 'drums' && landing) {
+      if (part === 'drums' && landing && !interlock) {
         const same = inBar.findIndex(
           ({ step, note }) => step === barStart && note === landing.note
         )

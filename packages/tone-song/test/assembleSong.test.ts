@@ -13,15 +13,23 @@ import * as outrun from '../src/outrun.js'
 
 describe('assembleSong', () => {
   it('is deterministic for the same seed and options', () => {
-    const a = assembleSong(outrun.library, { style: 'nightdrive' }, 'highway-1')
-    const b = assembleSong(outrun.library, { style: 'nightdrive' }, 'highway-1')
+    const a = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'highway-1'
+    )
+    const b = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'highway-1'
+    )
     expect(a).toEqual(b)
     expect(countBars(a)).toBe(64)
     expect(a.loop).toBe('cruise')
     expect(a.sections.map((s) => s.name)).toEqual([
       'intro',
+      'build',
       'cruise',
-      'lift',
       'breakdown',
       'peak',
       'outro',
@@ -117,23 +125,33 @@ describe('assembleSong', () => {
         outrun.library,
         {
           style: 'nightdrive',
+          form: 'progressive',
           preferredPatterns: ['soar-lead-1'],
           avoidPatterns: [...avoided],
         },
         `bias-${i}`
       )
-      const peakBass = sheet.sections[4]?.layers.bass?.patterns ?? []
+      const peak = sheet.sections.find((s) => s.name === 'peak')
+      const peakBass = peak?.layers.bass?.patterns ?? []
       expect(peakBass).not.toContain('roll-1')
       expect(peakBass).not.toContain('glide-1')
-      const peakLead = sheet.sections[4]?.layers.lead?.patterns ?? []
+      const peakLead = peak?.layers.lead?.patterns ?? []
       if (peakLead.includes('soar-lead-1')) preferredHits++
     }
     expect(preferredHits).toBeGreaterThanOrEqual(10)
   })
 
   it('supports seamless transitions from assembled songs via startSong', () => {
-    const a = assembleSong(outrun.library, { style: 'nightdrive' }, 'a')
-    const b = assembleSong(outrun.library, { style: 'grid' }, 'b')
+    const a = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'a'
+    )
+    const b = assembleSong(
+      outrun.library,
+      { style: 'grid', form: 'progressive' },
+      'b'
+    )
     const song = startSong([a], outrun.library, 'flow')
     song.compose({ from: 0, to: 8 })
     expect(song.transitionTo(b, { tempoBars: 4 })).toBe(8)
@@ -142,12 +160,16 @@ describe('assembleSong', () => {
   })
 
   it('includes 2-bar pre-drop drum breaths and beatless ambient output', () => {
-    const nd = assembleSong(outrun.library, { style: 'nightdrive' }, 'breath')
+    const nd = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'breath'
+    )
+    const build = nd.sections.find((s) => s.name === 'build')
     const cruise = nd.sections.find((s) => s.name === 'cruise')
-    const lift = nd.sections.find((s) => s.name === 'lift')
     const breakdown = nd.sections.find((s) => s.name === 'breakdown')
+    expect(build?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
     expect(cruise?.layers.drums?.bars).toEqual({ from: 0, to: 14 })
-    expect(lift?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
     expect(breakdown?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
 
     const ambient = assembleSong(outrun.library, { style: 'ambient' }, 'calm')

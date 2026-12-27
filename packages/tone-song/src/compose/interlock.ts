@@ -1,0 +1,83 @@
+import { type ClipNote, DRUM_NOTES } from '@heygrady/tone-midi'
+import { RANGES } from '../ranges.js'
+
+const KICK_NOTE: number = DRUM_NOTES.kick
+/** Boost applied to bass notes attacking in lockstep with a kick drum. */
+export const KICK_BASS_BOOST = 8
+/** Minimum semitone clearance kept between active lead notes and chord notes. */
+export const MELODY_CHORD_CLEARANCE = 2
+
+/**
+ * Melody-aware chord voicing: whenever `lead` is active at a chord note's step,
+ * transpose any chord note sitting within 2 semitones of (or above) the active
+ * lead pitch down by octaves (clamped inside `RANGES.chords.low`) so the chords
+ * frame the melody from underneath with zero crowding.
+ */
+export function interlockChordsUnderLead(
+  chordNotes: readonly ClipNote[],
+  leadNotes: readonly ClipNote[]
+): ClipNote[] {
+  if (leadNotes.length === 0 || chordNotes.length === 0) return [...chordNotes]
+  return chordNotes.map((chord) => {
+    let lowestLead = Infinity
+    for (const lead of leadNotes) {
+      if (chord.step >= lead.step && chord.step < lead.step + lead.length) {
+        if (lead.note < lowestLead) lowestLead = lead.note
+      }
+    }
+    if (lowestLead === Infinity) return chord
+    let pitch = chord.note
+    while (
+      pitch >= lowestLead - MELODY_CHORD_CLEARANCE &&
+      pitch - 12 >= RANGES.chords.low
+    ) {
+      pitch -= 12
+    }
+    return pitch === chord.note ? chord : { ...chord, note: pitch }
+  })
+}
+
+/**
+ * Lead-arp hocket (rhythmic counterpoint): when `lead` attacks on a step,
+ * suppress any colliding `arp` onset on that exact step so the arp weaves cleanly
+ * into the lead's rhythmic gaps.
+ */
+export function hocketArpAroundLead(
+  arpNotes: readonly ClipNote[],
+  leadNotes: readonly ClipNote[]
+): ClipNote[] {
+  if (leadNotes.length === 0 || arpNotes.length === 0) return [...arpNotes]
+  const leadOnsets = new Set(leadNotes.map((n) => n.step))
+  return arpNotes.filter((arp) => !leadOnsets.has(arp.step))
+}
+
+/**
+ * Kick-locked bass: boost bass velocity (`+8`) when attacking in unison with a
+ * kick drum, and trim held bass tails that overlap into an upcoming kick hit so
+ * the kick transient lands with crisp low-end clarity.
+ */
+export function lockBassToKick(
+  bassNotes: readonly ClipNote[],
+  drumNotes: readonly ClipNote[]
+): ClipNote[] {
+  if (drumNotes.length === 0 || bassNotes.length === 0) return [...bassNotes]
+  const kickSteps = drumNotes
+    .filter((d) => d.note === KICK_NOTE)
+    .map((d) => d.step)
+    .toSorted((a, b) => a - b)
+  if (kickSteps.length === 0) return [...bassNotes]
+  const kickSet = new Set(kickSteps)
+
+  return bassNotes.map((bass) => {
+    const nextKick = kickSteps.find(
+      (k) => k > bass.step && k < bass.step + bass.length
+    )
+    const length =
+      nextKick !== undefined ? Math.max(1, nextKick - bass.step) : bass.length
+    const loudness = kickSet.has(bass.step)
+      ? Math.min(127, bass.loudness + KICK_BASS_BOOST)
+      : bass.loudness
+    if (length === bass.length && loudness === bass.loudness) return bass
+    return { ...bass, length, loudness }
+  })
+}

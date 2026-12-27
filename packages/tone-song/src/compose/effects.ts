@@ -22,6 +22,10 @@ const DROP_SECTIONS = new Set([
   'neon-peak',
   'flyover',
   'meridian',
+  'chorus-a',
+  'chorus-b',
+  'drive',
+  'cruise',
 ])
 
 /** Whether a section name is treated as a major drop target. */
@@ -42,6 +46,8 @@ const BREAK_SECTIONS = new Set([
   'coasting',
   'dark-mile',
   'quiet-curve',
+  'drop-break',
+  'drift-b',
 ])
 
 /**

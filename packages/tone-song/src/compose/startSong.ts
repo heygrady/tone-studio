@@ -24,6 +24,8 @@ export interface StartSongOptions {
   effects?: boolean
   /** Enable lead/arp conversation ducking and 2-beat pre-drop pocket breaths. */
   breathe?: boolean
+  /** Enable melody-aware chord voicing, lead-arp hocket, and kick-locked bass. */
+  interlock?: boolean
 }
 
 /** How a dynamic transition moves to a new sheet or playlist. */
@@ -259,7 +261,8 @@ export function startSong(
         true,
         moods,
         options?.effects ?? false,
-        options?.breathe ?? false
+        options?.breathe ?? false,
+        options?.interlock ?? false
       )
       return humanizeClips(clips, options?.humanize, seed, bars.from)
     },

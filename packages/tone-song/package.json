@@ -27,6 +27,10 @@
       "types": "./dist/outrun.d.ts",
       "default": "./dist/outrun.js"
     },
+    "./packs": {
+      "types": "./dist/packs.d.ts",
+      "default": "./dist/packs.js"
+    },
     "./library/*": "./library/*"
   },
   "files": [

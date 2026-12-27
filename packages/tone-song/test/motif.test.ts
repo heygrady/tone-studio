@@ -89,7 +89,7 @@ describe('motif engine', () => {
     const originalCount = Object.keys(outrun.library.patterns).length
     const { sheet, library } = assembleSongWithMotifs(
       outrun.library,
-      { style: 'nightdrive' },
+      { style: 'nightdrive', form: 'progressive' },
       'bespoke-42'
     )
     // Input library is never mutated.
@@ -99,11 +99,11 @@ describe('motif engine', () => {
     const text = writeItem(sheet)
     expect(readItems(text, library).problems).toEqual([])
 
-    const liftLead = sheet.sections.find((s) => s.name === 'lift')?.layers.lead
-      ?.patterns
+    const cruiseLead = sheet.sections.find((s) => s.name === 'cruise')?.layers
+      .lead?.patterns
     const peakLead = sheet.sections.find((s) => s.name === 'peak')?.layers.lead
       ?.patterns
-    expect(liftLead).toEqual(['motif-a-bespoke-42'])
+    expect(cruiseLead).toEqual(['motif-a-bespoke-42'])
     expect(peakLead).toEqual(['motif-a-bespoke-42', 'motif-b-bespoke-42'])
 
     const clips = compose(sheet, library, sheet.seed, {
