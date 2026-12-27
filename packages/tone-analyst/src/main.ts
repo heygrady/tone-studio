@@ -33,6 +33,7 @@ studio labels [path]                     Summarizes music review labels (default
   --rig <name>   Rig to play with (${Object.keys(RIGS).join(', ')})
   --seed <word>  Another take of a song
   --bars <n>     Only the first bars of a song (default 16 for audit)
+  --raw          Disable studio production pipeline (raw clips and unmutated rig)
 
 Without --out it writes to recordings/, which git ignores. The oldest recordings
 there are deleted when they are more than 200 MB in all.
@@ -54,6 +55,7 @@ interface Options {
   seed?: string | undefined
   bars?: string | undefined
   rig?: string | undefined
+  raw?: boolean | undefined
   'all-rigs'?: boolean | undefined
 }
 
@@ -95,6 +97,7 @@ function buildSongSession(
   return songSession(effectiveSheet, library, rig, {
     seed: options.seed,
     bars: parseBars(options.bars),
+    production: options.raw ? 'raw' : 'studio',
   })
 }
 
@@ -206,6 +209,7 @@ async function runAudit(options: Options): Promise<number> {
         rigName,
         bars,
         seed: options.seed,
+        production: options.raw ? 'raw' : 'studio',
       })
     )
   }
@@ -241,6 +245,7 @@ export async function main(args: string[]): Promise<number> {
         seed: { type: 'string' },
         bars: { type: 'string' },
         rig: { type: 'string' },
+        raw: { type: 'boolean' },
         'all-rigs': { type: 'boolean' },
         help: { type: 'boolean' },
       },

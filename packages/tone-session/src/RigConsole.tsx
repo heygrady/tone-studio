@@ -27,7 +27,15 @@ import {
 } from '@heygrady/tone-rack/profiles'
 import type { PatchBay, Playable } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  Show,
+  Switch,
+  untrack,
+} from 'solid-js'
 import type { ToneAudioNode } from 'tone'
 import type { ChannelInsert, Rig } from './session.js'
 
@@ -149,17 +157,48 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       return props.rig.parts[part] !== undefined && known === group
     })
 
+  const layersIn = (group: string | undefined) =>
+    Object.keys(props.rig.layers ?? {}).filter((name) => {
+      const own = props.rig.layers?.[name]?.channel.group
+      const known =
+        own !== undefined && own in props.rig.groups ? own : undefined
+      return known === group
+    })
+
   const Strips = (own: { group?: string }): JSX.Element => (
-    <For each={partsIn(own.group)}>{(part) => <Strip part={part} />}</For>
+    <>
+      <For each={partsIn(own.group)}>{(part) => <Strip part={part} />}</For>
+      <For each={layersIn(own.group)}>
+        {(name) => <LayerStrip name={name} />}
+      </For>
+    </>
   )
+
+  const wrapTranspose = (instrument: Playable, semitones: number): Playable => {
+    if (semitones === 0) return instrument
+    return {
+      play(midi) {
+        const note = midi.note + semitones
+        if (note < 0 || note > 127) return
+        instrument.play({ ...midi, note })
+      },
+    }
+  }
 
   const Player = (own: {
     part: Part
     profile: ProfileName | EffectsName
     knobs: Knobs
+    transpose?: number | undefined
   }): JSX.Element => {
     const plug = (instrument: Playable) =>
-      props.patchBay.plug(own.part, instrument)
+      props.patchBay.plug(
+        untrack(() => own.part),
+        wrapTranspose(
+          instrument,
+          untrack(() => own.transpose ?? 0)
+        )
+      )
     return (
       <Switch
         fallback={
@@ -220,6 +259,38 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                       part={own.part}
                       profile={profile}
                       knobs={part().knobs}
+                    />
+                  )}
+                </Show>
+              </InsertChain>
+            </Ducker>
+          </Channel>
+        )
+      }}
+    </Show>
+  )
+
+  const LayerStrip = (own: { name: string }): JSX.Element => (
+    <Show when={props.rig.layers?.[own.name]}>
+      {(layer) => {
+        const level = createMemo(() => layer().channel.level)
+        return (
+          <Channel
+            name={own.name}
+            level={level()}
+            pan={layer().channel.pan}
+            mute={layer().channel.mute}
+            sends={layer().channel.sends}
+          >
+            <Ducker depth={layer().channel.duck} by={kick()}>
+              <InsertChain inserts={layer().channel.inserts}>
+                <Show when={layer().profile} keyed>
+                  {(profile) => (
+                    <Player
+                      part={layer().role}
+                      profile={profile}
+                      knobs={layer().knobs}
+                      transpose={layer().transpose}
                     />
                   )}
                 </Show>

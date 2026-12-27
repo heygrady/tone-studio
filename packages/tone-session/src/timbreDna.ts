@@ -61,6 +61,17 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   }
 
   const { drums, bass, chords, arp, lead, effects } = rig.parts
+  const nextLayers =
+    rig.layers === undefined
+      ? undefined
+      : Object.fromEntries(
+          Object.entries(rig.layers)
+            .toSorted(([a], [b]) => a.localeCompare(b))
+            .flatMap(([name, layer]) => {
+              const mutated = mutatePart(layer.role, layer)
+              return mutated === undefined ? [] : [[name, mutated]]
+            })
+        )
   return {
     ...rig,
     parts: {
@@ -71,6 +82,7 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
       lead: mutatePart('lead', lead),
       effects: mutatePart('effects', effects),
     },
+    ...(nextLayers !== undefined && { layers: nextLayers }),
     returns: {
       reverb: {
         ...rig.returns.reverb,

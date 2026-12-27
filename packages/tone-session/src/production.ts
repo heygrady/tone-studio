@@ -1,0 +1,110 @@
+import type { HumanizeOptions } from '@heygrady/tone-song'
+
+/** Calibrated studio groove humanization defaults. */
+export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
+  timing: 0.025,
+  velocity: 0.06,
+  swing: 0,
+}
+
+/** Fine-grained production pipeline toggles for `<Soundtrack>` and `songSession`. */
+export interface ProductionOptions {
+  /** Groove humanization (`true` uses `STUDIO_HUMANIZE`, `false` disables). */
+  readonly humanize?: boolean | HumanizeOptions | undefined
+  /** Automated transition risers, swells, and sub-boom drop impacts. */
+  readonly effects?: boolean | undefined
+  /** Arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
+  readonly breathe?: boolean | undefined
+  /** Structural interlocking (melody-aware voicing, lead-arp hocket, kick-locked bass). */
+  readonly interlock?: boolean | undefined
+  /** Per-song deterministic Timbral DNA strength (`true` = 1, `false` = 0, or `0..1`). */
+  readonly timbreDna?: boolean | number | undefined
+}
+
+/**
+ * High-level production preset or custom pipeline overrides for `<Soundtrack>`
+ * and `songSession`.
+ * - `'studio'` (default): full calibrated studio pipeline (`effects`, `breathe`,
+ *   `interlock`, `timbreDna`, and subtle `humanize`).
+ * - `'raw'`: disables all production layers for raw score/note auditioning.
+ */
+export type ProductionMode = 'studio' | 'raw' | ProductionOptions
+
+/** Resolved numeric/boolean production settings consumed internally. */
+export interface ResolvedProduction {
+  readonly humanize: HumanizeOptions | undefined
+  readonly effects: boolean
+  readonly breathe: boolean
+  readonly interlock: boolean
+  readonly timbreDna: number
+}
+
+const RAW_PRODUCTION: ResolvedProduction = {
+  humanize: undefined,
+  effects: false,
+  breathe: false,
+  interlock: false,
+  timbreDna: 0,
+}
+
+/** Calibrated studio production defaults. */
+export const STUDIO_PRODUCTION: ResolvedProduction = {
+  humanize: STUDIO_HUMANIZE,
+  effects: true,
+  breathe: true,
+  interlock: true,
+  timbreDna: 1,
+}
+
+const normalizeDna = (value: boolean | number | undefined): number => {
+  if (value === undefined || value === false) return 0
+  if (value === true) return 1
+  return Math.min(1, Math.max(0, value))
+}
+
+const normalizeHumanize = (
+  value: boolean | HumanizeOptions | undefined
+): HumanizeOptions | undefined => {
+  if (value === undefined || value === false) return undefined
+  if (value === true) return STUDIO_HUMANIZE
+  return value
+}
+
+/** Resolve `production` preset plus optional fine-grained prop overrides. */
+export function resolveProduction(
+  production: ProductionMode | undefined,
+  overrides: ProductionOptions = {}
+): ResolvedProduction {
+  const base: ResolvedProduction =
+    production === 'raw'
+      ? RAW_PRODUCTION
+      : production === 'studio' || production === undefined
+        ? STUDIO_PRODUCTION
+        : {
+            humanize:
+              production.humanize === undefined
+                ? STUDIO_PRODUCTION.humanize
+                : normalizeHumanize(production.humanize),
+            effects: production.effects ?? STUDIO_PRODUCTION.effects,
+            breathe: production.breathe ?? STUDIO_PRODUCTION.breathe,
+            interlock: production.interlock ?? STUDIO_PRODUCTION.interlock,
+            timbreDna:
+              production.timbreDna === undefined
+                ? STUDIO_PRODUCTION.timbreDna
+                : normalizeDna(production.timbreDna),
+          }
+
+  return {
+    humanize:
+      overrides.humanize === undefined
+        ? base.humanize
+        : normalizeHumanize(overrides.humanize),
+    effects: overrides.effects ?? base.effects,
+    breathe: overrides.breathe ?? base.breathe,
+    interlock: overrides.interlock ?? base.interlock,
+    timbreDna:
+      overrides.timbreDna === undefined
+        ? base.timbreDna
+        : normalizeDna(overrides.timbreDna),
+  }
+}

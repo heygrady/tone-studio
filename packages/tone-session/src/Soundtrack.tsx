@@ -13,6 +13,7 @@ import {
   useStep,
 } from '@heygrady/tone-sequencer'
 import {
+  type GenrePack,
   type HumanizeOptions,
   type Library,
   type Moods,
@@ -38,10 +39,24 @@ import {
   type MixEngineer,
   phrasePhaseAt,
 } from './mixEngineer.js'
+import {
+  type ProductionMode,
+  type ResolvedProduction,
+  resolveProduction,
+} from './production.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
 import { mutateRig } from './timbreDna.js'
+
+export {
+  type ProductionMode,
+  type ProductionOptions,
+  type ResolvedProduction,
+  resolveProduction,
+  STUDIO_HUMANIZE,
+  STUDIO_PRODUCTION,
+} from './production.js'
 
 /** Default lookahead for Soundtrack's own clock, in seconds. */
 const DEFAULT_AHEAD = 0.3
@@ -49,114 +64,8 @@ const DEFAULT_AHEAD = 0.3
 const DEFAULT_FADE = 0.25
 /** Glide time when changing volume while already playing, in seconds. */
 const VOLUME_GLIDE = 0.05
-
-/** Calibrated studio groove humanization defaults. */
-export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
-  timing: 0.025,
-  velocity: 0.06,
-  swing: 0,
-}
-
-/** Fine-grained production pipeline toggles for `<Soundtrack>`. */
-export interface ProductionOptions {
-  /** Groove humanization (`true` uses `STUDIO_HUMANIZE`, `false` disables). */
-  readonly humanize?: boolean | HumanizeOptions | undefined
-  /** Automated transition risers, swells, and sub-boom drop impacts. */
-  readonly effects?: boolean | undefined
-  /** Arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
-  readonly breathe?: boolean | undefined
-  /** Structural interlocking (melody-aware voicing, lead-arp hocket, kick-locked bass). */
-  readonly interlock?: boolean | undefined
-  /** Per-song deterministic Timbral DNA strength (`true` = 1, `false` = 0, or `0..1`). */
-  readonly timbreDna?: boolean | number | undefined
-}
-
-/**
- * High-level production preset or custom pipeline overrides for `<Soundtrack>`.
- * - `'studio'` (default): full calibrated studio pipeline (`effects`, `breathe`,
- *   `interlock`, `timbreDna`, and subtle `humanize`).
- * - `'raw'`: disables all production layers for raw score/note auditioning.
- */
-export type ProductionMode = 'studio' | 'raw' | ProductionOptions
-
-/** Resolved numeric/boolean production settings consumed internally. */
-export interface ResolvedProduction {
-  readonly humanize: HumanizeOptions | undefined
-  readonly effects: boolean
-  readonly breathe: boolean
-  readonly interlock: boolean
-  readonly timbreDna: number
-}
-
-const RAW_PRODUCTION: ResolvedProduction = {
-  humanize: undefined,
-  effects: false,
-  breathe: false,
-  interlock: false,
-  timbreDna: 0,
-}
-
-/** Calibrated studio production defaults. */
-export const STUDIO_PRODUCTION: ResolvedProduction = {
-  humanize: STUDIO_HUMANIZE,
-  effects: true,
-  breathe: true,
-  interlock: true,
-  timbreDna: 1,
-}
-
-const normalizeDna = (value: boolean | number | undefined): number => {
-  if (value === undefined || value === false) return 0
-  if (value === true) return 1
-  return Math.min(1, Math.max(0, value))
-}
-
-const normalizeHumanize = (
-  value: boolean | HumanizeOptions | undefined
-): HumanizeOptions | undefined => {
-  if (value === undefined || value === false) return undefined
-  if (value === true) return STUDIO_HUMANIZE
-  return value
-}
-
-/** Resolve `production` preset plus optional fine-grained prop overrides. */
-export function resolveProduction(
-  production: ProductionMode | undefined,
-  overrides: ProductionOptions = {}
-): ResolvedProduction {
-  const base: ResolvedProduction =
-    production === 'raw'
-      ? RAW_PRODUCTION
-      : production === 'studio' || production === undefined
-        ? STUDIO_PRODUCTION
-        : {
-            humanize:
-              production.humanize === undefined
-                ? STUDIO_PRODUCTION.humanize
-                : normalizeHumanize(production.humanize),
-            effects: production.effects ?? STUDIO_PRODUCTION.effects,
-            breathe: production.breathe ?? STUDIO_PRODUCTION.breathe,
-            interlock: production.interlock ?? STUDIO_PRODUCTION.interlock,
-            timbreDna:
-              production.timbreDna === undefined
-                ? STUDIO_PRODUCTION.timbreDna
-                : normalizeDna(production.timbreDna),
-          }
-
-  return {
-    humanize:
-      overrides.humanize === undefined
-        ? base.humanize
-        : normalizeHumanize(overrides.humanize),
-    effects: overrides.effects ?? base.effects,
-    breathe: overrides.breathe ?? base.breathe,
-    interlock: overrides.interlock ?? base.interlock,
-    timbreDna:
-      overrides.timbreDna === undefined
-        ? base.timbreDna
-        : normalizeDna(overrides.timbreDna),
-  }
-}
+/** Fallback empty library for self-contained sheets that carry their own patterns. */
+const EMPTY_LIBRARY: Library = { patterns: {}, progressions: {} }
 
 /** Live playback position and pending transition status from `<Soundtrack>`. */
 export interface SoundtrackStatus {
@@ -192,8 +101,15 @@ export interface SoundtrackProps {
    * Pass `0` for an instant tempo change at the phrase boundary.
    */
   tempoBars?: number | undefined
-  /** Pattern library for the sheets. */
-  library: Library
+  /**
+   * Optional `GenrePack` supplying default `library` and `sheets` when omitted.
+   */
+  pack?: GenrePack | undefined
+  /**
+   * Pattern library for the sheets. Optional when `pack` is passed or when
+   * every `sheet` is self-contained with its own `patterns` and `progressions`.
+   */
+  library?: Library | undefined
   /** Which take. Default: the first sheet's seed. */
   seed?: Seed | undefined
   /** Whether music is playing. Smoothly fades in/out on toggle. Default true. */
@@ -246,10 +162,12 @@ export interface SoundtrackProps {
 
 function baseSheets(
   sheet: SongSheet | undefined,
-  sheets: readonly SongSheet[] | undefined
+  sheets: readonly SongSheet[] | undefined,
+  pack: GenrePack | undefined
 ): readonly SongSheet[] {
   if (sheets !== undefined && sheets.length > 0) return sheets
   if (sheet !== undefined) return [sheet]
+  if (pack !== undefined && pack.sheets.length > 0) return pack.sheets
   return []
 }
 
@@ -802,12 +720,15 @@ function SoundtrackPlayer(props: {
  * equal-power A/B rig crossfading, and clean fades on `playing` toggle.
  */
 export function Soundtrack(props: SoundtrackProps): JSX.Element {
+  const resolvedLibrary = createMemo(
+    () => props.library ?? props.pack?.library ?? EMPTY_LIBRARY
+  )
   const playlist = createMemo(() =>
     resolvePlaylist(
-      baseSheets(props.sheet, props.sheets),
+      baseSheets(props.sheet, props.sheets, props.pack),
       props.targetSheet,
       props.style,
-      props.library
+      resolvedLibrary()
     )
   )
   const hasSheets = createMemo(() => playlist().sheets.length > 0)
@@ -838,7 +759,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         sheets={playlist().sheets}
         target={playlist().target}
         tempoBars={props.tempoBars}
-        library={props.library}
+        library={resolvedLibrary()}
         seed={seed()}
         playing={wantPlaying()}
         volume={props.volume ?? 0}

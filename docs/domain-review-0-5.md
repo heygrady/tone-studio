@@ -53,13 +53,29 @@ import { nightdrivePack } from '@heygrady/tone-song/packs'
 
 export function GameMusic(props: { cue: MusicCue; stinger?: { kind: StingerKind; id: number } }) {
   const [musicalKey, setMusicalKey] = createSignal('A minor')
-  const { sheet, library } = assembleSongWithMotifs(nightdrivePack.library, { style: 'nightdrive' }, 42)
+  const { sheet } = assembleSongWithMotifs(nightdrivePack, {}, 42)
 
   return (
     <>
-      <Soundtrack rig={nightdrive} sheet={sheet} library={library} cue={props.cue} onKeyChange={setMusicalKey} />
+      <Soundtrack rig={nightdrive} sheet={sheet} pack={nightdrivePack} cue={props.cue} onKeyChange={setMusicalKey} />
       <StingerPlayer musicalKey={musicalKey()} trigger={props.stinger} />
     </>
   )
 }
 ```
+
+## 0.6.0 Additions
+
+- **Offline / live parity (`songSession` & CLI):** `songSession` now shares
+  `resolveProduction` (`production.ts`) and defaults to `production: 'studio'`
+  (enabling `humanize`, `effects`, `breathe`, `interlock`, and per-song
+  `mutateRig` Timbral DNA). `studio check`, `studio render`, and `studio audit`
+  default to studio parity and accept `--raw` to inspect untouched clips.
+- **`<Soundtrack pack={...} />` & optional `library`:** Pass a `GenrePack`
+  directly (or a self-contained `SongSheet` with sheet-local `patterns`) without
+  having to pass a separate `library` prop.
+- **Extensible role-based `rig.layers`:** Add arbitrary extra instrument layers
+  to any `Rig` (`rig.layers: Record<string, LayerTrack>`) routed by `role: Part`
+  with optional `transpose` (`-24..24` semitones), full `Ducker` + `InsertChain`
+  support in `RigConsole`, and role-aware `MixEngineer` + `mutateRig` support.
+
