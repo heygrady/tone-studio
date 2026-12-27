@@ -1,7 +1,6 @@
 {
   "name": "@heygrady/tone-rhythm",
   "version": "0.1.1",
-  "private": true,
   "description": "Rhythm as plain functions: Euclidean rhythms, drum patterns, swing, accents and human timing",
   "type": "module",
   "sideEffects": false,

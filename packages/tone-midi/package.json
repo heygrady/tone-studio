@@ -1,7 +1,6 @@
 {
   "name": "@heygrady/tone-midi",
   "version": "0.1.1",
-  "private": true,
   "description": "MIDI values as types and plain functions: note numbers, names, velocity curves and events",
   "type": "module",
   "sideEffects": false,
