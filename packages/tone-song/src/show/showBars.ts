@@ -1,11 +1,16 @@
-import { type ClipNote, type Part, STEPS_PER_BAR } from '@heygrady/tone-midi'
+import {
+  type ClipNote,
+  DRUM_NOTES,
+  DRUM_VOICES,
+  type Part,
+  STEPS_PER_BAR,
+} from '@heygrady/tone-midi'
 import { compose } from '../compose/compose.js'
 import { findBar } from '../compose/findBar.js'
 import type { LOUDNESS } from '../compose/moods.js'
 import { playLoudness } from '../compose/moods.js'
-import { DRUM_NOTES, DRUM_VOICES } from '../drums.js'
 import { countStep } from '../format/signs.js'
-import { nameNote, readKey } from '../harmony/key.js'
+import { keyOf, nameNote } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { moodAt } from '../moodAt.js'
 import type { BarRange, Library, Seed, SongSheet } from '../types.js'
@@ -55,8 +60,7 @@ export function showBars(
   seed: Seed,
   bars: BarRange
 ): string {
-  const key = readKey(sheet.key)
-  if (!key) throw new Error(`"${sheet.key}" is not a key such as "A minor"`)
+  const key = keyOf(sheet)
   const name = (note: number): string => nameNote(note, key)
   const blocks: string[] = []
 

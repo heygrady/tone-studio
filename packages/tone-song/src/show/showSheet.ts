@@ -1,10 +1,10 @@
 import { type Clip, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { composeTake } from '../compose/compose.js'
-import { countBars } from '../compose/findBar.js'
+import { composeBars } from '../compose/composeBars.js'
+import { countBars, layOut } from '../compose/findBar.js'
 import { findPhrase } from '../compose/phrases.js'
-import { pickPatterns } from '../compose/pickPatterns.js'
+import { planPhrases } from '../compose/planPhrases.js'
 import { BEATS_PER_BAR } from '../format/signs.js'
-import { nameNote, readKey } from '../harmony/key.js'
+import { keyOf, nameNote } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
 import { moodAt } from '../moodAt.js'
@@ -70,13 +70,12 @@ export function showSheet(
   library: Library,
   seed: Seed = sheet.seed
 ): string {
-  const key = readKey(sheet.key)
-  if (!key) throw new Error(`"${sheet.key}" is not a key such as "A minor"`)
+  const key = keyOf(sheet)
   const total = countBars(sheet)
   const all = { from: 0, to: total }
-  const clips = composeTake(sheet, library, seed, all, true)
-  const asWritten = composeTake(sheet, library, seed, all, false)
-  const findPick = pickPatterns(sheet, seed, total - 1)
+  const planner = planPhrases(layOut([sheet], seed, false), library)
+  const clips = composeBars(planner, library, all, true)
+  const asWritten = composeBars(planner, library, all, false)
 
   // The first bar of each section, and for each bar where it is and its fill.
   const starts: number[] = []
@@ -85,7 +84,7 @@ export function showSheet(
     starts.push(places.length)
     for (let bar = 0; bar < section.bars; bar++) {
       const phrase = findPhrase(section, sheet.phrase, bar)
-      const pick = findPick('fill', { section, bar, round: 0 }, phrase)
+      const pick = planner.findPlan(places.length)?.picks.fill
       const fill = pick && findPattern(library, pick.name)
       const isFill = !!fill && bar >= phrase.to - fill.bars.length
       places.push({ section, bar, isFill })
@@ -171,11 +170,9 @@ export function showSheet(
 
     // The patterns that the seed picked for some bars, in their order.
     const namesOf = (part: PatternPart, bars: readonly number[]): string => {
-      const names = bars.flatMap((bar) => {
-        const phrase = findPhrase(section, sheet.phrase, bar)
-        const spot = { section, bar, round: 0 }
-        return findPick(part, spot, phrase)?.name ?? []
-      })
+      const names = bars.flatMap(
+        (bar) => planner.findPlan(start + bar)?.picks[part]?.name ?? []
+      )
       return names.filter((n, i) => n !== names[i - 1]).join(', ')
     }
     const all = Array.from({ length: section.bars }, (_, bar) => bar)

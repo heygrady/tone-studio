@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
+import { DRUM_VOICES } from '@heygrady/tone-midi'
 import { describe, expect, it } from 'vite-plus/test'
 import {
-  DRUM_VOICES,
   formatProblems,
   makeLibrary,
   MOODS,

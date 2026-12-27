@@ -1,8 +1,13 @@
 import { join } from 'node:path'
-import type { Clip, ClipNote, Part } from '@heygrady/tone-midi'
+import {
+  type Clip,
+  type ClipNote,
+  DRUM_NOTES,
+  type Part,
+} from '@heygrady/tone-midi'
 import { describe, expect, it } from 'vite-plus/test'
 import { LIBRARY_FOLDER, readFolder } from '../src/files.js'
-import { compose, countBars, DRUM_NOTES } from '../src/index.js'
+import { compose, countBars } from '../src/index.js'
 
 /** What is played in the good and in the faulty version of a pair. */
 function play(

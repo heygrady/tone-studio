@@ -1,5 +1,4 @@
-import { STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { isDrumVoice, DRUM_VOICES } from '../drums.js'
+import { DRUM_VOICES, isDrumVoice, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   type Pattern,
   PATTERN_PARTS,

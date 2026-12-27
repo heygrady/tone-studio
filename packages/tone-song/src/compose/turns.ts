@@ -1,6 +1,5 @@
-import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { type DrumVoice, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { isStrongBeat } from '@heygrady/tone-rhythm'
-import type { DrumVoice } from '../drums.js'
 import type { Stroke } from './readRow.js'
 
 /**

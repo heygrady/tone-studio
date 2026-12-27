@@ -37,6 +37,13 @@ export function readKey(text: string): Key | undefined {
   return { tonic, mode, root: keyToPitchClass(tonic), scale: SCALES[mode] }
 }
 
+/** The key of a sheet. `readItems` has checked it, but a sheet can also be made by hand. */
+export function keyOf({ key: text }: { key: string }): Key {
+  const key = readKey(text)
+  if (!key) throw new Error(`"${text}" is not a key such as "A minor"`)
+  return key
+}
+
 /** A key to spell out examples in, where only the mode is known. */
 export function exampleKey(mode: Mode): Key {
   const tonic = SCALES[mode].includes(3) ? 'A' : 'C'
