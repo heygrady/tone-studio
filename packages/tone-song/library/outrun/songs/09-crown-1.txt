@@ -12,21 +12,21 @@ bars: 8
 harmony: horizon-1
 drums: taiko-1 bars 5 to 8
 fill: thunder-1
-bass: sub-pulse-1 bars 5 to 8
+bass: pedal-turn-1 bars 5 to 8
 chords: solemn-1
 arp: motor-1, gleam-1
 moods: energy 0.48 to 0.62, density 0.55 to 0.78, tension 0.35, brightness 0.6 to 0.78, space 0.7 to 0.5, variation 0.2
 
 section: citadel
 bars: 16
-harmony: solstice-1
-drums: soar-1, taiko-1
+harmony: anthem-maj-1
+drums: soar-1, taiko-1 bars 1 to 14
 fill: thunder-1, build-1, lift-1
 bass: climb-1, octaves-1
 chords: anthem-1, solemn-1
 arp: spiral-1, motor-1
 lead: fanfare-1, beacon-1
-moods: energy 0.62 to 0.8, density 0.8 to 0.95, tension 0.45, brightness 0.78 to 0.9, space 0.5 to 0.4, variation 0.35
+moods: energy 0.62 to 0.78, density 0.8 to 0.95, tension 0.45, brightness 0.78 to 0.9, space 0.5 to 0.4, variation 0.35
 
 section: triumph
 bars: 16
@@ -36,18 +36,18 @@ fill: thunder-1, cascade-1, snares-1
 bass: octaves-1, bounce-1, climb-1
 chords: anthem-1, push-1
 arp: gleam-1, spiral-1, rise-1
-lead: fanfare-1, apex-1
-moods: energy 0.8 to 0.9, density 0.95 to 1, tension 0.55, brightness 0.9 to 0.98, space 0.4 to 0.35, variation 0.45
+lead: soar-lead-1, fanfare-1, skyline-lead-1
+moods: energy 0.78 to 0.88, density 0.95 to 1, tension 0.55, brightness 0.9 to 0.96, space 0.4 to 0.35, variation 0.45
 
 section: vista
 bars: 8
-harmony: I | Isus2 | IV | V
+harmony: anthem-maj-1
 drums: taiko-1 bars 1 to 6
-fill: bell-1, thunder-1
-bass: sub-pulse-1
+fill: thunder-1, bell-1
+bass: pedal-turn-1
 chords: solemn-1
 arp: gleam-1, drift-arp-1
-moods: energy 0.9 to 0.58, density 1 to 0.65, tension 0.35, brightness 0.98 to 0.68, space 0.35 to 0.7, variation 0.25
+moods: energy 0.88 to 0.58, density 1 to 0.65, tension 0.35, brightness 0.96 to 0.68, space 0.35 to 0.7, variation 0.25
 
 section: banner
 bars: 16
@@ -57,5 +57,5 @@ fill: thunder-1, lift-1
 bass: climb-1, sub-pulse-1
 chords: anthem-1, solemn-1
 arp: spiral-1, gleam-1
-lead: fanfare-1, apex-1, long-1
-moods: energy 0.58 to 0.85, density 0.65 to 0.95, tension 0.5, brightness 0.68 to 0.9, space 0.7 to 0.42, variation 0.4
+lead: soar-lead-1, fanfare-1, apex-1
+moods: energy 0.58 to 0.84, density 0.65 to 0.95, tension 0.5, brightness 0.68 to 0.9, space 0.7 to 0.42, variation 0.4

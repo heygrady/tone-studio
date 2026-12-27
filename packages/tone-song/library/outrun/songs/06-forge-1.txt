@@ -5,7 +5,7 @@ tempo: 118
 seed: 8891
 phrase: 8
 loop: anvil
-note: Dark relentless minor tension with syncopated bass stabs and sharp combat breaks.
+note: Dark relentless minor tension with syncopated bass stabs and sharp pre-drop breaks.
 
 section: ember-bed
 bars: 8
@@ -15,39 +15,39 @@ fill: stutter-1
 bass: stab-1 bars 5 to 8
 chords: push-1
 arp: fall-1
-moods: energy 0.5 to 0.75, density 0.55 to 0.8, tension 0.6, brightness 0.35 to 0.55, space 0.6 to 0.4, variation 0.25
+moods: energy 0.5 to 0.72, density 0.55 to 0.8, tension 0.6, brightness 0.38 to 0.55, space 0.6 to 0.42, variation 0.25
 
 section: anvil
 bars: 16
-harmony: storm-1
-drums: rush-1, break-1, toms-groove-1
-fill: stutter-1, cascade-1, gap-1
+harmony: resolve-1
+drums: rush-1, break-1, toms-groove-1 bars 1 to 14
+fill: thunder-1, stutter-1, cascade-1
 bass: stab-1, gallop-1
 chords: chop-1, clave-1
 arp: dart-1, fall-1
 lead: strike-1 bars 9 to 16
-moods: energy 0.75 to 0.95, density 0.8 to 1, tension 0.7, brightness 0.55 to 0.75, space 0.4 to 0.3, variation 0.45
+moods: energy 0.72 to 0.9, density 0.8 to 1, tension 0.72, brightness 0.55 to 0.74, space 0.42 to 0.32, variation 0.45
 
 section: siege
 bars: 16
-harmony: i | VI | iv | V
+harmony: lament-1
 drums: rush-1, drive-2, break-1
 fill: build-1, stutter-1, snares-1
 bass: gallop-1, roll-1, stab-1
 chords: chop-1, pulse-1, anthem-1
 arp: dart-1, rise-1, fall-1
 lead: strike-1, stride-1, apex-1
-moods: energy 0.95 to 1, density 1, tension 0.8, brightness 0.75 to 0.85, space 0.3, variation 0.55
+moods: energy 0.9 to 0.95, density 1, tension 0.8, brightness 0.74 to 0.85, space 0.32, variation 0.55
 
 section: breather
 bars: 8
-harmony: i | iv | i | V
+harmony: lament-1
 drums: toms-groove-1 bars 1 to 6
-fill: gap-1, stutter-1
-bass: drone-1, stab-1
+fill: thunder-1, gap-1
+bass: pedal-turn-1, stab-1
 chords: hold-1, clave-1
 arp: fall-1, spark-1
-moods: energy 1 to 0.65, density 1 to 0.65, tension 0.75, brightness 0.85 to 0.4, space 0.3 to 0.55, variation 0.3
+moods: energy 0.95 to 0.62, density 1 to 0.65, tension 0.75, brightness 0.85 to 0.42, space 0.32 to 0.55, variation 0.3
 
 section: inferno
 bars: 16
@@ -57,5 +57,5 @@ fill: cascade-1, build-1, toms-1
 bass: stab-1, climb-1, gallop-1
 chords: chop-1, anthem-1
 arp: dart-1, rise-1
-lead: strike-1, apex-1, long-1
-moods: energy 0.65 to 1, density 0.65 to 1, tension 0.8, brightness 0.4 to 0.8, space 0.55 to 0.35, variation 0.5
+lead: strike-1, apex-1, soar-lead-1
+moods: energy 0.62 to 0.94, density 0.65 to 1, tension 0.8, brightness 0.42 to 0.8, space 0.55 to 0.35, variation 0.5

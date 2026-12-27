@@ -56,6 +56,7 @@ describe('the library', () => {
       'stab-1',
       'climb-1',
       'sub-pulse-1',
+      'pedal-turn-1',
     ])
   })
 
