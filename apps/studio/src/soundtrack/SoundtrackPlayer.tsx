@@ -7,6 +7,8 @@ import {
 } from '@heygrady/tone-session/soundtrack'
 import {
   assembleSongWithMotifs,
+  FORM_NAMES,
+  type FormName,
   type Library,
   type Mood,
   MOODS,
@@ -132,6 +134,13 @@ const PRESETS: readonly PlacePreset[] = [
 
 const TEMPO_GLIDE_OPTIONS = [0, 2, 4, 8] as const
 
+const FORM_LABELS: Readonly<Record<FormName, string>> = {
+  progressive: 'Progressive',
+  'verse-chorus': 'Verse-Chorus',
+  'ambient-drift': 'Ambient-Drift',
+  'driving-opener': 'Driving-Opener',
+}
+
 const STEM_PARTS = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
 type StemPart = (typeof STEM_PARTS)[number]
 
@@ -157,6 +166,8 @@ export function SoundtrackPlayer(): JSX.Element {
   const [volume, setVolume] = createSignal(0)
   const [tempoBars, setTempoBars] = createSignal<number>(4)
   const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
+  const [timbreDna, setTimbreDna] = createSignal(true)
+  const [form, setForm] = createSignal<FormName | undefined>(undefined)
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
   const [generated, setGenerated] = createSignal<
@@ -249,9 +260,14 @@ export function SoundtrackPlayer(): JSX.Element {
     void startAudio()
     const freshSeed =
       ((seed() * 1664525 + 1013904223 + Date.now()) >>> 0) % 100_000
+    const selectedForm = form()
     const assembled = assembleSongWithMotifs(
       library,
-      { style: style(), name: `gen-${freshSeed}` },
+      {
+        style: style(),
+        ...(selectedForm !== undefined && { form: selectedForm }),
+        name: `gen-${freshSeed}`,
+      },
       freshSeed
     )
     setSeed(freshSeed)
@@ -261,6 +277,26 @@ export function SoundtrackPlayer(): JSX.Element {
     setMountId((n) => n + 1)
     setStatus({ bar: 0, activeSheet: assembled.sheet.name })
     if (!playing()) setPlaying(true)
+  }
+
+  const pickForm = (nextForm: FormName | undefined) => {
+    setForm(nextForm)
+    if (generated() !== undefined) {
+      void startAudio()
+      const assembled = assembleSongWithMotifs(
+        library,
+        {
+          style: style(),
+          ...(nextForm !== undefined && { form: nextForm }),
+          name: `gen-${seed()}`,
+        },
+        seed()
+      )
+      setGenerated(assembled)
+      setSheetName(assembled.sheet.name)
+      setMountId((n) => n + 1)
+      setStatus({ bar: 0, activeSheet: assembled.sheet.name })
+    }
   }
 
   const applyPreset = (preset: PlacePreset) => {
@@ -299,9 +335,14 @@ export function SoundtrackPlayer(): JSX.Element {
     setActivePreset('')
     setStyle(name)
     if (generated() !== undefined) {
+      const selectedForm = form()
       const assembled = assembleSongWithMotifs(
         library,
-        { style: name, name: `gen-${seed()}` },
+        {
+          style: name,
+          ...(selectedForm !== undefined && { form: selectedForm }),
+          name: `gen-${seed()}`,
+        },
         seed()
       )
       setGenerated(assembled)
@@ -446,6 +487,8 @@ export function SoundtrackPlayer(): JSX.Element {
             humanize={{ timing: 0.025, velocity: 0.06 }}
             effects={true}
             breathe={true}
+            interlock={true}
+            timbreDna={timbreDna()}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
           />
@@ -488,6 +531,30 @@ export function SoundtrackPlayer(): JSX.Element {
             Generate Song
           </button>
 
+          <div class="glide-control">
+            <span>Form</span>
+            <div class="pill-row wrap">
+              <button
+                type="button"
+                class={{ pill: true, active: form() === undefined }}
+                onClick={() => pickForm(undefined)}
+              >
+                Auto
+              </button>
+              <For each={FORM_NAMES}>
+                {(name) => (
+                  <button
+                    type="button"
+                    class={{ pill: true, active: form() === name }}
+                    onClick={() => pickForm(name)}
+                  >
+                    {FORM_LABELS[name]}
+                  </button>
+                )}
+              </For>
+            </div>
+          </div>
+
           <button type="button" class="pill" onClick={nextSeed}>
             Seed <strong>#{seed()}</strong>
           </button>
@@ -523,6 +590,26 @@ export function SoundtrackPlayer(): JSX.Element {
                 onClick={() => setSwitchMode('instant')}
               >
                 Instant
+              </button>
+            </div>
+          </div>
+
+          <div class="glide-control">
+            <span>Timbral DNA</span>
+            <div class="pill-row">
+              <button
+                type="button"
+                class={{ pill: true, active: timbreDna() }}
+                onClick={() => setTimbreDna(true)}
+              >
+                On
+              </button>
+              <button
+                type="button"
+                class={{ pill: true, active: !timbreDna() }}
+                onClick={() => setTimbreDna(false)}
+              >
+                Off
               </button>
             </div>
           </div>

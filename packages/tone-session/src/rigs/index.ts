@@ -10,6 +10,7 @@ import { grid } from './grid.js'
 import { nightdrive } from './nightdrive.js'
 import { outrun } from './outrun.js'
 
+export * from '../timbreDna.js'
 export * from './grid.js'
 export * from './nightdrive.js'
 export * from './outrun.js'

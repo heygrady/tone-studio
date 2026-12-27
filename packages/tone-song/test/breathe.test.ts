@@ -61,32 +61,36 @@ describe('arrangement breathing', () => {
   })
 
   it('applies pocket drops before peak when no fill covers the pocket', () => {
-    const base = assembleSong(outrun.library, { style: 'nightdrive' }, 'pkt')
+    const base = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'pkt'
+    )
     const noFill = {
       ...base,
       sections: base.sections.map((section) => {
-        if (section.name !== 'cruise') return section
+        if (section.name !== 'build') return section
         const { fill: _, ...restLayers } = section.layers
         return {
           ...section,
           layers: {
             ...restLayers,
-            // Extend drums all the way to bar 16 so pocket drop cuts kick on bar 15 steps 8..15.
+            // Extend drums all the way to bar 8 so pocket drop cuts kick on bar 15 steps 8..15.
             drums: { patterns: ['drive-1'] },
           },
         }
       }),
     }
-    // `cruise` is bars 8..23 (last bar = 23, before `lift` at bar 24).
+    // `build` is bars 8..15 (last bar = 15, before `cruise` drop at bar 16).
     const plain = compose(noFill, outrun.library, noFill.seed, {
-      from: 23,
-      to: 24,
+      from: 15,
+      to: 16,
     })
     const breathed = compose(
       noFill,
       outrun.library,
       noFill.seed,
-      { from: 23, to: 24 },
+      { from: 15, to: 16 },
       { breathe: true }
     )
     const kicks = (clips: typeof plain) =>

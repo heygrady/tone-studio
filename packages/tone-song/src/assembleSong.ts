@@ -1,4 +1,11 @@
 import { Rng } from '@heygrady/tone-math'
+import {
+  FORM_NAMES,
+  type FormName,
+  FORMS,
+  type HarmonyRole,
+  pickFormForStyle,
+} from './forms.js'
 import { keyOf } from './harmony/key.js'
 import { findPattern } from './makeLibrary.js'
 import {
@@ -22,6 +29,8 @@ import type {
 export interface AssembleOptions {
   /** Style identity guiding key, tempo, pattern families, and mood arc. Defaults to `'nightdrive'`. */
   style?: StyleName
+  /** Macro-form blueprint (`'progressive'`, `'verse-chorus'`, `'ambient-drift'`, `'driving-opener'`). */
+  form?: FormName
   /** Override the sheet name (`[a-z0-9-]+`). Defaults to `gen-<style>-<seed>`. */
   name?: string
   /** Override the key, such as `'A minor'` or `'D dorian'`. */
@@ -220,12 +229,21 @@ function pickMany(
 function availableFor(
   library: Library,
   part: PatternPart,
-  preferredPool: readonly string[]
+  preferredPool: readonly string[],
+  maxBars: number
 ): string[] {
-  const matching = preferredPool.filter(
-    (name) => findPattern(library, name)?.part === part
-  )
+  const fits = (name: string): boolean => {
+    const pattern = findPattern(library, name)
+    return pattern?.part === part && pattern.bars.length <= maxBars
+  }
+  const matching = preferredPool.filter(fits)
   if (matching.length > 0) return matching
+  const anyFitting = Object.values(library.patterns)
+    .filter(
+      (pattern) => pattern.part === part && pattern.bars.length <= maxBars
+    )
+    .map((pattern) => pattern.name)
+  if (anyFitting.length > 0) return anyFitting
   return Object.values(library.patterns)
     .filter((pattern) => pattern.part === part)
     .map((pattern) => pattern.name)
@@ -239,23 +257,60 @@ function layerOf(
   return bars ? { patterns: [...patterns], bars } : { patterns: [...patterns] }
 }
 
-function pickProgressions(
+function pickProgressionForRole(
   rng: Rng,
   library: Library,
   mode: string,
-  sectionBars: number
-): Progression[] {
+  sectionBars: number,
+  role: HarmonyRole,
+  used: Set<string>
+): string | ChordBars {
   const fits = Object.values(library.progressions).filter(
     (p) => p.mode === mode && sectionBars % p.harmony.length === 0
   )
-  const pool = [...fits]
-  const chosen: Progression[] = []
-  while (pool.length > 0 && chosen.length < 4) {
-    const index = Math.floor(rng.next() * pool.length)
-    const [picked] = pool.splice(index, 1)
-    if (picked) chosen.push(picked)
+  if (fits.length === 0) return fallbackHarmony(mode)
+
+  const matchesRole = (p: Progression): boolean => {
+    const { name, harmony } = p
+    switch (role) {
+      case 'slow':
+        return name.startsWith('slow-') || name === 'hollow-1'
+      case 'period':
+        return name.startsWith('period-') && harmony.length === 8
+      case 'tension':
+        return (
+          name.startsWith('climb-') ||
+          name.startsWith('borrow-') ||
+          name === 'resolve-1' ||
+          name === 'storm-1' ||
+          name === 'lament-1'
+        )
+      case 'resolve':
+        return (
+          name === 'dusk-1' ||
+          name === 'dawn-1' ||
+          name === 'horizon-1' ||
+          name.startsWith('slow-') ||
+          name === 'drift-dor-1' ||
+          name === 'prism-1'
+        )
+      default:
+        return false
+    }
   }
-  return chosen
+
+  const preferred = fits.filter(matchesRole)
+  const freshPreferred = preferred.filter((p) => !used.has(p.name))
+  const pool =
+    freshPreferred.length > 0
+      ? freshPreferred
+      : preferred.length > 0
+        ? preferred
+        : fits
+  const picked = pool[Math.floor(rng.next() * pool.length)] ?? pool[0]
+  if (!picked) return fallbackHarmony(mode)
+  used.add(picked.name)
+  return picked.name
 }
 
 function fallbackHarmony(mode: string): ChordBars {
@@ -265,11 +320,13 @@ function fallbackHarmony(mode: string): ChordBars {
 }
 
 /**
- * Assemble a complete, coherent 64-bar `SongSheet` deterministically from a seed.
+ * Assemble a complete, coherent 64-bar `SongSheet` deterministically from a seed
+ * using one of four declarative macro-form blueprints (`progressive`,
+ * `verse-chorus`, `ambient-drift`, `driving-opener`).
  *
- * Uses an A-B-A-C song form (`intro` → `cruise` → `lift` → `breakdown` → `peak` →
- * `outro`) with a cohesive groove family, primary Motif A + answering Motif B lead
- * hooks, 2-bar pre-drop drum breaths, and seamless mood continuity into `loop: cruise`.
+ * Pairs a cohesive groove family with primary Motif A + answering Motif B lead
+ * hooks, 8-bar antecedent/consequent cadence periods, varying harmonic rhythm,
+ * 2-bar pre-drop drum breaths, and seamless mood continuity into the loop section.
  *
  * Pass `preferredPatterns` and `avoidPatterns` to steer generation using feedback
  * from the Music Review & Label Mining workflow.
@@ -288,6 +345,11 @@ export function assembleSong(
   const rng = new Rng(`assemble/${style}/${seedText}`)
   const preferred = new Set(options?.preferredPatterns ?? [])
   const avoided = new Set(options?.avoidPatterns ?? [])
+  const formName: FormName =
+    options?.form && FORM_NAMES.includes(options.form)
+      ? options.form
+      : pickFormForStyle(style, rng)
+  const form = FORMS[formName]
 
   const pickedKey =
     options?.key ??
@@ -309,18 +371,10 @@ export function assembleSong(
     ? sanitizeToken(options.name)
     : sanitizeToken(`gen-${style}-${seedText}`)
 
-  const progs8 = pickProgressions(rng, library, parsedKey.mode, 8)
-  const fallback = fallbackHarmony(parsedKey.mode)
-  const mainProg = progs8[0]?.name ?? fallback
-  const liftProg = progs8[1]?.name ?? mainProg
-  const breakProg = progs8[2]?.name ?? liftProg
-  const introProg =
-    progs8.find((p) => p.harmony.length === 8)?.name ?? breakProg
-
   const coreDrums = blueprint.hasDrums
     ? pickMany(
         rng,
-        availableFor(library, 'drums', blueprint.drums),
+        availableFor(library, 'drums', blueprint.drums, form.phrase),
         3,
         preferred,
         avoided
@@ -329,7 +383,7 @@ export function assembleSong(
   const calmDrums = blueprint.hasDrums
     ? pickMany(
         rng,
-        availableFor(library, 'drums', blueprint.calmDrums),
+        availableFor(library, 'drums', blueprint.calmDrums, form.phrase),
         2,
         preferred,
         avoided
@@ -338,7 +392,7 @@ export function assembleSong(
   const fills = blueprint.hasDrums
     ? pickMany(
         rng,
-        availableFor(library, 'fill', blueprint.fills),
+        availableFor(library, 'fill', blueprint.fills, form.phrase),
         3,
         preferred,
         avoided
@@ -347,50 +401,51 @@ export function assembleSong(
 
   const coreBass = pickMany(
     rng,
-    availableFor(library, 'bass', blueprint.bass),
+    availableFor(library, 'bass', blueprint.bass, form.phrase),
     3,
     preferred,
     avoided
   )
   const introBass = pickMany(
     rng,
-    availableFor(library, 'bass', blueprint.introBass),
+    availableFor(library, 'bass', blueprint.introBass, form.phrase),
     2,
     preferred,
     avoided
   )
   const coreChords = pickMany(
     rng,
-    availableFor(library, 'chords', blueprint.chords),
+    availableFor(library, 'chords', blueprint.chords, form.phrase),
     3,
     preferred,
     avoided
   )
   const introChords = pickMany(
     rng,
-    availableFor(library, 'chords', blueprint.introChords),
+    availableFor(library, 'chords', blueprint.introChords, form.phrase),
     2,
     preferred,
     avoided
   )
   const coreArp = pickMany(
     rng,
-    availableFor(library, 'arp', blueprint.arp),
+    availableFor(library, 'arp', blueprint.arp, form.phrase),
     3,
     preferred,
     avoided
   )
   const introArp = pickMany(
     rng,
-    availableFor(library, 'arp', blueprint.introArp),
+    availableFor(library, 'arp', blueprint.introArp, form.phrase),
     2,
     preferred,
     avoided
   )
 
-  const leadPool = availableFor(library, 'lead', blueprint.leads)
+  const leadPool = availableFor(library, 'lead', blueprint.leads, form.phrase)
   const motifs = pickMany(rng, leadPool, 2, preferred, avoided)
   const motifA = motifs[0] ? [motifs[0]] : []
+  const motifB = motifs[1] ? [motifs[1]] : motifA
   const peakLeads = motifs.length >= 2 ? motifs : motifA
 
   const buildLayers = (
@@ -408,135 +463,78 @@ export function assembleSong(
 
   const tensionBase =
     style === 'darksynth' ? 0.6 : style === 'ambient' ? 0.35 : 0.45
+  const usedProgs = new Set<string>()
+  const sections: Section[] = form.sections.map((spec) => {
+    const harmony = pickProgressionForRole(
+      rng,
+      library,
+      parsedKey.mode,
+      spec.bars,
+      spec.harmonyRole,
+      usedProgs
+    )
+    const drumEnd = spec.drumBreathBars
+      ? Math.max(2, spec.bars - spec.drumBreathBars)
+      : undefined
+    const drumPool =
+      spec.drums === 'core' ? coreDrums : spec.drums === 'calm' ? calmDrums : []
+    const fillPool =
+      spec.fill === 'full'
+        ? fills
+        : spec.fill === 'break'
+          ? fills.slice(0, 2)
+          : spec.fill === 'intro'
+            ? fills.slice(0, 1)
+            : []
+    const bassRange =
+      spec.bass === 'intro-late'
+        ? { from: Math.floor(spec.bars / 2), to: spec.bars }
+        : undefined
+    const arpRange =
+      spec.arp === 'intro-outro'
+        ? { from: 0, to: Math.max(2, spec.bars - 2) }
+        : undefined
+    const leadPatterns =
+      spec.lead === 'a'
+        ? motifA
+        : spec.lead === 'b'
+          ? motifB
+          : spec.lead === 'ab'
+            ? peakLeads
+            : []
 
-  const moodsIntro: SectionMoods = {
-    energy: { from: 0.44, to: 0.56 },
-    density: { from: 0.46, to: 0.66 },
-    tension: tensionBase,
-    brightness: { from: 0.38, to: 0.52 },
-    space: { from: 0.86, to: 0.7 },
-    variation: 0.2,
-  }
-  const moodsCruise: SectionMoods = {
-    energy: { from: 0.56, to: 0.76 },
-    density: { from: 0.66, to: 0.9 },
-    tension: Math.min(0.95, tensionBase + 0.08),
-    brightness: { from: 0.52, to: 0.68 },
-    space: { from: 0.7, to: 0.58 },
-    variation: 0.42,
-  }
-  const moodsLift: SectionMoods = {
-    energy: { from: 0.76, to: 0.84 },
-    density: { from: 0.9, to: 0.92 },
-    tension: Math.min(0.95, tensionBase + 0.14),
-    brightness: { from: 0.68, to: 0.74 },
-    space: { from: 0.58, to: 0.56 },
-    variation: 0.48,
-  }
-  const moodsBreak: SectionMoods = {
-    energy: { from: 0.84, to: 0.52 },
-    density: { from: 0.92, to: 0.58 },
-    tension: tensionBase,
-    brightness: { from: 0.74, to: 0.44 },
-    space: { from: 0.56, to: 0.84 },
-    variation: 0.25,
-  }
-  const moodsPeak: SectionMoods = {
-    energy: { from: 0.52, to: 0.88 },
-    density: { from: 0.58, to: 0.95 },
-    tension: Math.min(0.95, tensionBase + 0.18),
-    brightness: { from: 0.44, to: 0.74 },
-    space: { from: 0.84, to: 0.56 },
-    variation: 0.48,
-  }
-  const moodsOutro: SectionMoods = {
-    energy: { from: 0.88, to: 0.56 },
-    density: { from: 0.95, to: 0.66 },
-    tension: tensionBase,
-    brightness: { from: 0.74, to: 0.52 },
-    space: { from: 0.56, to: 0.7 },
-    variation: 0.2,
-  }
+    const moods: SectionMoods = {
+      energy: { from: spec.moods.energy[0], to: spec.moods.energy[1] },
+      density: { from: spec.moods.density[0], to: spec.moods.density[1] },
+      tension: Math.min(0.95, tensionBase + spec.moods.tensionDelta),
+      brightness: {
+        from: spec.moods.brightness[0],
+        to: spec.moods.brightness[1],
+      },
+      space: { from: spec.moods.space[0], to: spec.moods.space[1] },
+      variation: spec.moods.variation,
+    }
 
-  const sections: Section[] = [
-    {
-      name: 'intro',
-      bars: 8,
-      harmony: introProg,
+    return {
+      name: spec.name,
+      bars: spec.bars,
+      harmony,
       layers: buildLayers({
-        fill: layerOf(fills.slice(0, 1)),
-        bass: layerOf(introBass, { from: 4, to: 8 }),
-        chords: layerOf(introChords),
-        arp: layerOf(introArp),
+        drums: layerOf(
+          drumPool,
+          drumEnd !== undefined && drumEnd < spec.bars
+            ? { from: 0, to: drumEnd }
+            : undefined
+        ),
+        fill: layerOf(fillPool),
+        bass: layerOf(spec.bass === 'core' ? coreBass : introBass, bassRange),
+        chords: layerOf(spec.chords === 'core' ? coreChords : introChords),
+        arp: layerOf(spec.arp === 'core' ? coreArp : introArp, arpRange),
+        lead: layerOf(leadPatterns),
       }),
-      moods: moodsIntro,
-    },
-    {
-      name: 'cruise',
-      bars: 16,
-      harmony: mainProg,
-      layers: buildLayers({
-        drums: layerOf(coreDrums, { from: 0, to: 14 }),
-        fill: layerOf(fills),
-        bass: layerOf(coreBass),
-        chords: layerOf(coreChords),
-        arp: layerOf(coreArp),
-      }),
-      moods: moodsCruise,
-    },
-    {
-      name: 'lift',
-      bars: 8,
-      harmony: liftProg,
-      layers: buildLayers({
-        drums: layerOf(coreDrums, { from: 0, to: 6 }),
-        fill: layerOf(fills),
-        bass: layerOf(coreBass),
-        chords: layerOf(coreChords),
-        arp: layerOf(coreArp),
-        lead: layerOf(motifA),
-      }),
-      moods: moodsLift,
-    },
-    {
-      name: 'breakdown',
-      bars: 8,
-      harmony: breakProg,
-      layers: buildLayers({
-        drums: layerOf(calmDrums, { from: 0, to: 6 }),
-        fill: layerOf(fills.slice(0, 2)),
-        bass: layerOf(introBass),
-        chords: layerOf(introChords),
-        arp: layerOf(introArp),
-      }),
-      moods: moodsBreak,
-    },
-    {
-      name: 'peak',
-      bars: 16,
-      harmony: mainProg,
-      layers: buildLayers({
-        drums: layerOf(coreDrums, { from: 0, to: 14 }),
-        fill: layerOf(fills),
-        bass: layerOf(coreBass),
-        chords: layerOf(coreChords),
-        arp: layerOf(coreArp),
-        lead: layerOf(peakLeads),
-      }),
-      moods: moodsPeak,
-    },
-    {
-      name: 'outro',
-      bars: 8,
-      harmony: breakProg,
-      layers: buildLayers({
-        bass: layerOf(introBass),
-        chords: layerOf(introChords),
-        arp: layerOf(introArp, { from: 0, to: 6 }),
-      }),
-      moods: moodsOutro,
-    },
-  ]
+      moods,
+    }
+  })
 
   const assembled: SongSheet = {
     kind: 'sheet',
@@ -545,9 +543,9 @@ export function assembleSong(
     key: `${parsedKey.tonic} ${parsedKey.mode}`,
     tempo,
     seed: seedText,
-    phrase: 8,
-    loop: 'cruise',
-    note: `Assembled ${style} sheet with cohesive motif A/B arc and pre-drop breaths.`,
+    phrase: form.phrase,
+    loop: form.loop,
+    note: `Assembled ${style} sheet in ${form.name} form with motif A/B arc.`,
     sections,
   }
 

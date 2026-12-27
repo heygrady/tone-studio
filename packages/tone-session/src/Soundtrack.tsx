@@ -36,6 +36,7 @@ import { phrasePhaseAt, turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
+import { mutateRig } from './timbreDna.js'
 
 /** Default lookahead for Soundtrack's own clock, in seconds. */
 const DEFAULT_AHEAD = 0.3
@@ -98,6 +99,16 @@ export interface SoundtrackProps {
   effects?: boolean | undefined
   /** Enable arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
   breathe?: boolean | undefined
+  /**
+   * Enable structural multi-part interlocking (melody-aware chord voicing,
+   * lead-arp hocket, and kick-locked bass).
+   */
+  interlock?: boolean | undefined
+  /**
+   * Per-song deterministic timbral DNA fingerprinting via `mutateRig`.
+   * Pass `true` for full strength (`1`) or a number in `0..1`.
+   */
+  timbreDna?: boolean | number | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
@@ -519,6 +530,7 @@ function SoundtrackPlayer(props: {
   humanize?: HumanizeOptions | undefined
   effects?: boolean | undefined
   breathe?: boolean | undefined
+  interlock?: boolean | undefined
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
@@ -559,17 +571,22 @@ function SoundtrackPlayer(props: {
   const initialHumanize = untrack(() => props.humanize)
   const initialEffects = untrack(() => props.effects)
   const initialBreathe = untrack(() => props.breathe)
+  const initialInterlock = untrack(() => props.interlock)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
     untrack(() => props.seed),
     initialHumanize !== undefined ||
       initialEffects !== undefined ||
-      initialBreathe !== undefined
+      initialBreathe !== undefined ||
+      initialInterlock !== undefined
       ? {
           ...(initialHumanize !== undefined && { humanize: initialHumanize }),
           ...(initialEffects !== undefined && { effects: initialEffects }),
           ...(initialBreathe !== undefined && { breathe: initialBreathe }),
+          ...(initialInterlock !== undefined && {
+            interlock: initialInterlock,
+          }),
         }
       : undefined
   )
@@ -630,11 +647,24 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
+  const dnaStrength = createMemo(() => {
+    const raw = props.timbreDna
+    if (raw === undefined || raw === false) return 0
+    if (raw === true) return 1
+    return Math.min(1, Math.max(0, raw))
+  })
+  const activeRig = createMemo(() => {
+    const strength = dnaStrength()
+    if (strength <= 0) return props.rig
+    const current = playlist().target ?? playlist().sheets[0]
+    const key = `${current?.name ?? 'song'}:${seed()}`
+    return mutateRig(props.rig, key, strength)
+  })
 
   return (
     <Show when={hasSheets()}>
       <SoundtrackPlayer
-        rig={props.rig}
+        rig={activeRig()}
         sheets={playlist().sheets}
         target={playlist().target}
         tempoBars={props.tempoBars}
@@ -646,6 +676,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         humanize={props.humanize}
         effects={props.effects}
         breathe={props.breathe}
+        interlock={props.interlock}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}
