@@ -1,5 +1,5 @@
-import { Reverb } from '@heygrady/solid-tone/components'
-import { type Part, PARTS } from '@heygrady/tone-midi'
+import { Filter, PingPongDelay, Reverb } from '@heygrady/solid-tone/components'
+import { type Part, PARTS, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   Channel,
   Console,
@@ -20,11 +20,25 @@ import {
   createPatchBay,
   type Playable,
   Sequencer,
+  useStep,
 } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
-import { createContext, createSignal, For, Show, useContext } from 'solid-js'
+import {
+  createContext,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  useContext,
+} from 'solid-js'
 import type { ToneAudioNode } from 'tone'
-import type { Session } from './session.js'
+import { moodsAt, turnKnobs } from './mixEngineer.js'
+import { longest, type Session } from './session.js'
+
+/** Nothing lower than this goes into the reverb, in Hz. It would only be mud. */
+const REVERB_FROM = 250
+/** 16 steps at the slowest tempo, in seconds. */
+const LONGEST_DELAY = 6
 
 export interface StudioProps {
   /** The music and the equipment. A change is heard at once */
@@ -51,8 +65,18 @@ export const usePatchBay = (): Playable => useContext(PatchBayContext)
  */
 export function Studio(props: StudioProps): JSX.Element {
   const patchBay = createPatchBay()
-  const rig = () => props.session.rig
+  const step = useStep()
+  const steps = createMemo(() => longest(props.session.clips) * STEPS_PER_BAR)
+  const rig = createMemo(() =>
+    turnKnobs(
+      props.session.rig,
+      moodsAt(props.session.moods, step() % (steps() || 1))
+    )
+  )
   const [kick, setKick] = createSignal<ToneAudioNode>()
+
+  const stepsToSeconds = (count: number) =>
+    (count * 60) / props.session.tempo / 4
 
   const partsIn = (group: string | undefined) =>
     PARTS.filter((part) => {
@@ -99,27 +123,32 @@ export function Studio(props: StudioProps): JSX.Element {
 
   const Strip = (own: { part: Part }): JSX.Element => (
     <Show when={rig().parts[own.part]}>
-      {(part) => (
-        <Channel
-          name={own.part}
-          level={part().channel.level}
-          pan={part().channel.pan}
-          mute={part().channel.mute}
-          sends={part().channel.sends}
-        >
-          <Ducker depth={part().channel.duck} by={kick()}>
-            <Show when={part().profile} keyed>
-              {(profile) => (
-                <Player
-                  part={own.part}
-                  profile={profile}
-                  knobs={part().knobs}
-                />
-              )}
-            </Show>
-          </Ducker>
-        </Channel>
-      )}
+      {(part) => {
+        // The mix engineer moves a few of these at every step. The memo keeps
+        // the fader out of it.
+        const level = createMemo(() => part().channel.level)
+        return (
+          <Channel
+            name={own.part}
+            level={level()}
+            pan={part().channel.pan}
+            mute={part().channel.mute}
+            sends={part().channel.sends}
+          >
+            <Ducker depth={part().channel.duck} by={kick()}>
+              <Show when={part().profile} keyed>
+                {(profile) => (
+                  <Player
+                    part={own.part}
+                    profile={profile}
+                    knobs={part().knobs}
+                  />
+                )}
+              </Show>
+            </Ducker>
+          </Channel>
+        )
+      }}
     </Show>
   )
 
@@ -131,10 +160,26 @@ export function Studio(props: StudioProps): JSX.Element {
           <Show when={rig().returns.reverb.decay} keyed>
             {(decay) => (
               <Reverb decay={decay} wet={1} onReady={() => props.onReady?.()}>
-                <Return name="reverb" level={rig().returns.reverb.level} />
+                <Filter type="highpass" frequency={REVERB_FROM}>
+                  <Return name="reverb" level={rig().returns.reverb.level} />
+                </Filter>
               </Reverb>
             )}
           </Show>
+          <Channel
+            name="delay"
+            level={rig().returns.delay.level}
+            sends={{ reverb: rig().returns.delay.reverb }}
+          >
+            <PingPongDelay
+              delayTime={stepsToSeconds(rig().returns.delay.steps)}
+              maxDelay={LONGEST_DELAY}
+              feedback={rig().returns.delay.feedback}
+              wet={1}
+            >
+              <Return name="delay" />
+            </PingPongDelay>
+          </Channel>
           <For each={Object.keys(rig().groups)}>
             {(name) => (
               <Group name={name} level={rig().groups[name]?.level}>

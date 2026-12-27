@@ -5,6 +5,7 @@ import { createVoice, type Voice } from './createVoice.js'
 import type { Instrument } from './Instrument.js'
 import { KNOBS, type Knob, PLAIN_KNOBS } from './knobs.js'
 import type { SynthProfile } from './profiles/types.js'
+import { rightNow } from './rightNow.js'
 
 /** What is lower than this stays in the middle, in Hz. */
 const WIDE_FROM = 220
@@ -115,7 +116,7 @@ export function createSynth(profile: SynthProfile): Instrument {
     },
     color: color.turn,
     space(value, over) {
-      safeRamp(wide.gain, value * SPACE_REACH, over, Tone.immediate())
+      safeRamp(wide.gain, value * SPACE_REACH, over, rightNow())
     },
   }
   withoutRamps(() => {

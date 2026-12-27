@@ -8,18 +8,12 @@ import {
 } from '@heygrady/solid-tone/primitives'
 import { disposeNode } from '@heygrady/tone-core/nodes'
 import { Rng } from '@heygrady/tone-math'
-import {
-  type Clip,
-  type Midi,
-  type Part,
-  PARTS,
-  STEPS_PER_BAR,
-} from '@heygrady/tone-midi'
+import { type Midi, type Part, PARTS, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { MASTER, useConsole } from '@heygrady/tone-mixer'
 import type { JSX } from '@solidjs/web'
 import { createMemo, onCleanup } from 'solid-js'
 import * as Tone from 'tone'
-import type { Session } from './session.js'
+import { longest, type Session } from './session.js'
 import { Studio, usePatchBay } from './Studio.js'
 
 /** Samples from -1 to 1. */
@@ -50,13 +44,8 @@ export interface RecordOptions {
 
 const SAMPLE_RATE = 44_100
 
-/** How many bars a part has, with all its clips one after the other. */
-export const barsOf = (clips: readonly Clip[], part: Part): number =>
-  clips.reduce((bars, clip) => bars + (clip.part === part ? clip.bars : 0), 0)
-
 const secondsOf = ({ clips, tempo }: Session) => {
-  const bars = Math.max(...PARTS.map((part) => barsOf(clips, part)))
-  return (bars * STEPS_PER_BAR * 60) / tempo / 4
+  return (longest(clips) * STEPS_PER_BAR * 60) / tempo / 4
 }
 
 /**

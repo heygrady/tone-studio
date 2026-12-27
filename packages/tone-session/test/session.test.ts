@@ -26,7 +26,10 @@ it('fills in what a file leaves out', () => {
       },
     },
     groups: {},
-    returns: { reverb: { level: 0, decay: 2.5 } },
+    returns: {
+      reverb: { level: 0, decay: 2.5 },
+      delay: { level: 0, steps: 3, feedback: 0.35, reverb: -12 },
+    },
     master: { level: 0 },
   })
   expect(readSession(session).session).toEqual(session)

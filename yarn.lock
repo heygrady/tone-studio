@@ -598,6 +598,7 @@ __metadata:
     "@heygrady/tone-midi": "workspace:^"
     "@heygrady/tone-rack": "workspace:^"
     "@heygrady/tone-session": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
     "@napi-rs/canvas": "npm:^1.2.1"
     "@solidjs/web": "catalog:"
     "@types/node": "catalog:"
@@ -723,6 +724,7 @@ __metadata:
     "@heygrady/tone-mixer": "workspace:^"
     "@heygrady/tone-rack": "workspace:^"
     "@heygrady/tone-sequencer": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
     "@solidjs/web": "catalog:"
     solid-js: "catalog:"
     tone: "catalog:"
@@ -735,7 +737,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-song@workspace:packages/tone-song":
+"@heygrady/tone-song@workspace:^, @heygrady/tone-song@workspace:packages/tone-song":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-song@workspace:packages/tone-song"
   dependencies:

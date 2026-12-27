@@ -8,9 +8,17 @@ import {
 import { InstrumentRegistry } from '@heygrady/solid-tone/primitives'
 import type { JSX } from '@solidjs/web'
 import { createSignal } from 'solid-js'
+import * as Tone from 'tone'
 import { expect, it } from 'vite-plus/test'
 import { biggestStep, peak } from '../../../test/levels.ts'
-import { Channel, Console, Group, Master, Return } from '../src/index.js'
+import {
+  Channel,
+  Console,
+  Ducker,
+  Group,
+  Master,
+  Return,
+} from '../src/index.js'
 
 /** A steady tone, so that a level is easy to compare. */
 const STEADY = { attack: 0.001, decay: 0, sustain: 1, release: 0.005 }
@@ -158,4 +166,31 @@ it('lets nothing past the ceiling', async () => {
 
   expect(loudest).toBeLessThan(-0.99)
   expect(loudest).toBeGreaterThan(-1.5)
+})
+
+it('pushes a sound down when something else asks for it', async () => {
+  const [depth, setDepth] = createSignal(12)
+  /** Goes to 1 at 0.3 and 0.7 seconds, for as long as a kick would. */
+  const makePush = () =>
+    new Tone.Signal(0)
+      .setValueAtTime(1, 0.3)
+      .setValueAtTime(0, 0.5)
+      .setValueAtTime(1, 0.7)
+  const { left } = await listen(
+    () => (
+      <Ducker depth={depth()} by={makePush()}>
+        <Tone1 id="a" />
+      </Ducker>
+    ),
+    [
+      [0, start('a')],
+      [0.6, () => setDepth(0)],
+    ]
+  )
+  const loud = peak(left, 0.2, 0.3)
+
+  expect(loud).toBeGreaterThan(0.1)
+  expect(dB(peak(left, 0.35, 0.5) / loud)).toBeCloseTo(-12, 0)
+  expect(dB(peak(left, 0.55, 0.7) / loud)).toBeCloseTo(0, 1)
+  expect(dB(peak(left, 0.75, 1) / loud)).toBeCloseTo(0, 1)
 })

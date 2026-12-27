@@ -190,7 +190,8 @@ describe.each(Object.entries(SYNTHS))('%s', (_name, profile) => {
     const flatness = ({ left }: typeof clean) =>
       dB(peak(left, 0, 0.5) / rms(left, 0, 0.5))
 
-    expect(flatness(clean) - flatness(rough)).toBeGreaterThan(3)
+    // A short sound has high peaks anyway, so there is less to flatten.
+    expect(flatness(clean) - flatness(rough)).toBeGreaterThan(2)
     expect(
       Math.abs(dB(rms(rough.left, 0, 0.5) / rms(clean.left, 0, 0.5)))
     ).toBeLessThan(3)

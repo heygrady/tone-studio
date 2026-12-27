@@ -1,5 +1,6 @@
 import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import * as Tone from 'tone'
+import { rightNow } from './rightNow.js'
 
 /** How hard the knob pushes the sound into the shaper, in dB: clean to rough. */
 const REACH = [-12, 15] as const
@@ -29,10 +30,10 @@ export function createColor(): Color {
     turn(value, over) {
       const [clean, rough] = REACH
       const pushed = Tone.dbToGain(clean + value * (rough - clean))
-      safeRamp(push.gain, pushed / HEADROOM, over, Tone.immediate())
+      safeRamp(push.gain, pushed / HEADROOM, over, rightNow())
       // Takes back what the push adds, so that the knob is not a volume.
       const back = USUAL_LEVEL / Math.tanh(pushed * USUAL_LEVEL)
-      safeRamp(pull.gain, back, over, Tone.immediate())
+      safeRamp(pull.gain, back, over, rightNow())
     },
     dispose() {
       for (const node of [push, shaper, pull]) disposeNode(node)

@@ -4,7 +4,7 @@ export const warmPad: SynthProfile = {
   kind: 'synth',
   description: 'Soft chords of three saws each, that open slowly',
   range: [36, 96],
-  level: -12,
+  level: -7,
   voices: 8,
   oscillator: { type: 'sawtooth', copies: 3, spread: 24 },
   filter: {

@@ -2,17 +2,27 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import './webAudio.js'
-import { readSession, record } from '@heygrady/tone-session'
+import {
+  readSession,
+  record,
+  type Session,
+  songSession,
+} from '@heygrady/tone-session'
+import { RIGS } from '@heygrady/tone-session/rigs'
+import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
 import { check } from './check.js'
 import { tidy, writeVersion } from './folder.js'
 import { toWav } from './wav.js'
 
 const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
 studio render <file> [--out <file.wav>]  Only records it
+  --seed <word>  Another take of a song
+  --bars <n>     Only the first bars of a song
 
 Without --out it writes to recordings/, which git ignores. The oldest recordings
 there are deleted when they are more than 200 MB in all.
-A file is a session: tempo, clips and rig. See packages/tone-session/README.md.
+A file is a song sheet (.txt, see packages/tone-song/docs/format.md) or a session
+(.json: tempo, clips and rig, see packages/tone-session/README.md).
 `
 
 /** Where recordings go, seen from the folder in which the command runs. */
@@ -22,7 +32,34 @@ const MAX_BYTES = 200_000_000
 /** Something that the person who runs the command can put right. */
 class Mistake extends Error {}
 
-async function readJson(path: string): Promise<unknown> {
+interface Options {
+  out?: string | undefined
+  seed?: string | undefined
+  bars?: string | undefined
+}
+
+/** Has the first song in a text file composed, for the rig of its style. */
+function readSong(path: string, { seed, bars }: Options): Session {
+  const { library } = readFolder(join(LIBRARY_FOLDER, 'outrun'))
+  const { sheets, problems, ...own } = readFolder(path, library)
+  if (problems) throw new Mistake(problems)
+  const [sheet] = sheets
+  if (sheet === undefined) throw new Mistake(`${path}: there is no sheet in it`)
+  const rig = RIGS[sheet.style]
+  if (rig === undefined) {
+    throw new Mistake(
+      `${path}: there is no rig for the style ${sheet.style}, only for ${Object.keys(RIGS).join(', ')}`
+    )
+  }
+  const count = bars === undefined ? undefined : Number(bars)
+  if (count !== undefined && !(Number.isInteger(count) && count > 0)) {
+    throw new Mistake(`--bars ${bars} is not a number of bars`)
+  }
+  return songSession(sheet, own.library, rig, { seed, bars: count })
+}
+
+async function readMusic(path: string, options: Options): Promise<unknown> {
+  if (extname(path) === '.txt') return readSong(path, options)
   try {
     return JSON.parse(await readFile(path, 'utf8'))
   } catch (error) {
@@ -34,11 +71,9 @@ async function readJson(path: string): Promise<unknown> {
 
 const nameOf = (path: string) => basename(path, extname(path))
 
-async function runRender(
-  path: string,
-  out = join(RECORDINGS, `${nameOf(path)}.wav`)
-): Promise<number> {
-  const { session, errors } = readSession(await readJson(path))
+async function runRender(path: string, options: Options): Promise<number> {
+  const { out = join(RECORDINGS, `${nameOf(path)}.wav`) } = options
+  const { session, errors } = readSession(await readMusic(path, options))
   if (!session) {
     throw new Mistake(errors.map((error) => `${path}: ${error}`).join('\n'))
   }
@@ -49,11 +84,9 @@ async function runRender(
   return 0
 }
 
-async function runCheck(
-  path: string,
-  out = join(RECORDINGS, nameOf(path))
-): Promise<number> {
-  const data = await readJson(path)
+async function runCheck(path: string, options: Options): Promise<number> {
+  const { out = join(RECORDINGS, nameOf(path)) } = options
+  const data = await readMusic(path, options)
   const { errors, files } = await writeVersion(out, (findBefore) =>
     check(nameOf(path), data, findBefore)
   )
@@ -64,7 +97,7 @@ async function runCheck(
 
 const COMMANDS: Record<
   string,
-  (path: string, out?: string) => Promise<number>
+  (path: string, options: Options) => Promise<number>
 > = { check: runCheck, render: runRender }
 
 /** Runs the command, and returns its exit code. */
@@ -73,7 +106,12 @@ export async function main(args: string[]): Promise<number> {
     const { positionals, values } = parseArgs({
       args,
       allowPositionals: true,
-      options: { out: { type: 'string' }, help: { type: 'boolean' } },
+      options: {
+        out: { type: 'string' },
+        seed: { type: 'string' },
+        bars: { type: 'string' },
+        help: { type: 'boolean' },
+      },
     })
     if (values.help) {
       console.log(HELP)
@@ -85,7 +123,7 @@ export async function main(args: string[]): Promise<number> {
       console.error(HELP)
       return 2
     }
-    const code = await command(file, values.out)
+    const code = await command(file, values)
     if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
     return code
   } catch (error) {

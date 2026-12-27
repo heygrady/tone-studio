@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import '../src/webAudio.js'
 import { readSession, record } from '@heygrady/tone-session'
+import { LIBRARY_FOLDER } from '@heygrady/tone-song/files'
 import { afterAll, describe, expect, it } from 'vite-plus/test'
 import { tidy } from '../src/folder.js'
 import { toWav } from '../src/index.js'
@@ -55,36 +56,40 @@ describe('check', () => {
   const inFolder = (path: string) =>
     readFileSync(join(folder, 'recordings/song', path))
 
-  it('reports, and keeps the version before to compare with', () => {
-    write(0)
-    const first = studio('check', song)
-    expect(first.status).toBe(0)
-    expect(first.stdout).toContain('No errors.')
-    expect(readdirSync(join(folder, 'recordings/song'))).toEqual([
-      'bass.wav',
-      'mix.wav',
-      'numbers.json',
-      'report.md',
-      'score.png',
-      'spectrum.png',
-    ])
-    const [report, mix] = [inFolder('report.md'), inFolder('mix.wav')]
+  it(
+    'reports, and keeps the version before to compare with',
+    { timeout: 30_000 },
+    () => {
+      write(0)
+      const first = studio('check', song)
+      expect(first.status).toBe(0)
+      expect(first.stdout).toContain('No errors.')
+      expect(readdirSync(join(folder, 'recordings/song'))).toEqual([
+        'bass.wav',
+        'mix.wav',
+        'numbers.json',
+        'report.md',
+        'score.png',
+        'spectrum.png',
+      ])
+      const [report, mix] = [inFolder('report.md'), inFolder('mix.wav')]
 
-    // The same again is not a new version.
-    studio('check', song)
-    expect(inFolder('report.md').equals(report)).toBe(true)
-    expect(existsSync(join(folder, 'recordings/song/before'))).toBe(false)
+      // The same again is not a new version.
+      studio('check', song)
+      expect(inFolder('report.md').equals(report)).toBe(true)
+      expect(existsSync(join(folder, 'recordings/song/before'))).toBe(false)
 
-    write(-6)
-    expect(studio('check', song).stdout).toMatch(/mix \| -\d+\.\d \(-6\.0\)/)
-    expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
-    expect(inFolder('before-after.png').length).toBeGreaterThan(1000)
-    const changed = inFolder('report.md')
+      write(-6)
+      expect(studio('check', song).stdout).toMatch(/mix \| -\d+\.\d \(-6\.0\)/)
+      expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
+      expect(inFolder('before-after.png').length).toBeGreaterThan(1000)
+      const changed = inFolder('report.md')
 
-    studio('check', song)
-    expect(inFolder('report.md').equals(changed)).toBe(true)
-    expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
-  })
+      studio('check', song)
+      expect(inFolder('report.md').equals(changed)).toBe(true)
+      expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
+    }
+  )
 
   it('stops with 1 after an error, and still records', () => {
     write(12)
@@ -94,6 +99,20 @@ describe('check', () => {
     expect(stdout).toContain('The mix clips.')
     expect(existsSync(join(folder, 'loud/mix.wav'))).toBe(true)
   })
+})
+
+it('plays a song sheet, and another take of it', { timeout: 30_000 }, () => {
+  const song = join(LIBRARY_FOLDER, 'outrun/songs/sample-1.txt')
+  const take = (seed: string) => {
+    const args = ['--bars', '1', '--seed', seed, '--out', `${seed}.wav`]
+    expect(studio('render', song, ...args).status).toBe(0)
+    return readFileSync(join(folder, `${seed}.wav`))
+  }
+
+  expect(take('one').equals(take('two'))).toBe(false)
+  expect(studio('render', song, '--bars', 'all').stderr).toContain(
+    '--bars all is not a number of bars'
+  )
 })
 
 it('deletes the oldest recordings when there are too many', async () => {

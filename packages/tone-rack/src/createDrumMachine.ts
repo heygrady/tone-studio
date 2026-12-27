@@ -6,6 +6,7 @@ import { makeDrum } from './drums/makeDrum.js'
 import type { Instrument } from './Instrument.js'
 import { KNOBS, type Knob, PLAIN_KNOBS } from './knobs.js'
 import type { DrumProfile } from './profiles/types.js'
+import { rightNow } from './rightNow.js'
 
 /** `tone` turns the highs this far up and down, in dB. */
 const TONE_REACH = 12
@@ -61,7 +62,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
       const gain = (value * 2 - 1) * TONE_REACH
-      safeRamp(highs.gain, gain, over, Tone.immediate())
+      safeRamp(highs.gain, gain, over, rightNow())
     },
     decay(value) {
       longer = DECAY_REACH ** (value * 2 - 1)
@@ -69,7 +70,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
     color: color.turn,
     space(value, over) {
       for (const { place, pan } of pads.values()) {
-        if (place) safeRamp(place.pan, pan * value, over, Tone.immediate())
+        if (place) safeRamp(place.pan, pan * value, over, rightNow())
       }
     },
   }

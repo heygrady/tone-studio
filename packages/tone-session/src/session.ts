@@ -1,4 +1,4 @@
-import { PARTS } from '@heygrady/tone-midi'
+import { type Clip, type Part, PARTS } from '@heygrady/tone-midi'
 import { DRUM_MACHINES, SYNTHS } from '@heygrady/tone-rack/profiles'
 import * as v from 'valibot'
 
@@ -21,10 +21,10 @@ const knob = (inTheMiddle: number) => v.optional(between(0, 1), inTheMiddle)
 
 const ClipSchema = v.strictObject({
   part: v.picklist(PARTS),
-  bars: whole(1, 64),
+  bars: whole(1, 1024),
   notes: v.array(
     v.strictObject({
-      step: between(0, 1024),
+      step: between(0, 16_384),
       length: v.pipe(v.number(), v.gtValue(0, 'is not longer than 0')),
       note: whole(0, 127),
       loudness: whole(1, 127),
@@ -38,6 +38,18 @@ const ReturnsSchema = v.strictObject({
       level,
       /** Seconds until it is gone */
       decay: v.optional(between(0.1, 10), 2.5),
+    }),
+    {}
+  ),
+  delay: v.optional(
+    v.strictObject({
+      level,
+      /** From one echo to the next, in steps */
+      steps: v.optional(between(0.5, 16), 3),
+      /** How much of each echo is echoed again */
+      feedback: v.optional(between(0, 0.9), 0.35),
+      /** How much of the echoes goes into the reverb, in dB */
+      reverb: v.optional(between(-60, 12), -12),
     }),
     {}
   ),
@@ -73,7 +85,10 @@ const settings = {
       duck: v.optional(between(0, 24), 0),
       /** How much goes to each return, in dB */
       sends: v.optional(
-        v.strictObject({ reverb: v.optional(between(-60, 12)) }),
+        v.strictObject({
+          reverb: v.optional(between(-60, 12)),
+          delay: v.optional(between(-60, 12)),
+        }),
         {}
       ),
     }),
@@ -100,10 +115,19 @@ const RigSchema = v.strictObject({
   master: v.optional(v.strictObject({ level }), {}),
 })
 
+const mood = between(0, 1)
+
 const SessionSchema = v.strictObject({
   tempo: between(40, 240),
   clips: v.array(ClipSchema),
   rig: RigSchema,
+  /**
+   * How it should feel, one for the start of each bar. The mix engineer turns
+   * knobs by it. Without them, every knob stays where the rig has it
+   */
+  moods: v.optional(
+    v.array(v.strictObject({ energy: mood, brightness: mood, space: mood }))
+  ),
 })
 
 /** All that the studio needs to make music: the notes, and what plays them. */
@@ -111,6 +135,9 @@ export type Session = v.InferOutput<typeof SessionSchema>
 
 /** What stands in the studio, and where every knob and fader is. */
 export type Rig = Session['rig']
+
+/** The moods that are heard in the sound, each from 0 to 1. */
+export type SoundMoods = NonNullable<Session['moods']>[number]
 
 export type SessionResult =
   | { session: Session; errors?: undefined }
@@ -137,3 +164,11 @@ export function readSession(data: unknown): SessionResult {
     ? { session: result.output }
     : { errors: result.issues.map(describe) }
 }
+
+/** How many bars a part has, with all its clips one after the other. */
+export const barsOf = (clips: readonly Clip[], part: Part): number =>
+  clips.reduce((bars, clip) => bars + (clip.part === part ? clip.bars : 0), 0)
+
+/** How many bars the longest part has. */
+export const longest = (clips: readonly Clip[]): number =>
+  Math.max(...PARTS.map((part) => barsOf(clips, part)))

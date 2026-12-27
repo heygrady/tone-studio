@@ -19,6 +19,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./rigs": {
+      "types": "./dist/rigs/index.d.ts",
+      "default": "./dist/rigs/index.js"
     }
   },
   "files": [
@@ -41,6 +45,7 @@
     "@heygrady/tone-mixer": "workspace:^",
     "@heygrady/tone-rack": "workspace:^",
     "@heygrady/tone-sequencer": "workspace:^",
+    "@heygrady/tone-song": "workspace:^",
     "tone": "catalog:",
     "valibot": "^1.6.0"
   },

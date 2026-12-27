@@ -32,7 +32,7 @@ export const gated80s: DrumProfile = {
   description:
     'A round kick, and a snare and toms in a big room that is cut off',
   range: [36, 70],
-  level: 0,
+  level: -6,
   drums: {
     kick: {
       level: -2.5,

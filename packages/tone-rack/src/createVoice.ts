@@ -2,6 +2,7 @@ import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import { clampMidiNote, midiToFrequency } from '@heygrady/tone-midi'
 import * as Tone from 'tone'
 import type { SynthProfile } from './profiles/types.js'
+import { rightNow } from './rightNow.js'
 
 /** `tone` moves the filter this far up and down, in cents: two octaves. */
 const TONE_REACH = 2400
@@ -95,7 +96,7 @@ export function createVoice(
     },
     turnTone(value, over) {
       const cents = (value * 2 - 1) * TONE_REACH
-      safeRamp(filter.detune, cents, over, Tone.immediate())
+      safeRamp(filter.detune, cents, over, rightNow())
     },
     turnDecay(value) {
       const factor = DECAY_REACH ** (value * 2 - 1)

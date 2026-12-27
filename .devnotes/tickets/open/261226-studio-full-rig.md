@@ -35,6 +35,7 @@ For whoever goes on, also without having been here. Kept up to date with every c
 - Everything can be judged by numbers: `yarn studio check <file>`. Levels of the rough song, each part alone in its place in the mix: drums -15, bass -21, chords -21, arp -20, lead -21 LUFS, the whole -15.5. The drums carry it, and the lead sits 4 to 5 dB over chords and arp when it plays.
 - What the script does and a session cannot yet: a delay of three steps that also goes into the reverb, nothing below 250 Hz in the reverb, a compressor on the master (threshold -16 dB, ratio 2, attack 0.03, release 0.2), and moods that move `tone` of all synths and both returns.
 - `findMoods` is cheap, so a mood can be read at every step.
+- Tone.js: in a recording `Tone.immediate()` is always 0, so a knob that is turned later would be heard from the start. The rack has `rightNow()` for it.
 - Tone.js: connecting an envelope to a parameter sets that parameter to 0 first. The ducker goes through a `Gain`, which only adds.
 
 ## Done when

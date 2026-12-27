@@ -4,7 +4,7 @@ export const neonLead: SynthProfile = {
   kind: 'synth',
   description: 'Three saws that sing over everything, and slide',
   range: [36, 108],
-  level: -5,
+  level: -8,
   oscillator: { type: 'sawtooth', copies: 3, spread: 18 },
   sub: -18,
   glide: 0.06,

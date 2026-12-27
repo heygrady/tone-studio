@@ -44,6 +44,7 @@
     "@heygrady/tone-midi": "workspace:^",
     "@heygrady/tone-rack": "workspace:^",
     "@heygrady/tone-session": "workspace:^",
+    "@heygrady/tone-song": "workspace:^",
     "@napi-rs/canvas": "^1.2.1",
     "@solidjs/web": "catalog:",
     "node-web-audio-api": "catalog:",
