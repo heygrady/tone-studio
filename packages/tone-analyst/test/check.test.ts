@@ -99,6 +99,30 @@ describe('errors', () => {
       ],
     ],
     [
+      'a layer referencing a missing group',
+      (session) => {
+        session.rig.layers = {
+          sub: {
+            profile: 'rolling-saw',
+            role: 'bass',
+            transpose: 0,
+            channel: {
+              level: 0,
+              pan: 0,
+              mute: false,
+              duck: 0,
+              group: 'missing',
+              sends: {},
+            },
+            knobs: { tone: 0.5, decay: 0.5, color: 0.5, space: 0.5 },
+          },
+        }
+      },
+      [
+        'rig.layers.sub.channel.group is "missing", and rig.groups has no such group.',
+      ],
+    ],
+    [
       'a part that nobody hears',
       (session) => {
         bass(session).channel.level = -60
