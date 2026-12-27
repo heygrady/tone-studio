@@ -26,6 +26,20 @@ interface PlacePreset {
 
 const PRESETS: readonly PlacePreset[] = [
   {
+    label: 'Night Drive',
+    sheet: 'nightdrive-1',
+    style: 'nightdrive',
+    rig: 'grid',
+    moods: { energy: 0.65, brightness: 0.55, space: 0.72 },
+  },
+  {
+    label: 'Midnight',
+    sheet: 'midnight-1',
+    style: 'nightdrive',
+    rig: 'grid',
+    moods: { energy: 0.52, brightness: 0.45, space: 0.78 },
+  },
+  {
     label: 'Title Menu',
     sheet: 'drift-1',
     style: 'ambient',
@@ -104,10 +118,10 @@ export function SoundtrackPlayer(): JSX.Element {
   const [seed, setSeed] = createSignal(42)
   const [volume, setVolume] = createSignal(0)
   const [tempoBars, setTempoBars] = createSignal<number>(4)
-  const [sheetName, setSheetName] = createSignal<string>('circuit-1')
-  const [style, setStyle] = createSignal<StyleName>('grid')
+  const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
+  const [style, setStyle] = createSignal<StyleName>('nightdrive')
   const [rigId, setRigId] = createSignal<RigId>('grid')
-  const [activePreset, setActivePreset] = createSignal<string>('Home / Rust')
+  const [activePreset, setActivePreset] = createSignal<string>('Night Drive')
   const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>({})
   const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(new Set())
   const [soloed, setSoloed] = createSignal<ReadonlySet<StemPart>>(new Set())
