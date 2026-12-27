@@ -106,3 +106,27 @@ bar 1   1e+a 2e+a 3e+a 4e+a
 notes   5.8. 9.8. 5.8. ..9.
 octave  ^.^. ^.^. ^.^. ..^.
 loud    o.o. ..o. o.o. ....
+
+pattern: motor-1
+part: arp
+in: chord
+note: Hypnotic relentless sixteenth ostinato driving straight ahead without breaks.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1585 1585 1358 5358
+loud    X... ..o. X... ..o.
+
+pattern: spiral-1
+part: arp
+in: chord
+note: Two-bar cinematic sixteenth wave climbing and descending across two octaves.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1358 3583 5835 8531
+octave  .... ...^ .^^. ^...
+loud    X... ..o. X... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1585 3585 1583 8535
+octave  .... ..^. ..^. ^...
+loud    X... ..o. X... ..o.

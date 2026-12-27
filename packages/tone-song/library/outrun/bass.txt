@@ -33,11 +33,10 @@ note: Slow sustaining pedal roots for open atmospheric sections.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1--- ---- ---- ----
-loud    o... .... .... ....
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1--- ---- 5--- ----
-loud    o... .... o... ....
+loud    .... .... o... ....
 
 pattern: breathe-1
 part: bass
@@ -112,3 +111,16 @@ loud    X.o. ..o. ..o. ..o.
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1.1. 3.5. 5--~ 8--~
 loud    X.o. ..o. .... X...
+
+pattern: sub-pulse-1
+part: bass
+in: chord
+note: Deep sustaining anchor with a restrained octave lift before the turn.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    X... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- --8.
+loud    X... .... .... ..o.

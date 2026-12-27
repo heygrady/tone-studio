@@ -99,3 +99,20 @@ kick    .... .... .... x...
 tommid  .... .... ..x. .xx.
 ride    .... .... x... ..x.
 tamb    .... .... ..o. ..xX
+
+pattern: thunder-1
+part: fill
+lands: crash
+note: Monumental two-bar cinematic kick and tom surge into a heavy downbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..x. X... x...
+snare   .... .... .... ....
+tommid  .... .... ..o. ..x.
+tomlo   o.o. o.o. x.x. x.x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... x... X.x. X.x.
+snare   .... .... o.o. xxXX
+tommid  o.o. x.x. x.x. ....
+tomlo   x.x. x.x. X.X. X.X.
