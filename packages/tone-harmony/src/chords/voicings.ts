@@ -192,7 +192,7 @@ export function setVoicingOctave(
  * Build an add9 voicing by adding the 9th to an existing voicing.
  *
  * @param voicing - Current voicing as MIDI notes
- * @param octaveOffset - Where to place the 9th (default: 1 octave up)
+ * @param octaveOffset - Octaves above its normal place, over the first octave (default: 0)
  * @returns New voicing with added 9th
  *
  * @example
@@ -200,7 +200,7 @@ export function setVoicingOctave(
  */
 export function buildAdd9Voicing(
   voicing: number[],
-  octaveOffset: number = 1
+  octaveOffset: number = 0
 ): number[] {
   if (voicing.length === 0) return voicing
 
@@ -215,7 +215,7 @@ export function buildAdd9Voicing(
  *
  * @param voicing - Current voicing as MIDI notes
  * @param extension - Extension to add ('9' | '11' | '13')
- * @param octaveOffset - Where to place the extension (default: 1)
+ * @param octaveOffset - Octaves above its normal place, over the first octave (default: 0)
  * @returns Voicing with added extension
  *
  * @example
@@ -225,7 +225,7 @@ export function buildAdd9Voicing(
 export function addExtension(
   voicing: number[],
   extension: '9' | '11' | '13',
-  octaveOffset: number = 1
+  octaveOffset: number = 0
 ): number[] {
   if (voicing.length === 0) return voicing
 
@@ -259,7 +259,7 @@ export function addExtension(
  * @returns Drop 2 voicing
  *
  * @example
- * dropTwo([60, 64, 67, 72])  // → [52, 60, 67, 72] (drop E down)
+ * dropTwo([60, 64, 67, 72])  // → [55, 60, 64, 72] (drop G down)
  */
 export function dropTwo(voicing: number[]): number[] {
   if (voicing.length < 2) return voicing

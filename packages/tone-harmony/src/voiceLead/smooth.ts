@@ -32,7 +32,7 @@ function getChordCacheKey(
  * @returns Total movement in semitones
  *
  * @example
- * voiceLeadingDistanceMidi([60, 64, 67], [62, 65, 69])  // → 6
+ * voiceLeadingDistanceMidi([60, 64, 67], [62, 65, 69])  // → 5
  */
 export function voiceLeadingDistanceMidi(
   chordA: number[],
@@ -56,13 +56,16 @@ export function voiceLeadingDistanceMidi(
 }
 
 /**
- * Generate all inversions of a chord within octave range.
+ * Generate all inversions of a chord that fit into some octaves.
  * Uses LRU caching for performance.
  *
- * @param chord - Chord as MIDI pitches
- * @param minOctave - Minimum octave (default: 2)
- * @param maxOctave - Maximum octave (default: 5)
- * @returns Array of all valid inversions
+ * @param chord - Chord as MIDI pitches, the root first
+ * @param minOctave - Lowest octave (default: 2). Middle C is C4, as in `midiToOctave`
+ * @param maxOctave - Highest octave, up to its B (default: 5)
+ * @returns Array of all valid inversions, from low to high
+ *
+ * @example
+ * generateInversionsMidi([60, 64, 67], 4, 4)  // → [[60, 64, 67]]
  */
 export function generateInversionsMidi(
   chord: number[],
@@ -74,54 +77,20 @@ export function generateInversionsMidi(
   if (cached) return cached
 
   const inversions: number[][] = []
+  const minPitch = (minOctave + 1) * 12
+  const maxPitch = (maxOctave + 1) * 12 + 11
 
-  if (chord.length === 0) {
-    inversionCache.set(cacheKey, inversions)
-    return inversions
+  // Down until nothing is left above the lowest pitch, then up one inversion at a time.
+  let voicing = [...chord].sort((a, b) => a - b)
+  while (voicing.some((note) => note >= minPitch)) {
+    voicing = voicing.map((note) => note - 12)
   }
-
-  const firstNote = chord[0]
-  if (firstNote === undefined) {
-    inversionCache.set(cacheKey, inversions)
-    return inversions
-  }
-
-  const minPitch = minOctave * 12
-  const maxPitch = maxOctave * 12 + 11
-
-  for (let rootOctave = minOctave; rootOctave <= maxOctave; rootOctave++) {
-    const rootShift = (rootOctave - Math.floor(firstNote / 12) + 1) * 12
-
-    // Root position
-    const rootPosition = chord.map((m) => m + rootShift)
-    if (rootPosition.every((m) => m >= minPitch && m <= maxPitch)) {
-      inversions.push(rootPosition)
-    }
-
-    // First inversion
-    if (chord.length >= 2) {
-      const root = rootPosition[0]
-      if (root !== undefined) {
-        const firstInv = [root + 12, ...rootPosition.slice(1)]
-        firstInv.sort((a, b) => a - b)
-        if (firstInv.every((m) => m >= minPitch && m <= maxPitch)) {
-          inversions.push(firstInv)
-        }
-      }
-    }
-
-    // Second inversion
-    if (chord.length >= 3) {
-      const root = rootPosition[0]
-      const second = rootPosition[1]
-      if (root !== undefined && second !== undefined) {
-        const secondInv = [root + 12, second + 12, ...rootPosition.slice(2)]
-        secondInv.sort((a, b) => a - b)
-        if (secondInv.every((m) => m >= minPitch && m <= maxPitch)) {
-          inversions.push(secondInv)
-        }
-      }
-    }
+  while (voicing.length > 0 && voicing.every((note) => note <= maxPitch)) {
+    if (voicing.every((note) => note >= minPitch)) inversions.push(voicing)
+    const [lowest = 0, ...rest] = voicing
+    let raised = lowest + 12
+    while (rest.includes(raised)) raised += 12
+    voicing = [...rest, raised].sort((a, b) => a - b)
   }
 
   inversionCache.set(cacheKey, inversions)
