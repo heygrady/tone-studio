@@ -7,6 +7,7 @@
     "url": "https://github.com/heygrady/tone-studio.git"
   },
   "workspaces": [
+    "apps/*",
     "packages/*"
   ],
   "type": "module",
@@ -14,12 +15,13 @@
     "build": "vp run -r build",
     "check": "yarn build && vp check && manypkg check",
     "check:changesets": "changeset status --verbose",
-    "clean": "bash -c 'rm -rf coverage packages/*/dist'",
+    "clean": "bash -c 'rm -rf coverage packages/*/dist apps/*/dist'",
     "coverage": "yarn build && vp test --coverage",
     "format": "yarn build && vp check --fix",
     "lint": "yarn build && vp lint",
     "postinstall": "vp config --no-agent",
     "release": "yarn build && changeset publish",
+    "studio": "node packages/tone-analyst/dist/cli.js",
     "test": "yarn build && vp test",
     "version": "changeset version && yarn install"
   },

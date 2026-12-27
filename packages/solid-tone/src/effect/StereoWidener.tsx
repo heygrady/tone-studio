@@ -20,12 +20,6 @@ export type { StereoWidenerProps } from './utility-props.js'
  *
  * @example
  * ```tsx
- * // Master bus widening
- * <StereoWidener width={0.8}>
- *   <Bus id="master" />
- * </StereoWidener>
- *
- * // Individual track widening
  * <StereoWidener width={0.6}>
  *   <Synth id="pad" />
  * </StereoWidener>

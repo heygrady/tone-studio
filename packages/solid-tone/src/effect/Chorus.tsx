@@ -55,7 +55,8 @@ export function Chorus(props: ChorusProps): JSX.Element {
         options.spread = values.spread
       }
 
-      return new Tone.Chorus(options)
+      // Without a start it only delays, and nothing moves.
+      return new Tone.Chorus(options).start()
     },
     sync: (node, values) => {
       if (values.wet !== undefined) {

@@ -3,6 +3,8 @@ import { getContext, start } from 'tone'
 export interface AudioWatch {
   /** Start audio. The browser only allows it during a click, key press or touch. */
   start: () => Promise<void>
+  /** Whether there is sound now, and it is safe to play. */
+  running: () => boolean
   /** Stop reporting. */
   stop: () => void
 }
@@ -24,9 +26,12 @@ export function watchAudio(onChange: (running: boolean) => void): AudioWatch {
   const context = getContext()
   const { rawContext } = context
   // Tone.js uses an empty stand-in where there is no Web Audio, as on a server.
-  const events = 'addEventListener' in rawContext ? rawContext : undefined
-  let running =
-    events === undefined || context.isOffline || context.state === 'running'
+  // An offline context needs no permission, and runs from start to end.
+  const events =
+    'addEventListener' in rawContext && !context.isOffline
+      ? rawContext
+      : undefined
+  let running = events === undefined || context.state === 'running'
 
   // Comes after the listener of Tone.js, which is older.
   const report = () => {
@@ -42,6 +47,7 @@ export function watchAudio(onChange: (running: boolean) => void): AudioWatch {
       // If it was not running before, the event reports it.
       if (running) onChange(true)
     },
+    running: () => running,
     stop: () => events?.removeEventListener('statechange', report),
   }
 }

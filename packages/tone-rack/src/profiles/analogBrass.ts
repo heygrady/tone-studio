@@ -1,0 +1,23 @@
+import type { SynthProfile } from './types.js'
+
+export const analogBrass: SynthProfile = {
+  kind: 'synth',
+  description: 'Slow-blooming detuned cinematic analog horn swell',
+  range: [36, 96],
+  level: -7,
+  voices: 8,
+  oscillator: { type: 'sawtooth', copies: 3, spread: 22 },
+  sub: -16,
+  highpass: 140,
+  chorus: { frequency: 0.6, delayTime: 3.8, depth: 0.65, wet: 0.65 },
+  filter: {
+    closed: 420,
+    octaves: 2.9,
+    resonance: 1.6,
+    attack: 0.15,
+    decay: 0.55,
+    sustain: 0.55,
+    release: 0.32,
+  },
+  loudness: { attack: 0.03, decay: 0.35, sustain: 0.78, release: 0.3 },
+}

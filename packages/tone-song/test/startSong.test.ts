@@ -1,0 +1,364 @@
+import type { Clip, ClipNote, Part } from '@heygrady/tone-midi'
+import { describe, expect, it } from 'vite-plus/test'
+import {
+  compose,
+  countBars,
+  findMoods,
+  MOODS,
+  type SongSheet,
+  startSong,
+} from '../src/index.js'
+import { outrun, sampleSheet } from './fixtures/song.js'
+
+const { loop: _, ...withoutLoop } = sampleSheet
+const total = countBars(sampleSheet)
+
+/** The same song a fourth higher and a little faster, to go on with. */
+const second: SongSheet = {
+  ...sampleSheet,
+  name: 'second',
+  key: 'D minor',
+  tempo: sampleSheet.tempo + 4,
+}
+
+const phrase = (index: number) => ({ from: index * 4, to: index * 4 + 4 })
+
+const notesOf = (clips: Clip[], part: Part): ClipNote[] =>
+  clips.find((clip) => clip.part === part)?.notes ?? []
+
+describe('a song that never ends', () => {
+  it('plays the sheet as compose does, also after it has looped', () => {
+    const song = startSong([sampleSheet], outrun, 'a')
+
+    for (let index = 0; index < total; index++) {
+      expect(song.compose(phrase(index))).toEqual(
+        compose(sampleSheet, outrun, 'a', phrase(index))
+      )
+    }
+  })
+
+  it('has notes after ten hours', () => {
+    const song = startSong([sampleSheet], outrun, 'a')
+
+    expect(song.compose({ from: 20_000, to: 20_016 })).not.toEqual([])
+  })
+
+  it('starts a sheet without a loop again', () => {
+    const song = startSong([withoutLoop], outrun, 'a')
+
+    expect(song.findMoods(total)).toEqual(findMoods(withoutLoop, 0))
+    expect(
+      song.compose({ from: total, to: total + 16 }).length
+    ).toBeGreaterThan(0)
+  })
+
+  it('is a new take in each round', () => {
+    const song = startSong([withoutLoop], outrun, 'a')
+    const rounds = Array.from({ length: 5 }, (__, round) =>
+      JSON.stringify(
+        song.compose({ from: round * total, to: (round + 1) * total })
+      )
+    )
+
+    expect(new Set(rounds).size).toBe(rounds.length)
+  })
+
+  it('gives the same bars again, when somebody asks twice', () => {
+    const song = startSong([sampleSheet, second], outrun, 'a')
+    const [early, late] = [{ from: 30, to: 40 }, phrase(90)]
+    const first = song.compose(early)
+    song.compose(late)
+
+    expect(song.compose(early)).toEqual(first)
+    expect(
+      startSong([sampleSheet, second], outrun, 'a').compose(early)
+    ).toEqual(first)
+  })
+
+  it('can be worked out in a worker', () => {
+    const [sheets, library] = structuredClone([[sampleSheet], outrun] as const)
+    const clips = startSong(sheets, library, 'a').compose(phrase(3))
+
+    expect(structuredClone(clips)).toEqual(
+      startSong([sampleSheet], outrun, 'a').compose(phrase(3))
+    )
+  })
+
+  it('says at the start what is missing', () => {
+    const [section] = sampleSheet.sections
+    if (!section) throw new Error('no section')
+    const last = { ...section, layers: { arp: { patterns: ['nothing'] } } }
+    const broken = {
+      ...sampleSheet,
+      sections: [...sampleSheet.sections, last],
+    }
+
+    expect(() => startSong([broken], outrun, 'a')).toThrow(
+      'there is no pattern "nothing" for arp in the library'
+    )
+    expect(() => startSong([], outrun, 'a')).toThrow('at least one sheet')
+  })
+})
+
+describe('several sheets', () => {
+  const song = startSong([sampleSheet, second], outrun, 'a')
+
+  it('are played one after the other, each in its key and tempo', () => {
+    expect(song.findTempo(total - 1)).toBe(sampleSheet.tempo)
+    expect(song.findTempo(total)).toBe(second.tempo)
+    expect(song.findTempo(2 * total)).toBe(sampleSheet.tempo)
+
+    const roots = (at: number) =>
+      song
+        .compose({ from: at, to: at + total })
+        .filter(({ part }) => part === 'bass')
+        .flatMap(({ notes }) => notes.map(({ note }) => note % 12))
+    // B natural is in A minor and not in D minor, and Bb the other way round.
+    expect(roots(0)).not.toContain(10)
+    expect(roots(total)).not.toContain(11)
+  })
+
+  it('go on from their loop section once they were heard', () => {
+    const start = sampleSheet.sections.findIndex(
+      ({ name }) => name === sampleSheet.loop
+    )
+    const intro = countBars({
+      ...sampleSheet,
+      sections: sampleSheet.sections.slice(0, start),
+    })
+
+    expect(intro).toBeGreaterThan(0)
+    expect(song.findMoods(2 * total)).toEqual(findMoods(sampleSheet, intro))
+    expect(song.findMoods(2 * total + total - intro)).toEqual(
+      findMoods(second, intro)
+    )
+  })
+
+  it('lead over to each other in small steps', () => {
+    const chords = song
+      .compose({ from: total - 8, to: total + 16 })
+      .find(({ part }) => part === 'chords')
+    const strikes = [
+      ...Map.groupBy(chords?.notes ?? [], ({ step }) => step).values(),
+    ].map((notes) => notes.map(({ note }) => note).sort((a, b) => a - b))
+
+    expect(strikes.length).toBeGreaterThan(2)
+    for (const [index, notes] of strikes.entries()) {
+      const next = strikes[index + 1]
+      if (!next) break
+      for (const [voice, note] of notes.entries()) {
+        expect(Math.abs((next[voice] ?? note) - note)).toBeLessThanOrEqual(5)
+      }
+    }
+  })
+})
+
+describe('moods from the game', () => {
+  const start = () => startSong([sampleSheet], outrun, 'a')
+  /** Bars in which all parts of the fixture play. */
+  const full = sampleSheet.sections.findIndex(
+    ({ layers }) => layers.arp && layers.drums && layers.chords
+  )
+  const from = countBars({
+    ...sampleSheet,
+    sections: sampleSheet.sections.slice(0, full),
+  })
+  const { phrase: length } = sampleSheet
+  const bars = { from, to: from + length }
+
+  it('take the place of what the sheet says', () => {
+    const count = (density: number) =>
+      notesOf(start().compose(bars, { density }), 'drums').length
+
+    expect(count(1)).toBeGreaterThan(count(0))
+  })
+
+  it('count from the next phrase on', () => {
+    const [plain, played] = [start(), start()]
+    const [first, rest] = [
+      { from, to: from + 1 },
+      { from: from + 1, to: from + length },
+    ]
+    const next = { from: from + length, to: from + 2 * length }
+    played.compose(first)
+
+    // The phrase has begun, so it stays as it is.
+    expect(played.compose(rest, { density: 0, energy: 1 })).toEqual(
+      plain.compose(rest)
+    )
+    expect(played.compose(next, { density: 0, energy: 1 })).not.toEqual(
+      plain.compose(next)
+    )
+  })
+
+  it('leave the notes alone when they are those of the sheet', () => {
+    const song = start()
+
+    for (let index = 0; index < 8; index++) {
+      const same = Object.fromEntries(
+        MOODS.map((mood) => [mood, undefined])
+      ) as Record<string, undefined>
+      expect(song.compose(phrase(index), same as object)).toEqual(
+        start().compose(phrase(index))
+      )
+    }
+  })
+
+  it('stay between 0 and 1, whatever the game sends', () => {
+    expect(start().compose(bars, { density: 7, energy: -3 })).toEqual(
+      start().compose(bars, { density: 1, energy: 0 })
+    )
+    expect(start().compose(bars, { density: Number.NaN })).toEqual(
+      start().compose(bars)
+    )
+  })
+
+  it('do not change what the sheet says about itself', () => {
+    const song = start()
+    song.compose(bars, { energy: 1, brightness: 1 })
+
+    expect(song.findMoods(from)).toEqual(findMoods(sampleSheet, from))
+  })
+})
+
+describe('dynamic transitions', () => {
+  const third: SongSheet = {
+    ...sampleSheet,
+    name: 'third',
+    key: 'E minor',
+    tempo: sampleSheet.tempo + 16,
+  }
+
+  it('transitions to another sheet by name or object at the next phrase boundary', () => {
+    const song = startSong([sampleSheet, second], outrun, 't1')
+
+    // Compose the first 4 bars of an 8-bar phrase: phrase [0, 8) stays on sampleSheet.
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.transitionTo('second')
+    expect(switchBar).toBe(8)
+    expect(song.findSheet(0).name).toBe(sampleSheet.name)
+    expect(song.findSheet(7).name).toBe(sampleSheet.name)
+    expect(song.findSheet(8).name).toBe('second')
+
+    // Compose the remainder of the outgoing phrase and into the new sheet.
+    const rest = song.compose({ from: 4, to: 8 })
+    expect(rest.length).toBeGreaterThan(0)
+    expect(song.findMoods(8)).toEqual(findMoods(second, 0))
+
+    // Transition by sheet object to a new sheet at the next phrase boundary (16).
+    song.compose({ from: 8, to: 12 })
+    const nextSwitch = song.transitionTo(third)
+    expect(nextSwitch).toBe(16)
+    expect(song.findSheet(15).name).toBe('second')
+    expect(song.findSheet(16).name).toBe('third')
+    expect(song.compose({ from: 12, to: 20 }).length).toBeGreaterThan(0)
+  })
+
+  it('glides tempo gradually over tempoBars and supports instant switches', () => {
+    const song = startSong([sampleSheet, third], outrun, 'tempo')
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.transitionTo('third', { tempoBars: 8 })
+    expect(switchBar).toBe(8)
+
+    expect(song.findTempo(7)).toBe(sampleSheet.tempo)
+    expect(song.findTempo(8)).toBeCloseTo(sampleSheet.tempo)
+    expect(song.findTempo(12)).toBeCloseTo(
+      (sampleSheet.tempo + third.tempo) / 2
+    )
+    expect(song.findTempo(16)).toBe(third.tempo)
+
+    const instant = startSong([sampleSheet, third], outrun, 'tempo')
+    instant.compose({ from: 0, to: 4 })
+    instant.transitionTo('third', { tempoBars: 0 })
+    expect(instant.findTempo(7)).toBe(sampleSheet.tempo)
+    expect(instant.findTempo(8)).toBe(third.tempo)
+  })
+
+  it('replaces uncomposed future transitions when steering rapidly', () => {
+    const song = startSong([sampleSheet, second, third], outrun, 'rapid')
+    song.compose({ from: 0, to: 4 })
+
+    expect(song.transitionTo('second')).toBe(8)
+    expect(song.transitionTo('third')).toBe(8)
+    expect(song.findSheet(8).name).toBe('third')
+  })
+
+  it('replaces the upcoming playlist with setSheets', () => {
+    const song = startSong([sampleSheet], outrun, 'list')
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.setSheets([second, third])
+    expect(switchBar).toBe(8)
+
+    expect(song.findSheet(8).name).toBe('second')
+    expect(song.findSheet(8 + total).name).toBe('third')
+  })
+
+  it('leads chords smoothly across a mid-section transition', () => {
+    const song = startSong([sampleSheet, second], outrun, 'voice')
+    // Move into `drive` (16 bars: 8..24) and transition at bar 16 (mid-section).
+    song.compose({ from: 0, to: 12 })
+    expect(song.transitionTo('second')).toBe(16)
+
+    const chords = song
+      .compose({ from: 12, to: 20 })
+      .find(({ part }) => part === 'chords')
+    const strikes = [
+      ...Map.groupBy(chords?.notes ?? [], ({ step }) => step).values(),
+    ].map((notes) => notes.map(({ note }) => note).sort((a, b) => a - b))
+
+    expect(strikes.length).toBeGreaterThan(2)
+    for (const [index, notes] of strikes.entries()) {
+      const next = strikes[index + 1]
+      if (!next) break
+      for (const [voice, note] of notes.entries()) {
+        expect(Math.abs((next[voice] ?? note) - note)).toBeLessThanOrEqual(6)
+      }
+    }
+  })
+
+  it('is deterministic for the same seed and transition sequence', () => {
+    const run = () => {
+      const song = startSong([sampleSheet, second, third], outrun, 'det')
+      const a = song.compose({ from: 0, to: 4 })
+      song.transitionTo('second')
+      const b = song.compose({ from: 4, to: 16 })
+      song.transitionTo('third', { tempoBars: 4 })
+      const c = song.compose({ from: 16, to: 28 })
+      return [a, b, c]
+    }
+    expect(run()).toEqual(run())
+  })
+
+  it('validates transition targets up front', () => {
+    const song = startSong([sampleSheet], outrun, 'err')
+    expect(() => song.transitionTo('missing')).toThrow(
+      'There is no sheet "missing" in this song'
+    )
+    expect(() => song.setSheets([])).toThrow('at least one sheet')
+  })
+
+  it('rounds explicit atBar up to a phrase boundary', () => {
+    const song = startSong([sampleSheet, second], outrun, 'snap')
+    expect(song.transitionTo('second', { atBar: 10 })).toBe(16)
+    expect(song.findSheet(15).name).toBe(sampleSheet.name)
+    expect(song.findSheet(16).name).toBe('second')
+  })
+
+  it('reports the active key and scale across sheets and transitions', () => {
+    const song = startSong([sampleSheet, second], outrun, 'keys')
+    expect(song.findKey(0)).toEqual({
+      root: 'A',
+      mode: 'minor',
+      pitchClass: 9,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+    })
+    song.transitionTo('second', { atBar: 8 })
+    expect(song.findKey(7).root).toBe('A')
+    expect(song.findKey(8)).toEqual({
+      root: 'D',
+      mode: 'minor',
+      pitchClass: 2,
+      scale: [0, 2, 3, 5, 7, 8, 10],
+    })
+  })
+})

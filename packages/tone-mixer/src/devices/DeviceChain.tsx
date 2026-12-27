@@ -1,41 +1,4 @@
-/**
- * DeviceChain - Container for Grouping Instruments and Effects
- *
- * DeviceChain is a **contextual grouping** component in the Body Domain.
- * It groups an instrument with its effects chain and provides context
- * for children to understand their grouping and track association.
- *
- * Key Design Decisions:
- *
- * 1. **No Audio Nodes Created** (in 'advisory' mode)
- *    DeviceChain does NOT create audio nodes itself. Child audio components
- *    (Synth, Filter, Reverb, etc.) handle their own connections via the
- *    createAudioNode primitive.
- *
- * 2. **Signal Flow to inputNode**
- *    Child audio nodes automatically connect to RoutingContext.inputNode
- *    when inside a Track. This is handled by createAudioNode:
- *
- *    ```typescript
- *    // From createAudioNode.tsx
- *    const connectionTarget = routing?.inputNode ?? upstreamNode
- *    ```
- *
- *    This means the signal flows:
- *    Synth → Filter → Reverb → inputNode → ChannelStrip → outputNode → Master
- *
- * 3. **Mute Modes**
- *    - 'advisory' (default): Sets context flag, effects must honor it
- *    - 'crossfade': Uses Tone.CrossFade for smooth mute transitions
- *
- * Domain: Body (The "Instrument")
- */
-
-import {
-  AudioContext,
-  createAudioNode,
-  useRouting,
-} from '@heygrady/solid-tone/primitives'
+import { AudioContext, createAudioNode } from '@heygrady/solid-tone/primitives'
 import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
 import { createUniqueId, onCleanup, type ParentProps, Show } from 'solid-js'
@@ -102,99 +65,31 @@ export interface DeviceChainProps extends ParentProps {
 }
 
 /**
- * DeviceChain - Container for grouping instruments and effects
+ * An instrument and its effects as one unit, with one mute.
  *
- * Groups an instrument with its effects chain. When used inside a Track,
- * child audio components automatically connect to the Track's inputNode
- * (via the createAudioNode primitive).
+ * It makes no sound path of its own: an effect goes around the instrument, and
+ * the outermost one connects to the component around the chain, such as a
+ * channel.
  *
- * DeviceChain is a **contextual grouping** component in the Body Domain.
- * It does NOT create audio nodes itself - it provides context for children
- * to understand their grouping and track association.
- *
- * Signal Flow:
- * ```
- * ┌────────────────────────────────────────────────────────────┐
- * │                          TRACK                              │
- * │  ┌───────────────────────────────────────────────────────┐ │
- * │  │                     DeviceChain                        │ │
- * │  │   ┌───────┐    ┌────────┐    ┌──────────┐            │ │
- * │  │   │ Synth │───▶│ Filter │───▶│ Reverb   │────────────┤ │
- * │  │   └───────┘    └────────┘    └──────────┘            │ │
- * │  └──────────────────────────────────────────────────────┼─┘ │
- * │                                                          ▼   │
- * │                                          [RoutingContext.inputNode]
- * │                                                          │   │
- * │                                              ┌───────────┴─┐ │
- * │                                              │ ChannelStrip│ │
- * │                                              │ (Fader/Pan) │ │
- * │                                              └───────────┬─┘ │
- * │                                                          │   │
- * │                                          [RoutingContext.outputNode]
- * │                                                          ▼   │
- * │                                                   Master Bus │
- * └──────────────────────────────────────────────────────────────┘
- * ```
- *
- * @example Basic usage
+ * @example
  * ```tsx
- * <Track id="synth-track">
- *   <DeviceChain id="main-synth">
- *     <Synth />
- *     <Filter frequency={800} />
- *     <Reverb wet={0.3} />
+ * <Channel name="lead" level={-6}>
+ *   <DeviceChain mute={muted()} muteMode="crossfade">
+ *     <Reverb wet={0.3}>
+ *       <Filter frequency={800}>
+ *         <Synth />
+ *       </Filter>
+ *     </Reverb>
  *   </DeviceChain>
- *   <ChannelStrip volume={-6} />
- * </Track>
- * ```
- *
- * @example With mute control
- * ```tsx
- * const [muteChain, setMuteChain] = createSignal(false)
- *
- * <Track id="synth-track">
- *   <DeviceChain id="synth" mute={muteChain()} muteMode="crossfade">
- *     <Synth />
- *     <Filter frequency={800} />  {/* Muted when muteChain() is true *\/}
- *   </DeviceChain>
- *   <ChannelStrip />
- * </Track>
- * ```
- *
- * @example Brain + Body + Mixer Pattern (5 Domains)
- * ```tsx
- * <Studio>
- *   {/* --- ROUTING DOMAIN --- *\/}
- *   <Track id="bass-1">
- *     {/* --- BRAIN DOMAIN --- *\/}
- *     <Sequencer>
- *       <Clip>
- *         <BassGenerator />  {/* User-provided component using useClip().emit *\/}
- *       </Clip>
- *     </Sequencer>
- *
- *     {/* --- BODY DOMAIN --- *\/}
- *     <DeviceChain id="bass-synth">
- *       <Synth id="bass" />
- *       <Filter frequency={200} />
- *     </DeviceChain>
- *
- *     {/* --- MIXER DOMAIN --- *\/}
- *     <ChannelStrip volume={-6} pan={0} />
- *   </Track>
- * </Studio>
+ * </Channel>
  * ```
  */
 export function DeviceChain(props: DeviceChainProps): JSX.Element {
-  const routing = useRouting()
   const generatedId = createUniqueId()
   // Getters, so that a component below that reads them follows the changes.
   const context: DeviceChainContextValue = {
     get chainId() {
       return props.id ?? `chain-${generatedId}`
-    },
-    get trackId() {
-      return routing?.trackId ?? null
     },
     get muted() {
       return props.mute ?? false

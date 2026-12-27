@@ -1,84 +1,61 @@
 # @heygrady/tone-sequencer
 
-Play notes on time in SolidJS: the transport, loops, clips, and transformers that change a clip's notes. It is private to this repository. To play single sounds from events, use [`@heygrady/solid-tone`](../solid-tone/README.md).
+The control room of [the studio](../../docs/studio.md): notes at the right time, from clips and from a keyboard, for SolidJS and Tone.js. It is private to this repository. To play single sounds from events, use [`@heygrady/solid-tone`](../solid-tone/README.md).
 
-## Features
+It passes on MIDI, and it makes no sound.
 
-- **Transport**: tempo, swing, time signature and position, as signals
-- **Clips**: notes for a range of bars, planned a few bars ahead
-- **Transformers**: change the notes of a clip: transpose, quantize, swing, accent, arpeggiate and others
-- **Live edits**: change a clip while it plays, and the next step already has the new notes
+## The boxes
 
-It does not mix. For tracks with volume and sends, add [`tone-mixer`](../tone-mixer/README.md).
+- **`Clock`** sets the tempo, and starts and stops the time. There is one.
+- **`Sequencer`** plays clips: sends each note when it starts, and again when it ends.
+- **`createKeyboard`** sends the same from keys that a person presses. `useComputerKeys` lets the computer's keys play it.
+- **`createPatchBay`** knows which part goes to which instrument.
+
+## Usage
+
+```tsx
+import {
+  Clock,
+  createKeyboard,
+  createPatchBay,
+  Sequencer,
+  useComputerKeys,
+} from '@heygrady/tone-sequencer'
+
+export function ControlRoom(props) {
+  const patchBay = createPatchBay()
+  // Anything with `play(midi)` can be plugged in.
+  patchBay.plug('bass', props.bass)
+
+  const keyboard = createKeyboard(patchBay, () => 'bass')
+  // The A key plays C2.
+  useComputerKeys(keyboard, () => 36)
+
+  return (
+    <>
+      <Clock tempo={96} playing={props.playing} />
+      <Sequencer
+        to={patchBay}
+        clips={[
+          {
+            part: 'bass',
+            bars: 1,
+            notes: [{ step: 0, length: 2, note: 40, loudness: 100 }],
+          },
+        ]}
+      />
+    </>
+  )
+}
+```
+
+A clip is plain data. The types `Midi`, `Clip` and `Part` are in [`tone-midi`](../tone-midi/README.md). [How it works](docs/sequencer.md) has the rules behind it.
 
 ## Installation
-
-Add it to a package in this repository:
 
 ```json
 "dependencies": { "@heygrady/tone-sequencer": "workspace:^" }
 ```
-
-## Usage
-
-The sequencer plays every instrument on the track around it. This example takes the track from `tone-mixer`.
-
-```tsx
-import { Synth } from '@heygrady/solid-tone/components'
-import { Studio, Track } from '@heygrady/tone-mixer'
-import {
-  Clip,
-  createGenerator,
-  Sequencer,
-  Swing,
-  Transport,
-  TransportProvider,
-} from '@heygrady/tone-sequencer'
-
-/** One note on every beat. */
-const Pulse = () =>
-  createGenerator(({ barStart, barEnd }) =>
-    Array.from({ length: (barEnd - barStart) * 4 }, (_, beat) => ({
-      pitch: 60,
-      time: `${barStart + Math.floor(beat / 4)}:${beat % 4}:0`,
-      duration: '8n',
-      velocity: 0.8,
-    }))
-  )
-
-export const Song = () => (
-  <Studio>
-    <TransportProvider>
-      <Transport bpm={120} autoStart>
-        <Track id="lead">
-          <Synth id="lead-synth" />
-          <Sequencer>
-            <Clip>
-              <Pulse />
-              <Swing amount={0.2} />
-            </Clip>
-          </Sequencer>
-        </Track>
-      </Transport>
-    </TransportProvider>
-  </Studio>
-)
-```
-
-Times are positions: bar, beat and sixteenth, counted from 0. Do not use seconds.
-
-## API Overview
-
-- **Transport**: `TransportProvider`, `Transport`, `Loop`, `useTransport`, `useBpm`, `useIsPlaying`, `useCurrentBar`, `useCurrentBeat`, `useTimeSignature`, `useOnBarChange`
-- **Clips**: `Sequencer`, `Clip`, `StoreGenerator` with your own `EventStore`, `useSequencer`, `useClip`
-- **Transformers**: `Accent`, `ArpTransformer`, `Filter`, `Humanize`, `Invert`, `Legato`, `Quantize`, `Staccato`, `Swing`, `Transpose`, `Velocity`
-- **Your own**: `createGenerator`, `createTransformer`, `useTrack`
-
-[How notes are planned](docs/planning.md), and what is known to be wrong.
-
-## Development
-
-`yarn workspace @heygrady/tone-sequencer test:e2e` plays a clip in a real browser. It is not part of `yarn test`.
 
 ## License
 

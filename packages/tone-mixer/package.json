@@ -1,8 +1,7 @@
 {
   "name": "@heygrady/tone-mixer",
   "version": "0.0.0",
-  "private": true,
-  "description": "Tracks, buses, sends, channel strips and device chains for SolidJS and Tone.js",
+  "description": "The console: channels, groups, returns and a master, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",

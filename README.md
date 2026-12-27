@@ -61,15 +61,21 @@ Published on GitHub Packages:
 | [`@heygrady/solid-tone`](packages/solid-tone/README.md) | Sounds, instruments and effects as SolidJS components. Start here if you use SolidJS. |
 | [`@heygrady/tone-core`](packages/tone-core/README.md) | Playing sounds by name, in plain Tone.js. Start here if you do not. |
 
+There is also [an editor app](apps/studio/README.md): one bass so far, with keys to play it.
+
 Only in this repository, for now:
 
 | Package | What it is for |
 | --- | --- |
-| [`tone-mixer`](packages/tone-mixer/README.md) | Tracks, buses, sends, device chains and 84 instrument presets |
-| [`tone-sequencer`](packages/tone-sequencer/README.md) | Clips, loops and the transport: notes on time |
+| [`tone-session`](packages/tone-session/README.md) | The whole studio, plugged together from a file. Start here to make music |
+| [`tone-analyst`](packages/tone-analyst/README.md) | The `studio` command: records music without speakers, and reports how it sounds |
+| [`tone-mixer`](packages/tone-mixer/README.md) | The console: channels, groups, returns and a master. Also 84 instrument presets |
+| [`tone-rack`](packages/tone-rack/README.md) | The live room: a drum machine and synths with four knobs each |
+| [`tone-sequencer`](packages/tone-sequencer/README.md) | The control room: a clock, a sequencer and a keyboard. Notes on time |
+| [`tone-song`](packages/tone-song/README.md) | Song sheets and patterns as text, and a composer that turns them into notes |
 | [`tone-harmony`](packages/tone-harmony/README.md) | Scales, chords, voicings and voice leading |
 | [`tone-rhythm`](packages/tone-rhythm/README.md) | Euclidean rhythms, drum patterns, swing and human timing |
-| [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names and velocity curves |
+| [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names, velocity curves, and clips as data |
 | [`tone-math`](packages/tone-math/README.md) | Musical positions, easing and seeded random numbers |
 
 [How they fit together](docs/architecture.md).

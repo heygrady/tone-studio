@@ -32,3 +32,6 @@ export type {
   PitchClass,
   StepNote,
 } from './notes'
+// What the boxes of the studio pass to each other
+export type { Clip, ClipNote, Midi, Part } from './studio'
+export { PARTS, STEPS_PER_BAR } from './studio'

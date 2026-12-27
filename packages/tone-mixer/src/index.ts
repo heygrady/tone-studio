@@ -1,11 +1,10 @@
 /**
- * Mix sounds together: tracks, buses, sends, channel strips and device chains.
+ * The console of the studio: sound in, sound out. It never sees a note.
  *
  * The instrument presets are in `@heygrady/tone-mixer/presets`.
  *
  * @packageDocumentation
  */
 
+export * from './console/index.js'
 export * from './devices/index.js'
-export * from './routing/index.js'
-export * from './studio/index.js'

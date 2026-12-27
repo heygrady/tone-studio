@@ -7,6 +7,14 @@ const slice = (samples: Float32Array, from: number, to: number) =>
 export const peak = (samples: Float32Array, from: number, to: number) =>
   slice(samples, from, to).reduce((max, x) => Math.max(max, Math.abs(x)), 0)
 
+/** Average loudness between two times in seconds. */
+export const rms = (samples: Float32Array, from: number, to: number) => {
+  const part = slice(samples, from, to)
+  return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length)
+}
+
+export const dB = (ratio: number) => 20 * Math.log10(ratio)
+
 /** Biggest jump between neighbouring samples. A click is a jump. */
 export const biggestStep = (samples: Float32Array, from: number, to: number) =>
   slice(samples, from, to).reduce(

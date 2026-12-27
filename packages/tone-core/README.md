@@ -94,7 +94,7 @@ This entry does not load Tone.js.
 - **Changing values without a click**: `safeRamp`, `withoutRamps`, `safeMute`, `safeSet`
 - **Starting audio**: `connectSession`, `watchAudio`
 - **Cleaning up**: `disposeNode`
-- **Testing**: `renderOffline` returns the samples of a sound, without speakers. In Node it needs `node-web-audio-api`. `audioProbe` reports how long updates take.
+- **Testing**: `renderOffline` returns the samples of a sound, without speakers. `renderChannels` does the same in stereo, or with more channels. In Node they need `node-web-audio-api`. `audioProbe` reports how long updates take.
 
 [How a sound is played](docs/playback.md) explains the rules behind it.
 

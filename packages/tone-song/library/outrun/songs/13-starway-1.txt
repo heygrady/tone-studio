@@ -1,0 +1,60 @@
+sheet: starway-1
+style: outrun
+key: C minor
+tempo: 104
+seed: 4821
+phrase: 8
+loop: on-ramp
+note: Soaring uplifting night cruise with triumphant eight-bar chorus lifts and pre-drop breaths.
+
+section: city-edge
+bars: 8
+harmony: hollow-1
+fill: lift-1
+bass: pedal-turn-1 bars 5 to 8
+chords: swell-1, hold-1
+arp: orbit-arp-1, wave-1
+moods: energy 0.46 to 0.62, density 0.52 to 0.74, tension 0.38, brightness 0.42 to 0.58, space 0.82 to 0.64, variation 0.2
+
+section: on-ramp
+bars: 16
+harmony: ascend-1
+drums: drive-1, cruise-1, pulse-drums-1 bars 1 to 14
+fill: thunder-1, snares-1, lift-1
+bass: roll-1, bounce-1, octaves-1
+chords: hold-1, push-1, anthem-1
+arp: motor-1, orbit-arp-1, spiral-1
+lead: starway-lead-1, skyline-lead-1 bars 9 to 16
+moods: energy 0.62 to 0.82, density 0.7 to 0.92, tension 0.48, brightness 0.58 to 0.7, space 0.64 to 0.56, variation 0.42
+
+section: flyover
+bars: 16
+harmony: night-1
+drums: drive-2, cruise-1, soar-1
+fill: thunder-1, lift-1, snares-1
+bass: octaves-1, climb-1, roll-1
+chords: anthem-1, hold-1, push-1
+arp: motor-1, wave-1, gleam-1
+lead: starway-lead-1, soar-lead-1, skyline-lead-1
+moods: energy 0.82 to 0.92, density 0.92 to 0.96, tension 0.56, brightness 0.7 to 0.76, space 0.56 to 0.52, variation 0.5
+
+section: coasting
+bars: 8
+harmony: resolve-1
+drums: half-1, pulse-drums-1 bars 1 to 6
+fill: thunder-1, gap-1
+bass: pedal-turn-1, glide-1
+chords: solemn-1, swell-1
+arp: drift-arp-1, wave-1
+moods: energy 0.92 to 0.56, density 0.96 to 0.62, tension 0.5, brightness 0.76 to 0.48, space 0.52 to 0.8, variation 0.25
+
+section: orbit-high
+bars: 16
+harmony: ascend-1
+drums: soar-1, cruise-1, drive-2
+fill: thunder-1, build-1, lift-1
+bass: climb-1, roll-1, octaves-1
+chords: anthem-1, push-1, hold-1
+arp: spiral-1, motor-1, gleam-1
+lead: starway-lead-1, soar-lead-1, apex-1
+moods: energy 0.56 to 0.9, density 0.62 to 0.95, tension 0.58, brightness 0.48 to 0.74, space 0.8 to 0.54, variation 0.48

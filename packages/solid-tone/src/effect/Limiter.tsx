@@ -22,14 +22,6 @@ export type { LimiterProps } from './utility-props.js'
  *
  * @example
  * ```tsx
- * // Master bus protection (RECOMMENDED)
- * <Destination>
- *   <Limiter threshold={-3}>
- *     <Bus id="master" />
- *   </Limiter>
- * </Destination>
- *
- * // Individual track limiting
  * <Limiter threshold={-6}>
  *   <Synth id="aggressive-lead" />
  * </Limiter>

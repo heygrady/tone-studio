@@ -50,7 +50,7 @@ These tools do what Vite+ does not:
 | Changesets | versions, changelogs and publishing |
 | commitlint | commit messages |
 | manypkg | the same dependency versions in every package |
-| Playwright | one test of the sequencer in a real browser: `yarn workspace @heygrady/tone-sequencer test:e2e` |
+| Playwright | plays [the app](apps/studio/README.md#tests) in a real browser |
 
 ## Dependencies
 

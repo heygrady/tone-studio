@@ -1,0 +1,36 @@
+import type { Clip } from '@heygrady/tone-midi'
+import type { BarRange, Library, Seed, SongSheet } from '../types.js'
+import { composeBars } from './composeBars.js'
+import { layOut } from './findBar.js'
+import { planPhrases } from './planPhrases.js'
+
+/**
+ * Write the notes for some bars of a song.
+ *
+ * The same sheet, library, seed and bars always give the same notes, whatever was
+ * asked for before. There is one clip for each part that plays in these bars. A
+ * note is in the clip in which it starts, and may ring on past its end.
+ *
+ * Of the six moods, it uses density, variation, tension and energy. Brightness and
+ * space are not in the notes, but in the sound. `docs/composer.md` says what each
+ * one does.
+ *
+ * It starts from the first bar on every call. For music that goes on for a long time,
+ * use `startSong`.
+ *
+ * @param sheet - The song
+ * @param library - The patterns and progressions that the sheet names
+ * @param seed - Another seed gives another take. `sheet.seed` is the one it was
+ * written with
+ * @param bars - Which bars, counted from 0, without the last one: from 0 to 4 are
+ * the first four
+ */
+export function compose(
+  sheet: SongSheet,
+  library: Library,
+  seed: Seed,
+  bars: BarRange
+): Clip[] {
+  const planner = planPhrases(layOut([sheet], seed, false), library)
+  return composeBars(planner, library, bars, true)
+}

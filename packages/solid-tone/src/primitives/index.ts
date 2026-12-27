@@ -7,7 +7,6 @@
 
 export * from '../context/AudioContext.js'
 export * from '../context/InstrumentHostContext.js'
-export * from '../context/RoutingContext.js'
 export * from '../core/registry/InstrumentRegistry.js'
 export * from '../core/registry/SourceRegistry.js'
 export * from '../hooks/useConnect.js'

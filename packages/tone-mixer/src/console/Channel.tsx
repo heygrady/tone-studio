@@ -1,0 +1,74 @@
+import {
+  AudioContext,
+  connect,
+  createAudioEffect,
+  createAudioNode,
+} from '@heygrady/solid-tone/primitives'
+import { safeRamp } from '@heygrady/tone-core/nodes'
+import type { JSX } from '@solidjs/web'
+import { createMemo, For } from 'solid-js'
+import * as Tone from 'tone'
+import { useConsole, useListed } from './ConsoleContext.js'
+import { createStrip, type StripProps } from './strip.js'
+
+export interface ChannelProps extends StripProps {
+  /** The sound it is for, such as `bass` */
+  name: string
+  /** How much of it goes to each return, in dB, by the name of the return */
+  sends?: Readonly<Record<string, number | undefined>> | undefined
+}
+
+/**
+ * One strip for one sound: level, pan, mute and sends. The sends come after the
+ * fader, so a quieter sound also gets less reverb.
+ *
+ * @example
+ * ```tsx
+ * <Channel name="bass" level={-6} sends={{ reverb: -20 }}>
+ *   <Synth />
+ * </Channel>
+ * ```
+ */
+export function Channel(props: ChannelProps): JSX.Element {
+  const { instance, Provider } = createStrip(props)
+  useListed(() => props.name, instance, useConsole().setOutputs)
+
+  return (
+    <>
+      <Provider>{props.children}</Provider>
+      {/* It connects by itself, and not to what is around the channel. */}
+      <AudioContext value={null}>
+        <For each={Object.keys(props.sends ?? {})}>
+          {(name) => (
+            <Send
+              from={instance}
+              to={name}
+              level={props.sends?.[name] ?? -Infinity}
+            />
+          )}
+        </For>
+      </AudioContext>
+    </>
+  )
+}
+
+interface SendProps {
+  from: Tone.ToneAudioNode
+  to: string
+  level: number
+}
+
+function Send(props: SendProps): JSX.Element {
+  const { returns } = useConsole()
+  const target = createMemo(() => returns().get(props.to))
+  const { instance } = createAudioNode(props, {
+    factory: () => new Tone.Gain(0),
+    sync: (node, { level }) => safeRamp(node.gain, Tone.dbToGain(level), 0.05),
+  })
+  createAudioEffect(
+    () => props.from,
+    (from) => connect(from, instance)
+  )
+  createAudioEffect(target, (node) => node && connect(instance, node))
+  return null
+}

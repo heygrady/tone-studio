@@ -18,7 +18,7 @@ A folder appears when there is something to put in it. Notes about how the code 
 | Track | What |
 | --- | --- |
 | [`audio`](tracks/audio.md) | the two published packages, `tone-core` and `solid-tone`, and the tools and releases of the repo |
-| [`studio`](tracks/studio.md) | the mixer, the sequencer, the planned `tone-session`, and an editor app |
+| [`studio`](tracks/studio.md) | the boxes of the studio, the `studio` command and the editor app |
 | [`music`](tracks/music.md) | writing music with them: loops, a song, and later music that writes itself |
 
 ## Tickets

@@ -3,41 +3,33 @@ title: The older music code, and how to get back to it
 status: parked
 track: music
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 Reopen: when another ticket needs a part of it.
 
-The code that wrote music by itself was taken out when the packages were split. It is on the branch `parked/music-generation`, complete and as it was.
+The code that wrote music by itself was taken out when the packages were split. It is kept privately and is not in this repo, because some of its songs are modelled on existing recordings. Ideas are taken from it one by one.
 
-| Where on the branch | What |
+| What there was | What became of it |
 | --- | --- |
-| `apps/tone-studio-demo` | An app that plays a generated arrangement, with a drum grid, a piano roll and a clip browser |
-| `packages/solid-tone/src/features/conductor` | Sections and macros: how a song changes over time |
-| `packages/solid-tone/src/features/planner` | Plans harmony and patterns for a section |
-| `packages/solid-tone/src/features/generators`, `features/sequencer/generators` | Write bass, chords, arpeggios, melodies and drums |
+| Generators for bass, chords, arpeggios, melodies and drums | Replaced by the composer in [`tone-song`](../../../packages/tone-song/docs/composer.md) |
+| Chord progressions and patterns | Two progressions and some grooves that belong to everybody were written anew in `tone-song`. Check each one before it is used: at least one well-known progression is wrong there |
+| Sections and macros: how a song changes over time | Replaced by moods that move through a section |
+| An app with a drum grid, a piano roll and a clip browser | An idea for [the editor app](../open/261226-studio-editor-app.md) |
 
-To run it, use a worktree, so that your own checkout stays as it is:
+To take over an idea:
 
-```sh
-git worktree add ../tone-studio-music parked/music-generation
-cd ../tone-studio-music
-yarn && yarn build && yarn dev
-```
-
-Installing there needs [a GitHub token](../../../development.md#install-the-packages-in-another-project), because one of its tools comes from GitHub Packages.
-
-To bring a part back:
-
-- Move one part at a time, for the ticket that needs it. Do not merge the branch.
-- It is written for Solid 1 and the old packages. The mixer, the sequencer and the core were all in `solid-tone`, and `tone-core` was what `tone-math` is now.
-- Put it where [the architecture](../../../docs/architecture.md) says: plain functions in `tone-harmony` or `tone-rhythm`, components on top of `tone-session`.
-- Some of its songs are modelled on an existing recording. Leave those there.
+- One at a time, for the ticket that needs it. The owner has the code.
+- Write it anew. It is made for Solid 1 and the old packages.
+- Put it where [the architecture](../../../docs/architecture.md) says: patterns and sheets in `tone-song`, theory in `tone-harmony` and `tone-rhythm`.
+- Nothing that is modelled on a recording: no melodies, no arrangements, no titles.
 
 ## Done when
 
-- [ ] Every part is either used again or no longer wanted, and the branch can go.
+- [ ] Every idea is either taken over or no longer wanted.
 
 ## Log
 
 - 2026-12-25: parked.
+- 2026-12-26: corrected. This ticket said that the code is on a branch of this repo. It is not here on purpose.
+- 2026-12-26: the sequencer that planned bars ahead is gone as well, with its transformers: swing, accent, legato, staccato, quantize, transpose, invert, humanize and an arpeggiator. They are in this repo at `d88a141`, in `packages/tone-sequencer/src/transformers`. The composer may want what they know. As plain functions on a clip, and not as components.

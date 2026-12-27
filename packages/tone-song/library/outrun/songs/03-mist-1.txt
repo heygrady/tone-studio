@@ -1,0 +1,56 @@
+sheet: mist-1
+style: outrun
+key: D dorian
+tempo: 92
+seed: 4412
+phrase: 8
+loop: haze
+note: Calm half-time Dorian sway with warm suspended chords and room to breathe.
+
+section: vapor
+bars: 8
+harmony: drift-dor-1
+bass: drone-1 bars 5 to 8
+chords: halo-1, swell-1
+arp: rain-1
+moods: energy 0.42 to 0.52, density 0.45 to 0.58, tension 0.25, brightness 0.38 to 0.5, space 0.85 to 0.75, variation 0.15
+
+section: haze
+bars: 16
+harmony: tide-1
+drums: half-1, soft-1
+fill: whisper-1, bell-1
+bass: glide-1, breathe-1
+chords: swell-1, hold-1
+arp: wave-1, drift-arp-1
+lead: horizon-lead-1 bars 9 to 16
+moods: energy 0.52 to 0.65, density 0.58 to 0.75, tension 0.35, brightness 0.5 to 0.62, space 0.75 to 0.6, variation 0.3
+
+section: tide
+bars: 16
+harmony: drift-dor-1
+drums: half-1, walk-1
+fill: toms-1, bell-1, whisper-1
+bass: step-1, glide-1
+chords: breathe-chords-1, push-1
+arp: pendulum-1, spark-1
+lead: horizon-lead-1, sigh-1
+moods: energy 0.65 to 0.7, density 0.75 to 0.7, tension 0.45, brightness 0.62 to 0.58, space 0.6 to 0.7, variation 0.35
+
+section: hush
+bars: 8
+harmony: i | i | IV | IV
+drums: soft-1 bars 1 to 6
+fill: whisper-1
+bass: drone-1
+chords: swell-1
+arp: spark-1, rain-1
+moods: energy 0.7 to 0.48, density 0.7 to 0.52, tension 0.3, brightness 0.58 to 0.45, space 0.7 to 0.85, variation 0.2
+
+section: veil
+bars: 8
+harmony: tide-1
+chords: halo-1, swell-1
+arp: drift-arp-1
+lead: echo-1
+moods: energy 0.48 to 0.45, density 0.52 to 0.5, tension 0.3, brightness 0.45 to 0.48, space 0.85 to 0.75, variation 0.15

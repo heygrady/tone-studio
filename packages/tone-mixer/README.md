@@ -1,71 +1,64 @@
 # @heygrady/tone-mixer
 
-Mix sounds in SolidJS: tracks, buses, sends, channel strips and device chains. It is private to this repository. To play sounds without a mixer, use [`@heygrady/solid-tone`](../solid-tone/README.md).
+The console of [the studio](../../docs/studio.md): channels, groups, returns and the master, for SolidJS and Tone.js. It is private to this repository. To play sounds without a mixer, use [`@heygrady/solid-tone`](../solid-tone/README.md).
 
-## Features
+Sound goes in and sound comes out. It knows no notes and no tempo.
 
-- **Tracks**: volume, pan, mute and solo, with sends to shared effects
-- **Studio**: the state of the whole mixer, for a user interface to read and change
-- **Devices**: an instrument and its effects as one unit, drum racks, and chords on copies of one instrument
-- **Presets**: 84 instruments as plain data: 24 drums, 12 basses, 12 leads, 28 pads and 8 arps
+## The strips
 
-It knows nothing about tempo. For clips and loops, add [`tone-sequencer`](../tone-sequencer/README.md).
-
-## Installation
-
-Add it to a package in this repository:
-
-```json
-"dependencies": { "@heygrady/tone-mixer": "workspace:^" }
-```
+- **`Channel`**: one for each sound, with level, pan, mute and sends
+- **`Group`**: channels that are mixed together
+- **`Return`**: where the sends arrive, for an effect that all channels share
+- **`Ducker`**: goes around an instrument, and pushes it down with every kick
+- **`Master`**: the way to the speakers. It lets nothing past -1 dBFS
+- **`Console`** goes around all of them, so that they find each other by name
 
 ## Usage
 
 ```tsx
-import { Reverb, Synth } from '@heygrady/solid-tone/components'
+import { Filter, Reverb, Synth } from '@heygrady/solid-tone/components'
 import {
-  ChannelStrip,
-  DeviceChain,
-  ReturnTrack,
-  Studio,
-  Track,
+  Channel,
+  Console,
+  Group,
+  Master,
+  Return,
 } from '@heygrady/tone-mixer'
 
 export const Mix = () => (
-  <Studio masterVolume={-6}>
-    <ReturnTrack id="space">
-      <DeviceChain>
-        <Reverb decay={2.5} wet={1} />
-      </DeviceChain>
-    </ReturnTrack>
-    <Track id="lead">
-      <DeviceChain>
-        <Synth id="lead-synth" />
-      </DeviceChain>
-      <ChannelStrip volume={-3} sends={{ space: -12 }} />
-    </Track>
-  </Studio>
+  <Console>
+    <Master level={-3}>
+      <Reverb decay={2.5} wet={1}>
+        <Return name="reverb" />
+      </Reverb>
+      <Group name="rhythm">
+        <Channel name="bass" level={-6} sends={{ reverb: -20 }}>
+          <Filter frequency={1200}>
+            <Synth id="bass-synth" />
+          </Filter>
+        </Channel>
+      </Group>
+    </Master>
+  </Console>
 )
 ```
 
-Mount a bus or a return track together with the tracks that send to it, or before them.
+An effect goes around what it works on: around the synth, or around the return where the sends arrive. Beside it, it does nothing. [How the mixer works](docs/mixer.md) has the other rules.
 
-A preset is data. Turn it into constructor options with `getInstrumentOptions`.
+`useConsole().outputs()` has what leaves each strip, by its name. Read its level with `createMeter`.
 
-```ts
-import { getInstrumentOptions, kickMiami } from '@heygrady/tone-mixer/presets'
+## Also here for now
 
-const options = getInstrumentOptions(kickMiami)
+- **Devices**: `DeviceChain`, `DrumRack`, `DrumPad`, `VoiceAllocator`
+- **Presets** (`/presets`): 84 instruments as plain data. See [how to write one](docs/presets.md).
+
+They are instruments and will move to the live room, `tone-rack`.
+
+## Installation
+
+```json
+"dependencies": { "@heygrady/tone-mixer": "workspace:^" }
 ```
-
-## API Overview
-
-- **Routing**: `Track`, `Bus`, `Send`, `TrackRegistry`, `useTrackControl`
-- **Studio**: `Studio`, `ChannelStrip`, `ReturnTrack`, `useStudio`, `useStudioState`, `useStudioActions`, `useAudioReady`
-- **Devices**: `DeviceChain`, `DrumRack`, `DrumPad`, `VoiceAllocator`, `VoicePool`, `useDeviceChain`, `useDrumRack`
-- **Presets** (`/presets`): the presets, `getPresetById`, `getPresetsByCategory`, `getInstrumentOptions`, `resolveMacro`, `validatePreset`. See [how to write one](docs/presets.md).
-
-[How the mixer works](docs/mixer.md), and what is known to be wrong.
 
 ## License
 

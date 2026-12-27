@@ -1,184 +1,288 @@
-/**
- * Sequencer Component Tests
- *
- * Verifies dispatch dedup behavior, invalidate's explicit transport cleanup,
- * and invalidateImmediate's bar-level event clearing.
- * Mocks useTransport and useTrack to isolate Sequencer logic from Tone.js/DOM.
- */
+/** Runs the clock offline and looks at the MIDI that comes out. */
+import { renderChannels } from '@heygrady/solid-tone/components'
+import type { Clip, ClipNote, Midi } from '@heygrady/tone-midi'
+import { createSignal, flush } from 'solid-js'
+import { getContext } from 'tone'
+import { expect, it } from 'vite-plus/test'
+import { Clock, Sequencer } from '../src/index.js'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+/** A step takes exactly 0.16 seconds. */
+const TEMPO = 93.75
+const STEP = 0.16
+const steps = (seconds: number) => Math.round((seconds / STEP) * 1000) / 1000
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
+const note = (step: number, length: number, pitch = 40): ClipNote => ({
+  step,
+  length,
+  note: pitch,
+  loudness: 100,
+})
+const bass = (...notes: ClipNote[]): Clip => ({ part: 'bass', bars: 1, notes })
 
-const mockTrack = vi.hoisted(() => ({
-  scheduleEvents: vi.fn(),
-  clearScheduledEvents: vi.fn(),
-  clearScheduledEventsForWindow: vi.fn(),
-  clearEventsForWindow: vi.fn(),
-  clearEventsAfterStep: vi.fn(),
-}))
+interface Take {
+  clips: Clip[]
+  loop?: boolean
+  steps: number
+  /** What a person does, and at which step */
+  events?: Array<[step: number, action: (take: Controls) => void]>
+}
+interface Controls {
+  setClips: (clips: Clip[]) => void
+  setTempo: (tempo: number) => void
+  setPlaying: (playing: boolean) => void
+}
 
-const mockTransportState = vi.hoisted(() => ({
-  state: 'stopped' as string,
-  currentBar: 0,
-  position: '0:0:0',
-}))
-
-vi.mock('../src/transport/TransportContext.js', () => ({
-  useTransport: () => ({
-    state: () => mockTransportState.state,
-    currentBar: () => mockTransportState.currentBar,
-    getPosition: () => mockTransportState.position,
-    transport: {
-      scheduleRepeat: vi.fn(() => 999),
-      clear: vi.fn(),
+const play = async (take: Take) => {
+  const [clips, setClips] = createSignal(take.clips)
+  const [tempo, setTempo] = createSignal(TEMPO)
+  const [playing, setPlaying] = createSignal(true)
+  const midi: Midi[] = []
+  await renderChannels(
+    take.steps * STEP,
+    () => {
+      for (const [step, action] of take.events ?? []) {
+        getContext().setTimeout(() => {
+          action({ setClips, setTempo, setPlaying })
+          flush()
+        }, step * STEP)
+      }
+      return (
+        <Clock tempo={tempo()} playing={playing()}>
+          <Sequencer
+            clips={clips()}
+            loop={take.loop}
+            to={{ play: (message) => midi.push(message) }}
+          />
+        </Clock>
+      )
     },
-  }),
-}))
-
-vi.mock('../src/useTrack.js', () => ({
-  useTrack: () => mockTrack,
-}))
-
-vi.mock('../src/profiling/cascadeProfiler.js', () => ({
-  _cascade: {
-    seekEffectTime: 0,
-    seekEffectCount: 0,
-  },
-}))
-
-import { mount } from '../../../test/mount.ts'
-import { useSequencer } from '../src/hooks.js'
-// Import after mocks
-import { Sequencer } from '../src/Sequencer.js'
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function makeEvent(pitch: number) {
-  return { pitch, time: '0:0:0', duration: '0:1:0', velocity: 0.8 }
+    { channels: 1 }
+  )
+  return midi
 }
+const short = (midi: Midi[]) =>
+  midi.map(({ kind, note: pitch, at }) => [kind, pitch, steps(at)])
 
-/** Mounts a Sequencer, waits until it has settled, and returns its context */
-async function setupSequencer() {
-  let context: ReturnType<typeof useSequencer> | undefined
-  const Capture = () => {
-    context = useSequencer()
-    return null
+/** Every note that starts also ends, and not before it started. */
+const expectNoHangingNote = (midi: Midi[]) => {
+  const open: Midi[] = []
+  for (const message of midi) {
+    if (message.kind === 'on') open.push(message)
+    else {
+      const index = open.findIndex(({ note: pitch }) => pitch === message.note)
+      const [on] = open.splice(index, 1)
+      expect(message.at).toBeGreaterThanOrEqual(on?.at ?? Infinity)
+    }
   }
-  unmount = mount(() => (
-    <Sequencer>
-      <Capture />
-    </Sequencer>
-  ))
-  await new Promise((resolve) => setTimeout(resolve, 10))
-  if (!context) throw new Error('The sequencer did not mount')
-  return context
+  expect(open).toEqual([])
 }
-let unmount = () => {}
 
-// ── Tests ────────────────────────────────────────────────────────────────────
-
-describe('Sequencer', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockTransportState.state = 'stopped'
-    mockTransportState.currentBar = 0
+it('starts and ends every note in its place, round after round', async () => {
+  const midi = await play({
+    clips: [bass(note(0, 2), note(2, 1), note(14, 2, 43))],
+    steps: 21,
   })
-  afterEach(() => unmount())
 
-  describe('dispatch with replaceWindow', () => {
-    it('allows re-dispatch of an already-scheduled window when replaceWindow is true', async () => {
-      const sequencer = await setupSequencer()
+  expect(short(midi)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 2],
+    ['on', 40, 2],
+    ['off', 40, 3],
+    ['on', 43, 14],
+    ['off', 43, 16],
+    ['on', 40, 16],
+    ['off', 40, 18],
+    ['on', 40, 18],
+    ['off', 40, 19],
+  ])
+  expect(midi[0]).toEqual({
+    kind: 'on',
+    part: 'bass',
+    at: 0,
+    note: 40,
+    loudness: 100,
+  })
+})
 
-      const events = [makeEvent(60)]
-      const windowKey = 'clip1:0:1'
+it('plays notes between the steps', async () => {
+  const midi = await play({
+    clips: [bass(note(1.5, 0.25), note(1.75, 1), note(4.25, 0.5))],
+    steps: 6,
+  })
 
-      // First dispatch to populate the dedup cache
-      sequencer.dispatch(events, windowKey)
-      vi.clearAllMocks()
+  expect(short(midi)).toEqual([
+    ['on', 40, 1.5],
+    ['off', 40, 1.75],
+    ['on', 40, 1.75],
+    ['off', 40, 2.75],
+    ['on', 40, 4.25],
+    ['off', 40, 4.75],
+  ])
+})
 
-      // Replace the same window
-      sequencer.dispatch(events, windowKey, { replaceWindow: true })
+it('plays clips of a part one after the other, and then ends', async () => {
+  const midi = await play({
+    clips: [bass(note(0, 1)), bass(note(12, 99, 41))],
+    loop: false,
+    steps: 50,
+  })
 
-      expect(mockTrack.clearScheduledEventsForWindow).toHaveBeenCalledWith(
-        windowKey
+  expect(short(midi)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 1],
+    ['on', 41, 28],
+    ['off', 41, 32],
+  ])
+})
+
+it('plays a change in the same round, and never a note that was deleted', async () => {
+  const midi = await play({
+    clips: [bass(note(0, 1), note(8, 1))],
+    steps: 25,
+    events: [
+      [4.5, ({ setClips }) => setClips([bass(note(0, 1), note(6, 1, 50))])],
+    ],
+  })
+
+  expect(short(midi)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 1],
+    ['on', 50, 6],
+    ['off', 50, 7],
+    ['on', 40, 16],
+    ['off', 40, 17],
+    ['on', 50, 22],
+    ['off', 50, 23],
+  ])
+})
+
+it('ends what sounds when it stops, and begins again from the start', async () => {
+  const midi = await play({
+    clips: [bass(note(0, 1), note(2, 8), note(3.5, 1, 41))],
+    steps: 16,
+    events: [
+      [4.2, ({ setPlaying }) => setPlaying(false)],
+      [10, ({ setPlaying }) => setPlaying(true)],
+    ],
+  })
+  const stopped = midi.filter(({ at }) => at > 4 * STEP && at < 9 * STEP)
+
+  expect(stopped.map(({ kind }) => kind)).toEqual(['off', 'off'])
+  // The first round again, a little after step 10.
+  expect(midi.at(6)).toMatchObject({ kind: 'on', note: 40 })
+  expect(steps(midi.at(6)?.at ?? 0)).toBeCloseTo(10, 1)
+  expectNoHangingNote(midi.filter(({ at }) => at < 9 * STEP))
+})
+
+it('holds a note for its steps when the tempo changes', async () => {
+  const midi = await play({
+    clips: [bass(note(0, 8))],
+    steps: 9,
+    events: [[3.5, ({ setTempo }) => setTempo(TEMPO * 2)]],
+  })
+
+  expect(midi.map(({ kind }) => kind)).toEqual(['on', 'off'])
+  // Four steps, and four more in half the time.
+  expect(steps(midi[1]?.at ?? 0)).toBeCloseTo(6, 1)
+})
+
+it('leaves no note hanging, whatever happens', async () => {
+  let seed = 7
+  const random = (max: number) => {
+    seed = (seed * 48271) % 2147483647
+    return seed % max
+  }
+  const anyClip = () =>
+    bass(
+      ...Array.from({ length: 6 }, () =>
+        note(random(64) / 4, (1 + random(40)) / 4, 40 + random(3))
       )
-      expect(mockTrack.scheduleEvents).toHaveBeenCalledWith(events, windowKey)
-    })
+    )
+  const midi = await play({
+    clips: [anyClip()],
+    steps: 200,
+    events: [
+      ...Array.from({ length: 60 }, (_, i): [number, (c: Controls) => void] => {
+        const at = i * 3 + random(300) / 100
+        const what = random(4)
+        return [
+          at,
+          (take) => {
+            if (what === 0) take.setClips([anyClip()])
+            else if (what === 1) take.setTempo(60 + random(120))
+            else take.setPlaying(what === 2)
+          },
+        ]
+      }),
+      [190, (take) => take.setPlaying(false)],
+    ],
   })
 
-  describe('invalidateImmediate', () => {
-    it('returns early when transport is not started', async () => {
-      mockTransportState.state = 'stopped'
+  expect(midi.length).toBeGreaterThan(50)
+  expectNoHangingNote(midi)
+})
 
-      const sequencer = await setupSequencer()
+it('plays a sliding window with `from` and lets notes ring across the boundary', async () => {
+  const [clips, setClips] = createSignal<Clip[]>([bass(note(14, 4, 43))])
+  const [from, setFrom] = createSignal(0)
+  const midi: Midi[] = []
 
-      sequencer.invalidateImmediate()
-
-      expect(mockTrack.clearEventsAfterStep).not.toHaveBeenCalled()
-    })
-
-    it('clears scheduled events from the bar start (not current position)', async () => {
-      mockTransportState.state = 'started'
-      mockTransportState.currentBar = 2
-      // Position 2:1:0 → but bar start = 2*16 = 32
-      mockTransportState.position = '2:1:0'
-
-      const sequencer = await setupSequencer()
-
-      sequencer.invalidateImmediate()
-
-      // Clears from bar start (step 32), NOT current position (step 36).
-      // This ensures stale events before the current position in a looping
-      // transport are also cleared and replaced with fresh data.
-      expect(mockTrack.clearEventsAfterStep).toHaveBeenCalledWith(32)
-    })
-
-    it('clears dedup cache entries for current+ bars so re-dispatch succeeds', async () => {
-      mockTransportState.state = 'started'
-      mockTransportState.currentBar = 3
-      mockTransportState.position = '3:0:0'
-
-      const sequencer = await setupSequencer()
-
-      // Pre-populate dedup cache with future windows
-      sequencer.dispatch([makeEvent(60)], 'clip1:3:4')
-      sequencer.dispatch([makeEvent(64)], 'clip1:4:5')
-      vi.clearAllMocks()
-
-      sequencer.invalidateImmediate()
-      vi.clearAllMocks()
-
-      sequencer.dispatch([makeEvent(60)], 'clip1:3:4')
-      expect(mockTrack.scheduleEvents).toHaveBeenCalledWith(
-        [makeEvent(60)],
-        'clip1:3:4'
+  await renderChannels(
+    24 * STEP,
+    () => {
+      // Slide to bar 1 right at bar 1, while note 43 (14..18) is still ringing.
+      getContext().setTimeout(() => {
+        setClips([bass(note(4, 2, 45))])
+        setFrom(1)
+        flush()
+      }, 15.5 * STEP)
+      return (
+        <Clock tempo={TEMPO} playing>
+          <Sequencer
+            clips={clips()}
+            from={from()}
+            loop={false}
+            to={{ play: (message) => midi.push(message) }}
+          />
+        </Clock>
       )
-    })
-  })
+    },
+    { channels: 1 }
+  )
 
-  describe('invalidate', () => {
-    it('preserves the current bar and clears only future windows', async () => {
-      // Simulate started state so sequencer.invalidate() runs
-      mockTransportState.state = 'started'
-      mockTransportState.currentBar = 0
+  expect(short(midi)).toEqual([
+    ['on', 43, 14],
+    ['off', 43, 18],
+    ['on', 45, 20],
+    ['off', 45, 22],
+  ])
+})
 
-      const sequencer = await setupSequencer()
+it('supports a per-bar tempo function and starting at a given step', async () => {
+  const midi: Midi[] = []
+  await renderChannels(
+    8 * STEP,
+    () => (
+      <Clock
+        tempo={(bar) => (bar >= 1 ? TEMPO * 2 : TEMPO)}
+        playing
+        startAt={14}
+      >
+        <Sequencer
+          clips={[bass(note(14, 2, 40)), bass(note(0, 4, 42))]}
+          loop={false}
+          to={{ play: (message) => midi.push(message) }}
+        />
+      </Clock>
+    ),
+    { channels: 1 }
+  )
 
-      // Dispatch two windows: bar 0 (current) and bar 1 (future)
-      sequencer.dispatch([makeEvent(60)], 'clip1:0:1')
-      sequencer.dispatch([makeEvent(64)], 'clip1:1:2')
-      vi.clearAllMocks()
-
-      // Invalidate should clear only future windows (barStart > currentBar 0)
-      sequencer.invalidate()
-
-      // The future window (clip1:1:2, barStart=1) should be explicitly cleared
-      expect(mockTrack.clearEventsForWindow).toHaveBeenCalledWith('clip1:1:2')
-      // The current window (clip1:0:1, barStart=0) should NOT be cleared
-      expect(mockTrack.clearEventsForWindow).not.toHaveBeenCalledWith(
-        'clip1:0:1'
-      )
-    })
-  })
+  expect(short(midi)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 2],
+    ['on', 42, 2],
+    // Four steps in bar 1 at double tempo = 2 steps at TEMPO.
+    ['off', 42, 4],
+  ])
 })

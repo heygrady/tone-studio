@@ -1,0 +1,61 @@
+{
+  "name": "@heygrady/tone-analyst",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The studio command: records music from a file and reports how it sounds. For Node.js",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-analyst"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "bin": {
+    "studio": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./webAudio": {
+      "types": "./dist/webAudio.d.ts",
+      "default": "./dist/webAudio.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test": "vp run -t build && vp test"
+  },
+  "dependencies": {
+    "@fontsource-variable/saira": "^5.0.0",
+    "@heygrady/tone-midi": "workspace:^",
+    "@heygrady/tone-rack": "workspace:^",
+    "@heygrady/tone-session": "workspace:^",
+    "@heygrady/tone-song": "workspace:^",
+    "@napi-rs/canvas": "^1.2.1",
+    "@solidjs/web": "catalog:",
+    "node-web-audio-api": "catalog:",
+    "solid-js": "catalog:",
+    "tone": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

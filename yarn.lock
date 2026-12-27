@@ -545,6 +545,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/saira@npm:^5.0.0":
+  version: 5.3.1
+  resolution: "@fontsource-variable/saira@npm:5.3.1"
+  checksum: 10c0/1ab8a7a5cb4bcbfcef6c5f7350aa0a5517f23cdfb7b743a5d349d6f581c6beca5bc83d7028179516b1a866174bb5c9c6c39c13432f857bc2da7cab65154684db
+  languageName: node
+  linkType: hard
+
 "@heygrady/solid-tone@workspace:^, @heygrady/solid-tone@workspace:packages/solid-tone":
   version: 0.0.0-use.local
   resolution: "@heygrady/solid-tone@workspace:packages/solid-tone"
@@ -562,6 +569,49 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@heygrady/studio@workspace:apps/studio":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/studio@workspace:apps/studio"
+  dependencies:
+    "@fontsource-variable/saira": "npm:^5.0.0"
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-mixer": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-sequencer": "workspace:^"
+    "@heygrady/tone-session": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
+    "@playwright/test": "npm:^1.66.1"
+    "@solidjs/vite-plugin": "catalog:"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-analyst@workspace:packages/tone-analyst":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-analyst@workspace:packages/tone-analyst"
+  dependencies:
+    "@fontsource-variable/saira": "npm:^5.0.0"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-session": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
+    "@napi-rs/canvas": "npm:^1.2.1"
+    "@solidjs/web": "catalog:"
+    "@types/node": "catalog:"
+    node-web-audio-api: "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite-plus: "catalog:"
+  bin:
+    studio: ./dist/cli.js
+  languageName: unknown
+  linkType: soft
+
 "@heygrady/tone-core@workspace:^, @heygrady/tone-core@workspace:packages/tone-core":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-core@workspace:packages/tone-core"
@@ -572,7 +622,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-harmony@workspace:packages/tone-harmony":
+"@heygrady/tone-harmony@workspace:^, @heygrady/tone-harmony@workspace:packages/tone-harmony":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-harmony@workspace:packages/tone-harmony"
   dependencies:
@@ -599,13 +649,32 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-mixer@workspace:packages/tone-mixer":
+"@heygrady/tone-mixer@workspace:^, @heygrady/tone-mixer@workspace:packages/tone-mixer":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-mixer@workspace:packages/tone-mixer"
   dependencies:
     "@heygrady/solid-tone": "workspace:^"
     "@heygrady/tone-core": "workspace:^"
     "@heygrady/tone-math": "workspace:^"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  peerDependencies:
+    "@solidjs/web": ^2.0.0
+    solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-rack@workspace:^, @heygrady/tone-rack@workspace:packages/tone-rack":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-rack@workspace:packages/tone-rack"
+  dependencies:
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
     "@solidjs/web": "catalog:"
     solid-js: "catalog:"
     tone: "catalog:"
@@ -626,18 +695,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-sequencer@workspace:packages/tone-sequencer":
+"@heygrady/tone-sequencer@workspace:^, @heygrady/tone-sequencer@workspace:packages/tone-sequencer":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-sequencer@workspace:packages/tone-sequencer"
   dependencies:
     "@heygrady/solid-tone": "workspace:^"
     "@heygrady/tone-core": "workspace:^"
-    "@heygrady/tone-math": "workspace:^"
     "@heygrady/tone-midi": "workspace:^"
-    "@heygrady/tone-rhythm": "workspace:^"
-    "@playwright/test": "npm:^1.66.1"
     "@solidjs/web": "catalog:"
-    quick-lru: "catalog:"
+    jsdom: "catalog:"
     solid-js: "catalog:"
     tone: "catalog:"
     vite: "catalog:"
@@ -645,6 +711,42 @@ __metadata:
   peerDependencies:
     "@solidjs/web": ^2.0.0
     solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-session@workspace:^, @heygrady/tone-session@workspace:packages/tone-session":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-session@workspace:packages/tone-session"
+  dependencies:
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-mixer": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-sequencer": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    valibot: "npm:^1.6.0"
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  peerDependencies:
+    "@solidjs/web": ^2.0.0
+    solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-song@workspace:^, @heygrady/tone-song@workspace:packages/tone-song":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-song@workspace:packages/tone-song"
+  dependencies:
+    "@heygrady/tone-harmony": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-rhythm": "workspace:^"
+    vite-plus: "catalog:"
   languageName: unknown
   linkType: soft
 
@@ -751,6 +853,127 @@ __metadata:
     tinyglobby: "npm:^0.2.13"
     yaml: "npm:^2.9.0"
   checksum: 10c0/05c8ece3b3b3ff170765ecf230f0a5408543f1ad43f8b5dc97651adff0ffed3d860dabdd1e2d1068aa247832d473c4de583791675b8f3d07568da4cab2a0ebc3
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-android-arm64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-android-arm64@npm:1.2.1"
+  conditions: os=android & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-darwin-arm64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-darwin-arm64@npm:1.2.1"
+  conditions: os=darwin & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-darwin-x64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-darwin-x64@npm:1.2.1"
+  conditions: os=darwin & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-arm-gnueabihf@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm-gnueabihf@npm:1.2.1"
+  conditions: os=linux & cpu=arm
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-arm64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm64-gnu@npm:1.2.1"
+  conditions: os=linux & cpu=arm64 & libc=glibc
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-arm64-musl@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm64-musl@npm:1.2.1"
+  conditions: os=linux & cpu=arm64 & libc=musl
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-riscv64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-riscv64-gnu@npm:1.2.1"
+  conditions: os=linux & cpu=riscv64 & libc=glibc
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-x64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-x64-gnu@npm:1.2.1"
+  conditions: os=linux & cpu=x64 & libc=glibc
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-linux-x64-musl@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-x64-musl@npm:1.2.1"
+  conditions: os=linux & cpu=x64 & libc=musl
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-win32-arm64-msvc@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-win32-arm64-msvc@npm:1.2.1"
+  conditions: os=win32 & cpu=arm64
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas-win32-x64-msvc@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-win32-x64-msvc@npm:1.2.1"
+  conditions: os=win32 & cpu=x64
+  languageName: node
+  linkType: hard
+
+"@napi-rs/canvas@npm:^1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas@npm:1.2.1"
+  dependencies:
+    "@napi-rs/canvas-android-arm64": "npm:1.2.1"
+    "@napi-rs/canvas-darwin-arm64": "npm:1.2.1"
+    "@napi-rs/canvas-darwin-x64": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm-gnueabihf": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm64-musl": "npm:1.2.1"
+    "@napi-rs/canvas-linux-riscv64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-x64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-x64-musl": "npm:1.2.1"
+    "@napi-rs/canvas-win32-arm64-msvc": "npm:1.2.1"
+    "@napi-rs/canvas-win32-x64-msvc": "npm:1.2.1"
+  dependenciesMeta:
+    "@napi-rs/canvas-android-arm64":
+      optional: true
+    "@napi-rs/canvas-darwin-arm64":
+      optional: true
+    "@napi-rs/canvas-darwin-x64":
+      optional: true
+    "@napi-rs/canvas-linux-arm-gnueabihf":
+      optional: true
+    "@napi-rs/canvas-linux-arm64-gnu":
+      optional: true
+    "@napi-rs/canvas-linux-arm64-musl":
+      optional: true
+    "@napi-rs/canvas-linux-riscv64-gnu":
+      optional: true
+    "@napi-rs/canvas-linux-x64-gnu":
+      optional: true
+    "@napi-rs/canvas-linux-x64-musl":
+      optional: true
+    "@napi-rs/canvas-win32-arm64-msvc":
+      optional: true
+    "@napi-rs/canvas-win32-x64-msvc":
+      optional: true
+    canvas:
+      built: true
+  checksum: 10c0/5c8c02febc6ddb9e3cd213c9acf025a30083d4a296adee40f307904c9476e1d7e47092bd9054e3f66eb02702e8a617381a8df39b404ab77565553a1af7aa2aa0
   languageName: node
   linkType: hard
 
@@ -3721,6 +3944,18 @@ __metadata:
   version: 8.14.1
   resolution: "undici@npm:8.14.1"
   checksum: 10c0/ce604ad22d8387b49a97d4e264f7ced1ec8468129baed6da7a9787ee5c90738726d6f14cfc70b983e23c4911df9c6b2f5b4a321ee85520598c0f755e01692d76
+  languageName: node
+  linkType: hard
+
+"valibot@npm:^1.6.0":
+  version: 1.6.0
+  resolution: "valibot@npm:1.6.0"
+  peerDependencies:
+    typescript: ">=5"
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10c0/2b20c7a955c10c95b4b821b03788889c649ce01e8d8f0b416c76a4f3e8a39e8ffc15654b8519156403c410206ebf906d5c8b1f8da7c75628cbe6af8df1b5794d
   languageName: node
   linkType: hard
 

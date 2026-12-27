@@ -1,0 +1,46 @@
+sheet: drift-1
+style: outrun
+key: A minor
+tempo: 88
+seed: 2041
+phrase: 8
+loop: float
+note: Slow and open, drifting between sparse glass arpeggios and wide pads.
+
+section: stillness
+bars: 8
+harmony: hollow-1
+bass: drone-1 bars 5 to 8
+chords: swell-1, halo-1
+arp: rain-1 bars 5 to 8
+moods: energy 0.42 to 0.5, density 0.4 to 0.55, tension 0.25, brightness 0.35 to 0.45, space 0.9 to 0.85, variation 0.1
+
+section: float
+bars: 16
+harmony: dusk-1
+drums: soft-1 bars 5 to 16
+fill: whisper-1 bars 9 to 16
+bass: drone-1, sub-pulse-1
+chords: swell-1, halo-1
+arp: drift-arp-1, rain-1
+lead: sigh-1 bars 9 to 16
+moods: energy 0.5 to 0.6, density 0.55 to 0.65, tension 0.3, brightness 0.45 to 0.55, space 0.85 to 0.75, variation 0.25
+
+section: horizon
+bars: 16
+harmony: hollow-1
+drums: soft-1, half-1
+fill: whisper-1
+bass: breathe-1, drone-1
+chords: swell-1, hold-1
+arp: wave-1, drift-arp-1
+lead: echo-1, sigh-1
+moods: energy 0.6 to 0.5, density 0.65 to 0.55, tension 0.35, brightness 0.55 to 0.45, space 0.75 to 0.85, variation 0.3
+
+section: settle
+bars: 8
+harmony: hollow-1
+bass: drone-1 bars 1 to 4
+chords: halo-1, swell-1
+arp: rain-1
+moods: energy 0.5 to 0.42, density 0.55 to 0.45, tension 0.25, brightness 0.45 to 0.38, space 0.85, variation 0.15

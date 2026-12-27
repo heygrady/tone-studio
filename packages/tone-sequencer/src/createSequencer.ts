@@ -1,0 +1,132 @@
+import {
+  type Clip,
+  type ClipNote,
+  type Part,
+  STEPS_PER_BAR,
+} from '@heygrady/tone-midi'
+import type { ClockControl, Step } from './createClock.js'
+import type { Playable } from './createPatchBay.js'
+
+export interface SequencerOptions {
+  /** Start again at the end. Default true */
+  loop?: boolean | undefined
+  /** The bar in which the clips begin. Default 0 */
+  from?: number | undefined
+}
+
+export interface SequencerControl {
+  /**
+   * What to play from the next step on. Clips of the same part play one after
+   * the other, and the parts play together. What sounds already goes on.
+   */
+  load: (clips: readonly Clip[], options?: SequencerOptions) => void
+  dispose: () => void
+}
+
+interface PlannedNote extends ClipNote {
+  part: Part
+}
+
+interface SoundingNote {
+  part: Part
+  note: number
+  /** When it started, in seconds */
+  at: number
+  /** The step it ends at, counted like the steps of the clock */
+  end: number
+}
+
+/** Puts the clips of each part one after the other, and sorts them by step. */
+function lineUp(clips: readonly Clip[]) {
+  const bars = new Map<Part, number>()
+  const steps = new Map<number, PlannedNote[]>()
+  for (const { part, bars: count, notes } of clips) {
+    const start = (bars.get(part) ?? 0) * STEPS_PER_BAR
+    bars.set(part, (bars.get(part) ?? 0) + count)
+    for (const note of notes) {
+      const step = start + note.step
+      const list = steps.get(Math.floor(step))
+      const planned = { ...note, part, step }
+      if (list) list.push(planned)
+      else steps.set(Math.floor(step), [planned])
+    }
+  }
+  return { steps, length: Math.max(0, ...bars.values()) * STEPS_PER_BAR }
+}
+
+/**
+ * Plays clips by a clock: sends each note when it starts and when it ends.
+ *
+ * It sends what the clock reports and never more. So a change to the clips is
+ * heard at the next step, and nothing has to be taken back.
+ */
+export function createSequencer(
+  to: Playable,
+  clock: ClockControl
+): SequencerControl {
+  const sounding = new Set<SoundingNote>()
+  let { steps, length } = lineUp([])
+  let looping = true
+  let first = 0
+
+  const end = (note: SoundingNote, at: number) => {
+    sounding.delete(note)
+    // A note may have been sent that is still to come.
+    const last = Math.max(at, note.at)
+    to.play({ kind: 'off', part: note.part, at: last, note: note.note })
+  }
+  const endAll = (at: number) => {
+    for (const note of sounding) end(note, at)
+  }
+
+  const onStep = ({ index, at, length: seconds, late }: Step) => {
+    const position = index - first
+    const over = position >= length && !looping
+    if (length === 0 || over) return endAll(at)
+
+    const changes: Array<{ when: number; run: (at: number) => void }> = []
+    /** `when` is a step, with fractions. What is after this one has to wait. */
+    const change = (when: number, run: (at: number) => void) => {
+      if (when < index + 1) changes.push({ when: Math.max(when, index), run })
+    }
+
+    // Ends first: a note that is played again has to end before it starts.
+    for (const note of sounding) change(note.end, (time) => end(note, time))
+    const place = position % length
+    const starting = late || position < 0 ? [] : (steps.get(place) ?? [])
+    for (const { part, note, loudness, step, length: held } of starting) {
+      const when = index + (step - place)
+      const roundEnd = looping ? index - place + length : Infinity
+      const playing = {
+        part,
+        note,
+        at: 0,
+        end: Math.min(when + held, roundEnd),
+      }
+      change(when, (time) => {
+        playing.at = time
+        sounding.add(playing)
+        to.play({ kind: 'on', part, at: time, note, loudness })
+      })
+      change(playing.end, (time) => end(playing, time))
+    }
+
+    for (const { when, run } of changes.toSorted((a, b) => a.when - b.when)) {
+      run(late ? at : at + (when - index) * seconds)
+    }
+  }
+
+  const leave = clock.listen({ onStep, onStop: endAll })
+
+  return {
+    load(clips, { loop = true, from = 0 } = {}) {
+      ;({ steps, length } = lineUp(clips))
+      looping = loop
+      first = from * STEPS_PER_BAR
+    },
+    dispose() {
+      leave()
+      endAll(0)
+    },
+  }
+}

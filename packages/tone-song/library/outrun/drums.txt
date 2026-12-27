@@ -1,0 +1,178 @@
+pattern: drive-1
+part: drums
+note: The plain groove. Four on the floor, hats between the beats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+
+pattern: drive-2
+part: drums
+note: The big groove. Sixteenth hats, and an open hat that pulls into the next bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X..o
+hat     x.xo x.xo x.xo x...
+open    .... .... .... ..x-
+
+pattern: half-1
+part: drums
+note: Half as fast. The snare is only on beat 3.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... ..x. ....
+snare   .... .... X... ....
+hat     x... x... x... x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ...x ..x. ....
+snare   .... .... X... ....
+hat     x... x... x... x.oo
+
+pattern: soft-1
+part: drums
+note: Distant and gentle. Soft kick, quiet rim ticks, and light shaker texture.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    o... .... ..o. ....
+rim     .... o... .... ..o.
+shaker  ..o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    o... .... .... ....
+rim     .... o... ..o. ....
+shaker  ..o. ..o. ..o. ..oo
+
+pattern: walk-1
+part: drums
+note: Steady exploring pulse with ride bell texture and soft rim backbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    x... .... x... ..o.
+rim     .... x... .... x...
+ride    x.o. x.o. x.o. x.o.
+shaker  ..o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... ..o. x... ....
+rim     .... x... .... x..o
+ride    x.o. x.o. x.o. x.oo
+shaker  ..o. ..o. ..o. ..o.
+
+pattern: cruise-1
+part: drums
+note: Wide four on the floor with clap layered on the snare and bright offbeat hats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... x... .... x...
+clap    .... X... .... X...
+hat     o... o... o... o...
+open    ..x. ..x. ..x. ..x.
+
+pattern: toms-groove-1
+part: drums
+note: Rolling low and mid tom cadence under a steady kick for forward momentum.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... x... .... x...
+hat     x.x. x.x. x.x. x.x.
+tomhi   .... .... .... ....
+tommid  ..o. .... ..o. .o..
+tomlo   .... ..o. ...o ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... x... .... x...
+hat     x.x. x.x. x.x. x.x.
+tomhi   .... .... ..o. ....
+tommid  ..o. ..o. .... .o..
+tomlo   .... ...o ...o ..o.
+
+pattern: rush-1
+part: drums
+note: Relentless high-energy drive with double kicks and crisp sixteenth hats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o X... X.o. X..o
+snare   .... X... .... X...
+clap    .... x... .... x...
+hat     xoxx xoxx xoxx xox.
+open    .... .... .... ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o X... X.oo X.x.
+snare   .... X..o .... X..o
+clap    .... x... .... x...
+hat     xoxx xoxx xoxx x.x.
+open    .... .... .... .x..
+
+pattern: break-1
+part: drums
+note: Syncopated broken-beat tension with sharp claps and shaker momentum.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..x. ..o. X...
+snare   .... X..o .... X...
+clap    .... o... .... x...
+hat     x.x. x.x. x.x. x.x.
+open    .... .... .... ....
+shaker  .o.o .o.o .o.o .o.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..x. ...x X...
+snare   .... X..o .o.. X..o
+clap    .... o... .... x...
+hat     x.x. x.x. x... x.x.
+open    .... .... ..x- ....
+shaker  .... .... .... ....
+
+pattern: soar-1
+part: drums
+note: Open big-room chorus groove with bright ride and layered snare-clap punch.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+clap    .... x... .... x...
+ride    x.o. x.o. x.o. x.o.
+tamb    ..o. ..o. ..o. ..o.
+
+pattern: taiko-1
+part: drums
+note: Deep cinematic low tom and kick cadence with vast space between hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ..x.
+rim     .... .... ..o. ....
+tommid  .... ..o. .... ....
+tomlo   X... ..x. X... ..X.
+shaker  ..o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..x. X... ....
+rim     .... o... .... ..o.
+tommid  .... .... ..x. ..o.
+tomlo   X... ..x. x... .xX.
+shaker  ..o. ..o. ..o. ..o.
+
+pattern: pulse-drums-1
+part: drums
+note: Restrained electronic suspense groove anchoring hypnotic arpeggios.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... X... ....
+clap    .... o... .... o...
+rim     .... x... .... x...
+hat     ..o. ..o. ..o. ..o.
+shaker  x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. X... ..o.
+clap    .... o... .... x...
+rim     .... x... .... x...
+hat     ..o. ..o. ..o. ..oo
+shaker  x.o. x.o. x.o. x.o.

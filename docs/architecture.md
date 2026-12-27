@@ -3,20 +3,23 @@
 ## Who depends on whom
 
 ```text
-          tone-session (planned)
-           |          |
-      tone-mixer   tone-sequencer        music
-           |          |
-           solid-tone                    components
-               |
-           tone-core                     playback
+              app     tone-analyst          the editor, the studio command
+                 \   /
+              tone-session
+             /       |       \
+  tone-sequencer  tone-rack  tone-mixer     the studio
+             \       |       /
+                solid-tone                  components
+                     |
+                tone-core                   playback
 ```
 
-`tone-harmony`, `tone-rhythm`, `tone-midi` and `tone-math` stand beside this. They are plain functions, and know neither Tone.js nor SolidJS.
+`tone-song`, `tone-harmony`, `tone-rhythm`, `tone-midi` and `tone-math` stand beside this. They are plain functions, and know neither Tone.js nor SolidJS. `tone-song` is on top of the other four.
 
 - Dependencies only point down. A cycle is an error.
-- `tone-mixer` and `tone-sequencer` do not know each other. `tone-session` will join them behind one simple API.
-- `tone-mixer` and `tone-sequencer` may also use `tone-core` directly.
+- `tone-sequencer`, `tone-rack` and `tone-mixer` do not know each other. `tone-session` joins them behind one simple API.
+- They may also use `tone-core` directly.
+- `tone-analyst` is for Node. Nothing that runs in a page may import it.
 
 ## Where new code goes
 
@@ -29,11 +32,11 @@
 All of it was once one package. An app that only needed sound effects had to take a mixer, a sequencer and song generators with it, and playback did not work without SolidJS. The split follows what an app needs:
 
 - **Playback is alone** in `tone-core`, so that any app can use it.
-- **The mixer does not know the tempo.** `Studio` holds levels, not time. A mixer that needs a sequencer could not be used alone.
-- **The sequencer does not know the mixer.** It asks for the ID of the track around it, and plays the instruments that are listed under that ID. The track gives its ID through a context in `solid-tone`, which both may import.
-- **The presets are in `tone-mixer`,** because they describe levels, sends and insert effects, and only the mixer has those.
+- **The mixer sees no notes,** and the sequencer hears no sound. Each can be used alone.
+- **What they pass on is plain data.** `Midi`, `Clip` and `Part` are in `tone-midi`, which every package may import. So no box needs to import another one.
+- **The presets are in `tone-mixer`** until the live room, `tone-rack`, has taken them.
 
-A SolidJS app that mixes and sequences needs four packages until `tone-session` exists.
+[The studio](studio.md) says what each package will do, and names one more: `tone-song`.
 
 ## What every package keeps to
 

@@ -1,0 +1,87 @@
+pattern: hold-1
+part: chords
+note: One long chord in each bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+pattern: pulse-1
+part: chords
+note: Short chords between the beats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   ..x. ..x. ..x. ..x.
+
+pattern: push-1
+part: chords
+note: Pushes ahead of beat 3, and leaves the second bar more open.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ..X- ---- x.x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ..X- ---- ----
+
+pattern: swell-1
+part: chords
+note: Wide two-bar pad breathing steadily with warm presence.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+pattern: breathe-chords-1
+part: chords
+note: Two unhurried half-bar chords giving gentle harmonic lift.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- o--- ----
+
+pattern: clave-1
+part: chords
+note: Syncopated 3-3-2 anticipation that drives without crowding the beat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--x --x- X--x --o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--x --x- X--- ----
+
+pattern: chop-1
+part: chords
+note: Tight eighth-note stabs for relentless combat momentum.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x.o. x.o. x.o. x.o.
+
+pattern: anthem-1
+part: chords
+note: Heroic two-bar punctuation for big soaring choruses.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- --X- ---- X---
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ..x. x---
+
+pattern: halo-1
+part: chords
+note: Sparse floating chords entering gently every other bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   .... ..x- ---- ----
+
+pattern: solemn-1
+part: chords
+note: Vast sustained two-bar chord swell anchored on the downbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- x--- ----

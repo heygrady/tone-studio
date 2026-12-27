@@ -1,7 +1,6 @@
 {
   "name": "@heygrady/tone-math",
   "version": "0.2.0",
-  "private": true,
   "description": "Plain maths for music code: seeded random numbers, musical positions, easing and number helpers",
   "type": "module",
   "sideEffects": false,

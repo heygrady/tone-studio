@@ -1,0 +1,60 @@
+sheet: circuit-1
+style: outrun
+key: C minor
+tempo: 108
+seed: 7124
+phrase: 8
+loop: grid-run
+note: Hypnotic minimalist sixteenth-note momentum framed by solemn brass holds and pre-drop silence.
+
+section: boot
+bars: 8
+harmony: hollow-1
+fill: whisper-1
+bass: pedal-turn-1 bars 5 to 8
+chords: solemn-1
+arp: motor-1
+moods: energy 0.45 to 0.6, density 0.55 to 0.75, tension 0.45, brightness 0.35 to 0.55, space 0.75 to 0.55, variation 0.15
+
+section: grid-run
+bars: 16
+harmony: resolve-1
+drums: pulse-drums-1, taiko-1 bars 1 to 14
+fill: thunder-1, lift-1, stutter-1
+bass: sub-pulse-1, roll-1
+chords: solemn-1, hold-1
+arp: motor-1, spiral-1
+lead: requiem-1 bars 9 to 16
+moods: energy 0.6 to 0.8, density 0.75 to 0.95, tension 0.58, brightness 0.55 to 0.74, space 0.55 to 0.45, variation 0.35
+
+section: surge
+bars: 16
+harmony: storm-1
+drums: drive-2, rush-1, taiko-1
+fill: thunder-1, build-1, cascade-1
+bass: gallop-1, stab-1, sub-pulse-1
+chords: anthem-1, chop-1
+arp: spiral-1, motor-1, dart-1
+lead: soar-lead-1, fanfare-1, strike-1
+moods: energy 0.8 to 0.94, density 0.95 to 1, tension 0.75, brightness 0.74 to 0.88, space 0.45 to 0.35, variation 0.5
+
+section: void
+bars: 8
+harmony: dusk-1
+drums: pulse-drums-1 bars 1 to 6
+fill: thunder-1, gap-1
+bass: pedal-turn-1
+chords: solemn-1
+arp: motor-1
+moods: energy 0.94 to 0.55, density 1 to 0.65, tension 0.6, brightness 0.88 to 0.42, space 0.35 to 0.75, variation 0.2
+
+section: vector
+bars: 16
+harmony: ascend-1
+drums: soar-1, pulse-drums-1
+fill: thunder-1, snares-1
+bass: climb-1, sub-pulse-1
+chords: anthem-1, solemn-1
+arp: spiral-1, motor-1
+lead: skyline-lead-1, fanfare-1, apex-1
+moods: energy 0.55 to 0.88, density 0.65 to 0.95, tension 0.65, brightness 0.42 to 0.84, space 0.75 to 0.45, variation 0.4

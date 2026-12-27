@@ -5,9 +5,7 @@ import { createContext, useContext } from 'solid-js'
  * A parent that plays its child instruments itself, such as `Sound` here or a
  * drum pad in another package.
  *
- * Instruments tell the nearest host when they mount. They stay reachable by ID,
- * but they are not listed under the track, because the host is what the track
- * should play.
+ * Instruments tell the nearest host when they mount. They stay reachable by ID.
  */
 export interface InstrumentHost {
   /** Returns the function that removes the instrument again. */

@@ -39,30 +39,6 @@ describe('SourceRegistry', () => {
     })
   })
 
-  describe('Track Association', () => {
-    it('associates source with track', () => {
-      SourceRegistry.register('osc1', mockSource, 'track1')
-      expect(SourceRegistry.getTrackForNode('osc1')).toBe('track1')
-    })
-
-    it('returns sources for a specific track', () => {
-      SourceRegistry.register('osc1', mockSource, 'track1')
-      SourceRegistry.register('osc2', mockSource, 'track2')
-
-      const track1Sources = SourceRegistry.getForTrack('track1')
-      expect(track1Sources.size).toBe(1)
-      expect(track1Sources.has('osc1')).toBe(true)
-    })
-
-    it('clears track association on unregister', () => {
-      SourceRegistry.register('osc1', mockSource, 'track1')
-      expect(SourceRegistry.getTrackForNode('osc1')).toBe('track1')
-
-      SourceRegistry.unregister('osc1')
-      expect(SourceRegistry.getTrackForNode('osc1')).toBeUndefined()
-    })
-  })
-
   describe('Reactivity', () => {
     it('is reactive in getVersion()', () => {
       const versions: number[] = []

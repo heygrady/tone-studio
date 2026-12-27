@@ -16,7 +16,6 @@ describe('DeviceChain', () => {
 
       const contextValue: DeviceChainContextValue = {
         chainId: 'fx-chain',
-        trackId: 'track-1',
         muted: true,
       }
 
@@ -27,7 +26,6 @@ describe('DeviceChain', () => {
       // When not muted
       const activeContext: DeviceChainContextValue = {
         chainId: 'fx-chain',
-        trackId: 'track-1',
         muted: false,
       }
       const activeWetValue = activeContext.muted ? 0 : 1

@@ -52,9 +52,7 @@ export interface AudioRootProps {
  * ```tsx
  * <AudioRoot>
  *   <Destination>
- *     <Track id="lead-track">
- *       <Synth id="lead" />
- *     </Track>
+ *     <Synth id="lead" />
  *   </Destination>
  * </AudioRoot>
  * ```

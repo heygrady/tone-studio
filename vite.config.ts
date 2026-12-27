@@ -51,7 +51,8 @@ export default defineConfig({
       {
         // The packages that use Solid.
         files: [
-          'packages/{solid-tone,tone-mixer,tone-sequencer}/**/*.{ts,tsx}',
+          'apps/**/*.{ts,tsx}',
+          'packages/{solid-tone,tone-mixer,tone-rack,tone-sequencer,tone-session}/**/*.{ts,tsx}',
           'test/*.ts',
         ],
         jsPlugins: ['eslint-plugin-solid'],

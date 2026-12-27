@@ -7,7 +7,6 @@ import type { JSX } from '@solidjs/web'
 import { omit, onCleanup, untrack } from 'solid-js'
 import type { ToneAudioNode } from 'tone'
 import { AudioContext, useUpstream } from '../context/AudioContext.js'
-import { useRouting } from '../context/RoutingContext.js'
 import { useConnect } from '../hooks/useConnect.js'
 import { createAudioEffect } from './createAudioEffect.js'
 
@@ -32,8 +31,7 @@ export interface CreateAudioNodeResult<T extends ToneAudioNode> {
  * Make a Tone.js node that lives as long as the calling component. All
  * components that make sound are built on this.
  *
- * It connects the node to the track it is in, or else to the component around
- * it, and disposes it at the end.
+ * It connects the node to the component around it, and disposes it at the end.
  *
  * @example
  * ```tsx
@@ -56,10 +54,7 @@ export function createAudioNode<T extends ToneAudioNode, P extends object>(
   const instance = factory(untrack(values))
   onCleanup(() => disposeNode(instance))
 
-  // The start of the track's chain, or the node around this one.
-  const routing = useRouting()
-  const upstream = useUpstream()
-  useConnect(instance, routing?.inputNode ?? upstream)
+  useConnect(instance, useUpstream())
 
   if (sync !== undefined) {
     let settled = false

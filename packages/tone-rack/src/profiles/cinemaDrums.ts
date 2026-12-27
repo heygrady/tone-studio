@@ -1,0 +1,147 @@
+import type { Drum, DrumProfile } from './types.js'
+
+/** Deep cinematic taiko/industrial tom with tight punch and resonant low tail. */
+const taiko = (hz: number, pan: number): Drum => ({
+  level: -4,
+  pan,
+  drive: 2,
+  layers: [
+    { source: { sine: [hz * 2.1, hz], fall: 0.055 }, level: 1, decay: 0.22 },
+    { source: 'noise', level: 0.45, decay: 0.015, below: 2200 },
+    {
+      source: 'noise',
+      level: 0.3,
+      decay: 0.28,
+      gate: 0.24,
+      above: hz * 2.5,
+      below: hz * 8,
+    },
+  ],
+})
+
+const hat = (decay: number, level: number): Drum => ({
+  level,
+  pan: 0.28,
+  layers: [
+    { source: { metal: 610 }, level: 1, decay, above: 7500 },
+    { source: 'noise', level: 0.6, decay, above: 8000 },
+  ],
+})
+
+export const cinemaDrums: DrumProfile = {
+  kind: 'drums',
+  description:
+    'Heavy cinematic taiko kick and toms with crisp industrial snare and hats',
+  range: [36, 70],
+  level: -6,
+  drums: {
+    kick: {
+      level: -2,
+      drive: 2.1,
+      layers: [
+        { source: { sine: [185, 39], fall: 0.036 }, level: 1, decay: 0.19 },
+        { source: 'noise', level: 0.55, decay: 0.005, below: 3200 },
+      ],
+    },
+    snare: {
+      level: -1.5,
+      drive: 1.4,
+      layers: [
+        { source: { sine: [245, 165], fall: 0.018 }, level: 0.9, decay: 0.065 },
+        {
+          source: { sine: [380, 310], fall: 0.02 },
+          level: 0.36,
+          decay: 0.045,
+        },
+        { source: 'noise', level: 0.92, decay: 0.06, above: 1100 },
+        // Early reflection burst (12ms pre-delay, gated cleanly at 0.21s)
+        {
+          source: 'noise',
+          level: 0.55,
+          decay: 0.42,
+          wait: 0.012,
+          gate: 0.21,
+          above: 1100,
+          below: 5800,
+        },
+        // Gated plate wash (22ms pre-delay, sharp cutoff at 0.23s)
+        {
+          source: 'noise',
+          level: 0.42,
+          decay: 0.58,
+          wait: 0.022,
+          gate: 0.23,
+          above: 1600,
+          below: 4800,
+        },
+      ],
+    },
+    clap: {
+      level: -6.5,
+      layers: [0, 0.009, 0.019, 0.028].map((wait) => ({
+        source: 'noise',
+        level: 1,
+        decay: wait === 0.028 ? 0.055 : 0.004,
+        wait,
+        above: 1000,
+        below: 2600,
+      })),
+    },
+    rim: {
+      level: -11,
+      pan: -0.22,
+      layers: [
+        { source: { sine: [1050, 920], fall: 0.008 }, level: 1, decay: 0.01 },
+        { source: 'noise', level: 0.35, decay: 0.01, above: 900 },
+      ],
+    },
+    hat: hat(0.015, -13),
+    open: hat(0.11, -14),
+    tomhi: taiko(140, -0.35),
+    tommid: taiko(98, 0),
+    tomlo: taiko(66, 0.35),
+    crash: {
+      level: -11,
+      pan: -0.3,
+      layers: [
+        { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 4500 },
+        { source: 'noise', level: 0.65, decay: 0.65, above: 4500 },
+        { source: 'noise', level: 0.6, decay: 0.09, above: 4500 },
+      ],
+    },
+    ride: {
+      level: -15,
+      pan: 0.35,
+      layers: [
+        { source: { metal: 680 }, level: 1, decay: 0.32, above: 4500 },
+        { source: 'noise', level: 0.22, decay: 0.05, above: 4500 },
+      ],
+    },
+    shaker: {
+      level: -17,
+      pan: -0.4,
+      layers: [{ source: 'noise', level: 1, decay: 0.025, above: 6500 }],
+    },
+    tamb: {
+      level: -17,
+      pan: 0.4,
+      layers: [
+        { source: { metal: 2100 }, level: 1, decay: 0.045, above: 6500 },
+        { source: 'noise', level: 0.3, decay: 0.045, above: 6500 },
+      ],
+    },
+    cowbell: {
+      level: -15,
+      pan: 0.3,
+      layers: [
+        {
+          source: { metal: 590 },
+          level: 1,
+          decay: 0.065,
+          above: 550,
+          below: 1800,
+        },
+      ],
+    },
+  },
+}

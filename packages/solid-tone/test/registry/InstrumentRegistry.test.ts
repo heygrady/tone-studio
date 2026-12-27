@@ -30,20 +30,6 @@ describe('InstrumentRegistry', () => {
     expect(InstrumentRegistry.get('lead')).toBeUndefined()
   })
 
-  it('associates instrument with track', () => {
-    InstrumentRegistry.register('lead', mockInstrument, 'track1')
-    expect(InstrumentRegistry.getTrackForNode('lead')).toBe('track1')
-  })
-
-  it('returns instruments for a specific track', () => {
-    InstrumentRegistry.register('lead', mockInstrument, 'track1')
-    InstrumentRegistry.register('bass', mockInstrument, 'track2')
-
-    const track1Instruments = InstrumentRegistry.getForTrack('track1')
-    expect(track1Instruments.size).toBe(1)
-    expect(track1Instruments.has('lead')).toBe(true)
-  })
-
   it('warns when overwriting an instrument', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     InstrumentRegistry.register('lead', mockInstrument)

@@ -23,8 +23,8 @@ import type { InstrumentControl } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
 import { createSignal, createUniqueId, onCleanup } from 'solid-js'
 import * as Tone from 'tone'
-import { syncChannel } from '../../routing/syncChannel.js'
 import { useDrumRack } from './context.js'
+import { syncChannel } from './syncChannel.js'
 import type { DrumPadControl, DrumPadProps } from './types.js'
 import { normalizeNote } from './types.js'
 
@@ -45,8 +45,9 @@ import { normalizeNote } from './types.js'
  * @example Pad with effects
  * ```tsx
  * <DrumPad note="D1" name="Snare">
- *   <Sampler id="snare" urls={{ D1: "snare.wav" }} />
- *   <Reverb wet={0.2} decay={0.3} />
+ *   <Reverb wet={0.2} decay={0.3}>
+ *     <Sampler id="snare" urls={{ D1: "snare.wav" }} />
+ *   </Reverb>
  * </DrumPad>
  * ```
  *
@@ -156,7 +157,8 @@ export function DrumPad(props: DrumPadProps): JSX.Element {
 
   // Create a channel node for per-pad volume/pan
   const { Provider } = createAudioNode(props, {
-    factory: () => new Tone.Channel(),
+    // One channel is the default, and makes stereo sounds mono.
+    factory: () => new Tone.Channel({ channelCount: 2 }),
     sync: syncChannel,
   })
 

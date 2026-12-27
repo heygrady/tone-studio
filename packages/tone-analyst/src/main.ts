@@ -1,0 +1,269 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
+import { parseArgs } from 'node:util'
+import './webAudio.js'
+import {
+  readSession,
+  record,
+  type Session,
+  songSession,
+} from '@heygrady/tone-session'
+import { RIGS } from '@heygrady/tone-session/rigs'
+import {
+  type Library,
+  reinterpretSheet,
+  type SongSheet,
+  STYLE_NAMES,
+  type StyleName,
+} from '@heygrady/tone-song'
+import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
+import { auditCatalog, formatScorecard } from './audit.js'
+import { check } from './check.js'
+import { tidy, writeVersion } from './folder.js'
+import { DEFAULT_LABELS_FILE, readLabels, summarizeLabels } from './labels.js'
+import { toWav } from './wav.js'
+
+const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
+studio check --sheet <name> [--style <name>] [--rig <name>] [--bars <n>]
+studio render <file> [--out <file.wav>]  Only records it
+studio audit [--bars <n>] [--rig <name>] [--out <folder>]  Audits all outrun sheets against hit targets
+studio labels [path]                     Summarizes music review labels (default ${DEFAULT_LABELS_FILE})
+  --sheet <name> Sheet name from the packed outrun library
+  --style <name> Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
+  --rig <name>   Rig to play with (${Object.keys(RIGS).join(', ')})
+  --seed <word>  Another take of a song
+  --bars <n>     Only the first bars of a song (default 16 for audit)
+
+Without --out it writes to recordings/, which git ignores. The oldest recordings
+there are deleted when they are more than 200 MB in all.
+A file is a song sheet (.txt, see packages/tone-song/docs/format.md) or a session
+(.json: tempo, clips and rig, see packages/tone-session/README.md).
+`
+
+/** Where recordings go, seen from the folder in which the command runs. */
+const RECORDINGS = 'recordings'
+const MAX_BYTES = 200_000_000
+
+/** Something that the person who runs the command can put right. */
+class Mistake extends Error {}
+
+interface Options {
+  out?: string | undefined
+  sheet?: string | undefined
+  style?: string | undefined
+  seed?: string | undefined
+  bars?: string | undefined
+  rig?: string | undefined
+}
+
+function parseBars(bars: string | undefined): number | undefined {
+  if (bars === undefined) return undefined
+  const count = Number(bars)
+  if (!(Number.isInteger(count) && count > 0)) {
+    throw new Mistake(`--bars ${bars} is not a number of bars`)
+  }
+  return count
+}
+
+function parseStyle(style: string | undefined): StyleName | undefined {
+  if (style === undefined) return undefined
+  if ((STYLE_NAMES as readonly string[]).includes(style)) {
+    return style as StyleName
+  }
+  throw new Mistake(
+    `--style ${style} is not known; expected one of ${STYLE_NAMES.join(', ')}`
+  )
+}
+
+function buildSongSession(
+  sheet: SongSheet,
+  library: Library,
+  options: Options,
+  label: string
+): Session {
+  const style = parseStyle(options.style)
+  const effectiveSheet =
+    style === undefined ? sheet : reinterpretSheet(sheet, style, { library })
+  const rigName = options.rig ?? sheet.style
+  const rig = RIGS[rigName]
+  if (rig === undefined) {
+    throw new Mistake(
+      `${label}: there is no rig for ${rigName}, only for ${Object.keys(RIGS).join(', ')}`
+    )
+  }
+  return songSession(effectiveSheet, library, rig, {
+    seed: options.seed,
+    bars: parseBars(options.bars),
+  })
+}
+
+/** Has the first song in a text file composed, for the rig of its style. */
+function readSong(path: string, options: Options): Session {
+  const { library } = readFolder(join(LIBRARY_FOLDER, 'outrun'))
+  const { sheets, problems, ...own } = readFolder(path, library)
+  if (problems) throw new Mistake(problems)
+  const [sheet] = sheets
+  if (sheet === undefined) throw new Mistake(`${path}: there is no sheet in it`)
+  return buildSongSession(sheet, own.library, options, path)
+}
+
+async function readNamedSheet(
+  sheetName: string,
+  options: Options
+): Promise<Session> {
+  const { library, sheets } = await import('@heygrady/tone-song/outrun')
+  const sheet = sheets.find((item) => item.name === sheetName)
+  if (sheet === undefined) {
+    throw new Mistake(
+      `--sheet ${sheetName} is not known; expected one of ${sheets.map((item) => item.name).join(', ')}`
+    )
+  }
+  return buildSongSession(sheet, library, options, sheetName)
+}
+
+async function readMusic(
+  path: string | undefined,
+  options: Options
+): Promise<{ name: string; data: unknown }> {
+  if (options.sheet !== undefined) {
+    return {
+      name: options.sheet,
+      data: await readNamedSheet(options.sheet, options),
+    }
+  }
+  if (path === undefined) {
+    throw new Mistake('Give a file path or --sheet <name>')
+  }
+  if (extname(path) === '.txt') {
+    return { name: nameOf(path), data: readSong(path, options) }
+  }
+  try {
+    return {
+      name: nameOf(path),
+      data: JSON.parse(await readFile(path, 'utf8')),
+    }
+  } catch (error) {
+    throw new Mistake(
+      `${path}: ${error instanceof Error ? error.message : error}`
+    )
+  }
+}
+
+const nameOf = (path: string) => basename(path, extname(path))
+
+async function runRender(
+  path: string | undefined,
+  options: Options
+): Promise<number> {
+  const { name, data } = await readMusic(path, options)
+  const { out = join(RECORDINGS, `${name}.wav`) } = options
+  const { session, errors } = readSession(data)
+  if (!session) {
+    throw new Mistake(
+      errors.map((error) => `${path ?? name}: ${error}`).join('\n')
+    )
+  }
+  const { mix, sampleRate } = await record(session)
+  await mkdir(dirname(out), { recursive: true })
+  await writeFile(out, toWav(mix, sampleRate))
+  console.log(out)
+  return 0
+}
+
+async function runCheck(
+  path: string | undefined,
+  options: Options
+): Promise<number> {
+  const { name, data } = await readMusic(path, options)
+  const { out = join(RECORDINGS, name) } = options
+  const { errors, files } = await writeVersion(out, (findBefore) =>
+    check(name, data, findBefore)
+  )
+  console.log(files.get('report.md'))
+  console.log(`${out}: ${[...files.keys()].join(', ')}`)
+  return errors.length > 0 ? 1 : 0
+}
+
+async function runAudit(options: Options): Promise<number> {
+  const { out = join(RECORDINGS, 'audit') } = options
+  const rigName = options.rig ?? 'outrun'
+  const rig = RIGS[rigName]
+  if (rig === undefined) {
+    throw new Mistake(
+      `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
+    )
+  }
+  const bars = parseBars(options.bars) ?? 16
+  const { library, sheets } = await import('@heygrady/tone-song/outrun')
+  const audit = await auditCatalog(sheets, library, rig, {
+    rigName,
+    bars,
+    seed: options.seed,
+  })
+  const scorecard = formatScorecard(audit)
+  await mkdir(out, { recursive: true })
+  await writeFile(join(out, 'scorecard.md'), scorecard)
+  await writeFile(
+    join(out, 'scorecard.json'),
+    `${JSON.stringify(audit, null, 2)}\n`
+  )
+  console.log(scorecard)
+  console.log(`${out}: scorecard.md, scorecard.json`)
+  return audit.status === 'FAIL' ? 1 : 0
+}
+
+const COMMANDS: Record<
+  string,
+  (path: string | undefined, options: Options) => Promise<number>
+> = { check: runCheck, render: runRender }
+
+/** Runs the command, and returns its exit code. */
+export async function main(args: string[]): Promise<number> {
+  try {
+    const { positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        out: { type: 'string' },
+        sheet: { type: 'string' },
+        style: { type: 'string' },
+        seed: { type: 'string' },
+        bars: { type: 'string' },
+        rig: { type: 'string' },
+        help: { type: 'boolean' },
+      },
+    })
+    if (values.help) {
+      console.log(HELP)
+      return 0
+    }
+    const [name = '', file] = positionals
+    if (name === 'audit') {
+      const code = await runAudit(values)
+      if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
+      return code
+    }
+    if (name === 'labels') {
+      const labelsPath = file ?? DEFAULT_LABELS_FILE
+      const labels = await readLabels(labelsPath)
+      console.log(summarizeLabels(labels))
+      return 0
+    }
+    const command = COMMANDS[name]
+    if (
+      command === undefined ||
+      (file === undefined && values.sheet === undefined)
+    ) {
+      console.error(HELP)
+      return 2
+    }
+    const code = await command(file, values)
+    if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
+    return code
+  } catch (error) {
+    // `parseArgs` throws a TypeError for an option that is not known.
+    if (!(error instanceof Mistake || error instanceof TypeError)) throw error
+    console.error(error.message)
+    return error instanceof Mistake ? 1 : 2
+  }
+}
