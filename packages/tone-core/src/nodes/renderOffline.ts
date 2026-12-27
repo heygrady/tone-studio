@@ -43,7 +43,11 @@ export async function renderChannels(
     }
     offline.transport.start(0)
     const buffer = await offline.render()
-    return Array.from({ length: channels }, (_, i) => buffer.getChannelData(i))
+    // A copy: in Node this is memory of the audio engine, which uses it again
+    // as soon as the buffer is garbage.
+    return Array.from({ length: channels }, (_, i) =>
+      buffer.getChannelData(i).slice()
+    )
   } finally {
     setAudible(false)
     dispose?.()
