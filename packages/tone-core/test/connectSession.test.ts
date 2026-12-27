@@ -13,7 +13,9 @@ const setState = (state: AudioContextState) => {
 afterEach(() => vi.restoreAllMocks())
 
 it('starts audio on a gesture, and follows what the browser does with it', async () => {
-  const resume = vi.spyOn(Tone.getContext(), 'resume').mockResolvedValue()
+  const resume = vi
+    .spyOn(Tone.getContext(), 'resume')
+    .mockImplementation(async () => setState('running'))
   const player = { play: vi.fn(), start: vi.fn(), stop: vi.fn() }
   const forget = registerPlayer('beep', player)
   let disconnect = () => {}
