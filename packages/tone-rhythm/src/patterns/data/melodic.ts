@@ -23,7 +23,7 @@ export const BASS_PATTERNS: PatternEntry[] = [
     name: 'Octave Pulse',
     features: { density: 0.5, variation: 0.1, syncopation: 0.1 },
     grid: gridFromPattern('x...x.x.x...x.x.'),
-    notes: [0, 0, 7, 0, 0, 0, 7, 0], // Root and octave above (7 semitones)
+    notes: [0, 0, 7, 0, 0, 0, 7, 0], // Root and the root an octave above (7 scale steps)
   },
   {
     id: 'bass-walking',

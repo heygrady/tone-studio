@@ -122,6 +122,6 @@ export const DRUM_PATTERNS = {
   eighthHat: gridFromPattern('x.x.x.x.x.x.x.x.'),
   /** Sixteenth note hi-hat pattern */
   sixteenthHat: gridFromPattern('xxxxxxxxxxxxxxxx'),
-  /** Offbeat hi-hat pattern */
-  offbeatHat: gridFromPattern('.x.x.x.x.x.x.x.x'),
+  /** Hi-hat between the beats */
+  offbeatHat: gridFromPattern('..x...x...x...x.'),
 } as const
