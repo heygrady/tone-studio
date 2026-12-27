@@ -7,7 +7,7 @@ export const neonLead: SynthProfile = {
   level: -8,
   oscillator: { type: 'sawtooth', copies: 3, spread: 18 },
   sub: -18,
-  glide: 0.06,
+  glide: 0.045,
   highpass: 240,
   chorus: { frequency: 0.8, delayTime: 3.2, depth: 0.5, wet: 0.45 },
   filter: {

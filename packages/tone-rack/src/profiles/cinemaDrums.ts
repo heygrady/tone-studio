@@ -47,14 +47,18 @@ export const cinemaDrums: DrumProfile = {
       level: -1.5,
       drive: 1.4,
       layers: [
-        { source: { sine: [240, 165], fall: 0.018 }, level: 0.9, decay: 0.065 },
-        { source: { sine: [380, 310], fall: 0.02 }, level: 0.35, decay: 0.045 },
-        { source: 'noise', level: 0.85, decay: 0.055, above: 900 },
+        { source: { sine: [245, 165], fall: 0.018 }, level: 0.9, decay: 0.065 },
+        {
+          source: { sine: [380, 310], fall: 0.02 },
+          level: 0.36,
+          decay: 0.045,
+        },
+        { source: 'noise', level: 0.9, decay: 0.065, above: 1100 },
         {
           source: 'noise',
           level: 0.65,
-          decay: 0.3,
-          gate: 0.19,
+          decay: 0.34,
+          gate: 0.21,
           above: 1100,
           below: 4800,
         },
