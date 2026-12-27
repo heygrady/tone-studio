@@ -26,6 +26,10 @@
     "./soundtrack": {
       "types": "./dist/Soundtrack.d.ts",
       "default": "./dist/Soundtrack.js"
+    },
+    "./stingers": {
+      "types": "./dist/stingers/index.d.ts",
+      "default": "./dist/stingers/index.js"
     }
   },
   "files": [

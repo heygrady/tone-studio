@@ -26,7 +26,7 @@ import { toWav } from './wav.js'
 const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
 studio check --sheet <name> [--style <name>] [--rig <name>] [--bars <n>]
 studio render <file> [--out <file.wav>]  Only records it
-studio audit [--bars <n>] [--rig <name>] [--out <folder>]  Audits all outrun sheets against hit targets
+studio audit [--bars <n>] [--rig <name> | --all-rigs] [--out <folder>]  Audits all outrun sheets against hit targets
 studio labels [path]                     Summarizes music review labels (default ${DEFAULT_LABELS_FILE})
   --sheet <name> Sheet name from the packed outrun library
   --style <name> Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
@@ -54,6 +54,7 @@ interface Options {
   seed?: string | undefined
   bars?: string | undefined
   rig?: string | undefined
+  'all-rigs'?: boolean | undefined
 }
 
 function parseBars(bars: string | undefined): number | undefined {
@@ -186,30 +187,40 @@ async function runCheck(
 
 async function runAudit(options: Options): Promise<number> {
   const { out = join(RECORDINGS, 'audit') } = options
-  const rigName = options.rig ?? 'outrun'
-  const rig = RIGS[rigName]
-  if (rig === undefined) {
-    throw new Mistake(
-      `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
+  const bars = parseBars(options.bars) ?? 16
+  const rigNames = options['all-rigs']
+    ? Object.keys(RIGS)
+    : [options.rig ?? 'outrun']
+
+  const { library, sheets } = await import('@heygrady/tone-song/outrun')
+  const audits = []
+  for (const rigName of rigNames) {
+    const rig = RIGS[rigName]
+    if (rig === undefined) {
+      throw new Mistake(
+        `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
+      )
+    }
+    audits.push(
+      await auditCatalog(sheets, library, rig, {
+        rigName,
+        bars,
+        seed: options.seed,
+      })
     )
   }
-  const bars = parseBars(options.bars) ?? 16
-  const { library, sheets } = await import('@heygrady/tone-song/outrun')
-  const audit = await auditCatalog(sheets, library, rig, {
-    rigName,
-    bars,
-    seed: options.seed,
-  })
-  const scorecard = formatScorecard(audit)
+
+  const scorecard = audits.map(formatScorecard).join('\n')
+  const payload = audits.length === 1 ? audits[0] : audits
   await mkdir(out, { recursive: true })
   await writeFile(join(out, 'scorecard.md'), scorecard)
   await writeFile(
     join(out, 'scorecard.json'),
-    `${JSON.stringify(audit, null, 2)}\n`
+    `${JSON.stringify(payload, null, 2)}\n`
   )
   console.log(scorecard)
   console.log(`${out}: scorecard.md, scorecard.json`)
-  return audit.status === 'FAIL' ? 1 : 0
+  return audits.some((audit) => audit.status === 'FAIL') ? 1 : 0
 }
 
 const COMMANDS: Record<
@@ -230,6 +241,7 @@ export async function main(args: string[]): Promise<number> {
         seed: { type: 'string' },
         bars: { type: 'string' },
         rig: { type: 'string' },
+        'all-rigs': { type: 'boolean' },
         help: { type: 'boolean' },
       },
     })

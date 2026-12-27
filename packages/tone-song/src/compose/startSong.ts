@@ -12,8 +12,17 @@ import {
 } from '../types.js'
 import { composeBars } from './composeBars.js'
 import { countBars, type FindPlace, layOut, type Place } from './findBar.js'
+import { humanizeClips, type HumanizeOptions } from './humanize.js'
 import { listMoods } from './moods.js'
 import { planPhrases } from './planPhrases.js'
+
+/** Optional groove and transition-FX settings for `startSong`. */
+export interface StartSongOptions {
+  /** Apply deterministic micro-timing, velocity nuance, and optional swing. */
+  humanize?: HumanizeOptions
+  /** Emit automated riser, reverse-swell, and drop-impact `effects` clips. */
+  effects?: boolean
+}
 
 /** How a dynamic transition moves to a new sheet or playlist. */
 export interface TransitionOptions {
@@ -129,7 +138,8 @@ function check(sheet: SongSheet, library: Library): void {
 export function startSong(
   sheets: readonly SongSheet[],
   library: Library,
-  seed: Seed
+  seed: Seed,
+  options?: StartSongOptions
 ): Song {
   if (sheets.length === 0) throw new Error('A song needs at least one sheet')
   const known = new Map<string, SongSheet>()
@@ -239,7 +249,17 @@ export function startSong(
   }
 
   return {
-    compose: (bars, moods) => composeBars(planner, library, bars, true, moods),
+    compose: (bars, moods) => {
+      const clips = composeBars(
+        planner,
+        library,
+        bars,
+        true,
+        moods,
+        options?.effects ?? false
+      )
+      return humanizeClips(clips, options?.humanize, seed, bars.from)
+    },
     findMoods: (bar) => {
       const { section, start } = at(bar)
       return listMoods(section, Math.max(0, bar) - start)

@@ -2,6 +2,8 @@ import { library, sheets } from '@heygrady/tone-song/outrun'
 import { describe, expect, it } from 'vite-plus/test'
 import {
   auditCatalog,
+  computeDynamicArc,
+  computeLeadRestRatio,
   evaluateSheet,
   formatScorecard,
   SYNTHWAVE_TARGETS,
@@ -104,5 +106,75 @@ describe('tone-analyst audit', () => {
     expect(md).toContain('# Studio Audit Scorecard (test-rig, 8 bars)')
     expect(md).toContain(first.name)
     expect(md).toContain('Catalog LUFS spread is 7.5 dB')
+  })
+
+  it('computes melodic rest ratio and warns on wall-of-notes or sparse leads', () => {
+    expect(
+      computeLeadRestRatio([
+        {
+          part: 'lead',
+          bars: 1,
+          notes: [{ note: 69, step: 0, length: 16, loudness: 0.8 }],
+        },
+      ])
+    ).toBe(0)
+    expect(
+      computeLeadRestRatio([
+        {
+          part: 'lead',
+          bars: 1,
+          notes: [{ note: 69, step: 0, length: 8, loudness: 0.8 }],
+        },
+      ])
+    ).toBe(0.5)
+    expect(
+      computeLeadRestRatio([
+        {
+          part: 'bass',
+          bars: 1,
+          notes: [{ note: 45, step: 0, length: 16, loudness: 0.8 }],
+        },
+      ])
+    ).toBeUndefined()
+
+    const wall = evaluateSheet('wall', {
+      mix: measures(),
+      pushed: -1.5,
+      parts: {},
+      leadRestRatio: 0.05,
+    })
+    expect(wall.checks.find((c) => c.metric === 'leadRest')?.status).toBe(
+      'WARN'
+    )
+    expect(wall.recommendations.some((r) => r.includes('too few rests'))).toBe(
+      true
+    )
+  })
+
+  it('measures dynamic arc and warns on flat brickwalled mixes', () => {
+    const sampleRate = 48000
+    const seconds = 4
+    const left = new Float32Array(sampleRate * seconds)
+    const right = new Float32Array(sampleRate * seconds)
+    for (let i = 0; i < left.length; i++) {
+      const amp = i < left.length / 2 ? 0.08 : 0.4
+      const v = Math.sin((2 * Math.PI * 440 * i) / sampleRate) * amp
+      left[i] = v
+      right[i] = v
+    }
+    expect(computeDynamicArc({ left, right }, sampleRate)).toBeGreaterThan(10)
+
+    const flat = evaluateSheet('flat', {
+      mix: measures(),
+      pushed: -1.5,
+      parts: {},
+      dynamicArcDb: 0.6,
+    })
+    expect(flat.checks.find((c) => c.metric === 'dynamicArc')?.status).toBe(
+      'WARN'
+    )
+    expect(
+      flat.recommendations.some((r) => r.includes('dynamic arc is flat'))
+    ).toBe(true)
   })
 })

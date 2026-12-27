@@ -7,6 +7,9 @@ export const cinemaStrings: SynthProfile = {
   level: -8,
   voices: 8,
   oscillator: { type: 'sawtooth', copies: 4, spread: 30 },
+  shimmer: -18,
+  velocityFilter: 0.45,
+  drift: { rate: 0.25, depth: 7 },
   highpass: 180,
   chorus: { frequency: 0.45, delayTime: 5.0, depth: 0.78, wet: 0.8 },
   filter: {

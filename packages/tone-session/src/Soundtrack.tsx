@@ -13,6 +13,7 @@ import {
   useStep,
 } from '@heygrady/tone-sequencer'
 import {
+  type HumanizeOptions,
   type Library,
   type Moods,
   reinterpretSheet,
@@ -22,7 +23,14 @@ import {
   type StyleProfile,
 } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  untrack,
+} from 'solid-js'
 import * as Tone from 'tone'
 import { turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
@@ -84,14 +92,20 @@ export interface SoundtrackProps {
    * `energy`, `density`, `tension`, and `variation` feed into upcoming phrases.
    */
   moods?: Partial<Moods> | undefined
+  /** Optional deterministic groove humanization (micro-timing, velocity, swing). */
+  humanize?: HumanizeOptions | undefined
+  /** Emit automated transition risers, swells, and drop impacts on the `effects` part. */
+  effects?: boolean | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
-  /** Fade duration in seconds when toggling `playing`. Default 0.25. */
+  /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
   fade?: number | undefined
   /** Called when the reverb has made its room. Until then it is silent. */
   onReady?: (() => void) | undefined
   /** Called as bars advance or a phrase-boundary transition is queued. */
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
+  /** Called on mount and whenever the active musical key changes (e.g. `"A minor"`). */
+  onKeyChange?: ((key: string) => void) | undefined
 }
 
 function baseSheets(
@@ -171,25 +185,173 @@ function OutputFader(props: {
   return <Provider>{props.children}</Provider>
 }
 
+const EQUAL_POWER_POINTS = 16
+
+function equalPowerCurve(from: number, to: number): number[] {
+  const curve: number[] = []
+  for (let i = 0; i < EQUAL_POWER_POINTS; i++) {
+    const t = i / (EQUAL_POWER_POINTS - 1)
+    if (to >= from) {
+      curve.push(from + (to - from) * Math.sin(t * Math.PI * 0.5))
+    } else {
+      curve.push(to + (from - to) * Math.cos(t * Math.PI * 0.5))
+    }
+  }
+  return curve
+}
+
+function SlotFader(props: {
+  initialGain: number
+  gain: number
+  fade: number
+  children?: JSX.Element
+}): JSX.Element {
+  let current = untrack(() => props.initialGain)
+  const { Provider } = createAudioNode(props, {
+    factory: () => new Tone.Gain(untrack(() => props.initialGain)),
+    sync: (node, { gain, fade }) => {
+      if (gain === current) return
+      const from = current
+      current = gain
+      if (fade <= 0) {
+        safeRamp(node.gain, gain, 0)
+        return
+      }
+      const startTime = Tone.now()
+      try {
+        node.gain.cancelAndHoldAtTime(startTime)
+        node.gain.setValueCurveAtTime(
+          equalPowerCurve(from, gain),
+          startTime,
+          fade
+        )
+      } catch {
+        safeRamp(node.gain, gain, fade, startTime)
+      }
+    },
+  })
+  return <Provider>{props.children}</Provider>
+}
+
+interface RigSlot {
+  readonly id: number
+  readonly rig: Rig
+  readonly patchBay: PatchBay
+  readonly initialGain: number
+  readonly gain: () => number
+  readonly setGain: (value: number) => void
+  readonly fade: () => number
+  readonly setFade: (value: number) => void
+}
+
+function makeRigSlot(
+  id: number,
+  rig: Rig,
+  patchBay: PatchBay,
+  initialGain: number,
+  targetGain: number,
+  initialFade: number
+): RigSlot {
+  const [gain, setGain] = createSignal(targetGain)
+  const [fade, setFade] = createSignal(initialFade)
+  return { id, rig, patchBay, initialGain, gain, setGain, fade, setFade }
+}
+
 function SoundtrackRoom(props: {
   rig: Rig
   sheets: readonly SongSheet[]
   target?: SongSheet | undefined
   tempoBars?: number | undefined
   moods?: Partial<Moods> | undefined
+  fade: number
   window: SongWindow
-  patchBay: PatchBay
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
+  onKeyChange?: ((key: string) => void) | undefined
 }): JSX.Element {
   const clock = useClock()
   const step = useStep()
-  const sequencer = createSequencer(
-    untrack(() => props.patchBay),
-    clock
+
+  let nextSlotId = 1
+  const initialSlot = makeRigSlot(
+    nextSlotId,
+    untrack(() => props.rig),
+    createPatchBay(),
+    1,
+    1,
+    0
   )
+  const [slots, setSlots] = createSignal<readonly RigSlot[]>([initialSlot])
+  let activeRig: Rig = initialSlot.rig
+  let activePatchBay: PatchBay = initialSlot.patchBay
+  const outgoingBays = new Set<PatchBay>()
+  const cleanupTimers = new Map<number, number>()
+
+  const clearSlotTimers = () => {
+    const ctx = Tone.getContext()
+    for (const timer of cleanupTimers.values()) ctx.clearTimeout(timer)
+    cleanupTimers.clear()
+  }
+  onCleanup(clearSlotTimers)
+
+  const router = {
+    play(midi: Parameters<PatchBay['play']>[0]) {
+      activePatchBay.play(midi)
+      if (midi.kind === 'off') {
+        for (const bay of outgoingBays) bay.play(midi)
+      }
+    },
+  }
+
+  const sequencer = createSequencer(router, clock)
   onCleanup(() => sequencer.dispose())
+
+  // Equal-power A/B rig crossfade when props.rig changes identity.
+  createAudioEffect(
+    () => props.rig,
+    (nextRig) => {
+      if (nextRig === activeRig) return
+      activeRig = nextRig
+      const fade = untrack(() => props.fade)
+      const incomingBay = createPatchBay()
+      const incomingId = ++nextSlotId
+
+      if (fade <= 0) {
+        clearSlotTimers()
+        outgoingBays.clear()
+        activePatchBay = incomingBay
+        setSlots([makeRigSlot(incomingId, nextRig, incomingBay, 1, 1, 0)])
+        return
+      }
+
+      const previous = untrack(slots)
+      for (const slot of previous) {
+        outgoingBays.add(slot.patchBay)
+        slot.setFade(fade)
+        slot.setGain(0)
+      }
+      activePatchBay = incomingBay
+
+      const incoming = makeRigSlot(incomingId, nextRig, incomingBay, 0, 1, fade)
+      setSlots([...previous, incoming])
+
+      if (!Tone.getContext().isOffline) {
+        for (const old of previous) {
+          const existingTimer = cleanupTimers.get(old.id)
+          if (existingTimer !== undefined) {
+            Tone.getContext().clearTimeout(existingTimer)
+          }
+          const timer = Tone.getContext().setTimeout(() => {
+            cleanupTimers.delete(old.id)
+            outgoingBays.delete(old.patchBay)
+            setSlots((current) => current.filter((item) => item.id !== old.id))
+          }, fade + 0.05)
+          cleanupTimers.set(old.id, timer)
+        }
+      }
+    }
+  )
 
   let latestMoods: Partial<Moods> | undefined = untrack(() => props.moods)
   createAudioEffect(
@@ -207,7 +369,30 @@ function SoundtrackRoom(props: {
 
   // Advance the rolling window as the clock ticks.
   let lastReportedBar = -1
+  let lastReportedKey: string | undefined
   let pending: { sheet: string; switchBar: number } | undefined
+
+  const emitKey = (bar: number) => {
+    const { root, mode } = props.window.findKey(bar)
+    const key = `${root} ${mode}`
+    if (key === lastReportedKey) return
+    lastReportedKey = key
+    props.onKeyChange?.(key)
+  }
+
+  createAudioEffect(
+    () => props.onKeyChange,
+    (notify) => {
+      if (notify === undefined) return
+      const { root, mode } = untrack(() => props.window).findKey(
+        Math.max(0, lastReportedBar)
+      )
+      const key = `${root} ${mode}`
+      if (key === lastReportedKey) return
+      lastReportedKey = key
+      notify(key)
+    }
+  )
 
   const emitStatus = (bar: number) => {
     if (pending !== undefined && bar >= pending.switchBar) {
@@ -234,6 +419,7 @@ function SoundtrackRoom(props: {
       const bar = Math.floor(index / STEPS_PER_BAR)
       if (bar !== lastReportedBar) {
         lastReportedBar = bar
+        emitKey(bar)
         emitStatus(bar)
       }
     },
@@ -281,24 +467,40 @@ function SoundtrackRoom(props: {
     () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).tempo
   )
 
-  const rig = createMemo(() => {
+  const effectiveMoods = createMemo((): SoundMoods => {
     const sheetMoods = props.window.findMoods(step() / STEPS_PER_BAR)
     const override = props.moods
-    const effective: SoundMoods = {
+    return {
       energy: override?.energy ?? sheetMoods.energy,
       brightness: override?.brightness ?? sheetMoods.brightness,
       space: override?.space ?? sheetMoods.space,
     }
-    return turnKnobs(props.rig, effective)
   })
 
+  let readyFired = false
+  const handleReady = () => {
+    if (readyFired) return
+    readyFired = true
+    props.onReady?.()
+  }
+
   return (
-    <RigConsole
-      rig={rig()}
-      tempo={delayTempo()}
-      patchBay={props.patchBay}
-      onReady={props.onReady}
-    />
+    <For each={slots()}>
+      {(slot) => (
+        <SlotFader
+          initialGain={slot.initialGain}
+          gain={slot.gain()}
+          fade={slot.fade()}
+        >
+          <RigConsole
+            rig={turnKnobs(slot.rig, effectiveMoods())}
+            tempo={delayTempo()}
+            patchBay={slot.patchBay}
+            onReady={handleReady}
+          />
+        </SlotFader>
+      )}
+    </For>
   )
 }
 
@@ -312,12 +514,14 @@ function SoundtrackPlayer(props: {
   playing: boolean
   volume: number
   moods?: Partial<Moods> | undefined
+  humanize?: HumanizeOptions | undefined
+  effects?: boolean | undefined
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
+  onKeyChange?: ((key: string) => void) | undefined
 }): JSX.Element {
-  const patchBay = createPatchBay()
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
   let stopTimer: number | undefined
@@ -349,10 +553,18 @@ function SoundtrackPlayer(props: {
     }
   )
 
+  const initialHumanize = untrack(() => props.humanize)
+  const initialEffects = untrack(() => props.effects)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
-    untrack(() => props.seed)
+    untrack(() => props.seed),
+    initialHumanize !== undefined || initialEffects !== undefined
+      ? {
+          ...(initialHumanize !== undefined && { humanize: initialHumanize }),
+          ...(initialEffects !== undefined && { effects: initialEffects }),
+        }
+      : undefined
   )
 
   return (
@@ -373,13 +585,14 @@ function SoundtrackPlayer(props: {
           target={props.target}
           tempoBars={props.tempoBars}
           moods={props.moods}
+          fade={props.fade}
           window={songWindow}
-          patchBay={patchBay}
           onStepIndex={(index) => {
             resumeStep = index + 1
           }}
           onReady={props.onReady}
           onStatus={props.onStatus}
+          onKeyChange={props.onKeyChange}
         />
       </Clock>
     </OutputFader>
@@ -393,8 +606,9 @@ function SoundtrackPlayer(props: {
  * lookahead, leaving the game's low-latency `lookAhead` untouched), glides
  * live mood overrides smoothly via the mix engineer, transitions smoothly
  * between sheets and styles via `startSong.transitionTo` with voice-led chords
- * and cosine tempo glide, fades cleanly on `playing` toggle, and connects to
- * whatever audio node is around it.
+ * and cosine tempo glide, crossfades smoothly between rigs with equal-power
+ * A/B slots, fades cleanly on `playing` toggle, and connects to whatever audio
+ * node is around it.
  */
 export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const playlist = createMemo(() =>
@@ -422,10 +636,13 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         playing={wantPlaying()}
         volume={props.volume ?? 0}
         moods={props.moods}
+        humanize={props.humanize}
+        effects={props.effects}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}
         onStatus={props.onStatus}
+        onKeyChange={props.onKeyChange}
       />
     </Show>
   )

@@ -3,6 +3,7 @@
  * Written by `yarn workspace @heygrady/tone-song pack-music`. Change the texts instead.
  */
 
+import type { GenrePack } from './pack.js'
 import type { Library, SongSheet } from './types.js'
 
 /** All patterns and progressions of the style. */
@@ -2989,3 +2990,11 @@ export const sheets: SongSheet[] = [
     note: 'Two builds with a rest between them, and then on from the first one.',
   },
 ]
+
+/** Pluggable pack bundling the Outrun / Night Drive library and sheets. */
+export const outrunPack: GenrePack = {
+  name: 'outrun',
+  library,
+  sheets,
+  defaultStyle: 'nightdrive',
+}

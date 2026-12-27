@@ -1,5 +1,5 @@
 import { type Clip, type Part, PARTS } from '@heygrady/tone-midi'
-import { DRUM_MACHINES, SYNTHS } from '@heygrady/tone-rack/profiles'
+import { DRUM_MACHINES, EFFECTS, SYNTHS } from '@heygrady/tone-rack/profiles'
 import * as v from 'valibot'
 
 /**
@@ -64,6 +64,41 @@ const profile = <Profiles extends object>(profiles: Profiles) => {
   )
 }
 
+const ChannelInsertSchema = v.variant('type', [
+  v.strictObject({
+    type: v.literal('chorus'),
+    frequency: v.optional(between(0.05, 20), 1.2),
+    delayTime: v.optional(between(0.5, 20), 3.5),
+    depth: v.optional(between(0, 1), 0.5),
+    wet: v.optional(between(0, 1), 0.35),
+  }),
+  v.strictObject({
+    type: v.literal('distortion'),
+    distortion: v.optional(between(0, 1), 0.25),
+    wet: v.optional(between(0, 1), 0.4),
+  }),
+  v.strictObject({
+    type: v.literal('phaser'),
+    frequency: v.optional(between(0.05, 20), 0.4),
+    octaves: v.optional(between(0.5, 6), 3),
+    baseFrequency: v.optional(between(40, 4000), 350),
+    wet: v.optional(between(0, 1), 0.4),
+  }),
+  v.strictObject({
+    type: v.literal('highpass'),
+    frequency: between(20, 20_000),
+    Q: v.optional(between(0.1, 18), 0.7),
+  }),
+  v.strictObject({
+    type: v.literal('lowpass'),
+    frequency: between(20, 20_000),
+    Q: v.optional(between(0.1, 18), 0.7),
+  }),
+])
+
+/** A data-driven insert effect placed in a channel strip. */
+export type ChannelInsert = v.InferOutput<typeof ChannelInsertSchema>
+
 const settings = {
   knobs: v.optional(
     v.strictObject({
@@ -83,6 +118,8 @@ const settings = {
       group: v.optional(v.string()),
       /** How far each kick pushes it down, in dB */
       duck: v.optional(between(0, 24), 0),
+      /** Optional insert effect chain placed before the channel fader */
+      inserts: v.optional(v.array(ChannelInsertSchema)),
       /** How much goes to each return, in dB */
       sends: v.optional(
         v.strictObject({
@@ -100,6 +137,10 @@ const DrumsSchema = v.strictObject({
   profile: profile(DRUM_MACHINES),
   ...settings,
 })
+const EffectsSchema = v.strictObject({
+  profile: profile({ ...EFFECTS, ...SYNTHS }),
+  ...settings,
+})
 
 const RigSchema = v.strictObject({
   parts: v.strictObject({
@@ -107,8 +148,8 @@ const RigSchema = v.strictObject({
     bass: v.optional(SynthSchema),
     chords: v.optional(SynthSchema),
     arp: v.optional(SynthSchema),
-    lead: v.optional(SynthSchema),
-    effects: v.optional(SynthSchema),
+    lead: v.optional(EffectsSchema),
+    effects: v.optional(EffectsSchema),
   }),
   groups: v.optional(v.record(v.string(), v.strictObject({ level })), {}),
   returns: v.optional(ReturnsSchema, {}),

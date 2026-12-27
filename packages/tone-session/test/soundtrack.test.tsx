@@ -14,6 +14,7 @@ import * as Tone from 'tone'
 import { describe, expect, it } from 'vite-plus/test'
 import { biggestStep, dB, peak, rms } from '../../../test/levels.ts'
 import { grid, outrun } from '../src/rigs/index.js'
+import type { Rig } from '../src/session.js'
 import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
 import { Soundtrack } from '../src/Soundtrack.js'
 
@@ -338,7 +339,7 @@ describe('<Soundtrack>', () => {
     expect(peak(left ?? new Float32Array(), 0.2, 2.4)).toBeGreaterThan(0.05)
   })
 
-  it('switches rigs cleanly while playing', async () => {
+  it('switches rigs cleanly with equal-power crossfade while playing', async () => {
     const reverb = Promise.withResolvers<void>()
     const [activeRig, setActiveRig] = createSignal(grid)
 
@@ -350,6 +351,7 @@ describe('<Soundtrack>', () => {
           sheet={sheet}
           library={library}
           seed={7}
+          fade={0.3}
           playing
           onReady={reverb.resolve}
         />
@@ -369,7 +371,59 @@ describe('<Soundtrack>', () => {
       }
     )
 
-    // After swapping rigs at 1.2s, the new rig's instruments play cleanly.
-    expect(peak(left ?? new Float32Array(), 1.4, 2.9)).toBeGreaterThan(0.05)
+    const samples = left ?? new Float32Array()
+    // Audible before and after swapping rigs at 1.2s, without abrupt clicks.
+    expect(peak(samples, 0.2, 1.15)).toBeGreaterThan(0.05)
+    expect(peak(samples, 1.4, 2.9)).toBeGreaterThan(0.05)
+    expect(biggestStep(samples, 1.15, 1.6)).toBeLessThan(0.2)
+  }, 20_000)
+
+  it('reports active musical key via onKeyChange and supports channel inserts', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const keys: string[] = []
+    const insertRig: Rig = {
+      ...lightRig,
+      parts: {
+        ...lightRig.parts,
+        bass: lightRig.parts.bass
+          ? {
+              ...lightRig.parts.bass,
+              channel: {
+                ...lightRig.parts.bass.channel,
+                inserts: [
+                  { type: 'distortion', distortion: 0.2, wet: 0.3 },
+                  { type: 'highpass', frequency: 45, Q: 0.7 },
+                  {
+                    type: 'chorus',
+                    frequency: 0.8,
+                    delayTime: 3.5,
+                    depth: 0.4,
+                    wet: 0.25,
+                  },
+                ],
+              },
+            }
+          : undefined,
+      },
+    }
+
+    const [left] = await renderChannels(
+      2,
+      () => (
+        <Soundtrack
+          rig={insertRig}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          onReady={reverb.resolve}
+          onKeyChange={(key) => keys.push(key)}
+        />
+      ),
+      { channels: 2, ready: () => reverb.promise }
+    )
+
+    expect(keys[0]).toBe('A minor')
+    expect(peak(left ?? new Float32Array(), 0.2, 1.9)).toBeGreaterThan(0.05)
   })
 })

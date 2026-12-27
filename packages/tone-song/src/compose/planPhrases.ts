@@ -42,6 +42,8 @@ export interface Planner {
   ) => PhrasePlan | undefined
   /** The chords of the section that a phrase is in. */
   voice: (plan: PhrasePlan) => VoicedSpan[]
+  /** The first place of the section immediately following `place`. */
+  nextSection: (place: Place) => Place | undefined
   /** The first bar after all phrases planned so far. */
   plannedBar: () => number
   /** The next valid phrase boundary at or after `atBar` (and never before `plannedBar()`). */
@@ -167,6 +169,8 @@ export function planPhrases(
       for (const old of [...voiced.keys()].slice(0, -KEPT)) voiced.delete(old)
       return spans
     },
+
+    nextSection: (place) => findPlace(place.start + place.section.bars),
 
     plannedBar: () => planned,
 

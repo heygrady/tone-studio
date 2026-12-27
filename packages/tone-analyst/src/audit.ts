@@ -1,9 +1,8 @@
-import type { Rig } from '@heygrady/tone-session'
-import { songSession } from '@heygrady/tone-session'
+import { type Rig, type Session, songSession } from '@heygrady/tone-session'
 import type { Library, SongSheet } from '@heygrady/tone-song'
 import { listen } from './check.js'
 import { findErrors, type Listening } from './faults.js'
-import { type Measures, rounded } from './measure.js'
+import { loudnessOverTime, type Measures, rounded } from './measure.js'
 
 export type AuditStatus = 'PASS' | 'WARN' | 'FAIL'
 
@@ -25,6 +24,11 @@ export interface AuditTargets {
   /** Expected mix high-end range relative to total power (dB). */
   readonly mixHighMin: number
   readonly mixHighMax: number
+  /** Acceptable fraction of rests inside active `lead` clips (`0..1`). */
+  readonly leadRestMin: number
+  readonly leadRestMax: number
+  /** Minimum contrast (dB) between the loudest 25% and quietest 25% of blocks. */
+  readonly dynamicArcMin: number
 }
 
 export const SYNTHWAVE_TARGETS: AuditTargets = {
@@ -41,6 +45,67 @@ export const SYNTHWAVE_TARGETS: AuditTargets = {
   mixLowMax: -1.0,
   mixHighMin: -20.0,
   mixHighMax: -4.0,
+  leadRestMin: 0.15,
+  leadRestMax: 0.75,
+  dynamicArcMin: 1.5,
+}
+
+const STEPS_PER_BAR = 16
+
+/**
+ * Computes the rest ratio (`0..1`) across active `lead` clips.
+ * Returns `undefined` when a session has no `lead` clips or no lead notes.
+ */
+export function computeLeadRestRatio(
+  clips: Session['clips'],
+  stepsPerBar = STEPS_PER_BAR
+): number | undefined {
+  let totalSteps = 0
+  let coveredSteps = 0
+  let hasNotes = false
+
+  for (const clip of clips) {
+    if (clip.part !== 'lead' || clip.bars <= 0 || clip.notes.length === 0) {
+      continue
+    }
+    hasNotes = true
+    const length = clip.bars * stepsPerBar
+    const covered = new Uint8Array(length)
+    for (const note of clip.notes) {
+      const start = Math.max(0, Math.floor(note.step))
+      const end = Math.min(length, Math.ceil(note.step + note.length))
+      for (let step = start; step < end; step++) {
+        covered[step] = 1
+      }
+    }
+    totalSteps += length
+    for (const flag of covered) {
+      coveredSteps += flag
+    }
+  }
+
+  if (!hasNotes || totalSteps === 0) return undefined
+  return rounded(((totalSteps - coveredSteps) / totalSteps) * 100) / 100
+}
+
+/**
+ * Computes dynamic arc (dB): difference between mean of the loudest 25% and
+ * mean of the quietest 25% of audible 0.4s blocks.
+ */
+export function computeDynamicArc(
+  sound: { readonly left: Float32Array; readonly right: Float32Array },
+  sampleRate: number
+): number {
+  const audible = loudnessOverTime(sound, sampleRate)
+    .filter((value) => value > -60)
+    .toSorted((a, b) => a - b)
+  if (audible.length < 4) return 0
+  const sliceSize = Math.max(1, Math.floor(audible.length * 0.25))
+  const quiet = audible.slice(0, sliceSize)
+  const loud = audible.slice(audible.length - sliceSize)
+  const mean = (values: readonly number[]) =>
+    values.reduce((sum, v) => sum + v, 0) / Math.max(1, values.length)
+  return rounded(mean(loud) - mean(quiet))
 }
 
 const LOW_END_OWNERS = new Set(['bass', 'drums', 'kick', 'sub', 'percussion'])
@@ -65,6 +130,8 @@ export interface SheetAudit {
   readonly mix: Measures
   readonly pushed: number
   readonly crest: number
+  readonly leadRestRatio?: number | undefined
+  readonly dynamicArcDb?: number | undefined
   readonly errors: readonly string[]
   readonly masking: readonly MaskingFinding[]
   readonly checks: readonly MetricCheck[]
@@ -95,10 +162,12 @@ export function evaluateSheet(
   name: string,
   listening: Pick<Listening, 'mix' | 'pushed' | 'parts'> & {
     errors?: readonly string[]
+    leadRestRatio?: number | undefined
+    dynamicArcDb?: number | undefined
   },
   targets: AuditTargets = SYNTHWAVE_TARGETS
 ): SheetAudit {
-  const { mix, pushed, parts } = listening
+  const { mix, pushed, parts, leadRestRatio, dynamicArcDb } = listening
   const errors = listening.errors ?? []
   const crest = rounded(mix.loudest - mix.loudness)
   const recommendations: string[] = []
@@ -205,6 +274,38 @@ export function evaluateSheet(
     recommendations.push(`${name}: fix ${errors.length} error(s): ${errors[0]}`)
   }
 
+  const restStatus: AuditStatus =
+    leadRestRatio === undefined
+      ? 'PASS'
+      : leadRestRatio < targets.leadRestMin ||
+          leadRestRatio > targets.leadRestMax
+        ? 'WARN'
+        : 'PASS'
+  if (leadRestRatio !== undefined && leadRestRatio < targets.leadRestMin) {
+    recommendations.push(
+      `${name}: lead has too few rests (${Math.round(leadRestRatio * 100)}% < ${Math.round(targets.leadRestMin * 100)}%); add breathing room`
+    )
+  } else if (
+    leadRestRatio !== undefined &&
+    leadRestRatio > targets.leadRestMax
+  ) {
+    recommendations.push(
+      `${name}: lead is very sparse (${Math.round(leadRestRatio * 100)}% > ${Math.round(targets.leadRestMax * 100)}% rests)`
+    )
+  }
+
+  const arcStatus: AuditStatus =
+    dynamicArcDb === undefined
+      ? 'PASS'
+      : dynamicArcDb < targets.dynamicArcMin
+        ? 'WARN'
+        : 'PASS'
+  if (dynamicArcDb !== undefined && dynamicArcDb < targets.dynamicArcMin) {
+    recommendations.push(
+      `${name}: dynamic arc is flat (${dynamicArcDb} dB < ${targets.dynamicArcMin} dB between quietest & loudest 25% of bars)`
+    )
+  }
+
   const checks: MetricCheck[] = [
     {
       metric: 'loudness',
@@ -246,6 +347,21 @@ export function evaluateSheet(
       status: maskingStatus,
     },
     {
+      metric: 'leadRest',
+      value:
+        leadRestRatio === undefined
+          ? 'n/a'
+          : `${Math.round(leadRestRatio * 100)}%`,
+      target: `${Math.round(targets.leadRestMin * 100)}..${Math.round(targets.leadRestMax * 100)}%`,
+      status: restStatus,
+    },
+    {
+      metric: 'dynamicArc',
+      value: dynamicArcDb === undefined ? 'n/a' : `${dynamicArcDb} dB`,
+      target: `>= ${targets.dynamicArcMin} dB`,
+      status: arcStatus,
+    },
+    {
       metric: 'errors',
       value: String(errors.length),
       target: '0',
@@ -259,6 +375,8 @@ export function evaluateSheet(
     mix,
     pushed,
     crest,
+    ...(leadRestRatio !== undefined && { leadRestRatio }),
+    ...(dynamicArcDb !== undefined && { dynamicArcDb }),
     errors,
     masking,
     checks,
@@ -295,6 +413,11 @@ export async function auditCatalog(
         : await listen(
             songSession(sheet, library, rig, { seed: options.seed, bars })
           )
+    const leadRestRatio = computeLeadRestRatio(piece.session.clips)
+    const dynamicArcDb =
+      piece.tape.mix.left.length > 0
+        ? computeDynamicArc(piece.tape.mix, piece.tape.sampleRate)
+        : undefined
     results.push(
       evaluateSheet(
         sheet.name,
@@ -302,6 +425,8 @@ export async function auditCatalog(
           mix: piece.mix,
           pushed: piece.pushed,
           parts: piece.parts,
+          leadRestRatio,
+          dynamicArcDb,
           errors: findErrors(piece),
         },
         targets

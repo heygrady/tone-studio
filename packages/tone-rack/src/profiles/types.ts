@@ -43,8 +43,19 @@ export interface SynthProfile extends AnyProfile {
   }
   /** A sine one octave lower, in dB. It stays in the middle and clean */
   sub?: number
+  /** Quiet high-octave shimmer layer (one octave up), in dB */
+  shimmer?: number
   /** Seconds to slide to the next note, when the last one is still held */
   glide?: number
+  /** 0..1: scales filter envelope octave reach by MIDI velocity */
+  velocityFilter?: number
+  /** Subtle slow LFO pitch drift (analog warmth) */
+  drift?: {
+    /** Rate in Hz */
+    rate: number
+    /** Depth in cents */
+    depth: number
+  }
   /** Optional high-pass filter cutoff in Hz to carve low-end mud from non-bass parts */
   highpass?: number
   /** Optional Juno-style stereo chorus tuning (scaled by the `space` knob) */
@@ -106,4 +117,9 @@ export interface DrumProfile extends AnyProfile {
   drums: Readonly<Record<DrumVoice, Drum>>
 }
 
-export type Profile = SynthProfile | DrumProfile
+/** One-shot cinematic transition effect (riser, reverse swell, sub-boom). */
+export interface EffectsProfile extends AnyProfile {
+  kind: 'effects'
+}
+
+export type Profile = SynthProfile | DrumProfile | EffectsProfile

@@ -6,7 +6,8 @@ import {
   type SoundtrackStatus,
 } from '@heygrady/tone-session/soundtrack'
 import {
-  assembleSong,
+  assembleSongWithMotifs,
+  type Library,
   type Mood,
   MOODS,
   type Moods,
@@ -158,8 +159,8 @@ export function SoundtrackPlayer(): JSX.Element {
   const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
-  const [generatedSheet, setGeneratedSheet] = createSignal<
-    SongSheet | undefined
+  const [generated, setGenerated] = createSignal<
+    { sheet: SongSheet; library: Library } | undefined
   >(undefined)
   const [style, setStyle] = createSignal<StyleName>('nightdrive')
   const [rigId, setRigId] = createSignal<RigId>('nightdrive')
@@ -181,10 +182,11 @@ export function SoundtrackPlayer(): JSX.Element {
   const [toast, setToast] = createSignal<string | undefined>(undefined)
 
   const activeSheet = createMemo(
-    () => generatedSheet() ?? findSheet(sheetName())
+    () => generated()?.sheet ?? findSheet(sheetName())
   )
+  const activeLibrary = createMemo(() => generated()?.library ?? library)
   const activeStyle = createMemo<StyleName | undefined>(() =>
-    generatedSheet() !== undefined ? undefined : style()
+    generated() !== undefined ? undefined : style()
   )
   const activeSheets = createMemo(() => {
     const current = activeSheet()
@@ -247,50 +249,66 @@ export function SoundtrackPlayer(): JSX.Element {
     void startAudio()
     const freshSeed =
       ((seed() * 1664525 + 1013904223 + Date.now()) >>> 0) % 100_000
-    const assembled = assembleSong(
+    const assembled = assembleSongWithMotifs(
       library,
       { style: style(), name: `gen-${freshSeed}` },
       freshSeed
     )
     setSeed(freshSeed)
     setActivePreset('')
-    setGeneratedSheet(assembled)
-    setSheetName(assembled.name)
+    setGenerated(assembled)
+    setSheetName(assembled.sheet.name)
+    setMountId((n) => n + 1)
+    setStatus({ bar: 0, activeSheet: assembled.sheet.name })
     if (!playing()) setPlaying(true)
-    maybeInstantReset()
   }
 
   const applyPreset = (preset: PlacePreset) => {
     void startAudio()
-    setGeneratedSheet(undefined)
+    const wasGenerated = generated() !== undefined
+    setGenerated(undefined)
     setActivePreset(preset.label)
     setSheetName(preset.sheet)
     setStyle(preset.style)
     setRigId(preset.rig)
     setMoodOverrides({ ...preset.moods })
-    maybeInstantReset()
+    if (wasGenerated) {
+      setMountId((n) => n + 1)
+      setStatus({ bar: 0, activeSheet: preset.sheet })
+    } else {
+      maybeInstantReset()
+    }
   }
 
   const pickSheet = (name: string) => {
     void startAudio()
-    setGeneratedSheet(undefined)
+    const wasGenerated = generated() !== undefined
+    setGenerated(undefined)
     setActivePreset('')
     setSheetName(name)
-    maybeInstantReset()
+    if (wasGenerated) {
+      setMountId((n) => n + 1)
+      setStatus({ bar: 0, activeSheet: name })
+    } else {
+      maybeInstantReset()
+    }
   }
 
   const pickStyle = (name: StyleName) => {
     void startAudio()
     setActivePreset('')
     setStyle(name)
-    if (generatedSheet() !== undefined) {
-      const assembled = assembleSong(
+    if (generated() !== undefined) {
+      const assembled = assembleSongWithMotifs(
         library,
         { style: name, name: `gen-${seed()}` },
         seed()
       )
-      setGeneratedSheet(assembled)
-      setSheetName(assembled.name)
+      setGenerated(assembled)
+      setSheetName(assembled.sheet.name)
+      setMountId((n) => n + 1)
+      setStatus({ bar: 0, activeSheet: assembled.sheet.name })
+      return
     }
     maybeInstantReset()
   }
@@ -420,11 +438,13 @@ export function SoundtrackPlayer(): JSX.Element {
             targetSheet={activeSheet()}
             style={activeStyle()}
             tempoBars={tempoBars()}
-            library={library}
+            library={activeLibrary()}
             seed={seed()}
             playing={playing()}
             volume={volume()}
             moods={activeMoods()}
+            humanize={{ timing: 0.025, velocity: 0.06 }}
+            effects={true}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
           />

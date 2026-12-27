@@ -1,6 +1,9 @@
 import {
+  Chorus,
   Compressor,
+  Distortion,
   Filter,
+  Phaser,
   PingPongDelay,
   Reverb,
 } from '@heygrady/solid-tone/components'
@@ -13,18 +16,20 @@ import {
   Master,
   Return,
 } from '@heygrady/tone-mixer'
-import { DrumMachine, Synth } from '@heygrady/tone-rack'
+import { DrumMachine, EffectsRack, Synth } from '@heygrady/tone-rack'
 import {
+  type EffectsName,
   isDrumMachine,
+  isEffects,
   type Knobs,
   type ProfileName,
   type SynthName,
 } from '@heygrady/tone-rack/profiles'
 import type { PatchBay, Playable } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import type { ToneAudioNode } from 'tone'
-import type { Rig } from './session.js'
+import type { ChannelInsert, Rig } from './session.js'
 
 /** Nothing lower than this goes into the reverb, in Hz. It would only be mud. */
 const REVERB_FROM = 250
@@ -32,6 +37,88 @@ const REVERB_FROM = 250
 const TAPE_WARMTH_HZ = 14_500
 /** 16 steps at the slowest tempo, in seconds. */
 const LONGEST_DELAY = 6
+
+function InsertNode(props: {
+  insert: ChannelInsert
+  children: JSX.Element
+}): JSX.Element {
+  return (
+    <Switch fallback={props.children}>
+      <Match when={props.insert.type === 'chorus' ? props.insert : undefined}>
+        {(ins) => (
+          <Chorus
+            frequency={ins().frequency}
+            delayTime={ins().delayTime}
+            depth={ins().depth}
+            wet={ins().wet}
+          >
+            {props.children}
+          </Chorus>
+        )}
+      </Match>
+      <Match
+        when={props.insert.type === 'distortion' ? props.insert : undefined}
+      >
+        {(ins) => (
+          <Distortion distortion={ins().distortion} wet={ins().wet}>
+            {props.children}
+          </Distortion>
+        )}
+      </Match>
+      <Match when={props.insert.type === 'phaser' ? props.insert : undefined}>
+        {(ins) => (
+          <Phaser
+            frequency={ins().frequency}
+            octaves={ins().octaves}
+            baseFrequency={ins().baseFrequency}
+            wet={ins().wet}
+          >
+            {props.children}
+          </Phaser>
+        )}
+      </Match>
+      <Match when={props.insert.type === 'highpass' ? props.insert : undefined}>
+        {(ins) => (
+          <Filter type="highpass" frequency={ins().frequency} Q={ins().Q}>
+            {props.children}
+          </Filter>
+        )}
+      </Match>
+      <Match when={props.insert.type === 'lowpass' ? props.insert : undefined}>
+        {(ins) => (
+          <Filter type="lowpass" frequency={ins().frequency} Q={ins().Q}>
+            {props.children}
+          </Filter>
+        )}
+      </Match>
+    </Switch>
+  )
+}
+
+function InsertChain(props: {
+  inserts: readonly ChannelInsert[] | undefined
+  index?: number
+  children: JSX.Element
+}): JSX.Element {
+  const idx = createMemo(() =>
+    props.index !== undefined ? props.index : (props.inserts?.length ?? 0) - 1
+  )
+  const current = createMemo(() => {
+    const i = idx()
+    return i >= 0 ? props.inserts?.[i] : undefined
+  })
+  return (
+    <Show when={current()} fallback={props.children}>
+      {(insert) => (
+        <InsertNode insert={insert()}>
+          <InsertChain inserts={props.inserts} index={idx() - 1}>
+            {props.children}
+          </InsertChain>
+        </InsertNode>
+      )}
+    </Show>
+  )
+}
 
 export interface RigConsoleProps {
   /** The instruments, channels, groups, returns and master. */
@@ -68,14 +155,13 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   const Player = (own: {
     part: Part
-    profile: ProfileName
+    profile: ProfileName | EffectsName
     knobs: Knobs
   }): JSX.Element => {
     const plug = (instrument: Playable) =>
       props.patchBay.plug(own.part, instrument)
     return (
-      <Show
-        when={isDrumMachine(own.profile) && own.profile}
+      <Switch
         fallback={
           <Synth
             profile={own.profile as SynthName}
@@ -84,18 +170,31 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           />
         }
       >
-        {(profile) => (
-          <DrumMachine
-            profile={profile()}
-            knobs={own.knobs}
-            plug={plug}
-            trigger={(node) => {
-              setKick(() => node)
-              return () => setKick(undefined)
-            }}
-          />
-        )}
-      </Show>
+        <Match when={isEffects(own.profile) ? own.profile : undefined}>
+          {(profile) => (
+            <EffectsRack profile={profile()} knobs={own.knobs} plug={plug} />
+          )}
+        </Match>
+        <Match
+          when={
+            !isEffects(own.profile) && isDrumMachine(own.profile)
+              ? own.profile
+              : undefined
+          }
+        >
+          {(profile) => (
+            <DrumMachine
+              profile={profile()}
+              knobs={own.knobs}
+              plug={plug}
+              trigger={(node) => {
+                setKick(() => node)
+                return () => setKick(undefined)
+              }}
+            />
+          )}
+        </Match>
+      </Switch>
     )
   }
 
@@ -114,15 +213,17 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={part().channel.sends}
           >
             <Ducker depth={part().channel.duck} by={kick()}>
-              <Show when={part().profile} keyed>
-                {(profile) => (
-                  <Player
-                    part={own.part}
-                    profile={profile}
-                    knobs={part().knobs}
-                  />
-                )}
-              </Show>
+              <InsertChain inserts={part().channel.inserts}>
+                <Show when={part().profile} keyed>
+                  {(profile) => (
+                    <Player
+                      part={own.part}
+                      profile={profile}
+                      knobs={part().knobs}
+                    />
+                  )}
+                </Show>
+              </InsertChain>
             </Ducker>
           </Channel>
         )
