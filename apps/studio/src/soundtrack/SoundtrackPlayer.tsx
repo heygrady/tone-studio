@@ -18,6 +18,9 @@ import {
 } from '@heygrady/tone-session/stingers'
 import {
   assembleSongWithMotifs,
+  compose,
+  countBars,
+  exportMidi,
   FORM_NAMES,
   type FormName,
   type Mood,
@@ -470,6 +473,32 @@ export function SoundtrackPlayer(): JSX.Element {
     }
   }
 
+  const downloadMidi = () => {
+    const sheet = activeSheet()
+    if (sheet === undefined) return
+    const clips = compose(
+      sheet,
+      library,
+      seed(),
+      { from: 0, to: countBars(sheet) },
+      { effects: true, breathe: true, interlock: true }
+    )
+    const bytes = exportMidi(clips, { tempo: sheet.tempo, name: sheet.name })
+    const buffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength
+    ) as ArrayBuffer
+    const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/midi' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${sheet.name}.mid`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    flashToast(`Exported ${sheet.name}.mid`)
+  }
+
   // Keep window.location.search continuously synced with audition state.
   createEffect(
     () =>
@@ -632,6 +661,15 @@ export function SoundtrackPlayer(): JSX.Element {
 
           <button type="button" class="pill" onClick={() => void copyLink()}>
             Copy Link
+          </button>
+
+          <button
+            type="button"
+            class="pill"
+            disabled={activeSheet() === undefined}
+            onClick={downloadMidi}
+          >
+            Export MIDI
           </button>
 
           <div class="glide-control">

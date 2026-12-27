@@ -1,6 +1,6 @@
 ---
 title: Typed Section.role, transitionTo riser FX, and interlock bass clearance
-status: open
+status: closed
 track: music
 created: 2026-12-27
 updated: 2026-12-27
@@ -19,3 +19,5 @@ updated: 2026-12-27
 ## Log
 
 - 2026-12-27: Filed from 1.0 end-to-end domain review (Lane 1).
+
+- 2026-12-27: Done in 1.0.0.
