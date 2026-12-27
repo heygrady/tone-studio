@@ -31,7 +31,7 @@ In the order in which they are done, together with the ones from music.
 
 | Ticket | Summary |
 | --- | --- |
-| [261226-music-song-sheet](tickets/open/261226-music-song-sheet.md) | 2. Sheets, patterns and composer, in a text format for people and agents |
+| [261226-music-song-sheet](tickets/open/261226-music-song-sheet.md) | 2. Sheets, patterns and composer, in a text format for people and agents. Built; waits for ears |
 | [261226-music-agent-sessions](tickets/open/261226-music-agent-sessions.md) | 3. An agent makes music in several turns, with feedback |
 | [261226-music-first-style](tickets/open/261226-music-first-style.md) | 4. The first style, up to a song of two minutes |
 | [261226-music-endless](tickets/open/261226-music-endless.md) | 5. Endless music that flows between moods and styles |

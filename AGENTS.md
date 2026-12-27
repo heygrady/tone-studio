@@ -61,6 +61,7 @@ One package owns each domain. A package may import only the workspaces in its ro
 | `tone-mixer` | Tracks, buses, sends, device chains, instrument presets | solid-tone, tone-core, tone-math |
 | `tone-sequencer` | The transport, clips and loops: notes on time | solid-tone, tone-core, tone-math, tone-midi, tone-rhythm |
 | `tone-harmony` | Scales, chords, voicings, voice leading | tone-midi, tone-math |
+| `tone-song` | Song sheets and patterns as text, and the composer that turns them into notes | tone-harmony, tone-math, tone-midi, tone-rhythm |
 | `tone-rhythm` | Euclidean rhythms, drum patterns, swing, human timing | tone-math |
 | `tone-midi` | MIDI note numbers, names, velocity curves | — |
 | `tone-math` | Musical positions, easing, seeded random numbers | — |
@@ -100,3 +101,4 @@ Three rules catch most mistakes:
 - `solid-tone`: [writing a component](packages/solid-tone/docs/components.md)
 - `tone-mixer`: [the mixer](packages/tone-mixer/docs/mixer.md), [presets](packages/tone-mixer/docs/presets.md)
 - `tone-sequencer`: [how notes are planned](packages/tone-sequencer/docs/planning.md)
+- `tone-song`: [the format](packages/tone-song/docs/format.md), [the composer](packages/tone-song/docs/composer.md)

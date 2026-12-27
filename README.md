@@ -67,6 +67,7 @@ Only in this repository, for now:
 | --- | --- |
 | [`tone-mixer`](packages/tone-mixer/README.md) | Tracks, buses, sends, device chains and 84 instrument presets |
 | [`tone-sequencer`](packages/tone-sequencer/README.md) | Clips, loops and the transport: notes on time |
+| [`tone-song`](packages/tone-song/README.md) | Song sheets and patterns as text, and a composer that turns them into notes |
 | [`tone-harmony`](packages/tone-harmony/README.md) | Scales, chords, voicings and voice leading |
 | [`tone-rhythm`](packages/tone-rhythm/README.md) | Euclidean rhythms, drum patterns, swing and human timing |
 | [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names and velocity curves |

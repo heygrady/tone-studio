@@ -12,7 +12,7 @@
            tone-core                     playback
 ```
 
-`tone-harmony`, `tone-rhythm`, `tone-midi` and `tone-math` stand beside this. They are plain functions, and know neither Tone.js nor SolidJS.
+`tone-song`, `tone-harmony`, `tone-rhythm`, `tone-midi` and `tone-math` stand beside this. They are plain functions, and know neither Tone.js nor SolidJS. `tone-song` is on top of the other four.
 
 - Dependencies only point down. A cycle is an error.
 - `tone-mixer` and `tone-sequencer` do not know each other. `tone-session` will join them behind one simple API.
