@@ -165,7 +165,6 @@ it('ends what sounds when it stops, and begins again from the start', async () =
       [10, ({ setPlaying }) => setPlaying(true)],
     ],
   })
-  console.log(JSON.stringify(short(midi)))
   const stopped = midi.filter(({ at }) => at > 4 * STEP && at < 9 * STEP)
 
   expect(stopped.map(({ kind }) => kind)).toEqual(['off', 'off'])
@@ -179,7 +178,7 @@ it('holds a note for its steps when the tempo changes', async () => {
   const midi = await play({
     clips: [bass(note(0, 8))],
     steps: 9,
-    events: [[4, ({ setTempo }) => setTempo(TEMPO * 2)]],
+    events: [[3.5, ({ setTempo }) => setTempo(TEMPO * 2)]],
   })
 
   expect(midi.map(({ kind }) => kind)).toEqual(['on', 'off'])
@@ -221,4 +220,69 @@ it('leaves no note hanging, whatever happens', async () => {
 
   expect(midi.length).toBeGreaterThan(50)
   expectNoHangingNote(midi)
+})
+
+it('plays a sliding window with `from` and lets notes ring across the boundary', async () => {
+  const [clips, setClips] = createSignal<Clip[]>([bass(note(14, 4, 43))])
+  const [from, setFrom] = createSignal(0)
+  const midi: Midi[] = []
+
+  await renderChannels(
+    24 * STEP,
+    () => {
+      // Slide to bar 1 right at bar 1, while note 43 (14..18) is still ringing.
+      getContext().setTimeout(() => {
+        setClips([bass(note(4, 2, 45))])
+        setFrom(1)
+        flush()
+      }, 15.5 * STEP)
+      return (
+        <Clock tempo={TEMPO} playing>
+          <Sequencer
+            clips={clips()}
+            from={from()}
+            loop={false}
+            to={{ play: (message) => midi.push(message) }}
+          />
+        </Clock>
+      )
+    },
+    { channels: 1 }
+  )
+
+  expect(short(midi)).toEqual([
+    ['on', 43, 14],
+    ['off', 43, 18],
+    ['on', 45, 20],
+    ['off', 45, 22],
+  ])
+})
+
+it('supports a per-bar tempo function and starting at a given step', async () => {
+  const midi: Midi[] = []
+  await renderChannels(
+    8 * STEP,
+    () => (
+      <Clock
+        tempo={(bar) => (bar >= 1 ? TEMPO * 2 : TEMPO)}
+        playing
+        startAt={14}
+      >
+        <Sequencer
+          clips={[bass(note(14, 2, 40)), bass(note(0, 4, 42))]}
+          loop={false}
+          to={{ play: (message) => midi.push(message) }}
+        />
+      </Clock>
+    ),
+    { channels: 1 }
+  )
+
+  expect(short(midi)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 2],
+    ['on', 42, 2],
+    // Four steps in bar 1 at double tempo = 2 steps at TEMPO.
+    ['off', 42, 4],
+  ])
 })

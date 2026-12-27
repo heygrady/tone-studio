@@ -60,7 +60,8 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
   const present = () =>
     context.isOffline ? context.now() : context.immediate()
   const lead = Math.max(ahead ?? context.lookAhead, SHORTEST_AHEAD)
-  let next = { index: 0, at: 0 }
+  let next: { index: number; at: number } | undefined
+  let startAt = 0
   /** The steps that were reported last, the newest at the end */
   let recent: Step[] = []
   let running = false
@@ -72,8 +73,11 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
 
   const run = () => {
     const now = present()
-    while (running && next.at < now + lead) {
-      const { index, at } = next
+    if (next === undefined) {
+      next = { index: startAt, at: now + (context.isOffline ? 0 : RUN_UP) }
+    }
+    while (running && next !== undefined && next.at < now + lead) {
+      const { index, at }: { index: number; at: number } = next
       const bar = Math.floor(index / STEPS_PER_BAR)
       const length = 60 / tempo(bar) / 4
       next = { index: index + 1, at: at + length }
@@ -98,13 +102,15 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
     start(step = 0) {
       if (running) return
       running = true
-      next = { index: step, at: present() + (context.isOffline ? 0 : RUN_UP) }
+      startAt = step
+      next = undefined
       // The first step waits for a tick, so that all who follow are ready.
       context.on('tick', run)
     },
     stop() {
       if (!running) return
       running = false
+      next = undefined
       context.off('tick', run)
       stopAll()
     },
