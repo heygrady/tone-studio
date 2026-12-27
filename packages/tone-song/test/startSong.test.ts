@@ -361,4 +361,74 @@ describe('dynamic transitions', () => {
       scale: [0, 2, 3, 5, 7, 8, 10],
     })
   })
+
+  it('inserts a 1-bar V7 turnaround before cross-key transitions and leaves same-key untouched', () => {
+    // A minor -> D minor: bar 7 (final bar before switchBar 8) must play A7 (A, C#, E, G).
+    const cross = startSong([sampleSheet, second], outrun, 'bridge')
+    cross.compose({ from: 0, to: 4 })
+    expect(cross.transitionTo('second')).toBe(8)
+    const crossChords = cross
+      .compose({ from: 4, to: 8 })
+      .find((c) => c.part === 'chords')
+    const bar7Notes = (crossChords?.notes ?? []).filter(
+      (n) => n.step >= 3 * 16 && n.step < 4 * 16
+    )
+    const bar7Classes = new Set(bar7Notes.map((n) => n.note % 12))
+    expect(bar7Classes.has(9)).toBe(true) // A
+    expect(bar7Classes.has(1)).toBe(true) // C# (leading tone into D minor)
+    expect(bar7Classes.has(4)).toBe(true) // E
+    expect(bar7Classes.has(7)).toBe(true) // G
+
+    // A minor -> A minor (same key): bar 7 must match the non-transitioned chords verbatim.
+    const sameKeyTarget = { ...second, name: 'same-key', key: sampleSheet.key }
+    const plain = startSong([sampleSheet], outrun, 'bridge-same')
+    const plainBar7 = plain
+      .compose({ from: 0, to: 8 })
+      .find((c) => c.part === 'chords')
+      ?.notes.filter((n) => n.step >= 7 * 16 && n.step < 8 * 16)
+      .map(({ note, step, length }) => ({ note, step: step - 7 * 16, length }))
+
+    const same = startSong([sampleSheet, sameKeyTarget], outrun, 'bridge-same')
+    same.compose({ from: 0, to: 4 })
+    expect(same.transitionTo('same-key')).toBe(8)
+    const sameBar7 = same
+      .compose({ from: 4, to: 8 })
+      .find((c) => c.part === 'chords')
+      ?.notes.filter((n) => n.step >= 3 * 16 && n.step < 4 * 16)
+      .map(({ note, step, length }) => ({ note, step: step - 3 * 16, length }))
+
+    expect(sameBar7).toEqual(plainBar7)
+  })
+
+  it('reactively updates humanize, effects, breathe, and interlock via setOptions', () => {
+    const song = startSong([sampleSheet], outrun, 'reactive', {
+      effects: false,
+      breathe: false,
+      interlock: false,
+    })
+    const before = song.compose({ from: 0, to: 8 })
+    expect(before.find((c) => c.part === 'effects')).toBeUndefined()
+
+    song.setOptions({
+      effects: true,
+      breathe: true,
+      interlock: true,
+      humanize: { timing: 0.02, velocity: 4 },
+    })
+
+    // Compose up to the end of intro / section transition where effects emit.
+    const after = song.compose({ from: 8, to: 28 })
+    const effects = after.find((c) => c.part === 'effects')
+    expect(effects?.notes.length).toBeGreaterThan(0)
+
+    // Compare humanized notes against an unhumanized twin on the same window.
+    const dry = startSong([sampleSheet], outrun, 'reactive', {
+      effects: true,
+      breathe: true,
+      interlock: true,
+    })
+    dry.compose({ from: 0, to: 8 })
+    const dryAfter = dry.compose({ from: 8, to: 28 })
+    expect(after).not.toEqual(dryAfter)
+  })
 })

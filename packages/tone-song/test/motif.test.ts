@@ -3,9 +3,12 @@ import {
   assembleSongWithMotifs,
   compose,
   countBars,
+  deriveArpEcho,
+  deriveBassAnchor,
   generateMotif,
   RANGES,
   readItems,
+  startSong,
   STYLE_NAMES,
   synthesizeLeadPattern,
   transformMotif,
@@ -94,19 +97,35 @@ describe('motif engine', () => {
     )
     // Input library is never mutated.
     expect(Object.keys(outrun.library.patterns).length).toBe(originalCount)
-    expect(Object.keys(library.patterns).length).toBe(originalCount + 2)
+    expect(Object.keys(library.patterns).length).toBe(originalCount + 4)
+
+    // Self-contained sheet carries all 4 generated motif patterns directly.
+    const localNames = Object.keys(sheet.patterns ?? {}).toSorted()
+    expect(localNames).toEqual([
+      'motif-a-bespoke-42',
+      'motif-arp-bespoke-42',
+      'motif-b-bespoke-42',
+      'motif-bass-bespoke-42',
+    ])
 
     const text = writeItem(sheet)
     expect(readItems(text, library).problems).toEqual([])
 
+    const introArp = sheet.sections.find((s) => s.name === 'intro')?.layers.arp
+      ?.patterns
+    const cruiseBass = sheet.sections.find((s) => s.name === 'cruise')?.layers
+      .bass?.patterns
     const cruiseLead = sheet.sections.find((s) => s.name === 'cruise')?.layers
       .lead?.patterns
     const peakLead = sheet.sections.find((s) => s.name === 'peak')?.layers.lead
       ?.patterns
+    expect(introArp).toEqual(['motif-arp-bespoke-42'])
+    expect(cruiseBass).toContain('motif-bass-bespoke-42')
     expect(cruiseLead).toEqual(['motif-a-bespoke-42'])
     expect(peakLead).toEqual(['motif-a-bespoke-42', 'motif-b-bespoke-42'])
 
-    const clips = compose(sheet, library, sheet.seed, {
+    // Plays cleanly against the UNMODIFIED base library via sheet.patterns.
+    const clips = compose(sheet, outrun.library, sheet.seed, {
       from: 0,
       to: countBars(sheet),
     })
@@ -115,6 +134,37 @@ describe('motif engine', () => {
     for (const { note } of lead?.notes ?? []) {
       expect(note).toBeGreaterThanOrEqual(RANGES.lead.low)
       expect(note).toBeLessThanOrEqual(RANGES.lead.high)
+    }
+
+    const arp = clips.find((c) => c.part === 'arp')
+    expect(arp?.notes.length).toBeGreaterThan(0)
+    for (const { note } of arp?.notes ?? []) {
+      expect(note).toBeGreaterThanOrEqual(RANGES.arp.low)
+      expect(note).toBeLessThanOrEqual(75)
+    }
+
+    // startSong + transitionTo also work against unmodified base library.
+    const song = startSong([sheet], outrun.library, 'self-contained')
+    expect(song.compose({ from: 0, to: 16 }).length).toBeGreaterThan(0)
+  })
+
+  it('derives round-trip-safe arp echo and bass anchor patterns across all styles', () => {
+    for (const style of STYLE_NAMES) {
+      const motif = generateMotif(`xpart-${style}`, style)
+      const arp = deriveArpEcho(motif, style, `arp-${style}`, 4)
+      const bass = deriveBassAnchor(motif, `bass-${style}`, 2)
+
+      expect(arp.part).toBe('arp')
+      expect(arp.in).toBe('key')
+      expect(bass.part).toBe('bass')
+      expect(bass.in).toBe('chord')
+
+      for (const pattern of [arp, bass]) {
+        const text = writeItem(pattern)
+        const reading = readItems(text)
+        expect(reading.problems).toEqual([])
+        expect(writeItem(reading.items[0] ?? pattern)).toBe(text)
+      }
     }
   })
 })

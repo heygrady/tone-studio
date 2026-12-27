@@ -1,6 +1,7 @@
 import { Rng } from '@heygrady/tone-math'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { type AssembleOptions, assembleSong } from './assembleSong.js'
+import type { GenrePack } from './pack.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { Library, Pattern, PatternBar, Seed, SongSheet } from './types.js'
 
@@ -429,39 +430,231 @@ export function synthesizeLeadPattern(
   }
 }
 
+function isGenrePack(source: Library | GenrePack): source is GenrePack {
+  return 'library' in source && 'sheets' in source
+}
+
+function foldArpDegree(digit: number): number {
+  switch (digit) {
+    case 6:
+      return 4
+    case 7:
+      return 5
+    case 8:
+      return 1
+    case 9:
+      return 2
+    default:
+      return Math.max(1, Math.min(5, digit))
+  }
+}
+
 /**
- * Assemble a 64-bar `SongSheet` paired with two freshly synthesized, unique 8-bar
- * A/B lead motifs registered into a cloned `Library` (leaving the input `library`
- * untouched).
+ * Derive a sparse, warm mid-register `arp` echo pattern from a primary 2-bar motif.
+ * Notes stay in `1..5` with `v` octave marks (`C3–D#5`) and leave generous rests so
+ * intro and breakdown sections converse subtly with the main lead hook.
+ */
+export function deriveArpEcho(
+  motif: Motif,
+  style: StyleName,
+  name: string,
+  maxBars = 4
+): Pattern {
+  const answer = transformMotif(motif, 'answer')
+  const barCount = Math.max(1, Math.min(4, maxBars))
+  const noteLength = style === 'ambient' || style === 'dreamwave' ? 4 : 2
+  const echoLength = Math.max(1, Math.min(2, noteLength))
+
+  const projectHalf = (source: Motif): Motif => {
+    const out: MotifNote[] = []
+    for (let bar = 0; bar < MOTIF_BARS; bar++) {
+      const from = bar * STEPS_PER_BAR
+      const to = from + STEPS_PER_BAR
+      const inBar = source.notes.filter(
+        (note) => note.step >= from && note.step < to
+      )
+      const selected = inBar.filter((_, idx) => idx % 2 === 0).slice(0, 3)
+      for (const note of selected) {
+        const shifted =
+          note.step + 2 + echoLength <= to ? note.step + 2 : note.step
+        const last = out.at(-1)
+        if (last && last.step + last.length >= shifted) continue
+        out.push({
+          step: shifted,
+          length:
+            shifted % STEPS_PER_BAR === 0
+              ? noteLength
+              : Math.min(noteLength, to - shifted),
+          digit: foldArpDegree(note.digit),
+          octave: -1,
+          mark: out.length % 2 === 0 ? 'soft' : 'normal',
+          slides: false,
+        })
+      }
+    }
+    return { bars: MOTIF_BARS, in: 'key', notes: sanitizeSlides(out) }
+  }
+
+  const allBars = encodeBars([projectHalf(motif), projectHalf(answer)])
+  return {
+    kind: 'pattern',
+    name: sanitizePatternName(name),
+    part: 'arp',
+    in: 'key',
+    note: `Sparse mid-register arp echo derived from ${style} motif.`,
+    bars: allBars.slice(0, barCount),
+  }
+}
+
+/**
+ * Derive a grounded 2-bar `bass` anchor pattern from a primary motif's rhythmic
+ * strong beats, locking downbeats onto chord root `1` with subtle fifth (`5`) and
+ * pickup motion.
+ */
+export function deriveBassAnchor(
+  motif: Motif,
+  name: string,
+  maxBars = 2
+): Pattern {
+  const barCount = Math.max(1, Math.min(2, maxBars))
+  const notes: MotifNote[] = []
+
+  for (let bar = 0; bar < MOTIF_BARS; bar++) {
+    const from = bar * STEPS_PER_BAR
+    const to = from + STEPS_PER_BAR
+    const inBar = motif.notes.filter(
+      (note) => note.step >= from && note.step < to
+    )
+    const barNotes: MotifNote[] = [
+      {
+        step: from,
+        length: 4,
+        digit: 1,
+        octave: 0,
+        mark: 'loud',
+        slides: false,
+      },
+    ]
+
+    const midHit =
+      inBar.find((n) => n.step >= from + 6 && n.step <= from + 10)?.step ??
+      from + 8
+    const snappedMid = Math.max(
+      from + 6,
+      Math.min(from + 10, midHit - (midHit % 2))
+    )
+    barNotes.push({
+      step: snappedMid,
+      length: 3,
+      digit: bar === 1 ? 5 : 1,
+      octave: 0,
+      mark: 'normal',
+      slides: false,
+    })
+
+    const hasLatePush = inBar.some((n) => n.step >= from + 12)
+    if (hasLatePush) {
+      const pushStep = inBar.some((n) => n.step === from + 14)
+        ? from + 14
+        : from + 12
+      barNotes.push({
+        step: Math.min(to - 2, pushStep),
+        length: 2,
+        digit: bar === 1 ? 8 : 5,
+        octave: 0,
+        mark: pushStep === from + 14 ? 'soft' : 'normal',
+        slides: false,
+      })
+    }
+
+    notes.push(...barNotes)
+  }
+
+  const allBars = encodeBars([{ bars: MOTIF_BARS, in: 'chord', notes }])
+  return {
+    kind: 'pattern',
+    name: sanitizePatternName(name),
+    part: 'bass',
+    in: 'chord',
+    note: 'Grounded bass anchor derived from motif strong beats.',
+    bars: allBars.slice(0, barCount),
+  }
+}
+
+const ARP_ECHO_SECTIONS = new Set([
+  'intro',
+  'breakdown',
+  'drift-a',
+  'drift-b',
+  'drop-break',
+  'outro',
+])
+
+const BASS_ANCHOR_SECTIONS = new Set(['verse-a', 'verse-b', 'build', 'cruise'])
+
+/**
+ * Assemble a 64-bar `SongSheet` paired with freshly synthesized, self-contained
+ * A/B lead motifs, a sparse `arp` echo variant, and a grounded `bass` anchor
+ * variant. All generated patterns are attached directly onto `sheet.patterns` and
+ * also returned in a cloned `library` for backwards compatibility (leaving the
+ * input `library` untouched).
  */
 export function assembleSongWithMotifs(
-  library: Library,
+  source: Library | GenrePack,
   options: AssembleOptions | undefined,
   seed: Seed
 ): { sheet: SongSheet; library: Library } {
-  const style: StyleName = options?.style ?? 'nightdrive'
+  const library: Library = isGenrePack(source) ? source.library : source
+  const pack = options?.pack ?? (isGenrePack(source) ? source : undefined)
+  const style: StyleName = options?.style ?? pack?.defaultStyle ?? 'nightdrive'
+  const seedKey = String(seed)
+
+  const baseMotif = generateMotif(`${seedKey}-a`, style)
   const rawA = synthesizeLeadPattern(
-    `${String(seed)}-a`,
+    `${seedKey}-a`,
     style,
-    `motif-a-${String(seed)}`
+    `motif-a-${seedKey}`
   )
   const rawB = synthesizeLeadPattern(
-    `${String(seed)}-b`,
+    `${seedKey}-b`,
     style,
-    `motif-b-${String(seed)}`
+    `motif-b-${seedKey}`
   )
-  const provisional = assembleSong(library, options, seed)
+  const provisional = assembleSong(
+    library,
+    { ...options, ...(pack ? { pack } : {}) },
+    seed
+  )
   const fitPhrase = (pattern: Pattern): Pattern =>
     pattern.bars.length > provisional.phrase
       ? { ...pattern, bars: pattern.bars.slice(0, provisional.phrase) }
       : pattern
+
   const motifA = fitPhrase(rawA)
   const motifB = fitPhrase(rawB)
+  const arpEcho = deriveArpEcho(
+    baseMotif,
+    style,
+    `motif-arp-${seedKey}`,
+    provisional.phrase
+  )
+  const bassAnchor = deriveBassAnchor(
+    baseMotif,
+    `motif-bass-${seedKey}`,
+    provisional.phrase
+  )
+
+  const localPatterns: Record<string, Pattern> = {
+    [motifA.name]: motifA,
+    [motifB.name]: motifB,
+    [arpEcho.name]: arpEcho,
+    [bassAnchor.name]: bassAnchor,
+  }
+
   const extended: Library = {
     patterns: {
       ...library.patterns,
-      [motifA.name]: motifA,
-      [motifB.name]: motifB,
+      ...localPatterns,
     },
     progressions: { ...library.progressions },
   }
@@ -469,6 +662,7 @@ export function assembleSongWithMotifs(
     extended,
     {
       ...options,
+      ...(pack ? { pack } : {}),
       preferredPatterns: [
         motifA.name,
         motifB.name,
@@ -480,26 +674,40 @@ export function assembleSongWithMotifs(
   let singleCount = 0
   const withMotifs: SongSheet = {
     ...sheet,
+    patterns: {
+      ...sheet.patterns,
+      ...localPatterns,
+    },
     sections: sheet.sections.map((section) => {
-      const lead = section.layers.lead
-      if (!lead) return section
-      if (lead.patterns.length >= 2) {
-        return {
-          ...section,
-          layers: {
-            ...section.layers,
-            lead: { patterns: [motifA.name, motifB.name] },
-          },
+      const nextLayers = { ...section.layers }
+      const lead = nextLayers.lead
+      if (lead) {
+        if (lead.patterns.length >= 2) {
+          nextLayers.lead = { patterns: [motifA.name, motifB.name] }
+        } else {
+          const chosen = singleCount % 2 === 0 ? motifA.name : motifB.name
+          singleCount += 1
+          nextLayers.lead = { patterns: [chosen] }
         }
       }
-      const chosen = singleCount % 2 === 0 ? motifA.name : motifB.name
-      singleCount += 1
+      if (ARP_ECHO_SECTIONS.has(section.name) && nextLayers.arp) {
+        nextLayers.arp = {
+          ...nextLayers.arp,
+          patterns: [arpEcho.name],
+        }
+      }
+      if (BASS_ANCHOR_SECTIONS.has(section.name) && nextLayers.bass) {
+        const existing = nextLayers.bass.patterns
+        if (!existing.includes(bassAnchor.name)) {
+          nextLayers.bass = {
+            ...nextLayers.bass,
+            patterns: [bassAnchor.name, ...existing],
+          }
+        }
+      }
       return {
         ...section,
-        layers: {
-          ...section.layers,
-          lead: { patterns: [chosen] },
-        },
+        layers: nextLayers,
       }
     }),
   }

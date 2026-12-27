@@ -158,12 +158,15 @@ export function planPhrases(
           moods: { ...at.section.moods, tension },
         },
       })
+      const isTransition =
+        boundary !== undefined && end === boundary && next !== undefined
       const isSet = tension !== place.section.moods.tension
       const spans = voiceSection(
         enrich(place),
         next && isSet ? enrich(next) : next,
         library,
-        end < sectionEnd ? end - start : undefined
+        end < sectionEnd ? end - start : undefined,
+        isTransition
       )
       voiced.set(id, spans)
       for (const old of [...voiced.keys()].slice(0, -KEPT)) voiced.delete(old)

@@ -1,4 +1,5 @@
-import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { NOTE_NAMES, STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { type Chord } from '../harmony/chord.js'
 import { keyOf } from '../harmony/key.js'
 import { type ChordSpan, layChords } from '../harmony/layChords.js'
 import { INVERSIONS, leadOver, voiceChords } from '../harmony/voiceChords.js'
@@ -28,6 +29,38 @@ interface Round {
 }
 
 /**
+ * Replace the final bar of a chord span list with a 1-bar dominant seventh (`V7`)
+ * turnaround targeting the incoming key's tonic.
+ */
+function withTurnaroundBridge(
+  spans: readonly ChordSpan[],
+  targetRoot: number,
+  endStep: number
+): ChordSpan[] {
+  const bridgeFrom = endStep - STEPS_PER_BAR
+  if (bridgeFrom < 0 || spans.length === 0) return [...spans]
+  const dominantRoot = (targetRoot + 7) % 12
+  const dominant: Chord = {
+    numeral: 'V7',
+    name: `${NOTE_NAMES[dominantRoot] ?? 'C'}7`,
+    root: dominantRoot,
+    intervals: [0, 4, 7, 10],
+  }
+  const kept: ChordSpan[] = []
+  for (const span of spans) {
+    if (span.from >= bridgeFrom) continue
+    if (span.to > bridgeFrom) {
+      kept.push({ ...span, to: bridgeFrom })
+    } else {
+      kept.push(span)
+    }
+  }
+  const round = kept.at(-1)?.round ?? spans[0]?.round ?? 0
+  kept.push({ chord: dominant, from: bridgeFrom, to: endStep, round })
+  return kept
+}
+
+/**
  * The chords of a section with their notes.
  *
  * Every time through the harmony is voiced as a loop, so the same chords sound the
@@ -37,20 +70,36 @@ interface Round {
  *
  * @param after - The first bar of the next section
  * @param limitBars - Stop the section early at this bar (used when a transition cuts mid-section)
+ * @param bridgeCrossKey - Insert a 1-bar `V7` turnaround before a cross-key dynamic transition
  */
 export function voiceSection(
   place: Place,
   after: Place | undefined,
   library: Library,
-  limitBars?: number
+  limitBars?: number,
+  bridgeCrossKey = false
 ): VoicedSpan[] {
-  const listRounds = (at: Place, limit?: number): Round[] => {
-    const allSpans = layChords(at.section, keyOf(at.sheet), library)
+  const listRounds = (
+    at: Place,
+    limit?: number,
+    bridgeTarget?: Place
+  ): Round[] => {
+    const allSpans = layChords(at.section, keyOf(at.sheet), library, at.sheet)
     const maxStep = limit !== undefined ? limit * STEPS_PER_BAR : undefined
-    const spans =
+    let spans =
       maxStep !== undefined
         ? allSpans.filter((span) => span.from < maxStep)
         : allSpans
+
+    if (bridgeTarget) {
+      const fromKey = keyOf(at.sheet)
+      const toKey = keyOf(bridgeTarget.sheet)
+      if (fromKey.root !== toKey.root || fromKey.mode !== toKey.mode) {
+        const endStep = maxStep ?? at.section.bars * STEPS_PER_BAR
+        spans = withTurnaroundBridge(spans, toKey.root, endStep)
+      }
+    }
+
     return [...Map.groupBy(spans, (span) => span.round).values()].map(
       (round) => {
         const bar = (round[0]?.from ?? 0) / STEPS_PER_BAR
@@ -61,7 +110,11 @@ export function voiceSection(
     )
   }
 
-  const rounds = listRounds(place, limitBars)
+  const rounds = listRounds(
+    place,
+    limitBars,
+    bridgeCrossKey ? after : undefined
+  )
   const [following] = after ? listRounds(after) : []
   return rounds.flatMap(({ spans, voicings }, index) => {
     const next = (rounds[index + 1] ?? following)?.voicings

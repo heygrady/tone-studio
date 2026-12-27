@@ -1,4 +1,7 @@
-import type { Item, Library, Pattern, Progression } from './types.js'
+import type { Item, Library, Pattern, Progression, SongSheet } from './types.js'
+
+/** Sheet-local definitions checked ahead of the shared library. */
+type SheetLocals = Pick<SongSheet, 'patterns' | 'progressions'>
 
 /**
  * Collect patterns and progressions by name. A later one replaces an earlier one
@@ -14,20 +17,35 @@ export function makeLibrary(items: Iterable<Item>): Library {
   return library
 }
 
-/** The pattern with this name, also if the name is one like `constructor`. */
+/**
+ * The pattern with this name (sheet-local `sheet.patterns` take precedence over
+ * `library.patterns`), also safe for names like `constructor`.
+ */
 export function findPattern(
   library: Library,
-  name: string
+  name: string,
+  sheet?: SheetLocals
 ): Pattern | undefined {
+  if (sheet?.patterns && Object.hasOwn(sheet.patterns, name)) {
+    return sheet.patterns[name]
+  }
   return Object.hasOwn(library.patterns, name)
     ? library.patterns[name]
     : undefined
 }
 
+/**
+ * The progression with this name (sheet-local `sheet.progressions` take precedence
+ * over `library.progressions`).
+ */
 export function findProgression(
   library: Library,
-  name: string
+  name: string,
+  sheet?: SheetLocals
 ): Progression | undefined {
+  if (sheet?.progressions && Object.hasOwn(sheet.progressions, name)) {
+    return sheet.progressions[name]
+  }
   return Object.hasOwn(library.progressions, name)
     ? library.progressions[name]
     : undefined

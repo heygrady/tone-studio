@@ -1,7 +1,7 @@
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { findProgression } from '../makeLibrary.js'
 import { moodAt } from '../moodAt.js'
-import type { ChordBars, Library, Section } from '../types.js'
+import type { ChordBars, Library, Section, SongSheet } from '../types.js'
 import { addTension, type Chord, readChord } from './chord.js'
 import type { Key } from './key.js'
 
@@ -14,9 +14,13 @@ export interface ChordSpan {
   round: number
 }
 
-function findHarmony(section: Section, library: Library): ChordBars {
+function findHarmony(
+  section: Section,
+  library: Library,
+  sheet?: Pick<SongSheet, 'progressions'>
+): ChordBars {
   if (typeof section.harmony !== 'string') return section.harmony
-  const progression = findProgression(library, section.harmony)
+  const progression = findProgression(library, section.harmony, sheet)
   if (progression) return progression.harmony
   throw new Error(
     `Section "${section.name}": there is no progression "${section.harmony}" in the library`
@@ -31,9 +35,10 @@ function isSame(a: Chord, b: Chord): boolean {
 export function layChords(
   section: Section,
   key: Key,
-  library: Library
+  library: Library,
+  sheet?: Pick<SongSheet, 'progressions'>
 ): ChordSpan[] {
-  const harmony = findHarmony(section, library)
+  const harmony = findHarmony(section, library, sheet)
   if (harmony.length === 0) {
     throw new Error(`Section "${section.name}" has no chords`)
   }
