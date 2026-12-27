@@ -19,10 +19,14 @@ export const onset = (samples: Float32Array) =>
   samples.findIndex((x) => Math.abs(x) > 0.001) / SAMPLE_RATE
 
 /** The pitch in Hz of the first whole wave after a time in seconds. */
-export const pitchAt = (samples: Float32Array, time: number) => {
+export const pitchAt = (
+  samples: Float32Array,
+  time: number,
+  sampleRate = SAMPLE_RATE
+) => {
   const rises: number[] = []
   for (
-    let i = Math.ceil(time * SAMPLE_RATE);
+    let i = Math.ceil(time * sampleRate);
     rises.length < 2 && i < samples.length;
     i++
   ) {
@@ -30,5 +34,5 @@ export const pitchAt = (samples: Float32Array, time: number) => {
     if (before < 0 && after >= 0) rises.push(i - after / (after - before))
   }
   const [first = Number.NaN, second = Number.NaN] = rises
-  return SAMPLE_RATE / (second - first)
+  return sampleRate / (second - first)
 }
