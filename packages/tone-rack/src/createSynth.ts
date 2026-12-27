@@ -32,7 +32,8 @@ function playOneNote(voice: Voice, glide: number): Hands {
       held.push(note)
     },
     end(at, note) {
-      const index = held.lastIndexOf(note)
+      // FIFO removal so ending an overlapping older note never kills the newer one.
+      const index = held.indexOf(note)
       if (index < 0) return
       const wasSounding = index === held.length - 1
       held.splice(index, 1)

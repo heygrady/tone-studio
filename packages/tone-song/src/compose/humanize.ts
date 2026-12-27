@@ -18,8 +18,9 @@ function clampVelocity(value: number): number {
   return Math.min(127, Math.max(1, Math.round(value)))
 }
 
-function roundStep(value: number): number {
-  return Math.max(0, Math.round(value * 1000) / 1000)
+function roundStep(value: number, maxStep = Infinity): number {
+  const clamped = Math.min(maxStep, Math.max(0, value))
+  return Math.round(clamped * 1000) / 1000
 }
 
 /**
@@ -40,7 +41,12 @@ export function humanizeClips(
 
   return clips.map((clip) => {
     const isLockedPart = clip.part === 'bass' || clip.part === 'effects'
-    const notes = clip.notes.map((note) => {
+    const isMelodicNonDrum =
+      clip.part === 'arp' || clip.part === 'lead' || clip.part === 'bass'
+    const isMonophonicPart = clip.part === 'arp' || clip.part === 'bass'
+    const maxStep = Math.max(0, clip.bars * 16 - 0.05)
+
+    const shifted = clip.notes.map((note) => {
       const isKick = clip.part === 'drums' && note.note === KICK_NOTE
       const lockTiming = isLockedPart || isKick
       const absStep = fromBar * 16 + note.step
@@ -53,12 +59,39 @@ export function humanizeClips(
       const velShift =
         clip.part === 'effects' ? 0 : (rng.next() * 2 - 1) * velocity
       return {
-        ...note,
-        step: roundStep(note.step + jitter + swingShift),
-        loudness: clampVelocity(note.loudness + velShift),
+        origStep: note.step,
+        origLength: note.length,
+        note: {
+          ...note,
+          step: roundStep(note.step + jitter + swingShift, maxStep),
+          loudness: clampVelocity(note.loudness + velShift),
+        },
       }
     })
-    notes.sort((a, b) => a.step - b.step || a.note - b.note)
-    return { ...clip, notes }
+
+    shifted.sort(
+      (a, b) => a.note.step - b.note.step || a.note.note - b.note.note
+    )
+
+    if (isMelodicNonDrum) {
+      for (let i = 0; i < shifted.length - 1; i++) {
+        const cur = shifted[i]
+        const next = shifted[i + 1]
+        if (!cur || !next) continue
+        const samePitch = cur.note.note === next.note.note
+        const wasNonOverlapping =
+          cur.origStep + cur.origLength <= next.origStep + 1e-6
+        const shouldGuard = samePitch || (isMonophonicPart && wasNonOverlapping)
+        if (!shouldGuard) continue
+        if (cur.note.step + cur.note.length > next.note.step - 0.01) {
+          cur.note.length = Math.max(
+            0.05,
+            roundStep(next.note.step - cur.note.step - 0.01)
+          )
+        }
+      }
+    }
+
+    return { ...clip, notes: shifted.map((entry) => entry.note) }
   })
 }

@@ -119,9 +119,17 @@ export function createVoice(
       [shimmer, hz(note) * 2],
     ] as const) {
       if (source === undefined) continue
-      source.frequency.cancelAndHoldAtTime(at)
-      if (seconds === 0) source.frequency.setValueAtTime(pitch, at)
-      else source.frequency.exponentialRampTo(pitch, seconds, at)
+      if (seconds === 0) {
+        source.frequency.cancelScheduledValues(at)
+        source.frequency.setValueAtTime(pitch, at)
+      } else {
+        try {
+          source.frequency.cancelAndHoldAtTime(at)
+        } catch {
+          source.frequency.cancelScheduledValues(at)
+        }
+        source.frequency.exponentialRampTo(pitch, seconds, at)
+      }
     }
   }
 

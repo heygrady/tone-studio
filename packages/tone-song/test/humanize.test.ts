@@ -1,5 +1,6 @@
-import { DRUM_NOTES } from '@heygrady/tone-midi'
+import { type Clip, DRUM_NOTES } from '@heygrady/tone-midi'
 import { describe, expect, it } from 'vite-plus/test'
+import { humanizeClips } from '../src/compose/humanize.js'
 import { compose, startSong } from '../src/index.js'
 import { outrun, sampleSheet } from './fixtures/song.js'
 
@@ -58,5 +59,50 @@ describe('groove humanization', () => {
         humanize: { timing: 0.025, velocity: 5, swing: 0.08 },
       }).compose({ from: 8, to: 16 })
     expect(run()).toEqual(run())
+  })
+
+  it('clamps steps within the rolling chunk and trims jitter-induced overlaps', () => {
+    const arp: Clip = {
+      part: 'arp',
+      bars: 1,
+      notes: Array.from({ length: 16 }, (_, step) => ({
+        step,
+        length: 1,
+        note: 60 + (step % 4),
+        loudness: 90,
+      })),
+    }
+    const lead: Clip = {
+      part: 'lead',
+      bars: 1,
+      notes: [
+        { step: 0, length: 4, note: 69, loudness: 100 },
+        { step: 4, length: 4, note: 69, loudness: 100 },
+        { step: 15.9, length: 0.1, note: 72, loudness: 100 },
+      ],
+    }
+
+    const out = humanizeClips(
+      [arp, lead],
+      { timing: 0.25, velocity: 4, swing: 0.2 },
+      'overlap-guard',
+      0
+    )
+
+    for (const clip of out) {
+      const maxStep = clip.bars * 16 - 0.05
+      for (let i = 0; i < clip.notes.length; i++) {
+        const cur = clip.notes[i]
+        const next = clip.notes[i + 1]
+        if (!cur) continue
+        expect(cur.step).toBeGreaterThanOrEqual(0)
+        expect(cur.step).toBeLessThanOrEqual(maxStep)
+        if (next && (clip.part === 'arp' || cur.note === next.note)) {
+          expect(cur.step + cur.length).toBeLessThanOrEqual(
+            next.step - 0.01 + 1e-6
+          )
+        }
+      }
+    }
   })
 })
