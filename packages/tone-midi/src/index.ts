@@ -17,9 +17,12 @@ export type {
   CCEvent,
   ChannelConfig,
   ChannelRouting,
+  Clip,
+  ClipNote,
   // Channel types
   MidiChannel,
   MidiController,
+  Midi,
   MidiEvent,
   // Event types
   MidiEventType,
@@ -32,14 +35,15 @@ export type {
   NoteOffEvent,
   NoteOnEvent,
   Octave,
+  Part,
   PitchBendEvent,
   PitchClass,
   ProgramChangeEvent,
   StepNote,
 } from './types'
 
-// Re-export controller enum
-export { MidiCC } from './types'
+// Re-export controller enum and the parts of the studio
+export { MidiCC, PARTS, STEPS_PER_BAR } from './types'
 
 // ===== Constant Exports =====
 
