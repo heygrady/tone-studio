@@ -252,6 +252,14 @@ h1 {
   text-transform: uppercase;
 }
 
+.transport-pending {
+  margin-top: 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--sound);
+  text-transform: uppercase;
+}
+
 .transport-controls {
   display: flex;
   flex-wrap: wrap;
@@ -402,9 +410,16 @@ h1 {
   background: color-mix(in srgb, var(--sound) 14%, var(--night));
 }
 
+.pill.compact {
+  padding: 4px 9px;
+  font-size: 12px;
+  min-width: 28px;
+  flex-shrink: 0;
+}
+
 .stem-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   gap: 8px;
 }
 
@@ -423,6 +438,63 @@ h1 {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--text) 82%, transparent);
+  white-space: nowrap;
+}
+
+.review-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.review-bar h2 {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+.review-count {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hand);
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-note {
+  flex: 1 1 240px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--line) 12%, var(--night));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.verdict-star {
+  border-color: var(--hand);
+  color: var(--hand);
+}
+
+.verdict-down {
+  border-color: var(--sound);
+  color: var(--sound);
+}
+
+.review-toast {
+  font-size: 13px;
+  color: var(--hand);
 }
 
 .mood-list {

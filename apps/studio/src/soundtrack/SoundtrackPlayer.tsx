@@ -1,7 +1,10 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Rig } from '@heygrady/tone-session'
 import { grid, outrun } from '@heygrady/tone-session/rigs'
-import { Soundtrack } from '@heygrady/tone-session/soundtrack'
+import {
+  Soundtrack,
+  type SoundtrackStatus,
+} from '@heygrady/tone-session/soundtrack'
 import {
   type Mood,
   MOODS,
@@ -12,9 +15,23 @@ import {
 } from '@heygrady/tone-song'
 import { library, sheets } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, onSettled } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 
 type RigId = 'grid' | 'outrun'
+type SwitchMode = 'phrase' | 'instant'
+type Verdict = 'star' | 'up' | 'down'
+
+const MUSIC_TAGS = [
+  'nightdrive',
+  'great-hook',
+  'great-groove',
+  'lush-mix',
+  'repetitive',
+  'too-bright',
+  'too-dark',
+  'too-busy',
+  'weak-drop',
+] as const
 
 interface PlacePreset {
   label: string
@@ -118,6 +135,8 @@ export function SoundtrackPlayer(): JSX.Element {
   const [seed, setSeed] = createSignal(42)
   const [volume, setVolume] = createSignal(0)
   const [tempoBars, setTempoBars] = createSignal<number>(4)
+  const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
+  const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
   const [style, setStyle] = createSignal<StyleName>('nightdrive')
   const [rigId, setRigId] = createSignal<RigId>('grid')
@@ -125,6 +144,18 @@ export function SoundtrackPlayer(): JSX.Element {
   const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>({})
   const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(new Set())
   const [soloed, setSoloed] = createSignal<ReadonlySet<StemPart>>(new Set())
+  const [status, setStatus] = createSignal<SoundtrackStatus>({
+    bar: 0,
+    activeSheet: 'nightdrive-1',
+  })
+
+  // Review & label mining state
+  const [selectedTags, setSelectedTags] = createSignal<ReadonlySet<string>>(
+    new Set()
+  )
+  const [note, setNote] = createSignal('')
+  const [labelCount, setLabelCount] = createSignal(0)
+  const [toast, setToast] = createSignal<string | undefined>(undefined)
 
   const activeSheet = createMemo(() => findSheet(sheetName()))
   const activeSheets = createMemo(() => {
@@ -163,6 +194,56 @@ export function SoundtrackPlayer(): JSX.Element {
     return Object.keys(overrides).length === 0 ? undefined : overrides
   })
 
+  const maybeInstantReset = () => {
+    if (switchMode() !== 'instant') return
+    setMountId((n) => n + 1)
+    setStatus({ bar: 0, activeSheet: sheetName() })
+  }
+
+  const togglePlay = () => {
+    void startAudio()
+    setPlaying((on) => !on)
+  }
+
+  const nextSeed = () => {
+    setSeed((current) => ((current * 1664525 + 1013904223) >>> 0) % 100_000)
+    maybeInstantReset()
+  }
+
+  const applyPreset = (preset: PlacePreset) => {
+    void startAudio()
+    setActivePreset(preset.label)
+    setSheetName(preset.sheet)
+    setStyle(preset.style)
+    setRigId(preset.rig)
+    setMoodOverrides({ ...preset.moods })
+    maybeInstantReset()
+  }
+
+  const pickSheet = (name: string) => {
+    void startAudio()
+    setActivePreset('')
+    setSheetName(name)
+    maybeInstantReset()
+  }
+
+  const pickStyle = (name: StyleName) => {
+    void startAudio()
+    setActivePreset('')
+    setStyle(name)
+    maybeInstantReset()
+  }
+
+  const setMood = (mood: Mood, value: number) => {
+    setActivePreset('')
+    setMoodOverrides((prev) => ({ ...prev, [mood]: value }))
+  }
+
+  const resetMoods = () => {
+    setActivePreset('')
+    setMoodOverrides({})
+  }
+
   const toggleMute = (part: StemPart) => {
     setMuted((prev) => {
       const next = new Set(prev)
@@ -186,35 +267,65 @@ export function SoundtrackPlayer(): JSX.Element {
     setSoloed(new Set<StemPart>())
   }
 
-  const togglePlay = () => {
-    void startAudio()
-    setPlaying((on) => !on)
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) => {
+      const next = new Set(prev)
+      if (next.has(tag)) next.delete(tag)
+      else next.add(tag)
+      return next
+    })
   }
 
-  const nextSeed = () => {
-    setSeed((current) => ((current * 1664525 + 1013904223) >>> 0) % 100_000)
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  const flashToast = (message: string) => {
+    if (toastTimer !== undefined) clearTimeout(toastTimer)
+    setToast(message)
+    toastTimer = setTimeout(() => setToast(undefined), 2800)
   }
 
-  const applyPreset = (preset: PlacePreset) => {
-    void startAudio()
-    setActivePreset(preset.label)
-    setSheetName(preset.sheet)
-    setStyle(preset.style)
-    setRigId(preset.rig)
-    setMoodOverrides({ ...preset.moods })
-  }
-
-  const setMood = (mood: Mood, value: number) => {
-    setActivePreset('')
-    setMoodOverrides((prev) => ({ ...prev, [mood]: value }))
-  }
-
-  const resetMoods = () => {
-    setActivePreset('')
-    setMoodOverrides({})
+  const saveLabel = async (verdict: Verdict) => {
+    const trimmedNote = note().trim()
+    const payload = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      at: new Date().toISOString(),
+      reviewer: 'human' as const,
+      verdict,
+      tags: [...selectedTags()],
+      sheet: sheetName(),
+      style: style(),
+      rig: rigId(),
+      seed: seed(),
+      bar: status().bar,
+      moods: moodOverrides(),
+      ...(trimmedNote.length > 0 && { note: trimmedNote }),
+    }
+    try {
+      const response = await fetch('/api/labels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = (await response.json()) as { count?: number }
+      setLabelCount(data.count ?? labelCount() + 1)
+      setNote('')
+      setSelectedTags(new Set<string>())
+      const badge =
+        verdict === 'star' ? '★ Hit' : verdict === 'up' ? '👍 Good' : '👎 Skip'
+      flashToast(`Saved ${badge} · ${payload.sheet} (${payload.style})`)
+    } catch {
+      flashToast('Could not reach /api/labels (run via studio dev server)')
+    }
   }
 
   onSettled(() => {
+    void fetch('/api/labels')
+      .then((res) => (res.ok ? res.json() : undefined))
+      .then((data: { labels?: unknown[] } | undefined) => {
+        if (Array.isArray(data?.labels)) setLabelCount(data.labels.length)
+      })
+      .catch(() => {})
+
     const ask = () => void startAudio()
     const onKeyDown = (event: KeyboardEvent) => {
       ask()
@@ -232,6 +343,7 @@ export function SoundtrackPlayer(): JSX.Element {
     window.addEventListener('pointerdown', ask)
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      if (toastTimer !== undefined) clearTimeout(toastTimer)
       window.removeEventListener('pointerdown', ask)
       window.removeEventListener('keydown', onKeyDown)
     }
@@ -239,18 +351,24 @@ export function SoundtrackPlayer(): JSX.Element {
 
   return (
     <main class="audition">
-      <Soundtrack
-        rig={activeRig()}
-        sheets={activeSheets()}
-        targetSheet={activeSheet()}
-        style={style()}
-        tempoBars={tempoBars()}
-        library={library}
-        seed={seed()}
-        playing={playing()}
-        volume={volume()}
-        moods={activeMoods()}
-      />
+      <For each={[mountId()]}>
+        {() => (
+          <Soundtrack
+            rig={activeRig()}
+            sheets={activeSheets()}
+            targetSheet={activeSheet()}
+            style={style()}
+            tempoBars={tempoBars()}
+            library={library}
+            seed={seed()}
+            playing={playing()}
+            volume={volume()}
+            moods={activeMoods()}
+            fade={switchMode() === 'instant' ? 0.08 : 0.25}
+            onStatus={setStatus}
+          />
+        )}
+      </For>
 
       <header class="transport">
         <button
@@ -271,8 +389,16 @@ export function SoundtrackPlayer(): JSX.Element {
           <h1>soundtrack</h1>
           <p class="transport-meta">
             {activeSheet()?.name ?? 'none'} · {activeSheet()?.key ?? ''} ·{' '}
-            {activeSheet()?.tempo ?? 0} BPM · {style()} · {rigId()}
+            {activeSheet()?.tempo ?? 0} BPM · {style()} · {rigId()} · Bar{' '}
+            {status().bar + 1}
           </p>
+          <Show when={status().pendingSheet}>
+            {(pending) => (
+              <p class="transport-pending">
+                Switching to {pending()} at bar {(status().switchBar ?? 0) + 1}…
+              </p>
+            )}
+          </Show>
         </div>
 
         <div class="transport-controls">
@@ -294,6 +420,26 @@ export function SoundtrackPlayer(): JSX.Element {
               onInput={(event) => setVolume(Number(event.currentTarget.value))}
             />
           </label>
+
+          <div class="glide-control">
+            <span>Switch</span>
+            <div class="pill-row">
+              <button
+                type="button"
+                class={{ pill: true, active: switchMode() === 'phrase' }}
+                onClick={() => setSwitchMode('phrase')}
+              >
+                Phrase
+              </button>
+              <button
+                type="button"
+                class={{ pill: true, active: switchMode() === 'instant' }}
+                onClick={() => setSwitchMode('instant')}
+              >
+                Instant
+              </button>
+            </div>
+          </div>
 
           <div class="glide-control">
             <span>Tempo Glide</span>
@@ -349,11 +495,7 @@ export function SoundtrackPlayer(): JSX.Element {
                     card: true,
                     active: sheetName() === item.name,
                   }}
-                  onClick={() => {
-                    void startAudio()
-                    setActivePreset('')
-                    setSheetName(item.name)
-                  }}
+                  onClick={() => pickSheet(item.name)}
                 >
                   <span class="card-title">{item.name}</span>
                   <span class="card-sub">
@@ -374,11 +516,7 @@ export function SoundtrackPlayer(): JSX.Element {
                   <button
                     type="button"
                     class={{ pill: true, active: style() === name }}
-                    onClick={() => {
-                      void startAudio()
-                      setActivePreset('')
-                      setStyle(name)
-                    }}
+                    onClick={() => pickStyle(name)}
                   >
                     {name}
                   </button>
@@ -424,7 +562,11 @@ export function SoundtrackPlayer(): JSX.Element {
                     <div class="pill-row">
                       <button
                         type="button"
-                        class={{ pill: true, muted: muted().has(part) }}
+                        class={{
+                          pill: true,
+                          compact: true,
+                          muted: muted().has(part),
+                        }}
                         aria-label={`Mute ${part}`}
                         onClick={() => toggleMute(part)}
                       >
@@ -432,7 +574,11 @@ export function SoundtrackPlayer(): JSX.Element {
                       </button>
                       <button
                         type="button"
-                        class={{ pill: true, active: soloed().has(part) }}
+                        class={{
+                          pill: true,
+                          compact: true,
+                          active: soloed().has(part),
+                        }}
                         aria-label={`Solo ${part}`}
                         onClick={() => toggleSolo(part)}
                       >
@@ -485,6 +631,66 @@ export function SoundtrackPlayer(): JSX.Element {
           </section>
         </div>
       </div>
+
+      <section class="review-bar">
+        <div class="section-header">
+          <h2>Review &amp; Label</h2>
+          <span class="review-count">
+            {labelCount()} {labelCount() === 1 ? 'label' : 'labels'} saved
+          </span>
+        </div>
+
+        <div class="pill-row wrap">
+          <For each={MUSIC_TAGS}>
+            {(tag) => (
+              <button
+                type="button"
+                class={{ pill: true, active: selectedTags().has(tag) }}
+                onClick={() => toggleTag(tag)}
+              >
+                {tag}
+              </button>
+            )}
+          </For>
+        </div>
+
+        <div class="review-actions">
+          <input
+            type="text"
+            class="review-note"
+            placeholder="Optional note (e.g. love the chorus drop)…"
+            value={note()}
+            onInput={(event) => setNote(event.currentTarget.value)}
+          />
+          <div class="pill-row">
+            <button
+              type="button"
+              class="pill verdict-star"
+              onClick={() => void saveLabel('star')}
+            >
+              ★ Hit
+            </button>
+            <button
+              type="button"
+              class="pill verdict-up"
+              onClick={() => void saveLabel('up')}
+            >
+              👍 Good
+            </button>
+            <button
+              type="button"
+              class="pill verdict-down"
+              onClick={() => void saveLabel('down')}
+            >
+              👎 Skip
+            </button>
+          </div>
+        </div>
+
+        <Show when={toast()}>
+          {(message) => <p class="review-toast">{message()}</p>}
+        </Show>
+      </section>
     </main>
   )
 }
