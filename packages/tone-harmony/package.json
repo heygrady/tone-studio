@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-harmony",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Music theory as plain functions: scales, chords, voicings, voice leading and progressions",
   "type": "module",
   "sideEffects": false,

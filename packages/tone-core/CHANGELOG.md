@@ -1,5 +1,15 @@
 # @heygrady/tone-core
 
+## 1.1.0
+
+### Minor Changes
+
+- d05212c: `renderChannels` records in stereo, or with more channels, and can wait until everything is ready to play.
+
+### Patch Changes
+
+- 3fcd0fc: A recording from `renderOffline` no longer changes afterwards. In Node, its samples were memory that the audio engine used again.
+
 ## 1.0.1
 
 ### Patch Changes

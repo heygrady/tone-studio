@@ -1,5 +1,25 @@
 # @heygrady/solid-tone
 
+## 3.0.0
+
+### Major Changes
+
+- c99dbd4: A component always connects to the one around it. Before, a track took the sound of everything inside it directly, and left out the effects on the way.
+
+  - Removed: `RoutingContext`, `useRouting` and `useTrackId`. A component that wants the sound of its children provides `AudioContext`.
+  - Removed from `InstrumentRegistry` and `SourceRegistry`: the track of each entry, `getForTrack`, `getTrackForNode` and `getAssociationsCount`.
+
+### Minor Changes
+
+- d05212c: `renderChannels` records in stereo, or with more channels, and can wait until everything is ready to play.
+
+### Patch Changes
+
+- 0d29763: `Chorus` moves. It was only a fixed delay, because its movement was never started.
+- Updated dependencies [3fcd0fc]
+- Updated dependencies [d05212c]
+  - @heygrady/tone-core@1.1.0
+
 ## 2.0.1
 
 ### Patch Changes
