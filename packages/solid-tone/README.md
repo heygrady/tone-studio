@@ -109,7 +109,7 @@ This entry does not load Tone.js.
 - **Analysis**: `Analyser`, `Follower`, `Meter`, `Waveform`
 - **Without `LazyAudio`** (put your own `<Errored>` around them): `AudioRoot`, `Destination`, `Channel`, `Gain`, `useStartAudio`, `useAudioStarted`, `useMasterVolume`, `useSetMasterVolume`
 - **By ID**: `useInstrumentControl`, `useSourceControl`. Both take the ID as a function and return a function.
-- **Testing**: `renderOffline` returns the samples of your components, without speakers. In Node it needs `node-web-audio-api`.
+- **Testing**: `renderOffline` returns the samples of your components, without speakers. `renderChannels` does the same in stereo. In Node they need `node-web-audio-api`.
 
 ### `@heygrady/solid-tone/primitives`
 

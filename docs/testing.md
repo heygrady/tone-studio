@@ -4,7 +4,7 @@ Tests that check calls on a fake Tone.js pass while the sound is wrong. So the t
 
 ## Listen to it
 
-`renderOffline` plays a sound without speakers, faster than real time, and returns the samples. In Node it uses `node-web-audio-api`, which `test/webAudio.ts` sets up. `solid-tone` has the same function for components.
+`renderOffline` plays a sound without speakers, faster than real time, and returns the samples. In Node it uses `node-web-audio-api`, which `test/webAudio.ts` sets up. `solid-tone` has the same function for components. Both also have `renderChannels`, for what is only heard in stereo.
 
 ```tsx
 import { play } from '@heygrady/solid-tone'
