@@ -1,5 +1,11 @@
 # @heygrady/tone-core
 
+## 1.0.1
+
+### Patch Changes
+
+- 03987f9: Fixed: sounds stay as they are when the browser interrupts audio and starts it again, for example for a phone call. Before, every setting was added once more each time, so sounds became higher, brighter and louder. A sound that is held while audio starts now begins only when everything is ready.
+
 ## 1.0.0
 
 ### Major Changes
