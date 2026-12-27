@@ -48,6 +48,8 @@ export interface Planner {
   plannedBar: () => number
   /** The next valid phrase boundary at or after `atBar` (and never before `plannedBar()`). */
   nextBoundary: (atBar?: number) => number
+  /** Dynamic transition info for `bar` (distance to next switch and whether `bar` is a switch entry). */
+  transitionAt: (bar: number) => { barsToNext?: number; isEntry?: boolean }
 }
 
 /** Voiced sections to keep. A phrase needs one, and a new mood makes another. */
@@ -183,6 +185,15 @@ export function planPhrases(
       if (!place) return minBar
       const phrase = findPhrase(place.section, place.sheet.phrase, place.bar)
       return place.bar === phrase.from ? minBar : place.start + phrase.to
+    },
+
+    transitionAt: (bar) => {
+      const next = nextBoundaryAfter?.(bar)
+      const isEntry = bar > 0 && nextBoundaryAfter?.(bar - 1) === bar
+      return {
+        ...(next !== undefined ? { barsToNext: next - bar } : {}),
+        ...(isEntry ? { isEntry: true } : {}),
+      }
     },
   }
 }

@@ -236,4 +236,21 @@ describe('assembleSong', () => {
     expect(bass?.notes).toHaveLength(4)
     expect(bass?.notes.every((n) => n.length === 16)).toBe(true)
   })
+
+  it('preserves explicit tempo verbatim and assigns typed Section.role fields', () => {
+    const dream = assembleSong(
+      outrun.library,
+      { style: 'dreamwave', form: 'progressive', tempo: 112 },
+      'explicit-tempo'
+    )
+    expect(dream.tempo).toBe(112)
+    expect(dream.sections.map((s) => s.role)).toEqual([
+      'intro',
+      'build',
+      'peak',
+      'breakdown',
+      'peak',
+      'outro',
+    ])
+  })
 })

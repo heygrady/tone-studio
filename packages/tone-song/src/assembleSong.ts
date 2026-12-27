@@ -146,11 +146,17 @@ function pickProgressionForRole(
     const { name, harmony } = p
     switch (role) {
       case 'slow':
-        return name.startsWith('slow-') || name === 'hollow-1'
+        return (
+          p.role === 'slow' || name.startsWith('slow-') || name === 'hollow-1'
+        )
       case 'period':
-        return name.startsWith('period-') && harmony.length === 8
+        return (
+          p.role === 'period' ||
+          (name.startsWith('period-') && harmony.length === 8)
+        )
       case 'tension':
         return (
+          p.role === 'borrow' ||
           name.startsWith('climb-') ||
           name.startsWith('borrow-') ||
           name === 'resolve-1' ||
@@ -159,6 +165,7 @@ function pickProgressionForRole(
         )
       case 'resolve':
         return (
+          p.role === 'standard' ||
           name === 'dusk-1' ||
           name === 'dawn-1' ||
           name === 'horizon-1' ||
@@ -396,6 +403,7 @@ export function assembleSong(
 
     return {
       name: spec.name,
+      role: spec.role,
       bars: spec.bars,
       harmony,
       layers: buildLayers({
@@ -428,14 +436,12 @@ export function assembleSong(
     sections,
   }
 
-  // Apply style mood/envelope shaping without overwriting explicitly chosen key/tempo.
+  // Apply style mood/envelope shaping without overwriting chosen key/tempo.
   const shaped = reinterpretSheet(assembled, style, {
     library,
     name,
     transpose: 0,
     seed: seedText,
   })
-  return options?.tempo !== undefined || pack?.blueprint !== undefined
-    ? { ...shaped, tempo }
-    : shaped
+  return { ...shaped, tempo }
 }

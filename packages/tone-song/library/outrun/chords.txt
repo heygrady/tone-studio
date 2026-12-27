@@ -85,3 +85,86 @@ chord   X--- ---- ---- ----
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 chord   ---- ---- x--- ----
+
+pattern: sync-stab-1
+part: chords
+note: Syncopated offbeat chord stabs opening breathing room around beat one.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--. ..x. ..o. ..x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--. ..x. .o.. x---
+
+pattern: offbeat-pad-1
+part: chords
+note: Italo-disco offbeat pads lifting gently on every up-beat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   ..x- ..x- ..x- ..x-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ..X- ..x- ..o- ..x-
+
+pattern: gallop-chords-1
+part: chords
+note: Driving dotted-eighth chord push carrying relentless highway energy.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--x --x. X--x --o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--x --x. o--- ----
+
+pattern: triple-hit-1
+part: chords
+note: Three bold heroic accents followed by open sustaining space.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X.x. X--- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X.x. o--- ..x- ----
+
+pattern: step-swell-1
+part: chords
+note: Gradual bar-by-bar swell building gently toward bar two beat three.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- x--- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- X--- ----
+
+pattern: disco-comp-1
+part: chords
+note: Bouncy crisp chord comping locking tightly with disco offbeat bass.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x..o ..x. ..o. ..x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   x..o ..x. x.o. ..X.
+
+pattern: arp-chop-1
+part: chords
+note: Tight rhythmic sixteenth-eighth pulse for tense cyber sequences.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X.oo .x.o X.oo .x.o
+
+pattern: wide-horizon-1
+part: chords
+note: Spacious four-bar cinematic chord horizon blooming across every second bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- ---- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- ---- ----
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- x--- ----

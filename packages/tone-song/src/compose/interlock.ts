@@ -2,6 +2,8 @@ import { type ClipNote, DRUM_NOTES } from '@heygrady/tone-midi'
 import { RANGES } from '../ranges.js'
 
 const KICK_NOTE: number = DRUM_NOTES.kick
+/** Keep interlocked chord tones strictly above the active bass ceiling (`G3` = 55). */
+const CHORD_MIN_INTERLOCK_PITCH = RANGES.bass.high + 1
 /** Boost applied to bass notes attacking in lockstep with a kick drum. */
 export const KICK_BASS_BOOST = 8
 /** Minimum semitone clearance kept between active lead notes and chord notes. */
@@ -10,8 +12,8 @@ export const MELODY_CHORD_CLEARANCE = 2
 /**
  * Melody-aware chord voicing: whenever `lead` is active at a chord note's step,
  * transpose any chord note sitting within 2 semitones of (or above) the active
- * lead pitch down by octaves (clamped inside `RANGES.chords.low`) so the chords
- * frame the melody from underneath with zero crowding.
+ * lead pitch down by octaves (clamped above `RANGES.bass.high` so chords never
+ * muddy the bass register) so the chords frame the melody from underneath.
  */
 export function interlockChordsUnderLead(
   chordNotes: readonly ClipNote[],
@@ -29,7 +31,7 @@ export function interlockChordsUnderLead(
     let pitch = chord.note
     while (
       pitch >= lowestLead - MELODY_CHORD_CLEARANCE &&
-      pitch - 12 >= RANGES.chords.low
+      pitch - 12 >= CHORD_MIN_INTERLOCK_PITCH
     ) {
       pitch -= 12
     }
