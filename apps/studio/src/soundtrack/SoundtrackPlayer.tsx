@@ -157,6 +157,7 @@ export function SoundtrackPlayer(): JSX.Element {
   const [volume, setVolume] = createSignal(0)
   const [tempoBars, setTempoBars] = createSignal<number>(4)
   const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
+  const [timbreDna, setTimbreDna] = createSignal(true)
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
   const [generated, setGenerated] = createSignal<
@@ -446,6 +447,7 @@ export function SoundtrackPlayer(): JSX.Element {
             humanize={{ timing: 0.025, velocity: 0.06 }}
             effects={true}
             breathe={true}
+            timbreDna={timbreDna()}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
           />
@@ -523,6 +525,26 @@ export function SoundtrackPlayer(): JSX.Element {
                 onClick={() => setSwitchMode('instant')}
               >
                 Instant
+              </button>
+            </div>
+          </div>
+
+          <div class="glide-control">
+            <span>Timbral DNA</span>
+            <div class="pill-row">
+              <button
+                type="button"
+                class={{ pill: true, active: timbreDna() }}
+                onClick={() => setTimbreDna(true)}
+              >
+                On
+              </button>
+              <button
+                type="button"
+                class={{ pill: true, active: !timbreDna() }}
+                onClick={() => setTimbreDna(false)}
+              >
+                Off
               </button>
             </div>
           </div>

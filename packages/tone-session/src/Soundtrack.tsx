@@ -36,6 +36,7 @@ import { phrasePhaseAt, turnKnobs } from './mixEngineer.js'
 import { RigConsole } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
+import { mutateRig } from './timbreDna.js'
 
 /** Default lookahead for Soundtrack's own clock, in seconds. */
 const DEFAULT_AHEAD = 0.3
@@ -98,6 +99,11 @@ export interface SoundtrackProps {
   effects?: boolean | undefined
   /** Enable arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
   breathe?: boolean | undefined
+  /**
+   * Per-song deterministic timbral DNA fingerprinting via `mutateRig`.
+   * Pass `true` for full strength (`1`) or a number in `0..1`.
+   */
+  timbreDna?: boolean | number | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
@@ -630,11 +636,24 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
+  const dnaStrength = createMemo(() => {
+    const raw = props.timbreDna
+    if (raw === undefined || raw === false) return 0
+    if (raw === true) return 1
+    return Math.min(1, Math.max(0, raw))
+  })
+  const activeRig = createMemo(() => {
+    const strength = dnaStrength()
+    if (strength <= 0) return props.rig
+    const current = playlist().target ?? playlist().sheets[0]
+    const key = `${current?.name ?? 'song'}:${seed()}`
+    return mutateRig(props.rig, key, strength)
+  })
 
   return (
     <Show when={hasSheets()}>
       <SoundtrackPlayer
-        rig={props.rig}
+        rig={activeRig()}
         sheets={playlist().sheets}
         target={playlist().target}
         tempoBars={props.tempoBars}
