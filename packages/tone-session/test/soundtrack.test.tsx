@@ -473,4 +473,46 @@ describe('<Soundtrack>', () => {
     expect(mixCalls).toBeGreaterThan(0)
     expect(peak(left ?? new Float32Array(), 0.2, 2.0)).toBeGreaterThan(0.05)
   })
+
+  it('reactively toggles production mode without recreating the song window', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [mode, setMode] = createSignal<'raw' | 'studio'>('raw')
+    const bars: number[] = []
+
+    const [left] = await renderChannels(
+      2.5,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          production={mode()}
+          onReady={reverb.resolve}
+          onStatus={(status) => bars.push(status.bar)}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            1.0,
+            () => {
+              setMode('studio')
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    // Bars continue advancing monotonically without resetting to 0.
+    expect(bars.length).toBeGreaterThanOrEqual(2)
+    for (let i = 1; i < bars.length; i++) {
+      expect(bars[i]).toBeGreaterThanOrEqual(bars[i - 1] ?? 0)
+    }
+    expect(peak(left ?? new Float32Array(), 0.2, 2.4)).toBeGreaterThan(0.05)
+  })
 })

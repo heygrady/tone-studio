@@ -9,7 +9,6 @@ import {
   assembleSongWithMotifs,
   FORM_NAMES,
   type FormName,
-  type Library,
   type Mood,
   MOODS,
   type Moods,
@@ -170,8 +169,8 @@ export function SoundtrackPlayer(): JSX.Element {
   const [form, setForm] = createSignal<FormName | undefined>(undefined)
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
-  const [generated, setGenerated] = createSignal<
-    { sheet: SongSheet; library: Library } | undefined
+  const [generatedSheet, setGeneratedSheet] = createSignal<
+    SongSheet | undefined
   >(undefined)
   const [style, setStyle] = createSignal<StyleName>('nightdrive')
   const [rigId, setRigId] = createSignal<RigId>('nightdrive')
@@ -193,11 +192,10 @@ export function SoundtrackPlayer(): JSX.Element {
   const [toast, setToast] = createSignal<string | undefined>(undefined)
 
   const activeSheet = createMemo(
-    () => generated()?.sheet ?? findSheet(sheetName())
+    () => generatedSheet() ?? findSheet(sheetName())
   )
-  const activeLibrary = createMemo(() => generated()?.library ?? library)
   const activeStyle = createMemo<StyleName | undefined>(() =>
-    generated() !== undefined ? undefined : style()
+    generatedSheet() !== undefined ? undefined : style()
   )
   const activeSheets = createMemo(() => {
     const current = activeSheet()
@@ -261,7 +259,7 @@ export function SoundtrackPlayer(): JSX.Element {
     const freshSeed =
       ((seed() * 1664525 + 1013904223 + Date.now()) >>> 0) % 100_000
     const selectedForm = form()
-    const assembled = assembleSongWithMotifs(
+    const { sheet: assembled } = assembleSongWithMotifs(
       library,
       {
         style: style(),
@@ -272,18 +270,17 @@ export function SoundtrackPlayer(): JSX.Element {
     )
     setSeed(freshSeed)
     setActivePreset('')
-    setGenerated(assembled)
-    setSheetName(assembled.sheet.name)
-    setMountId((n) => n + 1)
-    setStatus({ bar: 0, activeSheet: assembled.sheet.name })
+    setGeneratedSheet(assembled)
+    setSheetName(assembled.name)
     if (!playing()) setPlaying(true)
+    maybeInstantReset()
   }
 
   const pickForm = (nextForm: FormName | undefined) => {
     setForm(nextForm)
-    if (generated() !== undefined) {
+    if (generatedSheet() !== undefined) {
       void startAudio()
-      const assembled = assembleSongWithMotifs(
+      const { sheet: assembled } = assembleSongWithMotifs(
         library,
         {
           style: style(),
@@ -292,51 +289,38 @@ export function SoundtrackPlayer(): JSX.Element {
         },
         seed()
       )
-      setGenerated(assembled)
-      setSheetName(assembled.sheet.name)
-      setMountId((n) => n + 1)
-      setStatus({ bar: 0, activeSheet: assembled.sheet.name })
+      setGeneratedSheet(assembled)
+      setSheetName(assembled.name)
+      maybeInstantReset()
     }
   }
 
   const applyPreset = (preset: PlacePreset) => {
     void startAudio()
-    const wasGenerated = generated() !== undefined
-    setGenerated(undefined)
+    setGeneratedSheet(undefined)
     setActivePreset(preset.label)
     setSheetName(preset.sheet)
     setStyle(preset.style)
     setRigId(preset.rig)
     setMoodOverrides({ ...preset.moods })
-    if (wasGenerated) {
-      setMountId((n) => n + 1)
-      setStatus({ bar: 0, activeSheet: preset.sheet })
-    } else {
-      maybeInstantReset()
-    }
+    maybeInstantReset()
   }
 
   const pickSheet = (name: string) => {
     void startAudio()
-    const wasGenerated = generated() !== undefined
-    setGenerated(undefined)
+    setGeneratedSheet(undefined)
     setActivePreset('')
     setSheetName(name)
-    if (wasGenerated) {
-      setMountId((n) => n + 1)
-      setStatus({ bar: 0, activeSheet: name })
-    } else {
-      maybeInstantReset()
-    }
+    maybeInstantReset()
   }
 
   const pickStyle = (name: StyleName) => {
     void startAudio()
     setActivePreset('')
     setStyle(name)
-    if (generated() !== undefined) {
+    if (generatedSheet() !== undefined) {
       const selectedForm = form()
-      const assembled = assembleSongWithMotifs(
+      const { sheet: assembled } = assembleSongWithMotifs(
         library,
         {
           style: name,
@@ -345,10 +329,9 @@ export function SoundtrackPlayer(): JSX.Element {
         },
         seed()
       )
-      setGenerated(assembled)
-      setSheetName(assembled.sheet.name)
-      setMountId((n) => n + 1)
-      setStatus({ bar: 0, activeSheet: assembled.sheet.name })
+      setGeneratedSheet(assembled)
+      setSheetName(assembled.name)
+      maybeInstantReset()
       return
     }
     maybeInstantReset()
@@ -479,16 +462,12 @@ export function SoundtrackPlayer(): JSX.Element {
             targetSheet={activeSheet()}
             style={activeStyle()}
             tempoBars={tempoBars()}
-            library={activeLibrary()}
+            library={library}
             seed={seed()}
             playing={playing()}
             volume={volume()}
             moods={activeMoods()}
-            humanize={{ timing: 0.025, velocity: 0.06 }}
-            effects={true}
-            breathe={true}
-            interlock={true}
-            timbreDna={timbreDna()}
+            production={{ timbreDna: timbreDna() }}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
           />

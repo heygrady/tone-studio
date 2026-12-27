@@ -735,6 +735,28 @@ function SoundtrackPlayer(props: {
       : undefined
   )
 
+  let optionsMounted = false
+  createAudioEffect(
+    () => ({
+      humanize: props.production.humanize,
+      effects: props.production.effects,
+      breathe: props.production.breathe,
+      interlock: props.production.interlock,
+    }),
+    (next) => {
+      if (!optionsMounted) {
+        optionsMounted = true
+        return
+      }
+      songWindow.setOptions({
+        humanize: next.humanize ?? { timing: 0, velocity: 0, swing: 0 },
+        effects: next.effects,
+        breathe: next.breathe,
+        interlock: next.interlock,
+      })
+    }
+  )
+
   return (
     <OutputFader
       volume={props.volume}
