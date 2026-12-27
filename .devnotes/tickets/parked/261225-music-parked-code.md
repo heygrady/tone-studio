@@ -3,7 +3,7 @@ title: The older music code, and how to get back to it
 status: parked
 track: music
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 Reopen: when another ticket needs a part of it.
@@ -41,3 +41,4 @@ To bring a part back:
 ## Log
 
 - 2026-12-25: parked.
+- 2026-12-26: the sequencer that planned bars ahead is gone as well, with its transformers: swing, accent, legato, staccato, quantize, transpose, invert, humanize and an arpeggiator. They are in this repo at `d88a141`, in `packages/tone-sequencer/src/transformers`. The composer may want what they know. As plain functions on a clip, and not as components.

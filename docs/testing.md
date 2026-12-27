@@ -41,4 +41,3 @@ Noise is random, so compare levels and times, not exact samples. After a change 
 - Name a test after what the user gets: "plays every hit", not "calls triggerAttack".
 - Test the public API. Use a fake only where a real one cannot show the result, such as a browser that refuses to start audio.
 - `entries.test.ts` reads the built files, so build first. The `test` scripts do that.
-- The sequencer has one test in a real browser: `yarn workspace @heygrady/tone-sequencer test:e2e`. It is not part of `yarn test`.

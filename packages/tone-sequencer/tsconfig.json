@@ -4,5 +4,5 @@
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web"
   },
-  "include": ["src", "test", "playwright.config.ts"]
+  "include": ["src", "test"]
 }

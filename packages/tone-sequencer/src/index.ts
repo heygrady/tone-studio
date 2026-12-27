@@ -1,24 +1,13 @@
 /**
- * Play notes in time: clips, loops, the transport, and the sequencer that keeps
- * a few bars planned ahead.
+ * The control room of the studio: notes at the right time, from clips and from a
+ * keyboard. It passes on MIDI and makes no sound.
  *
  * @packageDocumentation
  */
 
-export * from './Clip.js'
-export * from './context.js'
-export * from './EventStore.js'
-export * from './hooks.js'
-export * from './primitives/generator.js'
-export * from './primitives/transformer.js'
-export * from './primitives/types.js'
+export * from './Clock.js'
+export * from './createKeyboard.js'
+export * from './createPatchBay.js'
+export * from './createSequencer.js'
 export * from './Sequencer.js'
-export * from './StoreGenerator.js'
-export * from './transformers/index.js'
-export * from './transport/Loop.js'
-export * from './transport/position.js'
-export * from './transport/Transport.js'
-export * from './transport/TransportContext.js'
-export * from './transport/TransportRegistry.js'
-export * from './transport/TransportService.js'
-export * from './useTrack.js'
+export * from './useComputerKeys.js'

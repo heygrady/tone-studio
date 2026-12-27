@@ -2,7 +2,7 @@
   "name": "@heygrady/tone-sequencer",
   "version": "0.0.0",
   "private": true,
-  "description": "Notes on time for SolidJS and Tone.js: the transport, clips, loops and transformers",
+  "description": "Notes at the right time, from clips and from a keyboard, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
@@ -31,16 +31,11 @@
     "check": "vp run -t build && vp check",
     "format": "vp run -t build && vp check --fix",
     "lint": "vp run -t build && vp lint",
-    "test": "vp run -t build && vp test",
-    "test:e2e": "playwright test"
+    "test": "vp run -t build && vp test"
   },
   "dependencies": {
     "@heygrady/solid-tone": "workspace:^",
-    "@heygrady/tone-core": "workspace:^",
-    "@heygrady/tone-math": "workspace:^",
     "@heygrady/tone-midi": "workspace:^",
-    "@heygrady/tone-rhythm": "workspace:^",
-    "quick-lru": "catalog:",
     "tone": "catalog:"
   },
   "peerDependencies": {
@@ -48,8 +43,8 @@
     "solid-js": "^2.0.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1",
     "@solidjs/web": "catalog:",
+    "jsdom": "catalog:",
     "solid-js": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
