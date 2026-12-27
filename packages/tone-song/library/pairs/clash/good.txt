@@ -1,0 +1,44 @@
+pattern: groove
+part: drums
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+
+pattern: low
+part: bass
+in: chord
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.11 1.11
+loud    X..o X..o X..o X..o
+
+pattern: pad
+part: chords
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+pattern: spark
+part: arp
+in: chord
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   .7.5 .7.8 .7.5 .7.8
+
+sheet: piece
+style: outrun
+key: A minor
+tempo: 104
+seed: 1
+phrase: 8
+
+section: all
+bars: 8
+harmony: i | V7 | VI | V7
+drums: groove
+bass: low
+chords: pad
+arp: spark
+moods: energy 0.6, density 1, tension 0.2, brightness 0.6, space 0.4, variation 0

@@ -1,0 +1,53 @@
+pattern: groove
+part: drums
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+hat     ..x. ..x. ..x. ..x.
+
+pattern: low
+part: bass
+in: chord
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.11 1.11
+loud    X..o X..o X..o X..o
+
+pattern: pad
+part: chords
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+pattern: call
+part: lead
+in: key
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5-4- 5-4- 3-2- 3-4-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1-2- 3-4- 2-3- 4-5-
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5-4- 5-4- 3-2- 1-3-
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   2-3- 4-3- 2-1- 2-4-
+
+sheet: piece
+style: outrun
+key: A minor
+tempo: 100
+seed: 1
+phrase: 8
+
+section: all
+bars: 8
+harmony: i | VI | III | VII
+drums: groove
+bass: low
+chords: pad
+lead: call
+moods: energy 0.6, density 1, tension 0.2, brightness 0.6, space 0.4, variation 0

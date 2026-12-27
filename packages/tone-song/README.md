@@ -72,7 +72,7 @@ The music is in text files, one for each part: `library/outrun/bass.txt`, `libra
 import bass from '@heygrady/tone-song/library/outrun/bass.txt?raw'
 ```
 
-What is in `library/outrun` is only there to have something to play, and will be replaced.
+What is in `library/outrun` is only there to have something to play, and will be replaced. [`library/pairs`](library/pairs/README.md) has short pieces with and without a fault, for learning what a fault looks like.
 
 ## See what a text becomes
 
