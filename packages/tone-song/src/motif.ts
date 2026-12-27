@@ -73,17 +73,25 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
     { step: 16, length: 4, mark: 'normal' },
     { step: 22, length: 6, mark: 'soft' },
   ],
-  // Driving anthem motif pushing into bar 2.
+  // Driving anthem motif pushing into bar 2 with a 4+ anticipation pickup.
   [
     { step: 0, length: 3, mark: 'loud' },
     { step: 3, length: 5, mark: 'loud' },
     { step: 8, length: 4, mark: 'normal' },
-    { step: 14, length: 2, mark: 'soft' },
+    { step: 14, length: 2, mark: 'normal' },
     { step: 16, length: 4, mark: 'loud' },
     { step: 20, length: 4, mark: 'normal' },
     { step: 24, length: 4, mark: 'soft' },
   ],
 ]
+
+/** Tendency-tone suspension preparing each stable answer resolution downward by step. */
+const SUSPENSION_FOR: Partial<Record<number, number>> = {
+  3: 4, // 4 -> 3
+  8: 9, // 9 -> 8
+  1: 2, // 2 -> 1
+  5: 6, // 6 -> 5
+}
 
 /** Unstable "question" ending degrees for call-and-response phrasing. */
 const QUESTION_DEGREES = [2, 4, 6, 7, 5] as const
@@ -224,7 +232,12 @@ export function generateMotif(
     const nextSlot = template[index + 1]
     const touchesNext =
       nextSlot !== undefined && slot.step + slot.length === nextSlot.step
-    const wantsSlide = touchesNext && slot.length >= 3 && rng.next() < 0.45
+    const isBarlinePush = slot.step === 14 && nextSlot?.step === 16
+    const wantsSlide =
+      touchesNext &&
+      (isBarlinePush
+        ? rng.next() < 0.75
+        : slot.length >= 3 && rng.next() < 0.45)
     raw.push({
       step: slot.step,
       length: slot.length,
@@ -233,6 +246,20 @@ export function generateMotif(
       mark: slot.mark,
       slides: wantsSlide,
     })
+  }
+
+  // Barline anticipation ("the push"): shift a bar-2 beat-1 anchor back to step 14
+  // when step 14 is open, pulling momentum across the barline for non-ambient styles.
+  if (
+    style !== 'ambient' &&
+    !raw.some((note) => note.step >= 12 && note.step <= 15) &&
+    rng.next() < 0.55
+  ) {
+    const downbeat = raw.find((note) => note.step === 16)
+    if (downbeat && downbeat.length >= 4) {
+      downbeat.step = 14
+      downbeat.length += 2
+    }
   }
 
   return {
@@ -245,6 +272,10 @@ export function generateMotif(
 /**
  * Transform a 2-bar motif into a related musical phrase (`answer`, `invert`,
  * `sequence`, `octaveLift`, or `push`).
+ *
+ * `'answer'` resolves the cadence to a stable degree (`1`, `3`, `5`, `8`) and
+ * prepares it with a downward tendency-tone suspension (`4 → 3`, `9 → 8`, `2 → 1`,
+ * or `6 → 5`) on the preceding note for natural harmonic gravity.
  */
 export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
   const axis = motif.notes[0]?.digit ?? 5
@@ -290,8 +321,20 @@ export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
     }
   })
 
-  // Prevent overlaps created by `push` by trimming the preceding note cleanly.
+  // Apply tendency-tone suspension preparing the stable cadence on `answer`.
   const sorted = mapped.toSorted((a, b) => a.step - b.step)
+  if (transform === 'answer' && sorted.length >= 2) {
+    const prev = sorted.at(-2)
+    const last = sorted.at(-1)
+    const tension = last ? SUSPENSION_FOR[last.digit] : undefined
+    if (prev && last && tension !== undefined) {
+      prev.digit = tension
+      prev.octave = 0
+      prev.slides = false
+    }
+  }
+
+  // Prevent overlaps created by `push` by trimming the preceding note cleanly.
   for (let i = 0; i < sorted.length - 1; i++) {
     const cur = sorted[i]
     const next = sorted[i + 1]

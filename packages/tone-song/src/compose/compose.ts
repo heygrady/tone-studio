@@ -11,6 +11,8 @@ export interface ComposeOptions {
   humanize?: HumanizeOptions
   /** Emit automated riser, reverse-swell, and drop-impact `effects` clips. */
   effects?: boolean
+  /** Enable lead/arp conversation ducking and 2-beat pre-drop pocket breaths. */
+  breathe?: boolean
 }
 
 /**
@@ -49,7 +51,8 @@ export function compose(
     bars,
     true,
     undefined,
-    options?.effects ?? false
+    options?.effects ?? false,
+    options?.breathe ?? false
   )
   return humanizeClips(clips, options?.humanize, seed, bars.from)
 }

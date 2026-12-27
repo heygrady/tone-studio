@@ -24,6 +24,11 @@ const DROP_SECTIONS = new Set([
   'meridian',
 ])
 
+/** Whether a section name is treated as a major drop target. */
+export function isDropSection(name: string): boolean {
+  return DROP_SECTIONS.has(name)
+}
+
 const BREAK_SECTIONS = new Set([
   'breakdown',
   'rest',
