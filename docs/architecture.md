@@ -3,7 +3,9 @@
 ## Who depends on whom
 
 ```text
-                tone-session (planned)
+                tone-analyst                the studio command
+                     |
+                tone-session
              /       |       \
   tone-sequencer  tone-rack  tone-mixer     the studio
              \       |       /
@@ -15,8 +17,9 @@
 `tone-harmony`, `tone-rhythm`, `tone-midi` and `tone-math` stand beside this. They are plain functions, and know neither Tone.js nor SolidJS.
 
 - Dependencies only point down. A cycle is an error.
-- `tone-sequencer`, `tone-rack` and `tone-mixer` do not know each other. `tone-session` will join them behind one simple API.
+- `tone-sequencer`, `tone-rack` and `tone-mixer` do not know each other. `tone-session` joins them behind one simple API.
 - They may also use `tone-core` directly.
+- `tone-analyst` is for Node. Nothing that runs in a page may import it.
 
 ## Where new code goes
 

@@ -15,7 +15,7 @@ export interface ChannelProps extends StripProps {
   /** The sound it is for, such as `bass` */
   name: string
   /** How much of it goes to each return, in dB, by the name of the return */
-  sends?: Readonly<Record<string, number>> | undefined
+  sends?: Readonly<Record<string, number | undefined>> | undefined
 }
 
 /**

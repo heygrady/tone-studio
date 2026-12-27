@@ -562,6 +562,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@heygrady/tone-analyst@workspace:packages/tone-analyst":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-analyst@workspace:packages/tone-analyst"
+  dependencies:
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-session": "workspace:^"
+    "@solidjs/web": "catalog:"
+    "@types/node": "catalog:"
+    node-web-audio-api: "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    vite-plus: "catalog:"
+  bin:
+    studio: ./dist/cli.js
+  languageName: unknown
+  linkType: soft
+
 "@heygrady/tone-core@workspace:^, @heygrady/tone-core@workspace:packages/tone-core":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-core@workspace:packages/tone-core"
@@ -599,7 +617,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-mixer@workspace:packages/tone-mixer":
+"@heygrady/tone-mixer@workspace:^, @heygrady/tone-mixer@workspace:packages/tone-mixer":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-mixer@workspace:packages/tone-mixer"
   dependencies:
@@ -617,7 +635,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-rack@workspace:packages/tone-rack":
+"@heygrady/tone-rack@workspace:^, @heygrady/tone-rack@workspace:packages/tone-rack":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-rack@workspace:packages/tone-rack"
   dependencies:
@@ -644,7 +662,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-sequencer@workspace:packages/tone-sequencer":
+"@heygrady/tone-sequencer@workspace:^, @heygrady/tone-sequencer@workspace:packages/tone-sequencer":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-sequencer@workspace:packages/tone-sequencer"
   dependencies:
@@ -654,6 +672,29 @@ __metadata:
     jsdom: "catalog:"
     solid-js: "catalog:"
     tone: "catalog:"
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  peerDependencies:
+    "@solidjs/web": ^2.0.0
+    solid-js: ^2.0.0
+  languageName: unknown
+  linkType: soft
+
+"@heygrady/tone-session@workspace:^, @heygrady/tone-session@workspace:packages/tone-session":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-session@workspace:packages/tone-session"
+  dependencies:
+    "@heygrady/solid-tone": "workspace:^"
+    "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-midi": "workspace:^"
+    "@heygrady/tone-mixer": "workspace:^"
+    "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-sequencer": "workspace:^"
+    "@solidjs/web": "catalog:"
+    solid-js: "catalog:"
+    tone: "catalog:"
+    valibot: "npm:^1.6.0"
     vite: "catalog:"
     vite-plus: "catalog:"
   peerDependencies:
@@ -3704,6 +3745,18 @@ __metadata:
   version: 8.14.1
   resolution: "undici@npm:8.14.1"
   checksum: 10c0/ce604ad22d8387b49a97d4e264f7ced1ec8468129baed6da7a9787ee5c90738726d6f14cfc70b983e23c4911df9c6b2f5b4a321ee85520598c0f755e01692d76
+  languageName: node
+  linkType: hard
+
+"valibot@npm:^1.6.0":
+  version: 1.6.0
+  resolution: "valibot@npm:1.6.0"
+  peerDependencies:
+    typescript: ">=5"
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10c0/2b20c7a955c10c95b4b821b03788889c649ce01e8d8f0b416c76a4f3e8a39e8ffc15654b8519156403c410206ebf906d5c8b1f8da7c75628cbe6af8df1b5794d
   languageName: node
   linkType: hard
 

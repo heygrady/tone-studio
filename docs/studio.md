@@ -81,8 +81,10 @@ type Clip = { part: Part; bars: number; notes: { step: number; length: number; n
 interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over?: Seconds): void; output: ToneAudioNode; dispose(): void }
 interface Channel { input: AudioNode; level: Decibel; pan: number; sends: Record<Return, Decibel>; output: AudioNode }
 
+type Session = { tempo: number; clips: Clip[]; rig: Rig } // all that the studio needs
+
 compose(sheet: SongSheet, library: Library, seed: Seed, bars: Range): Clip[] // no sound, no clock
-render(sheet: SongSheet, rig: Rig): Promise<{ mix: Wav; channels: Record<Part, Wav>; report: Report }>
+record(session: Session): Promise<{ mix: Sound; parts: Record<Part, Sound>; pushed: Sound }> // the tape machine
 ```
 
 They are a start. When building shows that one is wrong, change it here in the same commit.
@@ -95,28 +97,29 @@ They are a start. When building shows that one is wrong, change it here in the s
 SolidJS is right for the equipment: what stands in the room, and how it is plugged together. It is wrong for the music. Notes, patterns and songs are data, so that an app, an agent and a game can all read and write them.
 
 ```tsx
-<Studio rig={outrunRig}>
-  <Clock />
-  <Sequencer sheet={sheet()} />
-  <Keyboard part="lead" />
-  <LiveRoom>
-    <DrumMachine part="drums" profile="gated-80s" />
-    <Synth part="bass" profile="rolling-saw"><Chorus /></Synth>
-    <Synth part="chords" profile="warm-pad" />
-  </LiveRoom>
-  <Console>
+<Clock tempo={104} playing />
+<Sequencer clips={clips()} to={patchBay} />
+<Console>
+  <Master>
     <Group name="rhythm">
-      <Channel of="drums" level={-4} />
-      <Channel of="bass" duckedBy="drums.kick" />
+      <Channel name="drums" level={-4}>
+        <DrumMachine profile="gated-80s" plug={toDrums} />
+      </Channel>
+      <Channel name="bass" sends={{ reverb: -24 }}>
+        <Synth profile="rolling-saw" plug={toBass} />
+      </Channel>
     </Group>
-    <Channel of="chords" sends={{ reverb: -12 }} duckedBy="drums.kick" />
-    <Return name="reverb"><Reverb /></Return>
-    <Master><Glue /><Limiter /><Meters /></Master>
-  </Console>
-</Studio>
+    <Channel name="chords" sends={{ reverb: -12 }}>
+      <Chorus><Synth profile="warm-pad" plug={toChords} /></Chorus>
+    </Channel>
+    <Reverb wet={1}><Return name="reverb" /></Reverb>
+  </Master>
+</Console>
 ```
 
-The rig is data too. The components and the command line build the same studio from it, so an agent works on what a person hears.
+**Sound goes from the inside out.** Everything connects to what is around it, and there is no other way. So an instrument stands inside its channel, a pedal goes around its instrument, and the reverb goes around the return where the sends arrive. MIDI goes through the patch bay.
+
+The rig is data too. `<Studio session={session}>` builds all of the above from it, and so does the command line. So an agent works on what a person hears.
 
 ## Words
 
@@ -130,4 +133,5 @@ These had several meanings before, so no box is called that: arranger, conductor
 | `tone-sequencer` | The control room |
 | `tone-rack` (new) | The live room. The instruments and their profiles come out of `tone-mixer` |
 | `tone-mixer` | The console |
-| `tone-session` (new) | The whole studio, and the `studio` command |
+| `tone-session` (new) | The whole studio from a file, and the tape machine |
+| `tone-analyst` (new) | The analyst, and the `studio` command. Only for Node, so that a game does not get its tools |

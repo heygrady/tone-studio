@@ -1,0 +1,9 @@
+/**
+ * The whole studio, plugged together from a file.
+ *
+ * @packageDocumentation
+ */
+
+export * from './record.js'
+export * from './session.js'
+export * from './Studio.js'
