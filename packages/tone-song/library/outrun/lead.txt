@@ -36,3 +36,124 @@ notes   5--- ---- ---- --3.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   3--- ---- ---- ----
+
+pattern: sigh-1
+part: lead
+in: chord
+note: Soft descending four-bar motif with long floating holds and wide silence.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- 5--- ----
+loud    o... .... o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3--- ---- ---- ----
+loud    o... .... .... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   .... .... 5--- --3-
+loud    .... .... o... ..o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    o... .... .... ....
+
+pattern: echo-1
+part: lead
+in: key
+note: Sparse wondering bell-like line answering itself across four bars.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5--- ..6. 8--- ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... .... 5-4- 3---
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ..3. 5--- ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   .... .... .... ....
+
+pattern: beacon-1
+part: lead
+in: key
+note: Bright hopeful four-bar climb that opens wide in bar three.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- 3.5- ---- ..6.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- 3-2- 1---
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5--- 6.8- ---- ..9.
+loud    X... ..X. .... ..X.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- ---- ....
+loud    X... .... .... ....
+
+pattern: horizon-lead-1
+part: lead
+in: key
+note: Sweeping four-bar narrative phrase leaving breathing room at every turn.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   .... 5.6- 8--- ..6.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ..3. 2---
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- 3.5- ---- 6-5-
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   3--- ---- ---- ....
+
+pattern: stride-1
+part: lead
+in: chord
+note: Driving rhythmic two-bar statement built for mid-tempo cruise.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5-.5 .8-- 5-.3 .1--
+loud    X... .X.. .... .o..
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... ..3. 5--~ 8---
+loud    .... .... .... X...
+
+pattern: strike-1
+part: lead
+in: chord
+note: Urgent syncopated two-bar motif with sharp accents and sudden drops.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   8--5 --8. 3-5- ....
+loud    X... ..X. .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   7--5 --3- 1--- ..5.
+loud    X... .... X... ....
+
+pattern: apex-1
+part: lead
+in: key
+note: Soaring four-bar chorus melody reaching cleanly into the upper octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5--- 8--- 7-8- 5---
+loud    X... X... ..X. ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ---- ..6. 5--- ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   8--- 9--- 8-5- 6---
+octave  .... ^... .... ....
+loud    X... X... .... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ---- ....
+loud    X... .... .... ....

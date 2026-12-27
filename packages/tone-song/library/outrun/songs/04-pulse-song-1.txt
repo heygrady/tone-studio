@@ -1,0 +1,59 @@
+sheet: pulse-song-1
+style: outrun
+key: A minor
+tempo: 104
+seed: 5519
+phrase: 8
+loop: highway
+note: Classic night cruise: rolling bass, wide four on the floor, and soaring hooks.
+
+section: ignition
+bars: 8
+harmony: night-1
+fill: lift-1
+bass: glide-1 bars 5 to 8
+chords: hold-1
+arp: wave-1, orbit-arp-1
+moods: energy 0.3 to 0.55, density 0.45 to 0.7, tension 0.25, brightness 0.35 to 0.55, space 0.75 to 0.5, variation 0.15
+
+section: highway
+bars: 16
+harmony: night-1
+drums: drive-1, cruise-1
+fill: toms-1, snares-1, lift-1
+bass: roll-1, gallop-1
+chords: hold-1, push-1, clave-1
+arp: rise-1, orbit-arp-1 bars 5 to 16
+moods: energy 0.55 to 0.8, density 0.6 to 0.95, tension 0.35, brightness 0.55 to 0.75, space 0.5 to 0.4, variation 0.35
+
+section: overdrive
+bars: 16
+harmony: ascend-1
+drums: cruise-1, drive-2, soar-1
+fill: cascade-1, snares-1, build-1
+bass: octaves-1, bounce-1, climb-1
+chords: pulse-1, anthem-1, clave-1
+arp: rise-1, pendulum-1
+lead: stride-1, apex-1, hook-1
+moods: energy 0.8 to 0.95, density 0.95 to 1, tension 0.55, brightness 0.75 to 0.9, space 0.4 to 0.35, variation 0.45
+
+section: tunnel
+bars: 8
+harmony: dusk-1
+drums: toms-groove-1 bars 1 to 6
+fill: gap-1, stutter-1
+bass: glide-1, step-1
+chords: hold-1, swell-1
+arp: spark-1, fall-1
+moods: energy 0.95 to 0.5, density 1 to 0.6, tension 0.5, brightness 0.9 to 0.45, space 0.35 to 0.7, variation 0.25
+
+section: skyline
+bars: 16
+harmony: night-1
+drums: soar-1, drive-2
+fill: build-1, cascade-1, lift-1
+bass: roll-1, climb-1
+chords: anthem-1, push-1
+arp: rise-1, gleam-1
+lead: apex-1, long-1, call-1
+moods: energy 0.5 to 0.9, density 0.6 to 0.95, tension 0.55, brightness 0.45 to 0.85, space 0.7 to 0.4, variation 0.4

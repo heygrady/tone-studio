@@ -43,3 +43,4 @@ Needs [261226-music-first-style](261226-music-first-style.md) and a second style
 
 - 2026-12-26: filed.
 - 2026-12-26: endless bars, several sheets and moods from the game are built. More music waits: the game can start with one sheet.
+- 2026-12-26: expanded `library/outrun` to 9–10 patterns per part (58 total), 12 progressions across minor/major/dorian/lydian, and 7 sheets (416 bars, ~16.3 min before looping) packed in `@heygrady/tone-song/outrun`. Added phrase-aligned `transitionTo`, `setSheets`, and `findSheet` to `startSong` with mid-section voice-leading and gradual cosine tempo glide.
