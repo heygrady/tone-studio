@@ -463,3 +463,44 @@ export function constrainToRange(
     return note
   })
 }
+
+/**
+ * Every way to play a chord with a number of notes inside a range. Each note of
+ * the chord is there at least once, and the root may be anywhere.
+ *
+ * @param pitchClasses - The notes of the chord (0-11)
+ * @param minPitch - Minimum MIDI pitch
+ * @param maxPitch - Maximum MIDI pitch
+ * @param voices - Number of notes. With fewer than the chord has, there is no way
+ * @returns Voicings, each from low to high
+ *
+ * @example
+ * voicingsInRange([0, 4, 7], 60, 72, 3)
+ * // → [[60, 64, 67], [64, 67, 72]]
+ */
+export function voicingsInRange(
+  pitchClasses: readonly number[],
+  minPitch: number,
+  maxPitch: number,
+  voices: number
+): number[][] {
+  const wanted = new Set(pitchClasses)
+  const notes: number[] = []
+  for (let note = minPitch; note <= maxPitch; note++) {
+    if (wanted.has(note % 12)) notes.push(note)
+  }
+
+  const voicings: number[][] = []
+  const add = (voicing: number[], from: number): void => {
+    if (voicing.length === voices) {
+      const found = new Set(voicing.map((note) => note % 12))
+      if (found.size === wanted.size) voicings.push(voicing)
+      return
+    }
+    for (const [index, note] of notes.entries()) {
+      if (index >= from) add([...voicing, note], index + 1)
+    }
+  }
+  add([], 0)
+  return voicings
+}

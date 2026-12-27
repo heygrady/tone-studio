@@ -54,8 +54,8 @@ export const notes = computePitchSpace(
 | --- | --- |
 | Pitch | `noteNameToMidi`, `midiToNoteName`, `midiToPitchClass`, `transposeNote`, `INTERVALS` |
 | Scales | `getScaleNotes`, `quantizeToScale`, `isInScale`, `getRelativeScale`, `SCALES` |
-| Chords | `buildTriad`, `buildSeventh`, `buildAdd9Voicing`, `buildQuartalVoicing`, `dropTwo`, `invertUp`, `spreadVoicing` |
-| Voice leading | `voiceLeadProgressionMidi`, `applyVoiceLeadingMidi`, `voiceLeadingDistanceMidi` |
+| Chords | `buildTriad`, `buildSeventh`, `buildAdd9Voicing`, `buildQuartalVoicing`, `dropTwo`, `invertUp`, `spreadVoicing`, `voicingsInRange` |
+| Voice leading | `voiceLeadProgressionMidi`, `voiceLeadLoopMidi` (also back to the first chord), `applyVoiceLeadingMidi`, `voiceLeadingDistanceMidi` |
 | Melody | `computePitchSpace`, `getPitchClassStability`, `applyPitchGravity`, `findNearestChordTone` |
 | Progressions | `buildWeightedGraph`, `randomWalk`, `ChordMarkov`, `PhraseRegistry`, `selectPhrase` |
 | Measuring harmony | `calculateTIV`, `tivDistance`, `calculateTension`, `calculateBrightness` |
