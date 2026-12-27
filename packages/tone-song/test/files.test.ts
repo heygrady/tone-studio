@@ -29,6 +29,8 @@ describe('the library', () => {
       'circuit-1',
       'abyss-1',
       'crown-1',
+      'nightdrive-1',
+      'midnight-1',
       'sample-1',
     ])
   })

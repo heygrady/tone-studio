@@ -195,6 +195,31 @@ describe('style re-interpretation', () => {
     ).toBe(true)
   })
 
+  it('shapes nightdrive style in a warm nocturnal 96-108 BPM pocket', () => {
+    const night = reinterpretSheet(pulseSheet, 'nightdrive', {
+      library: outrun.library,
+    })
+    expect(night.style).toBe('nightdrive')
+    expect(night.tempo).toBeGreaterThanOrEqual(96)
+    expect(night.tempo).toBeLessThanOrEqual(108)
+    expect(
+      night.sections.every((s) => {
+        const b = s.moods.brightness
+        return typeof b === 'number'
+          ? b <= 0.72
+          : b.from <= 0.72 && b.to <= 0.72
+      })
+    ).toBe(true)
+    expect(
+      night.sections.every((s) => {
+        const sp = s.moods.space
+        return typeof sp === 'number'
+          ? sp >= 0.58
+          : sp.from >= 0.58 && sp.to >= 0.58
+      })
+    ).toBe(true)
+  })
+
   it('is deterministic and exposes all style presets', () => {
     expect(Object.keys(STYLES)).toEqual([...STYLE_NAMES])
     const a = reinterpretSheet(pulseSheet, 'dreamwave', {
