@@ -13,6 +13,9 @@ dist
 !.yarn/sdks
 !.yarn/versions
 
+# Recordings of the studio command. They can always be made again
+/recordings/
+
 # Logs, caches and test results
 *.log
 .cache

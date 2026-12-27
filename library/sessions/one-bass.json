@@ -1,0 +1,68 @@
+{
+  "tempo": 104,
+  "clips": [
+    {
+      "part": "bass",
+      "bars": 2,
+      "notes": [
+        { "step": 0, "length": 1.5, "note": 33, "loudness": 112 },
+        { "step": 2, "length": 1, "note": 33, "loudness": 84 },
+        { "step": 3, "length": 1, "note": 45, "loudness": 96 },
+        { "step": 4, "length": 1.5, "note": 33, "loudness": 104 },
+        { "step": 6, "length": 1, "note": 33, "loudness": 80 },
+        { "step": 7, "length": 1, "note": 45, "loudness": 92 },
+        { "step": 8, "length": 1.5, "note": 33, "loudness": 110 },
+        { "step": 10, "length": 1, "note": 40, "loudness": 88 },
+        { "step": 11, "length": 1, "note": 45, "loudness": 98 },
+        { "step": 12, "length": 1, "note": 43, "loudness": 92 },
+        { "step": 13, "length": 1, "note": 40, "loudness": 84 },
+        { "step": 14, "length": 1.5, "note": 36, "loudness": 104 },
+        { "step": 16, "length": 1.5, "note": 29, "loudness": 112 },
+        { "step": 18, "length": 1, "note": 29, "loudness": 84 },
+        { "step": 19, "length": 1, "note": 41, "loudness": 96 },
+        { "step": 20, "length": 1.5, "note": 29, "loudness": 104 },
+        { "step": 22, "length": 1, "note": 29, "loudness": 80 },
+        { "step": 23, "length": 1, "note": 41, "loudness": 92 },
+        { "step": 24, "length": 1.5, "note": 31, "loudness": 110 },
+        { "step": 26, "length": 1, "note": 31, "loudness": 86 },
+        { "step": 27, "length": 1, "note": 43, "loudness": 98 },
+        { "step": 28, "length": 2.5, "note": 43, "loudness": 96 },
+        { "step": 30, "length": 2, "note": 40, "loudness": 108 }
+      ]
+    }
+  ],
+  "rig": {
+    "parts": {
+      "bass": {
+        "profile": "rolling-saw",
+        "knobs": {
+          "tone": 0.55,
+          "decay": 0.45,
+          "color": 0.3,
+          "space": 0.25
+        },
+        "channel": {
+          "level": -4,
+          "group": "rhythm",
+          "sends": {
+            "reverb": -24
+          }
+        }
+      }
+    },
+    "groups": {
+      "rhythm": {
+        "level": 0
+      }
+    },
+    "returns": {
+      "reverb": {
+        "level": 0,
+        "decay": 1.8
+      }
+    },
+    "master": {
+      "level": 0
+    }
+  }
+}

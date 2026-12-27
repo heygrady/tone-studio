@@ -20,6 +20,7 @@
     "lint": "yarn build && vp lint",
     "postinstall": "vp config --no-agent",
     "release": "yarn build && changeset publish",
+    "studio": "node packages/tone-analyst/dist/cli.js",
     "test": "yarn build && vp test",
     "version": "changeset version && yarn install"
   },
