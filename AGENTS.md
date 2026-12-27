@@ -35,7 +35,7 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn check` | the gate: format, lint, types, workspaces |
 | `yarn test` | every test; `yarn coverage` adds coverage |
 | `yarn workspace @heygrady/studio dev` | [the editor app](apps/studio/README.md), on port 4350 |
-| `yarn studio render <file>` | records music from a file: [the studio command](packages/tone-analyst/README.md) |
+| `yarn studio check <file>` | records music from a file and reports how it sounds: [the studio command](packages/tone-analyst/README.md) |
 
 All of these build the packages first, because packages import each other's `dist/`. While editing, run the test you are working on:
 
@@ -64,7 +64,7 @@ One package owns each domain. A package may import only the workspaces in its ro
 | `tone-rack` | The live room: instruments with four knobs, and their profiles. MIDI in, sound out | solid-tone, tone-core, tone-midi |
 | `tone-sequencer` | The control room: clock, sequencer, keyboard, patch bay. Sends MIDI | solid-tone, tone-core, tone-midi |
 | `tone-session` | The whole studio from a file, and the tape machine | tone-sequencer, tone-rack, tone-mixer, solid-tone, tone-core, tone-midi, tone-math |
-| `tone-analyst` | The `studio` command, for Node | tone-session |
+| `tone-analyst` | The analyst and the `studio` command, for Node: recordings, measures, reports, pictures | tone-session, tone-rack, tone-midi |
 | `tone-harmony` | Scales, chords, voicings, voice leading | tone-midi, tone-math |
 | `tone-rhythm` | Euclidean rhythms, drum patterns, swing, human timing | tone-math |
 | `tone-midi` | MIDI note numbers, names, velocity curves, and the data that the boxes of the studio pass on | — |
@@ -86,7 +86,7 @@ Before you write music theory, rhythm or MIDI code, look whether one of the last
 
 ## Solid 2
 
-`solid-tone`, `tone-mixer`, `tone-rack`, `tone-sequencer` `tone-session` and the app use Solid 2, which is not Solid 1 and not React. Its guides come with the installed version, so read them there and do not work from memory:
+`solid-tone`, `tone-mixer`, `tone-rack`, `tone-sequencer`, `tone-session` and the app use Solid 2, which is not Solid 1 and not React. Its guides come with the installed version, so read them there and do not work from memory:
 
 - **Before you edit Solid code,** read `node_modules/solid-js/skills/solid-2.0/SKILL.md`. Look names up in `node_modules/solid-js/CHEATSHEET.md`.
 - **When a code appears,** such as `[REACTIVE_WRITE_IN_OWNED_SCOPE]`, read its section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` and fix the cause. Do not hide it with `untrack`, `ownedWrite` or `runWithOwner(null, …)`. A code fails the test that caused it, and the linter catches many of the same mistakes.
@@ -104,4 +104,4 @@ Three rules catch most mistakes:
 - `tone-core`: [how a sound is played](packages/tone-core/docs/playback.md)
 - `solid-tone`: [writing a component](packages/solid-tone/docs/components.md)
 - `tone-mixer`: [the mixer](packages/tone-mixer/docs/mixer.md), [presets](packages/tone-mixer/docs/presets.md)
-- `tone-sequencer`: [how notes are planned](packages/tone-sequencer/docs/planning.md)
+- `tone-sequencer`: [how the control room works](packages/tone-sequencer/docs/sequencer.md)

@@ -31,6 +31,8 @@ The list says what happens at which second. [`test/levels.ts`](../test/levels.ts
 
 `rms` and `dB` compare levels. Noise is random, so compare levels and times, not exact samples. After a change that must not be heard, render the sounds before and after, and compare the files.
 
+A whole piece of music has [`studio check`](../packages/tone-analyst/README.md), which measures loudness, pitch ranges and width, and draws it.
+
 ## Mistakes in Solid code
 
 `solid.config.ts` runs the tests with the development build of Solid. Any code that it reports, such as `[REACTIVE_WRITE_IN_OWNED_SCOPE]`, fails the test that caused it. `mount` in [`test/mount.ts`](../test/mount.ts) mounts components that draw nothing.

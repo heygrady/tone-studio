@@ -2,7 +2,7 @@
   "name": "@heygrady/tone-analyst",
   "version": "0.0.0",
   "private": true,
-  "description": "The studio command: records music from a file, without speakers. For Node.js",
+  "description": "The studio command: records music from a file and reports how it sounds. For Node.js",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -40,9 +40,11 @@
     "test": "vp run -t build && vp test"
   },
   "dependencies": {
+    "@fontsource-variable/saira": "^5.0.0",
     "@heygrady/tone-midi": "workspace:^",
     "@heygrady/tone-rack": "workspace:^",
     "@heygrady/tone-session": "workspace:^",
+    "@napi-rs/canvas": "^1.2.1",
     "@solidjs/web": "catalog:",
     "node-web-audio-api": "catalog:",
     "solid-js": "catalog:",

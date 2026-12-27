@@ -68,7 +68,7 @@ Only in this repository, for now:
 | Package | What it is for |
 | --- | --- |
 | [`tone-session`](packages/tone-session/README.md) | The whole studio, plugged together from a file. Start here to make music |
-| [`tone-analyst`](packages/tone-analyst/README.md) | The `studio` command: records music without speakers |
+| [`tone-analyst`](packages/tone-analyst/README.md) | The `studio` command: records music without speakers, and reports how it sounds |
 | [`tone-mixer`](packages/tone-mixer/README.md) | The console: channels, groups, returns and a master. Also 84 instrument presets |
 | [`tone-rack`](packages/tone-rack/README.md) | The live room: instruments with four knobs. One bass so far |
 | [`tone-sequencer`](packages/tone-sequencer/README.md) | The control room: a clock, a sequencer and a keyboard. Notes on time |
