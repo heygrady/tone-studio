@@ -43,6 +43,8 @@ Event code loads the main entry with the page, long before audio may start. `tes
 
 Browsers allow sound only after a key press, a click or a touch. `AudioSession` waits for the first one, loads the sounds, and starts audio. The browser can refuse, or suspend audio later, for example during a phone call. So every gesture tries again until audio runs.
 
+Call `connectSession` in the same go as you build the sounds, before audio runs. Tone.js replaces the signals of older nodes each time audio starts, and keeps the old ones, so every sound would become higher and louder with each interruption. `connectSession` lets that happen only once. It cannot undo what happened before it was called.
+
 ## Pitch
 
 - Notes are names (`'C1'`) or numbers in Hz. A MIDI number is read as Hz: `24` is 24 Hz, not C1.

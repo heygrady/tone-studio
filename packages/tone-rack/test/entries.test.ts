@@ -8,5 +8,7 @@ it('lists the profiles without loading Tone.js', () => {
   )
 
   expect(files.length).toBeGreaterThan(0)
-  for (const file of files) expect(file).toContain('/tone-rack/dist/')
+  for (const file of files) {
+    expect(file).toMatch(/\/tone-(rack|midi)\/dist\//)
+  }
 })

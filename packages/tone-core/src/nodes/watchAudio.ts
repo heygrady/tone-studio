@@ -13,14 +13,14 @@ export interface AudioWatch {
  * Start audio, and report whenever the browser starts or suspends it, for
  * example during a phone call.
  *
- * Signals that are made before audio runs are only stand-ins. Tone.js replaces
- * them when it starts, which has two faults that this works around:
+ * Signals that are made before audio runs are only stand-ins, which Tone.js
+ * replaces when it starts. This works around two faults in that:
  *
+ * - Tone.js does it again after every interruption, and keeps the old ones. All
+ *   their values add up: higher, brighter, louder. So this lets it happen once.
  * - What was planned for a stand-in is not planned the same way for the real
- *   one. A note that starts too early may never end. So this reports a start
- *   only when the real ones are there, a moment after `state` has changed.
- * - It does the same again after every interruption, and keeps the old ones. All
- *   their values add up: louder, higher, brighter. So this lets it happen once.
+ *   one. A browser may say that audio runs before they are replaced, so this
+ *   reports a start only after that.
  */
 export function watchAudio(onChange: (running: boolean) => void): AudioWatch {
   const context = getContext()
@@ -31,7 +31,7 @@ export function watchAudio(onChange: (running: boolean) => void): AudioWatch {
     'addEventListener' in rawContext && !context.isOffline
       ? rawContext
       : undefined
-  let running = context.isOffline || context.state === 'running'
+  let running = events === undefined || context.state === 'running'
 
   // Comes after the listener of Tone.js, which is older.
   const report = () => {

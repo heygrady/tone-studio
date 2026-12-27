@@ -22,7 +22,7 @@ it('fills in what a file leaves out', () => {
       bass: {
         profile: 'rolling-saw',
         knobs: { tone: 0.5, decay: 0.5, color: 0, space: 0 },
-        channel: { level: 0, pan: 0, mute: false, sends: {} },
+        channel: { level: 0, pan: 0, mute: false, duck: 0, sends: {} },
       },
     },
     groups: {},
@@ -71,7 +71,7 @@ it.each([
   [
     'a sound that is not there',
     file({ rig: { parts: { bass: { profile: 'kazoo' } } } }),
-    /^rig\.parts\.bass\.profile has to be one of "rolling-saw", and is "kazoo"$/,
+    /^rig\.parts\.bass\.profile has to be one of "rolling-saw", .*, and is "kazoo"$/,
   ],
   [
     'a knob past its end',
