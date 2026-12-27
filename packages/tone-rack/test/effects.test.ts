@@ -77,4 +77,20 @@ describe('riser-fx', () => {
     const swell = await renderEffect(EFFECT_NOTES.swell, 2.5, { space: 0.6 })
     expect(dB(peak(swell.left, 0, 2.5))).toBeGreaterThan(-18)
   })
+
+  it('scales riser and swell durations accurately to active tempo (BPM)', () => {
+    const rate = 44100
+    const riser90 = makeEffect('riser', rate, 1, 90)
+    const riser120 = makeEffect('riser', rate, 1, 120)
+    const riser140 = makeEffect('riser', rate, 1, 140)
+    // 2 bars = 8 beats: 90 BPM -> 5.33s, 120 BPM -> 4.0s, 140 BPM -> 3.43s
+    expect(riser90.length / rate).toBeCloseTo((8 * 60) / 90, 2)
+    expect(riser120.length / rate).toBeCloseTo(4, 2)
+    expect(riser140.length / rate).toBeCloseTo((8 * 60) / 140, 2)
+
+    const swell90 = makeEffect('swell', rate, 1, 90)
+    const swell140 = makeEffect('swell', rate, 1, 140)
+    expect(swell90.length / rate).toBeCloseTo((4 * 60) / 90, 2)
+    expect(swell140.length / rate).toBeCloseTo((4 * 60) / 140, 2)
+  })
 })

@@ -35,6 +35,8 @@ export type { DistortionProps } from './props.js'
  * ```
  */
 export function Distortion(props: DistortionProps): JSX.Element {
+  let lastDistortion: number | undefined
+  let lastOversample: Tone.DistortionOptions['oversample'] | undefined
   const { Provider } = createAudioNode(props, {
     factory: (values) => {
       // Build options with only defined properties
@@ -47,13 +49,24 @@ export function Distortion(props: DistortionProps): JSX.Element {
         options.oversample = values.oversample
       }
 
-      return new Tone.Distortion(options)
+      const node = new Tone.Distortion(options)
+      lastDistortion = node.distortion
+      lastOversample = node.oversample
+      return node
     },
     sync: (node, values) => {
-      if (values.distortion !== undefined) {
+      if (
+        values.distortion !== undefined &&
+        values.distortion !== lastDistortion
+      ) {
+        lastDistortion = values.distortion
         node.distortion = values.distortion
       }
-      if (values.oversample !== undefined) {
+      if (
+        values.oversample !== undefined &&
+        values.oversample !== lastOversample
+      ) {
+        lastOversample = values.oversample
         node.oversample = values.oversample
       }
       if (values.wet !== undefined) {

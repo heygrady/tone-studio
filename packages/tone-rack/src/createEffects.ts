@@ -18,10 +18,22 @@ const WIDE_FROM = 180
 const SPACE_REACH = 1.25
 /** `decay` scales effect length by this factor at extremes. */
 const DECAY_REACH = 2
+/** Default tempo used when calculating bar-aligned FX durations. */
+const DEFAULT_TEMPO = 120
 /** Maximum effect duration, in seconds. */
-const MAX_DURATION = 8
+const MAX_DURATION = 12
 /** Inharmonic square ratios for metallic reverse-cymbal texture. */
 const METAL = [1, 1.483, 1.932, 2.546, 2.63, 3.897]
+
+export interface EffectsOptions {
+  /** Beats per minute for tempo-synced 2-bar risers and 1-bar swells. Default 120. */
+  tempo?: number | undefined
+}
+
+export interface EffectsInstrument extends Instrument {
+  /** Update the active tempo (BPM) so upcoming risers/swells land on barlines. */
+  setTempo: (bpm: number) => void
+}
 
 /** Normalize a buffer to peak `target` with a short tail fadeout. */
 function finalize(
@@ -81,8 +93,13 @@ function makeBoom(rate: number, longer: number): Float32Array {
 }
 
 /** 2-bar filtered white-noise riser sweep (MIDI 60). */
-function makeRiser(rate: number, longer: number): Float32Array {
-  const duration = Math.min(MAX_DURATION, 4.0 * longer)
+function makeRiser(
+  rate: number,
+  longer: number,
+  tempo = DEFAULT_TEMPO
+): Float32Array {
+  const twoBarsSeconds = (8 * 60) / Math.max(40, Math.min(240, tempo))
+  const duration = Math.min(MAX_DURATION, twoBarsSeconds * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
   const rng = new Rng('fx-riser')
@@ -123,8 +140,13 @@ function makeRiser(rate: number, longer: number): Float32Array {
 }
 
 /** 1-bar reverse-cymbal swell (MIDI 62). */
-function makeSwell(rate: number, longer: number): Float32Array {
-  const duration = Math.min(MAX_DURATION, 2.0 * longer)
+function makeSwell(
+  rate: number,
+  longer: number,
+  tempo = DEFAULT_TEMPO
+): Float32Array {
+  const oneBarSeconds = (4 * 60) / Math.max(40, Math.min(240, tempo))
+  const duration = Math.min(MAX_DURATION, oneBarSeconds * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
   const rng = new Rng('fx-swell')
@@ -174,11 +196,12 @@ function makeSwell(rate: number, longer: number): Float32Array {
 export function makeEffect(
   voice: EffectVoice,
   rate: number,
-  longer = 1
+  longer = 1,
+  tempo = DEFAULT_TEMPO
 ): Float32Array {
   if (voice === 'boom') return makeBoom(rate, longer)
-  if (voice === 'riser') return makeRiser(rate, longer)
-  return makeSwell(rate, longer)
+  if (voice === 'riser') return makeRiser(rate, longer, tempo)
+  return makeSwell(rate, longer, tempo)
 }
 
 function voiceForNote(
@@ -196,7 +219,10 @@ function voiceForNote(
  * for sub-boom (MIDI 48), 2-bar noise riser (MIDI 60), and 1-bar reverse
  * cymbal swell (MIDI 62).
  */
-export function createEffects(profile: EffectsProfile): Instrument {
+export function createEffects(
+  profile: EffectsProfile,
+  options: EffectsOptions = {}
+): EffectsInstrument {
   const color = createColor()
   const toneFilter = new Tone.Filter({
     type: 'highshelf',
@@ -219,9 +245,10 @@ export function createEffects(profile: EffectsProfile): Instrument {
 
   const { sampleRate } = Tone.getContext()
   let longer = 1
+  let currentTempo = options.tempo ?? DEFAULT_TEMPO
   const cache = new Map<
     EffectVoice,
-    { buffer: Tone.ToneAudioBuffer; longer: number }
+    { buffer: Tone.ToneAudioBuffer; longer: number; tempo: number }
   >()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
@@ -247,12 +274,16 @@ export function createEffects(profile: EffectsProfile): Instrument {
       const voice = voiceForNote(midi.note, profile.range)
       if (voice === undefined) return
       let entry = cache.get(voice)
-      if (entry === undefined || entry.longer !== longer) {
+      if (
+        entry === undefined ||
+        entry.longer !== longer ||
+        entry.tempo !== currentTempo
+      ) {
         entry?.buffer.dispose()
         const buffer = Tone.ToneAudioBuffer.fromArray(
-          makeEffect(voice, sampleRate, longer)
+          makeEffect(voice, sampleRate, longer, currentTempo)
         )
-        entry = { buffer, longer }
+        entry = { buffer, longer, tempo: currentTempo }
         cache.set(voice, entry)
       }
       const source = new Tone.ToneBufferSource({
@@ -260,6 +291,13 @@ export function createEffects(profile: EffectsProfile): Instrument {
         fadeOut: 0.02,
       }).connect(toneFilter)
       source.start(midi.at, 0, undefined, (midi.loudness / 110) ** 1.4)
+    },
+    setTempo(bpm) {
+      const clamped = Math.max(40, Math.min(240, bpm))
+      if (clamped === currentTempo) return
+      currentTempo = clamped
+      for (const entry of cache.values()) entry.buffer.dispose()
+      cache.clear()
     },
     turn(knob, value, over = 0.05) {
       turns[knob](Math.min(1, Math.max(0, value)), over)

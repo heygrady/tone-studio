@@ -194,3 +194,29 @@ it('pushes a sound down when something else asks for it', async () => {
   expect(dB(peak(left, 0.55, 0.7) / loud)).toBeCloseTo(0, 1)
   expect(dB(peak(left, 0.75, 1) / loud)).toBeCloseTo(0, 1)
 })
+
+it('supports Solo-in-Place (SIP) on Channel', async () => {
+  const [soloBass, setSoloBass] = createSignal(false)
+  const { left } = await listen(
+    () => (
+      <Master>
+        <Channel name="lead" solo={false}>
+          <Tone1 id="lead" />
+        </Channel>
+        <Channel name="bass" solo={soloBass()} level={-60}>
+          <Tone1 id="bass" />
+        </Channel>
+      </Master>
+    ),
+    [
+      [0, start('lead')],
+      [0.4, () => setSoloBass(true)],
+      [0.8, () => setSoloBass(false)],
+    ]
+  )
+
+  // Lead is audible before solo, muted while bass is soloed, audible again after.
+  expect(peak(left, 0.15, 0.35)).toBeGreaterThan(0.1)
+  expect(peak(left, 0.55, 0.75)).toBeLessThan(0.001)
+  expect(peak(left, 0.9, 1.0)).toBeGreaterThan(0.1)
+})
