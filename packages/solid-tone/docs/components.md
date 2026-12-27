@@ -55,6 +55,5 @@ To change something that rebuilds nodes, mount the component again or use anothe
 
 `./primitives` has what another package needs:
 
-- **`RoutingContext`** is defined here, but a track provides it. So the mixer and the sequencer share a track's ID without knowing each other.
-- **`InstrumentHostContext`** is for a parent that plays its instruments itself, such as `Sound` or a drum pad. The host is listed under the track, and its instruments are not.
+- **`InstrumentHostContext`** is for a parent that plays its instruments itself, such as `Sound` or a drum pad.
 - **The registries** find a mounted instrument or source by ID. `useInstrumentControl(() => 'lead')` returns a function. Call it when you need the instrument, because it may mount later.

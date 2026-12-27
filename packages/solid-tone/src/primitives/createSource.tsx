@@ -4,7 +4,6 @@ import {
   type SourceNode,
 } from '@heygrady/tone-core/nodes'
 import type { Accessor } from 'solid-js'
-import { useTrackId } from '../context/RoutingContext.js'
 import { SourceRegistry } from '../core/registry/SourceRegistry.js'
 import { createAudioEffect } from './createAudioEffect.js'
 import {
@@ -39,20 +38,15 @@ export function registerSource(
   id: Accessor<string>,
   control: SourceControl
 ): void {
-  const trackId = useTrackId()
-
-  createAudioEffect(
-    () => ({ id: id(), trackId: trackId() }),
-    (own) => {
-      SourceRegistry.register(own.id, control, own.trackId)
-      return () => {
-        SourceRegistry.unregister(own.id)
-        try {
-          control.stop()
-        } catch {
-          // It has stopped, or is gone with its context.
-        }
+  createAudioEffect(id, (own) => {
+    SourceRegistry.register(own, control)
+    return () => {
+      SourceRegistry.unregister(own)
+      try {
+        control.stop()
+      } catch {
+        // It has stopped, or is gone with its context.
       }
     }
-  )
+  })
 }

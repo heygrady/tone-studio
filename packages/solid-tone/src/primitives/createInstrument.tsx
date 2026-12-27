@@ -7,7 +7,6 @@ import {
 import { type Accessor, createUniqueId, onCleanup } from 'solid-js'
 import type { ToneAudioNode } from 'tone'
 import { useInstrumentHost } from '../context/InstrumentHostContext.js'
-import { useTrackId } from '../context/RoutingContext.js'
 import { InstrumentRegistry } from '../core/registry/InstrumentRegistry.js'
 import { createAudioEffect } from './createAudioEffect.js'
 import {
@@ -29,24 +28,19 @@ export interface CreateInstrumentOptions<
 /**
  * Make a control reachable by ID for as long as the calling component lives.
  *
- * Inside an instrument host (a `Sound`, a drum pad) the host is told and
- * the track is not, so that only the host shows up in `getForTrack()`.
+ * Inside an instrument host (a `Sound`, a drum pad) the host is told as well.
  */
 export function registerInstrument(
   id: Accessor<string>,
   control: InstrumentControl
 ): void {
-  const trackId = useTrackId()
   const host = useInstrumentHost()
   if (host !== null) onCleanup(host.addInstrument(control))
 
-  createAudioEffect(
-    () => ({ id: id(), trackId: host ? undefined : trackId() }),
-    (own) => {
-      InstrumentRegistry.register(own.id, control, own.trackId)
-      return () => InstrumentRegistry.unregister(own.id)
-    }
-  )
+  createAudioEffect(id, (own) => {
+    InstrumentRegistry.register(own, control)
+    return () => InstrumentRegistry.unregister(own)
+  })
 }
 
 /**

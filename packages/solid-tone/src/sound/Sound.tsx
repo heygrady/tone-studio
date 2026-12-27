@@ -4,7 +4,6 @@ import type { JSX } from '@solidjs/web'
 import { children, Repeat, untrack } from 'solid-js'
 import { AudioContext } from '../context/AudioContext.js'
 import { InstrumentHostContext } from '../context/InstrumentHostContext.js'
-import { RoutingContext } from '../context/RoutingContext.js'
 import { createAudioEffect } from '../primitives/createAudioEffect.js'
 import { createAudioNode } from '../primitives/createAudioNode.js'
 import { registerInstrument } from '../primitives/createInstrument.js'
@@ -65,11 +64,8 @@ export function Sound(props: SoundProps): JSX.Element {
   }
 
   const voices = untrack(() => props.voices ?? 4)
-  // The copies connect to this sound's output, not straight to a track.
   const copies = children(() => (
-    <RoutingContext value={null}>
-      <Repeat count={voices}>{() => <Copy />}</Repeat>
-    </RoutingContext>
+    <Repeat count={voices}>{() => <Copy />}</Repeat>
   ))
 
   createAudioEffect(

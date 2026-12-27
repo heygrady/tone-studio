@@ -4,9 +4,6 @@ import { createSignal } from 'solid-js'
 // Private storage - module-level singletons
 const sourceRegistry = new Map<string, SourceControl>()
 
-// Track association - maps node ID to track ID
-const nodeToTrack = new Map<string, string>()
-
 // Reactive version for triggering memo updates
 const [registryVersion, setRegistryVersion] = createSignal(0)
 
@@ -21,14 +18,11 @@ export const SourceRegistry = {
   /**
    * Register a source control interface.
    */
-  register: (id: string, control: SourceControl, trackId?: string): void => {
+  register: (id: string, control: SourceControl): void => {
     if (sourceRegistry.has(id)) {
       console.warn(`[SourceRegistry] Overwriting source: ${id}`)
     }
     sourceRegistry.set(id, control)
-    if (trackId) {
-      nodeToTrack.set(id, trackId)
-    }
     updateVersion()
   },
 
@@ -37,7 +31,6 @@ export const SourceRegistry = {
    */
   unregister: (id: string): void => {
     sourceRegistry.delete(id)
-    nodeToTrack.delete(id)
     updateVersion()
   },
 
@@ -65,28 +58,6 @@ export const SourceRegistry = {
   },
 
   /**
-   * Get sources for a specific track.
-   */
-  getForTrack: (trackId: string): Map<string, SourceControl> => {
-    registryVersion() // Establish reactivity
-    const result = new Map<string, SourceControl>()
-    for (const [id, control] of sourceRegistry) {
-      if (nodeToTrack.get(id) === trackId) {
-        result.set(id, control)
-      }
-    }
-    return result
-  },
-
-  /**
-   * Get the track ID for a given source.
-   */
-  getTrackForNode: (nodeId: string): string | undefined => {
-    registryVersion() // Establish reactivity
-    return nodeToTrack.get(nodeId)
-  },
-
-  /**
    * Get all registered source IDs.
    */
   getIds: (): string[] => {
@@ -104,7 +75,6 @@ export const SourceRegistry = {
    */
   clear: (): void => {
     sourceRegistry.clear()
-    nodeToTrack.clear()
     updateVersion()
   },
 
@@ -114,13 +84,5 @@ export const SourceRegistry = {
   size: () => {
     registryVersion() // Establish reactivity
     return sourceRegistry.size
-  },
-
-  /**
-   * Get count of source associations.
-   */
-  getAssociationsCount: () => {
-    registryVersion() // Establish reactivity
-    return nodeToTrack.size
   },
 }

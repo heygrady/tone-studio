@@ -2,6 +2,7 @@
 "@heygrady/solid-tone": major
 ---
 
-An effect around an instrument is heard inside a track too. `createAudioNode` connects every node to the component around it.
+A component always connects to the one around it. Before, a track took the sound of everything inside it directly, and left out the effects on the way.
 
-- Removed: `inputNode` and `outputNode` of `RoutingContext`. A component that provides it now also provides `AudioContext`.
+- Removed: `RoutingContext`, `useRouting` and `useTrackId`. A component that wants the sound of its children provides `AudioContext`.
+- Removed from `InstrumentRegistry` and `SourceRegistry`: the track of each entry, `getForTrack`, `getTrackForNode` and `getAssociationsCount`.
