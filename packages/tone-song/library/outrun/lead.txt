@@ -295,3 +295,79 @@ loud    .... X... .... ..o.
 bar 8   1e+a 2e+a 3e+a 4e+a
 notes   1--- ---- ---- ....
 loud    X... .... .... ....
+
+pattern: rain-hook-1
+part: lead
+in: key
+note: Eight-bar tender rainy-night melody with lingering ninths, soft slides, and wide breaths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 9--- --8-
+loud    .... ..o. .... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   6--- ---- 5-3- ....
+loud    o... .... ..o. ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   .... ..3. 5--~ 6---
+loud    .... ..o. o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ---- ....
+loud    o... .... .... ....
+
+bar 5   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- 9-8- 6---
+loud    .... .... ..o. ....
+
+bar 6   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ..3. 2---
+loud    o... .... ..o. o...
+
+bar 7   1e+a 2e+a 3e+a 4e+a
+notes   .... ..2. 3--~ 5---
+loud    .... ..o. o... ....
+
+bar 8   1e+a 2e+a 3e+a 4e+a
+notes   3--- --2- 1--- ....
+loud    o... ..o. o... ....
+
+pattern: starway-lead-1
+part: lead
+in: key
+note: Eight-bar uplifting night-drive anthem climbing cleanly from third to soaring octave.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   3--~ 5--- 8--- ....
+loud    .... X... X... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... ..6. 5--~ 3---
+loud    .... ..o. .... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5--- 6--~ 8--- 9---
+octave  .... .... .... ^...
+loud    X... .... X... X...
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- ---- ....
+loud    X... .... .... ....
+
+bar 5   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 8--- 6---
+loud    .... ..o. X... ....
+
+bar 6   1e+a 2e+a 3e+a 4e+a
+notes   5--- ---- ..3. 5---
+loud    .... .... ..o. ....
+
+bar 7   1e+a 2e+a 3e+a 4e+a
+notes   6--~ 8--- ---- 9-8-
+octave  .... .... .... ^...
+loud    .... X... .... ..o.
+
+bar 8   1e+a 2e+a 3e+a 4e+a
+notes   8--- ---- ---- ....
+loud    X... .... .... ....

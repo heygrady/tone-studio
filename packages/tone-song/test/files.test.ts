@@ -31,6 +31,10 @@ describe('the library', () => {
       'crown-1',
       'nightdrive-1',
       'midnight-1',
+      'neon-rain-1',
+      'starway-1',
+      'horizon-song-1',
+      'velvet-1',
       'sample-1',
     ])
   })
