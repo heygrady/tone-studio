@@ -5,55 +5,55 @@ tempo: 96
 seed: 2084
 phrase: 8
 loop: drift-lane
-note: Deeper moody nocturnal glide with sub-pedal holds, hypnotic arps, and tender melodies.
+note: Deeper moody nocturnal glide with sub-pedal holds, warm hypnotic arps, and evolving A/B leads.
 
 section: dusk-entry
 bars: 8
 harmony: hollow-1
 bass: drone-1, pedal-turn-1 bars 5 to 8
-chords: solemn-1
-arp: orbit-arp-1
-moods: energy 0.44 to 0.55, density 0.48 to 0.65, tension 0.42, brightness 0.36 to 0.48, space 0.88 to 0.72, variation 0.15
+chords: solemn-1, swell-1
+arp: orbit-arp-1, drift-arp-1
+moods: energy 0.44 to 0.55, density 0.48 to 0.65, tension 0.42, brightness 0.36 to 0.48, space 0.88 to 0.72, variation 0.2
 
 section: drift-lane
 bars: 16
 harmony: dusk-1
-drums: pulse-drums-1, half-1 bars 1 to 14
+drums: pulse-drums-1, half-1, soft-1 bars 1 to 14
 fill: whisper-1, toms-1, thunder-1
-bass: sub-pulse-1, pedal-turn-1
-chords: swell-1, solemn-1
-arp: motor-1, spiral-1
-lead: requiem-1 bars 9 to 16
-moods: energy 0.55 to 0.72, density 0.65 to 0.85, tension 0.52, brightness 0.48 to 0.62, space 0.72 to 0.65, variation 0.3
+bass: sub-pulse-1, pedal-turn-1, glide-1
+chords: swell-1, solemn-1, hold-1
+arp: motor-1, spiral-1, orbit-arp-1
+lead: requiem-1, echo-1 bars 9 to 16
+moods: energy 0.55 to 0.72, density 0.65 to 0.85, tension 0.52, brightness 0.48 to 0.62, space 0.72 to 0.65, variation 0.4
 
 section: horizon-glow
 bars: 16
 harmony: lament-1
-drums: drive-1, half-1
+drums: drive-1, half-1, cruise-1
 fill: toms-1, lift-1, bell-1
-bass: glide-1, roll-1
-chords: swell-1, hold-1
-arp: wave-1, motor-1
-lead: requiem-1, soar-lead-1, echo-1
-moods: energy 0.72 to 0.82, density 0.85 to 0.9, tension 0.58, brightness 0.62 to 0.68, space 0.65 to 0.62, variation 0.35
+bass: glide-1, roll-1, step-1
+chords: swell-1, hold-1, push-1
+arp: wave-1, motor-1, spiral-1
+lead: requiem-1, soar-lead-1, skyline-lead-1
+moods: energy 0.72 to 0.82, density 0.85 to 0.9, tension 0.58, brightness 0.62 to 0.68, space 0.65 to 0.62, variation 0.45
 
 section: rain-glass
 bars: 8
 harmony: resolve-1
-drums: soft-1 bars 1 to 6
+drums: soft-1, half-1 bars 1 to 6
 fill: whisper-1, thunder-1
-bass: pedal-turn-1
-chords: solemn-1
+bass: pedal-turn-1, drone-1
+chords: solemn-1, swell-1
 arp: rain-1, drift-arp-1
-moods: energy 0.82 to 0.52, density 0.9 to 0.56, tension 0.48, brightness 0.68 to 0.42, space 0.62 to 0.86, variation 0.2
+moods: energy 0.82 to 0.52, density 0.9 to 0.56, tension 0.48, brightness 0.68 to 0.42, space 0.62 to 0.86, variation 0.25
 
 section: afterglow
 bars: 16
 harmony: night-1
-drums: drive-1, taiko-1
+drums: drive-1, taiko-1, cruise-1
 fill: thunder-1, lift-1, toms-1
-bass: roll-1, sub-pulse-1
-chords: swell-1, anthem-1
-arp: motor-1, spiral-1
-lead: requiem-1, skyline-lead-1, sigh-1
-moods: energy 0.52 to 0.8, density 0.56 to 0.9, tension 0.55, brightness 0.42 to 0.66, space 0.86 to 0.65, variation 0.35
+bass: roll-1, sub-pulse-1, glide-1
+chords: swell-1, anthem-1, hold-1
+arp: motor-1, spiral-1, wave-1
+lead: requiem-1, skyline-lead-1, soar-lead-1
+moods: energy 0.52 to 0.8, density 0.56 to 0.9, tension 0.55, brightness 0.42 to 0.66, space 0.86 to 0.65, variation 0.45

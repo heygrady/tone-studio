@@ -1,57 +1,59 @@
 pattern: rise-1
 part: arp
 in: chord
-note: Straight up in sixteenths, an octave in every beat.
+note: Straight up in sixteenths, warm mid register.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1358 1358 1358 1358
+octave  vvvv vvvv vvvv vvvv
 loud    X... .... X... ....
 
 pattern: wave-1
 part: arp
 in: chord
-note: Up and down over two octaves, in eighths.
+note: Warm rolling up-and-down wave in eighths, staying in the mid register.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.5. 8.3. 5.3. 8.5.
-octave  .... ..^. ^.^. ....
+octave  v.v. v.v. v.v. v.v.
 
 pattern: spark-1
 part: arp
 in: key
-note: The same few notes over every chord, in groups of three.
+note: The same few warm notes over every chord, in groups of three.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   5.85 .85. 85.8 5.8.
-octave  .... .... .... ..^.
+octave  v.vv .vv. vv.v v.v.
 
 pattern: rain-1
 part: arp
 in: chord
-note: Sparse floating droplets with plenty of silence for ambient openings.
+note: Sparse warm droplets with plenty of silence for ambient openings.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1... ..5. .... 8...
-octave  .... ..^. .... ....
+octave  v... ..v. .... v...
 loud    o... ..o. .... o...
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   ..3. .... 5... ..1.
-octave  ..^. .... .... ..^.
+octave  ..v. .... v... ..v.
 loud    ..o. .... o... ..o.
 
 pattern: drift-arp-1
 part: arp
 in: chord
-note: Slow upward bloom across two bars, unhurried and glassy.
+note: Slow warm upward bloom across two bars, unhurried and wide.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.3. ..5. 8... ..5.
+octave  v.v. ..v. v... ..v.
 loud    o.o. ..o. .... ..o.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1.5. ..3. 5... ....
-octave  .... ..^. ^... ....
+octave  v.v. ..v. v... ....
 loud    o.o. ..o. .... ....
 
 pattern: fall-1
@@ -61,31 +63,32 @@ note: Cascading downward sixteenths for darker tension and urgency.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   8531 8531 8531 5315
+octave  vvvv vvvv vvvv vvvv
 loud    X... ..o. X... ..o.
 
 pattern: pendulum-1
 part: arp
 in: chord
-note: Wide rocking eighths pivoting around the fifth.
+note: Warm rocking eighths pivoting around the fifth.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.5. 3.5. 8.5. 3.5.
-octave  .... .... ^... ....
+octave  v.v. v.v. v.v. v.v.
 loud    ..o. ..o. X.o. ..o.
 
 pattern: orbit-arp-1
 part: arp
 in: chord
-note: Rotating two-bar pattern that weaves between low and high chord tones.
+note: Rotating two-bar mid-register pattern weaving smoothly across chord tones.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.5. 8.5. 3.5. 8.3.
-octave  .... .... ..^. ..^.
+octave  v.v. v.v. v.v. v.v.
 loud    ..o. ..o. ..o. ..o.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1.3. 5.8. 5.3. 1.5.
-octave  .... ..^. ^... ....
+octave  v.v. v.v. v.v. v.v.
 loud    ..o. ..o. ..o. ..o.
 
 pattern: dart-1
@@ -95,38 +98,40 @@ note: Fast syncopated sixteenths leaving tiny breaths for combat drive.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.35 .853 1.35 8.53
+octave  v.vv .vvv v.vv v.vv
 loud    X.o. .o.. X.o. X.o.
 
 pattern: gleam-1
 part: arp
 in: key
-note: Bright high shimmer locked to the fifth and octave of the key.
+note: Warm mid-high shimmer locked to the fifth and octave of the key.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   5.8. 9.8. 5.8. ..9.
-octave  ^.^. ^.^. ^.^. ..^.
+octave  v.v. v.v. v.v. ..v.
 loud    o.o. ..o. o.o. ....
 
 pattern: motor-1
 part: arp
 in: chord
-note: Hypnotic relentless sixteenth ostinato driving straight ahead without breaks.
+note: Hypnotic relentless sixteenth ostinato driving straight ahead in the warm mid register.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1585 1585 1358 5358
+octave  vvvv vvvv vvvv vvvv
 loud    X... ..o. X... ..o.
 
 pattern: spiral-1
 part: arp
 in: chord
-note: Two-bar cinematic sixteenth wave climbing and descending across two octaves.
+note: Two-bar cinematic sixteenth wave climbing and settling inside the warm mid register.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1358 3583 5835 8531
-octave  .... ...^ .^^. ^...
+octave  vvvv vvvv vvvv vvvv
 loud    X... ..o. X... ..o.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1585 3585 1583 8535
-octave  .... ..^. ..^. ^...
+octave  vvvv vvvv vvvv vvvv
 loud    X... ..o. X... ..o.
