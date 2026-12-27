@@ -1,4 +1,4 @@
-/** Runs the clock of Tone.js offline and looks at the MIDI that comes out. */
+/** Runs the clock offline and looks at the MIDI that comes out. */
 import { renderChannels } from '@heygrady/solid-tone/components'
 import type { Clip, ClipNote, Midi } from '@heygrady/tone-midi'
 import { createSignal, flush } from 'solid-js'
@@ -40,7 +40,6 @@ const play = async (take: Take) => {
   await renderChannels(
     take.steps * STEP,
     () => {
-      // Not on the transport, which stops in some of these tests.
       for (const [step, action] of take.events ?? []) {
         getContext().setTimeout(() => {
           action({ setClips, setTempo, setPlaying })
@@ -48,14 +47,13 @@ const play = async (take: Take) => {
         }, step * STEP)
       }
       return (
-        <>
-          <Clock tempo={tempo()} playing={playing()} />
+        <Clock tempo={tempo()} playing={playing()}>
           <Sequencer
             clips={clips()}
             loop={take.loop}
             to={{ play: (message) => midi.push(message) }}
           />
-        </>
+        </Clock>
       )
     },
     { channels: 1 }
@@ -167,6 +165,7 @@ it('ends what sounds when it stops, and begins again from the start', async () =
       [10, ({ setPlaying }) => setPlaying(true)],
     ],
   })
+  console.log(JSON.stringify(short(midi)))
   const stopped = midi.filter(({ at }) => at > 4 * STEP && at < 9 * STEP)
 
   expect(stopped.map(({ kind }) => kind)).toEqual(['off', 'off'])

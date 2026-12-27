@@ -1,0 +1,117 @@
+import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { getContext } from 'tone'
+
+/** A sixteenth note, just before it is due. */
+export interface Step {
+  /** Counted from the start of the music */
+  index: number
+  /** When it sounds, in seconds on the clock of the audio context */
+  at: number
+  /** How long it lasts, in seconds */
+  length: number
+  /**
+   * Its time is past, because something kept the page busy for too long. No note
+   * may start now, and `at` is the present
+   */
+  late: boolean
+}
+
+export interface ClockListener {
+  onStep?: ((step: Step) => void) | undefined
+  /** The clock has stopped, or has left out what nobody could hear. */
+  onStop?: ((at: number) => void) | undefined
+}
+
+export interface ClockControl {
+  /** Returns what takes the listener off again. */
+  listen: (listener: ClockListener) => () => void
+  /** @param step - Where to start. Default: at the beginning */
+  start: (step?: number) => void
+  stop: () => void
+  /** Which step is heard now, with fractions. Undefined while it stands still */
+  position: () => number | undefined
+}
+
+export interface ClockOptions {
+  /** Beats per minute in each bar. Read again at every step */
+  tempo: (bar: number) => number
+  /**
+   * How many seconds before its time a step is reported. As long as the page is
+   * never busy for longer, all is on time. Default: as much as Tone.js, 0.1
+   */
+  ahead?: number | undefined
+}
+
+/** Seconds until the first step, so that it is not late. */
+const RUN_UP = 0.05
+/** What an offline context can see ahead of itself: more than one block. */
+const SHORTEST_AHEAD = 0.01
+
+/**
+ * Counts the steps of the music, by the clock of the audio context.
+ *
+ * It does not use the transport of Tone.js, which looks only as far ahead as
+ * `lookAhead`. A game wants that short, so that its sounds come at once, and
+ * music wants it long, so that a slow picture does not make it stumble.
+ */
+export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
+  const context = getContext()
+  const listeners = new Set<ClockListener>()
+  const present = () =>
+    context.isOffline ? context.now() : context.immediate()
+  const lead = Math.max(ahead ?? context.lookAhead, SHORTEST_AHEAD)
+  let next = { index: 0, at: 0 }
+  /** The steps that were reported last, the newest at the end */
+  let recent: Step[] = []
+  let running = false
+
+  const stopAll = () => {
+    recent = []
+    for (const { onStop } of listeners) onStop?.(present())
+  }
+
+  const run = () => {
+    const now = present()
+    while (running && next.at < now + lead) {
+      const { index, at } = next
+      const bar = Math.floor(index / STEPS_PER_BAR)
+      const length = 60 / tempo(bar) / 4
+      next = { index: index + 1, at: at + length }
+
+      if (at < now - length * STEPS_PER_BAR) {
+        // The page was asleep. What nobody could hear is left out.
+        if (recent.length > 0) stopAll()
+        continue
+      }
+      const late = at < now
+      const step = { index, at: late ? now : at, length, late }
+      recent = [...recent.filter((old) => old.at + old.length > now), step]
+      for (const { onStep } of listeners) onStep?.(step)
+    }
+  }
+
+  return {
+    listen(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    start(step = 0) {
+      if (running) return
+      running = true
+      next = { index: step, at: present() + (context.isOffline ? 0 : RUN_UP) }
+      // The first step waits for a tick, so that all who follow are ready.
+      context.on('tick', run)
+    },
+    stop() {
+      if (!running) return
+      running = false
+      context.off('tick', run)
+      stopAll()
+    },
+    position() {
+      const now = present()
+      const step = recent.findLast(({ at }) => at <= now)
+      return step && step.index + Math.min(1, (now - step.at) / step.length)
+    },
+  }
+}

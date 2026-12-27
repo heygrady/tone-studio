@@ -6,6 +6,7 @@
  */
 
 export * from './Clock.js'
+export * from './createClock.js'
 export * from './createKeyboard.js'
 export * from './createPatchBay.js'
 export * from './createSequencer.js'

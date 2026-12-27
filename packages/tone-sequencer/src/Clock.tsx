@@ -1,30 +1,52 @@
 import { createAudioEffect } from '@heygrady/solid-tone/primitives'
 import type { JSX } from '@solidjs/web'
-import { createMemo } from 'solid-js'
-import { getContext } from 'tone'
+import {
+  createContext,
+  createMemo,
+  onCleanup,
+  untrack,
+  useContext,
+} from 'solid-js'
+import { type ClockControl, createClock } from './createClock.js'
 import { useAudioRunning } from './useAudioRunning.js'
 
 export interface ClockProps {
-  /** Beats per minute */
-  tempo: number
-  /** Default false. It always starts from the beginning, once there is sound */
+  /** Beats per minute, or what they are in each bar */
+  tempo: number | ((bar: number) => number)
+  /** Default false. It starts once there is sound */
   playing?: boolean | undefined
+  /** The step to start at, whenever it starts. Default 0 */
+  startAt?: number | undefined
+  /** How many seconds ahead it plans. It keeps the one it was mounted with */
+  ahead?: number | undefined
+  children?: JSX.Element
 }
 
-/** The one place that sets the tempo, and that starts and stops the time. */
+const ClockContext = createContext<ClockControl>()
+
+/** The clock around the calling component. */
+export const useClock = (): ClockControl => useContext(ClockContext)
+
+/**
+ * The one place that sets the tempo, and that starts and stops the time. All that
+ * follows it is inside.
+ */
 export function Clock(props: ClockProps): JSX.Element {
-  const { transport } = getContext()
-  const tempo = createMemo(() => props.tempo)
+  const clock = createClock({
+    tempo: (bar) =>
+      untrack(() =>
+        typeof props.tempo === 'function' ? props.tempo(bar) : props.tempo
+      ),
+    ahead: untrack(() => props.ahead),
+  })
+  onCleanup(clock.stop)
   const running = useAudioRunning()
   const playing = createMemo(() => running() && (props.playing ?? false))
 
-  createAudioEffect(tempo, (bpm) => {
-    transport.bpm.value = bpm
-  })
   createAudioEffect(playing, (on) => {
     if (!on) return
-    transport.start()
-    return () => transport.stop()
+    clock.start(untrack(() => props.startAt))
+    return clock.stop
   })
-  return null
+  return <ClockContext value={clock}>{props.children}</ClockContext>
 }

@@ -4,16 +4,22 @@ import {
   type Part,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
-import { getContext } from 'tone'
+import type { ClockControl, Step } from './createClock.js'
 import type { Playable } from './createPatchBay.js'
+
+export interface SequencerOptions {
+  /** Start again at the end. Default true */
+  loop?: boolean | undefined
+  /** The bar in which the clips begin. Default 0 */
+  from?: number | undefined
+}
 
 export interface SequencerControl {
   /**
    * What to play from the next step on. Clips of the same part play one after
-   * the other, and the parts play together. At the end it starts again, unless
-   * `loop` is false.
+   * the other, and the parts play together. What sounds already goes on.
    */
-  load: (clips: readonly Clip[], loop?: boolean) => void
+  load: (clips: readonly Clip[], options?: SequencerOptions) => void
   dispose: () => void
 }
 
@@ -24,121 +30,103 @@ interface PlannedNote extends ClipNote {
 interface SoundingNote {
   part: Part
   note: number
-  /** The step it ends at, counted like the steps of the transport */
+  /** When it started, in seconds */
+  at: number
+  /** The step it ends at, counted like the steps of the clock */
   end: number
 }
 
-/** Puts the clips of each part one after the other. */
+/** Puts the clips of each part one after the other, and sorts them by step. */
 function lineUp(clips: readonly Clip[]) {
   const bars = new Map<Part, number>()
-  const notes = clips.flatMap((clip): PlannedNote[] => {
-    const start = bars.get(clip.part) ?? 0
-    bars.set(clip.part, start + clip.bars)
-    return clip.notes.map((note) => ({
-      ...note,
-      part: clip.part,
-      step: start * STEPS_PER_BAR + note.step,
-    }))
-  })
-  return { notes, length: Math.max(0, ...bars.values()) * STEPS_PER_BAR }
+  const steps = new Map<number, PlannedNote[]>()
+  for (const { part, bars: count, notes } of clips) {
+    const start = (bars.get(part) ?? 0) * STEPS_PER_BAR
+    bars.set(part, (bars.get(part) ?? 0) + count)
+    for (const note of notes) {
+      const step = start + note.step
+      const list = steps.get(Math.floor(step))
+      const planned = { ...note, part, step }
+      if (list) list.push(planned)
+      else steps.set(Math.floor(step), [planned])
+    }
+  }
+  return { steps, length: Math.max(0, ...bars.values()) * STEPS_PER_BAR }
 }
 
 /**
- * Plays clips on the transport: sends each note when it starts and when it ends.
+ * Plays clips by a clock: sends each note when it starts and when it ends.
  *
- * It looks a step ahead and never further. So a change to the clips is heard at
- * the next step, and there is nothing planned that would have to be taken back.
+ * It sends what the clock reports and never more. So a change to the clips is
+ * heard at the next step, and nothing has to be taken back.
  */
-export function createSequencer(to: Playable): SequencerControl {
-  const { transport } = getContext()
-  const ticksPerStep = transport.PPQ / 4
+export function createSequencer(
+  to: Playable,
+  clock: ClockControl
+): SequencerControl {
   const sounding = new Set<SoundingNote>()
-  const planned = new Set<number>()
-  let { notes, length } = lineUp([])
+  let { steps, length } = lineUp([])
   let looping = true
-  let lastStep = -1
-  let stopped = false
+  let first = 0
 
   const end = (note: SoundingNote, at: number) => {
     sounding.delete(note)
-    to.play({ kind: 'off', part: note.part, at, note: note.note })
+    // A note may have been sent that is still to come.
+    const last = Math.max(at, note.at)
+    to.play({ kind: 'off', part: note.part, at: last, note: note.note })
   }
   const endAll = (at: number) => {
-    for (const id of planned) transport.clear(id)
-    planned.clear()
     for (const note of sounding) end(note, at)
   }
 
-  const later = (ticks: number, run: (at: number) => void) => {
-    const id = transport.scheduleOnce((at) => {
-      planned.delete(id)
-      run(at)
-    }, `${ticks}i`)
-    planned.add(id)
-  }
+  const onStep = ({ index, at, length: seconds, late }: Step) => {
+    const position = index - first
+    const over = position >= length && !looping
+    if (length === 0 || over) return endAll(at)
 
-  const onStep = (time: number) => {
-    // The transport reports a stop before the last ticks that came ahead of it.
-    if (stopped) return
-    const step = Math.round(transport.getTicksAtTime(time) / ticksPerStep)
-    if (step !== lastStep + 1) endAll(time)
-    lastStep = step
-    if (length === 0 || (step >= length && !looping)) return endAll(time)
-
-    const position = step % length
-    const roundEnd = step - position + length
-    const changes: Array<{ ticks: number; run: (at: number) => void }> = []
-    /** Does nothing for what is after this step. */
-    const change = (exact: number, run: (at: number) => void) => {
-      const ticks = Math.max(0, Math.round((exact - step) * ticksPerStep))
-      if (ticks < ticksPerStep) changes.push({ ticks, run })
+    const changes: Array<{ when: number; run: (at: number) => void }> = []
+    /** `when` is a step, with fractions. What is after this one has to wait. */
+    const change = (when: number, run: (at: number) => void) => {
+      if (when < index + 1) changes.push({ when: Math.max(when, index), run })
     }
 
     // Ends first: a note that is played again has to end before it starts.
-    for (const note of sounding) change(note.end, (at) => end(note, at))
-    for (const { part, note, loudness, step: start, length: held } of notes) {
-      if (Math.floor(start) !== position) continue
-      const exact = step + (start - position)
-      const playing = { part, note, end: Math.min(exact + held, roundEnd) }
-      change(exact, (at) => {
+    for (const note of sounding) change(note.end, (time) => end(note, time))
+    const place = position % length
+    const starting = late || position < 0 ? [] : (steps.get(place) ?? [])
+    for (const { part, note, loudness, step, length: held } of starting) {
+      const when = index + (step - place)
+      const roundEnd = looping ? index - place + length : Infinity
+      const playing = {
+        part,
+        note,
+        at: 0,
+        end: Math.min(when + held, roundEnd),
+      }
+      change(when, (time) => {
+        playing.at = time
         sounding.add(playing)
-        to.play({ kind: 'on', part, at, note, loudness })
+        to.play({ kind: 'on', part, at: time, note, loudness })
       })
-      change(playing.end, (at) => end(playing, at))
+      change(playing.end, (time) => end(playing, time))
     }
 
-    for (const { ticks, run } of changes.toSorted(
-      (a, b) => a.ticks - b.ticks
-    )) {
-      if (ticks === 0) run(time)
-      else later(step * ticksPerStep + ticks, run)
+    for (const { when, run } of changes.toSorted((a, b) => a.when - b.when)) {
+      run(late ? at : at + (when - index) * seconds)
     }
   }
 
-  const onStart = () => {
-    stopped = false
-    lastStep = -1
-  }
-  const onStop = (time: number) => {
-    stopped = true
-    endAll(time)
-  }
-  transport.on('start', onStart)
-  transport.on('stop', onStop)
-  transport.on('pause', onStop)
-  const repeat = transport.scheduleRepeat(onStep, `${ticksPerStep}i`, 0)
+  const leave = clock.listen({ onStep, onStop: endAll })
 
   return {
-    load(clips, loop = true) {
-      ;({ notes, length } = lineUp(clips))
+    load(clips, { loop = true, from = 0 } = {}) {
+      ;({ steps, length } = lineUp(clips))
       looping = loop
+      first = from * STEPS_PER_BAR
     },
     dispose() {
-      transport.clear(repeat)
-      transport.off('start', onStart)
-      transport.off('stop', onStop)
-      transport.off('pause', onStop)
-      endAll(getContext().now())
+      leave()
+      endAll(0)
     },
   }
 }
