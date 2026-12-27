@@ -2,7 +2,9 @@ import { library, sheets } from '@heygrady/tone-song/outrun'
 import { describe, expect, it } from 'vite-plus/test'
 import {
   auditCatalog,
+  checkDnaSpread,
   computeDynamicArc,
+  computeInterlockMetrics,
   computeLeadRestRatio,
   evaluateSheet,
   formatScorecard,
@@ -176,5 +178,96 @@ describe('tone-analyst audit', () => {
     expect(
       flat.recommendations.some((r) => r.includes('dynamic arc is flat'))
     ).toBe(true)
+  })
+
+  it('computes interlocking metrics (hocket, voicing clearance, kick-bass lock)', () => {
+    const clean = computeInterlockMetrics([
+      {
+        part: 'drums',
+        bars: 1,
+        notes: [
+          { note: 36, step: 0, length: 1, loudness: 100 },
+          { note: 36, step: 8, length: 1, loudness: 100 },
+        ],
+      },
+      {
+        part: 'bass',
+        bars: 1,
+        notes: [
+          { note: 45, step: 0, length: 2, loudness: 90 },
+          { note: 45, step: 2, length: 2, loudness: 80 },
+          { note: 45, step: 8, length: 2, loudness: 90 },
+        ],
+      },
+      {
+        part: 'chords',
+        bars: 1,
+        notes: [{ note: 60, step: 0, length: 16, loudness: 70 }],
+      },
+      {
+        part: 'arp',
+        bars: 1,
+        notes: [
+          { note: 64, step: 2, length: 1, loudness: 70 },
+          { note: 67, step: 6, length: 1, loudness: 70 },
+        ],
+      },
+      {
+        part: 'lead',
+        bars: 1,
+        notes: [
+          { note: 72, step: 0, length: 4, loudness: 100 },
+          { note: 76, step: 4, length: 4, loudness: 100 },
+        ],
+      },
+    ])
+    expect(clean.leadArpCollisionRatio).toBe(0)
+    expect(clean.melodyChordClearance).toBe(12)
+    expect(clean.kickBassLockRatio).toBe(1)
+
+    const crowded = computeInterlockMetrics([
+      {
+        part: 'chords',
+        bars: 1,
+        notes: [{ note: 74, step: 0, length: 8, loudness: 80 }],
+      },
+      {
+        part: 'arp',
+        bars: 1,
+        notes: [{ note: 69, step: 0, length: 1, loudness: 80 }],
+      },
+      {
+        part: 'lead',
+        bars: 1,
+        notes: [{ note: 72, step: 0, length: 4, loudness: 100 }],
+      },
+    ])
+    expect(crowded.leadArpCollisionRatio).toBe(1)
+    expect(crowded.melodyChordClearance).toBe(-2)
+
+    const warned = evaluateSheet('crowded', {
+      mix: measures(),
+      pushed: -1.5,
+      parts: {},
+      interlock: crowded,
+    })
+    expect(warned.checks.find((c) => c.metric === 'voicing')?.status).toBe(
+      'WARN'
+    )
+    expect(
+      warned.recommendations.some((r) => r.includes('chords rise above'))
+    ).toBe(true)
+  })
+
+  it('gates Timbral DNA loudness spread within maxSpreadDb', () => {
+    expect(checkDnaSpread([-17.2, -16.5, -18.0])).toEqual({
+      spread: 1.5,
+      ok: true,
+    })
+    expect(checkDnaSpread([-19.5, -15.8])).toEqual({
+      spread: 3.7,
+      ok: false,
+    })
+    expect(checkDnaSpread([-17.0])).toEqual({ spread: 0, ok: true })
   })
 })

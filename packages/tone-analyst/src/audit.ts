@@ -108,6 +108,126 @@ export function computeDynamicArc(
   return rounded(mean(loud) - mean(quiet))
 }
 
+export interface InterlockMetrics {
+  /** Fraction of `lead` note onsets where an `arp` note attacks on the same step (`0` = perfect hocket, `1` = full collision). */
+  readonly leadArpCollisionRatio: number
+  /** Minimum semitone distance `(leadNote - maxSimultaneousChordNote)` across overlapping steps (`null` if no overlap). */
+  readonly melodyChordClearance: number | null
+  /** Fraction of `bass` note onsets locked to a kick (`MIDI 36`) hit or clean off-beat slot (`step % 4 !== 0`). */
+  readonly kickBassLockRatio: number
+}
+
+const KICK_NOTE = 36
+
+interface TimedNote {
+  readonly start: number
+  readonly end: number
+  readonly note: number
+}
+
+function collectTimedNotes(
+  clips: Session['clips'],
+  stepsPerBar = STEPS_PER_BAR
+): Map<string, TimedNote[]> {
+  const cursorByPart = new Map<string, number>()
+  const notesByPart = new Map<string, TimedNote[]>()
+  for (const clip of clips) {
+    const offset = cursorByPart.get(clip.part) ?? 0
+    const list = notesByPart.get(clip.part) ?? []
+    for (const n of clip.notes) {
+      const start = offset + n.step
+      list.push({ start, end: start + n.length, note: n.note })
+    }
+    notesByPart.set(clip.part, list)
+    cursorByPart.set(clip.part, offset + clip.bars * stepsPerBar)
+  }
+  return notesByPart
+}
+
+/**
+ * Computes structural interlocking and voicing separation metrics across a
+ * session's `lead`, `arp`, `chords`, `bass`, and `drums` clips.
+ */
+export function computeInterlockMetrics(
+  clips: Session['clips'],
+  stepsPerBar = STEPS_PER_BAR
+): InterlockMetrics {
+  const byPart = collectTimedNotes(clips, stepsPerBar)
+  const leadNotes = byPart.get('lead') ?? []
+  const arpNotes = byPart.get('arp') ?? []
+  const chordNotes = byPart.get('chords') ?? []
+  const bassNotes = byPart.get('bass') ?? []
+  const drumNotes = byPart.get('drums') ?? []
+
+  // 1. Lead / arp onset collision ratio
+  const arpOnsets = new Set(arpNotes.map((n) => Math.round(n.start)))
+  let collisions = 0
+  for (const lead of leadNotes) {
+    if (arpOnsets.has(Math.round(lead.start))) collisions++
+  }
+  const leadArpCollisionRatio =
+    leadNotes.length === 0
+      ? 0
+      : rounded((collisions / leadNotes.length) * 100) / 100
+
+  // 2. Minimum melody-over-chord semitone clearance across overlapping windows
+  let minClearance: number | null = null
+  for (const lead of leadNotes) {
+    let maxChord: number | null = null
+    for (const chord of chordNotes) {
+      if (chord.start < lead.end && chord.end > lead.start) {
+        if (maxChord === null || chord.note > maxChord) maxChord = chord.note
+      }
+    }
+    if (maxChord !== null) {
+      const clearance = lead.note - maxChord
+      if (minClearance === null || clearance < minClearance) {
+        minClearance = clearance
+      }
+    }
+  }
+
+  // 3. Kick-locked bass ratio (either on a kick hit or cleanly off-beat)
+  const kickOnsets = new Set(
+    drumNotes
+      .filter((n) => n.note === KICK_NOTE)
+      .map((n) => Math.round(n.start))
+  )
+  let locked = 0
+  for (const bass of bassNotes) {
+    const step = Math.round(bass.start)
+    if (kickOnsets.has(step) || step % 4 !== 0) locked++
+  }
+  const kickBassLockRatio =
+    bassNotes.length === 0
+      ? 1
+      : rounded((locked / bassNotes.length) * 100) / 100
+
+  return {
+    leadArpCollisionRatio,
+    melodyChordClearance: minClearance,
+    kickBassLockRatio,
+  }
+}
+
+export interface DnaSpreadResult {
+  readonly spread: number
+  readonly ok: boolean
+}
+
+/**
+ * Safety gate for per-song Timbral DNA sweeps: checks that the spread between
+ * quietest and loudest rendered takes stays within `maxSpreadDb` (default 3.0 dB).
+ */
+export function checkDnaSpread(
+  loudnesses: readonly number[],
+  maxSpreadDb = 3.0
+): DnaSpreadResult {
+  if (loudnesses.length < 2) return { spread: 0, ok: true }
+  const spread = rounded(Math.max(...loudnesses) - Math.min(...loudnesses))
+  return { spread, ok: spread <= maxSpreadDb }
+}
+
 const LOW_END_OWNERS = new Set(['bass', 'drums', 'kick', 'sub', 'percussion'])
 
 export interface MetricCheck {
@@ -132,6 +252,7 @@ export interface SheetAudit {
   readonly crest: number
   readonly leadRestRatio?: number | undefined
   readonly dynamicArcDb?: number | undefined
+  readonly interlock?: InterlockMetrics | undefined
   readonly errors: readonly string[]
   readonly masking: readonly MaskingFinding[]
   readonly checks: readonly MetricCheck[]
@@ -164,10 +285,12 @@ export function evaluateSheet(
     errors?: readonly string[]
     leadRestRatio?: number | undefined
     dynamicArcDb?: number | undefined
+    interlock?: InterlockMetrics | undefined
   },
   targets: AuditTargets = SYNTHWAVE_TARGETS
 ): SheetAudit {
-  const { mix, pushed, parts, leadRestRatio, dynamicArcDb } = listening
+  const { mix, pushed, parts, leadRestRatio, dynamicArcDb, interlock } =
+    listening
   const errors = listening.errors ?? []
   const crest = rounded(mix.loudest - mix.loudness)
   const recommendations: string[] = []
@@ -306,6 +429,15 @@ export function evaluateSheet(
     )
   }
 
+  const clearance = interlock?.melodyChordClearance ?? null
+  const voicingStatus: AuditStatus =
+    clearance !== null && clearance < 0 ? 'WARN' : 'PASS'
+  if (clearance !== null && clearance < 0) {
+    recommendations.push(
+      `${name}: chords rise above the lead (clearance ${clearance} st < 0); enable interlock voicing or drop chords an octave`
+    )
+  }
+
   const checks: MetricCheck[] = [
     {
       metric: 'loudness',
@@ -361,6 +493,19 @@ export function evaluateSheet(
       target: `>= ${targets.dynamicArcMin} dB`,
       status: arcStatus,
     },
+    ...(interlock !== undefined
+      ? [
+          {
+            metric: 'voicing',
+            value:
+              clearance === null
+                ? 'n/a'
+                : `${clearance} st (hocket ${Math.round((1 - interlock.leadArpCollisionRatio) * 100)}%, lock ${Math.round(interlock.kickBassLockRatio * 100)}%)`,
+            target: 'clearance >= 0 st',
+            status: voicingStatus,
+          },
+        ]
+      : []),
     {
       metric: 'errors',
       value: String(errors.length),
@@ -377,6 +522,7 @@ export function evaluateSheet(
     crest,
     ...(leadRestRatio !== undefined && { leadRestRatio }),
     ...(dynamicArcDb !== undefined && { dynamicArcDb }),
+    ...(interlock !== undefined && { interlock }),
     errors,
     masking,
     checks,
@@ -418,6 +564,7 @@ export async function auditCatalog(
       piece.tape.mix.left.length > 0
         ? computeDynamicArc(piece.tape.mix, piece.tape.sampleRate)
         : undefined
+    const interlock = computeInterlockMetrics(piece.session.clips)
     results.push(
       evaluateSheet(
         sheet.name,
@@ -427,6 +574,7 @@ export async function auditCatalog(
           parts: piece.parts,
           leadRestRatio,
           dynamicArcDb,
+          interlock,
           errors: findErrors(piece),
         },
         targets
