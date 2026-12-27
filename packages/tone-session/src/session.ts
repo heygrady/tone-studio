@@ -141,6 +141,17 @@ const EffectsSchema = v.strictObject({
   profile: profile({ ...EFFECTS, ...SYNTHS }),
   ...settings,
 })
+const LayerTrackSchema = v.strictObject({
+  /** Which musical part feeds MIDI to this layer (e.g. `'chords'`, `'lead'`, `'bass'`). */
+  role: v.picklist(PARTS),
+  /** Optional semitone transpose (`-24..24`) applied to incoming MIDI notes. */
+  transpose: v.optional(whole(-24, 24), 0),
+  profile: profile({ ...SYNTHS, ...DRUM_MACHINES, ...EFFECTS }),
+  ...settings,
+})
+
+/** An extra role-based instrument layer routed from a musical part. */
+export type LayerTrack = v.InferOutput<typeof LayerTrackSchema>
 
 const RigSchema = v.strictObject({
   parts: v.strictObject({
@@ -151,6 +162,8 @@ const RigSchema = v.strictObject({
     lead: v.optional(EffectsSchema),
     effects: v.optional(EffectsSchema),
   }),
+  /** Optional extra instrument layers routed by musical role (e.g. hybrid strings doubling chords). */
+  layers: v.optional(v.record(v.string(), LayerTrackSchema)),
   groups: v.optional(v.record(v.string(), v.strictObject({ level })), {}),
   returns: v.optional(ReturnsSchema, {}),
   master: v.optional(v.strictObject({ level }), {}),

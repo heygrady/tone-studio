@@ -187,6 +187,15 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     }
 
     const { drums, bass, chords, arp, lead, effects } = rig.parts
+    const nextLayers =
+      rig.layers === undefined
+        ? undefined
+        : Object.fromEntries(
+            Object.entries(rig.layers).flatMap(([name, layer]) => {
+              const turned = turn(layer.role, layer)
+              return turned === undefined ? [] : [[name, turned]]
+            })
+          )
     return {
       ...rig,
       parts: {
@@ -197,6 +206,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         lead: turn('lead', lead),
         effects: turn('effects', effects),
       },
+      ...(nextLayers !== undefined && { layers: nextLayers }),
       master: {
         ...rig.master,
         level:

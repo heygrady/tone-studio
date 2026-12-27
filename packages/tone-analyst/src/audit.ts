@@ -1,4 +1,9 @@
-import { type Rig, type Session, songSession } from '@heygrady/tone-session'
+import {
+  type ProductionMode,
+  type Rig,
+  type Session,
+  songSession,
+} from '@heygrady/tone-session'
 import type { Library, SongSheet } from '@heygrady/tone-song'
 import { listen } from './check.js'
 import { findErrors, type Listening } from './faults.js'
@@ -534,6 +539,7 @@ export interface AuditCatalogOptions {
   readonly rigName?: string | undefined
   readonly bars?: number | undefined
   readonly seed?: string | undefined
+  readonly production?: ProductionMode | undefined
   readonly targets?: AuditTargets | undefined
   readonly listenFn?:
     | ((listeningSheet: SongSheet) => Promise<Listening>)
@@ -557,7 +563,11 @@ export async function auditCatalog(
       options.listenFn !== undefined
         ? await options.listenFn(sheet)
         : await listen(
-            songSession(sheet, library, rig, { seed: options.seed, bars })
+            songSession(sheet, library, rig, {
+              seed: options.seed,
+              bars,
+              production: options.production ?? 'studio',
+            })
           )
     const leadRestRatio = computeLeadRestRatio(piece.session.clips)
     const dynamicArcDb =
