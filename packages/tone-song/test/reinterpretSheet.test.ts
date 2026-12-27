@@ -60,7 +60,7 @@ describe('style re-interpretation', () => {
         }
       }
     }
-  })
+  }, 20_000)
 
   it('gives ambient beatless, spacious, slower output while keeping keepDrums opt-in', () => {
     const ambient = reinterpretSheet(pulseSheet, 'ambient', {

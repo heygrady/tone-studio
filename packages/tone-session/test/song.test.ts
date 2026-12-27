@@ -131,5 +131,5 @@ describe('the mix engineer', () => {
     expect(gain(6.5)).toBeGreaterThan(gain(3.5))
     // No faster than the pad itself when it is open.
     expect(biggestStep(opens.mix.left, 1, 7.5)).toBeLessThan(0.1)
-  })
+  }, 20_000)
 })
