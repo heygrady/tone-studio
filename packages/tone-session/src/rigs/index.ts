@@ -6,9 +6,14 @@
  */
 
 import type { Rig } from '../session.js'
+import { grid } from './grid.js'
 import { outrun } from './outrun.js'
 
+export * from './grid.js'
 export * from './outrun.js'
 
 /** Every rig by the style that a song sheet names. */
-export const RIGS: Readonly<Record<string, Rig | undefined>> = { outrun }
+export const RIGS: Readonly<Record<string, Rig | undefined>> = {
+  outrun,
+  grid,
+}

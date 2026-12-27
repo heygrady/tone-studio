@@ -61,6 +61,32 @@ describe('the mix engineer', () => {
     )
   })
 
+  it('layers stems vertically by energy and compensates master loudness', () => {
+    const calm = turnKnobs(outrun, moods({ energy: 0.1 }))
+    const peak = turnKnobs(outrun, moods({ energy: 1 }))
+
+    // Calm withdraws drums while lifting chords and compensating master.
+    expect(calm.parts.drums?.channel.level ?? 0).toBeLessThan(
+      (outrun.parts.drums?.channel.level ?? 0) - 10
+    )
+    expect(calm.parts.chords?.channel.level ?? 0).toBeGreaterThan(
+      outrun.parts.chords?.channel.level ?? 0
+    )
+    expect(calm.master.level).toBeGreaterThan(outrun.master.level)
+
+    // High energy brings drums, lead, arp, bass forward and tucks master.
+    expect(peak.parts.drums?.channel.level ?? 0).toBeGreaterThan(
+      outrun.parts.drums?.channel.level ?? 0
+    )
+    expect(peak.parts.lead?.channel.level ?? 0).toBeGreaterThan(
+      outrun.parts.lead?.channel.level ?? 0
+    )
+    expect(peak.parts.arp?.channel.level ?? 0).toBeGreaterThan(
+      outrun.parts.arp?.channel.level ?? 0
+    )
+    expect(peak.master.level).toBeLessThan(outrun.master.level)
+  })
+
   it('goes from bar to bar in a straight line, and stays at the last', () => {
     const list = [moods({ energy: 0 }), moods({ energy: 1 })]
 

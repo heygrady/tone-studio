@@ -13,7 +13,7 @@ import { createSignal, flush, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
 import { describe, expect, it } from 'vite-plus/test'
 import { biggestStep, dB, peak, rms } from '../../../test/levels.ts'
-import { outrun } from '../src/rigs/index.js'
+import { grid, outrun } from '../src/rigs/index.js'
 import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
 import { Soundtrack } from '../src/Soundtrack.js'
 
@@ -316,5 +316,60 @@ describe('<Soundtrack>', () => {
     )
 
     expect(unmounted).toBe(true)
+  })
+
+  it('plays the grid rig cleanly', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [left] = await renderChannels(
+      2.5,
+      () => (
+        <Soundtrack
+          rig={grid}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          onReady={reverb.resolve}
+        />
+      ),
+      { channels: 2, ready: () => reverb.promise }
+    )
+
+    expect(peak(left ?? new Float32Array(), 0.2, 2.4)).toBeGreaterThan(0.05)
+  })
+
+  it('switches rigs cleanly while playing', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [activeRig, setActiveRig] = createSignal(grid)
+
+    const [left] = await renderChannels(
+      3,
+      () => (
+        <Soundtrack
+          rig={activeRig()}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            1.2,
+            () => {
+              setActiveRig(outrun)
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    // After swapping rigs at 1.2s, the new rig's instruments play cleanly.
+    expect(peak(left ?? new Float32Array(), 1.4, 2.9)).toBeGreaterThan(0.05)
   })
 })
