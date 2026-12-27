@@ -1,0 +1,316 @@
+/** Live endless soundtrack player: rolling composition, moods, fades, transitions. */
+import { renderChannels } from '@heygrady/solid-tone/components'
+import {
+  AudioContext,
+  useConnect,
+  useUpstream,
+} from '@heygrady/solid-tone/primitives'
+import { disposeNode } from '@heygrady/tone-core/nodes'
+import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import type { Moods, SongSheet } from '@heygrady/tone-song'
+import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
+import { createSignal, flush, onCleanup, Show } from 'solid-js'
+import * as Tone from 'tone'
+import { describe, expect, it } from 'vite-plus/test'
+import { biggestStep, dB, peak, rms } from '../../../test/levels.ts'
+import { outrun } from '../src/rigs/index.js'
+import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
+import { Soundtrack } from '../src/Soundtrack.js'
+
+const { library, sheets } = readFolder(`${LIBRARY_FOLDER}/outrun`)
+const [sheet] = sheets
+if (!sheet) throw new Error('there is no song to play')
+
+/** A variant sheet at a different tempo for testing sheet transitions. */
+const fastSheet: SongSheet = {
+  ...sheet,
+  name: 'fast-variant',
+  tempo: 132,
+}
+
+/** A lightweight rig with just bass + chords for fast offline audio tests. */
+const lightRig = {
+  ...outrun,
+  parts: {
+    bass: outrun.parts.bass,
+    chords: outrun.parts.chords,
+  },
+}
+
+describe('songWindow', () => {
+  it('advances a rolling window chunk by chunk without dropping notes', () => {
+    const win = createSongWindow([sheet], library, 7)
+    const first = win.advance(0)
+    expect(first.changed).toBe(true)
+    expect(first.from).toBe(0)
+    expect(first.clips.every((c) => c.bars === CHUNK_BARS)).toBe(true)
+
+    // Still inside bars 0..2: no change.
+    expect(win.advance(2 * STEPS_PER_BAR).changed).toBe(false)
+
+    // Bar 3 (1 bar before end of chunk): composes bars 4..8 ahead.
+    const lookahead = win.advance(3 * STEPS_PER_BAR)
+    expect(lookahead.changed).toBe(true)
+    expect(lookahead.from).toBe(0)
+    expect(lookahead.clips.every((c) => c.bars === CHUNK_BARS * 2)).toBe(true)
+
+    // Bar 4: drops bars 0..4 and slides `from` to 4.
+    const slid = win.advance(4 * STEPS_PER_BAR)
+    expect(slid.changed).toBe(true)
+    expect(slid.from).toBe(4)
+    expect(slid.clips.every((c) => c.bars === CHUNK_BARS)).toBe(true)
+  })
+
+  it('preserves step offsets when a part is silent in the first chunk', () => {
+    const merged = mergeChunks([
+      {
+        from: 4,
+        bars: 4,
+        clips: [
+          {
+            part: 'bass',
+            bars: 4,
+            notes: [{ step: 0, length: 4, note: 36, loudness: 100 }],
+          },
+        ],
+      },
+      {
+        from: 8,
+        bars: 4,
+        clips: [
+          {
+            part: 'lead',
+            bars: 4,
+            notes: [{ step: 2, length: 2, note: 64, loudness: 100 }],
+          },
+        ],
+      },
+    ])
+
+    expect(merged.from).toBe(4)
+    const lead = merged.clips.find((c) => c.part === 'lead')
+    expect(lead?.bars).toBe(8)
+    expect(lead?.notes[0]?.step).toBe(4 * STEPS_PER_BAR + 2)
+  })
+
+  it('switches to a new sheet at the next phrase boundary', () => {
+    const win = createSongWindow([sheet], library, 7)
+    win.advance(0)
+    // Advance to bar 3 so bars 4..8 are already pre-composed from `sheet`.
+    win.advance(3 * STEPS_PER_BAR)
+    expect(win.findTempo(4)).toBe(sheet.tempo)
+
+    // Switch to `fastSheet`: bar 4 has not started yet, so it replaces bars 4..8.
+    const switched = win.switchTo([fastSheet], library, 7)
+    expect(switched.changed).toBe(true)
+    expect(win.findTempo(3)).toBe(sheet.tempo)
+    expect(win.findTempo(4)).toBe(fastSheet.tempo)
+  })
+
+  it('recovers cleanly from a large jump ahead (e.g. backgrounded tab)', () => {
+    const win = createSongWindow([sheet], library, 7)
+    win.advance(0)
+    const jumped = win.advance(42 * STEPS_PER_BAR)
+    expect(jumped.changed).toBe(true)
+    expect(jumped.from).toBe(40)
+  })
+})
+
+describe('<Soundtrack>', () => {
+  it('plays into an enclosing audio node without changing context.lookAhead', async () => {
+    const reverb = Promise.withResolvers<void>()
+    let lookAheadBefore = 0
+    let lookAheadAfter = 0
+
+    const [left] = await renderChannels(
+      3,
+      () => {
+        const room = new Tone.Gain(1)
+        useConnect(room, useUpstream())
+        onCleanup(() => disposeNode(room))
+        lookAheadBefore = Tone.getContext().lookAhead
+        const view = (
+          <AudioContext value={room}>
+            <Soundtrack
+              rig={lightRig}
+              sheet={sheet}
+              library={library}
+              seed={7}
+              playing
+              ahead={0.3}
+              onReady={reverb.resolve}
+            />
+          </AudioContext>
+        )
+        lookAheadAfter = Tone.getContext().lookAhead
+        return view
+      },
+      { channels: 2, ready: () => reverb.promise }
+    )
+
+    expect(lookAheadAfter).toBe(lookAheadBefore)
+    expect(peak(left ?? new Float32Array(), 0, 3)).toBeGreaterThan(0.05)
+  })
+
+  it('respects volume in dB', async () => {
+    const renderAt = async (volume: number) => {
+      const reverb = Promise.withResolvers<void>()
+      const [left] = await renderChannels(
+        2.5,
+        () => (
+          <Soundtrack
+            rig={lightRig}
+            sheets={[sheet]}
+            library={library}
+            seed={7}
+            playing
+            volume={volume}
+            fade={0.05}
+            onReady={reverb.resolve}
+          />
+        ),
+        { channels: 2, ready: () => reverb.promise }
+      )
+      return left ?? new Float32Array()
+    }
+
+    const loud = await renderAt(0)
+    const quiet = await renderAt(-12)
+    const diff = dB(rms(loud, 0.5, 2.5) / rms(quiet, 0.5, 2.5))
+    expect(diff).toBeGreaterThan(10.5)
+    expect(diff).toBeLessThan(13.5)
+  })
+
+  it('fades smoothly to silence when playing toggles off, and resumes cleanly', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [playing, setPlaying] = createSignal(true)
+
+    const [left] = await renderChannels(
+      4.5,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing={playing()}
+          fade={0.2}
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            1.2,
+            () => {
+              setPlaying(false)
+              flush()
+            },
+          ],
+          [
+            2.6,
+            () => {
+              setPlaying(true)
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    const samples = left ?? new Float32Array()
+    // Audible before pause.
+    expect(peak(samples, 0.2, 1.1)).toBeGreaterThan(0.05)
+    // Silent after fade-out completes (1.2 + 0.2 = 1.4s -> silent by 1.6..2.5s).
+    expect(peak(samples, 1.6, 2.5)).toBeLessThan(0.001)
+    // No click during fade-out.
+    expect(biggestStep(samples, 1.15, 1.5)).toBeLessThan(0.15)
+    // Audible again after resuming at 2.6s.
+    expect(peak(samples, 2.9, 4.4)).toBeGreaterThan(0.05)
+  })
+
+  it('glides live mood overrides without clicks and supports sheet switching', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [moods, setMoods] = createSignal<Partial<Moods>>({
+      energy: 0.2,
+      brightness: 0.1,
+      space: 0.2,
+    })
+    const [target, setTarget] = createSignal<string | undefined>(undefined)
+
+    const [left] = await renderChannels(
+      4,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheets={[sheet, fastSheet]}
+          targetSheet={target()}
+          library={library}
+          seed={7}
+          playing
+          moods={moods()}
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            1.0,
+            () => {
+              setMoods({ energy: 0.9, brightness: 0.95, space: 0.8 })
+              setTarget('fast-variant')
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    const samples = left ?? new Float32Array()
+    expect(peak(samples, 0.2, 3.8)).toBeGreaterThan(0.05)
+    // No abrupt click when moods jump at 1.0s.
+    expect(biggestStep(samples, 0.95, 1.3)).toBeLessThan(0.15)
+  })
+
+  it('cleans up cleanly on unmount without throwing', async () => {
+    const [mounted, setMounted] = createSignal(true)
+    const reverb = Promise.withResolvers<void>()
+    let unmounted = false
+
+    await renderChannels(
+      1,
+      () => (
+        <Show when={mounted()}>
+          <Soundtrack
+            rig={lightRig}
+            sheet={sheet}
+            library={library}
+            seed={7}
+            playing
+            onReady={reverb.resolve}
+          />
+        </Show>
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            0.5,
+            () => {
+              setMounted(false)
+              flush()
+              unmounted = true
+            },
+          ],
+        ],
+      }
+    )
+
+    expect(unmounted).toBe(true)
+  })
+})

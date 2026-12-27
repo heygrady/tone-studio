@@ -110,7 +110,7 @@ export async function record(
     }
     return (
       <AudioContext value={nowhere}>
-        <Studio session={session} loop={false} onReady={reverb.resolve}>
+        <Studio session={session} playing loop={false} onReady={reverb.resolve}>
           <Cables />
         </Studio>
       </AudioContext>

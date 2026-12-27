@@ -23,6 +23,10 @@
     "./rigs": {
       "types": "./dist/rigs/index.d.ts",
       "default": "./dist/rigs/index.js"
+    },
+    "./soundtrack": {
+      "types": "./dist/Soundtrack.d.ts",
+      "default": "./dist/Soundtrack.js"
     }
   },
   "files": [

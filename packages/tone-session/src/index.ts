@@ -7,4 +7,5 @@
 export * from './record.js'
 export * from './session.js'
 export * from './songSession.js'
+export * from './Soundtrack.js'
 export * from './Studio.js'
