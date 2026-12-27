@@ -1,3 +1,5 @@
+import type { StyleBlueprint } from './blueprints.js'
+import type { FormName } from './forms.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { Library, SongSheet } from './types.js'
 
@@ -7,4 +9,8 @@ export interface GenrePack {
   readonly library: Library
   readonly sheets: readonly SongSheet[]
   readonly defaultStyle: StyleName
+  /** Optional style blueprint enabling third-party packs in `assembleSong`. */
+  readonly blueprint?: StyleBlueprint
+  /** Optional allowed macro-form blueprints for this genre pack. */
+  readonly forms?: readonly FormName[]
 }

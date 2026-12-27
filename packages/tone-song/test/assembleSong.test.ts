@@ -177,4 +177,63 @@ describe('assembleSong', () => {
       ambient.sections.every((s) => !s.layers.drums && !s.layers.fill)
     ).toBe(true)
   })
+
+  it('resolves sheet-local patterns and progressions before falling back to library', () => {
+    const base = assembleSong(
+      outrun.library,
+      { style: 'nightdrive', form: 'progressive' },
+      'local-override'
+    )
+    const customProgName = 'local-prog-1'
+    const first = base.sections[0]
+    if (!first) throw new Error('expected first section')
+
+    // Override both a brand-new progression and an existing library pattern (`roll-1`).
+    const selfContained = {
+      ...base,
+      patterns: {
+        'roll-1': {
+          kind: 'pattern' as const,
+          name: 'roll-1',
+          part: 'bass' as const,
+          in: 'chord' as const,
+          bars: [{ notes: '1---------------' }],
+        },
+      },
+      progressions: {
+        [customProgName]: {
+          kind: 'progression' as const,
+          name: customProgName,
+          mode: 'minor' as const,
+          harmony: [['i'], ['VI'], ['III'], ['VII']] as [string][],
+        },
+      },
+      sections: [
+        {
+          ...first,
+          bars: 4,
+          harmony: customProgName,
+          layers: {
+            ...first.layers,
+            bass: { patterns: ['roll-1'] },
+          },
+          moods: {
+            ...first.moods,
+            density: 1,
+            variation: 0,
+          },
+        },
+        ...base.sections.slice(1),
+      ],
+    }
+
+    const clips = startSong(
+      [selfContained],
+      outrun.library,
+      'local-seed'
+    ).compose({ from: 0, to: 4 })
+    const bass = clips.find((c) => c.part === 'bass')
+    expect(bass?.notes).toHaveLength(4)
+    expect(bass?.notes.every((n) => n.length === 16)).toBe(true)
+  })
 })

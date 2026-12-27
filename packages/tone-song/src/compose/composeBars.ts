@@ -41,7 +41,7 @@ function usePattern(
 ): Pattern | undefined {
   const name = picks[part]?.name
   if (name === undefined) return
-  const pattern = findPattern(library, name)
+  const pattern = findPattern(library, name, place.sheet)
   if (pattern?.part === part) return pattern
   throw new Error(
     `Section "${place.section.name}": there is no pattern "${name}" for ${part} in the library`
