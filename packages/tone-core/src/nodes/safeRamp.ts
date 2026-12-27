@@ -58,7 +58,13 @@ export function safeRamp(
   rampTime: number,
   time?: number
 ): void {
-  if (typeof value === 'number' && !Number.isFinite(value)) return
+  // Allow -Infinity (Tone.js dB silence / mute), but ignore NaN and +Infinity.
+  if (
+    typeof value === 'number' &&
+    (Number.isNaN(value) || value === Number.POSITIVE_INFINITY)
+  ) {
+    return
+  }
   const t0 = performance.now()
   const startTime = time !== undefined && Number.isFinite(time) ? time : now()
   const duration = Number.isFinite(rampTime) ? Math.max(0, rampTime) : 0

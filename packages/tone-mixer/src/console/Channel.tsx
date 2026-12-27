@@ -61,9 +61,14 @@ interface SendProps {
 function Send(props: SendProps): JSX.Element {
   const { returns } = useConsole()
   const target = createMemo(() => returns().get(props.to))
+  let lastLevel: number | undefined
   const { instance } = createAudioNode(props, {
     factory: () => new Tone.Gain(0),
-    sync: (node, { level }) => safeRamp(node.gain, Tone.dbToGain(level), 0.05),
+    sync: (node, { level }) => {
+      if (level === lastLevel) return
+      lastLevel = level
+      safeRamp(node.gain, Tone.dbToGain(level), 0.05)
+    },
   })
   createAudioEffect(
     () => props.from,

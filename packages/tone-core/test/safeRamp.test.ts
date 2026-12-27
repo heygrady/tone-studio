@@ -16,6 +16,14 @@ describe('safeRamp', () => {
     expect(signal.cancelAndHoldAtTime).not.toHaveBeenCalled()
     expect(signal.rampTo).not.toHaveBeenCalled()
     expect(signal.setValueAtTime).not.toHaveBeenCalled()
+
+    // -Infinity is valid in Tone.js (dB silence / mute).
+    safeRamp(signal, Number.NEGATIVE_INFINITY, 0.05, 1)
+    expect(signal.rampTo).toHaveBeenCalledWith(
+      Number.NEGATIVE_INFINITY,
+      0.05,
+      1
+    )
   })
 
   it('uses setValueAtTime instead of zero-duration rampTo when rampTime is 0', () => {
