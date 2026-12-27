@@ -6,6 +6,7 @@ import {
   type SoundtrackStatus,
 } from '@heygrady/tone-session/soundtrack'
 import {
+  assembleSong,
   type Mood,
   MOODS,
   type Moods,
@@ -55,6 +56,20 @@ const PRESETS: readonly PlacePreset[] = [
     style: 'nightdrive',
     rig: 'nightdrive',
     moods: { energy: 0.52, brightness: 0.45, space: 0.78 },
+  },
+  {
+    label: 'Neon Rain',
+    sheet: 'neon-rain-1',
+    style: 'nightdrive',
+    rig: 'nightdrive',
+    moods: { energy: 0.58, brightness: 0.48, space: 0.78 },
+  },
+  {
+    label: 'Starway',
+    sheet: 'starway-1',
+    style: 'nightdrive',
+    rig: 'nightdrive',
+    moods: { energy: 0.72, brightness: 0.62, space: 0.68 },
   },
   {
     label: 'Title Menu',
@@ -143,6 +158,9 @@ export function SoundtrackPlayer(): JSX.Element {
   const [switchMode, setSwitchMode] = createSignal<SwitchMode>('phrase')
   const [mountId, setMountId] = createSignal(1)
   const [sheetName, setSheetName] = createSignal<string>('nightdrive-1')
+  const [generatedSheet, setGeneratedSheet] = createSignal<
+    SongSheet | undefined
+  >(undefined)
   const [style, setStyle] = createSignal<StyleName>('nightdrive')
   const [rigId, setRigId] = createSignal<RigId>('nightdrive')
   const [activePreset, setActivePreset] = createSignal<string>('Night Drive')
@@ -162,7 +180,12 @@ export function SoundtrackPlayer(): JSX.Element {
   const [labelCount, setLabelCount] = createSignal(0)
   const [toast, setToast] = createSignal<string | undefined>(undefined)
 
-  const activeSheet = createMemo(() => findSheet(sheetName()))
+  const activeSheet = createMemo(
+    () => generatedSheet() ?? findSheet(sheetName())
+  )
+  const activeStyle = createMemo<StyleName | undefined>(() =>
+    generatedSheet() !== undefined ? undefined : style()
+  )
   const activeSheets = createMemo(() => {
     const current = activeSheet()
     return current === undefined ? [] : [current]
@@ -220,8 +243,26 @@ export function SoundtrackPlayer(): JSX.Element {
     maybeInstantReset()
   }
 
+  const generateNewSong = () => {
+    void startAudio()
+    const freshSeed =
+      ((seed() * 1664525 + 1013904223 + Date.now()) >>> 0) % 100_000
+    const assembled = assembleSong(
+      library,
+      { style: style(), name: `gen-${freshSeed}` },
+      freshSeed
+    )
+    setSeed(freshSeed)
+    setActivePreset('')
+    setGeneratedSheet(assembled)
+    setSheetName(assembled.name)
+    if (!playing()) setPlaying(true)
+    maybeInstantReset()
+  }
+
   const applyPreset = (preset: PlacePreset) => {
     void startAudio()
+    setGeneratedSheet(undefined)
     setActivePreset(preset.label)
     setSheetName(preset.sheet)
     setStyle(preset.style)
@@ -232,6 +273,7 @@ export function SoundtrackPlayer(): JSX.Element {
 
   const pickSheet = (name: string) => {
     void startAudio()
+    setGeneratedSheet(undefined)
     setActivePreset('')
     setSheetName(name)
     maybeInstantReset()
@@ -241,6 +283,15 @@ export function SoundtrackPlayer(): JSX.Element {
     void startAudio()
     setActivePreset('')
     setStyle(name)
+    if (generatedSheet() !== undefined) {
+      const assembled = assembleSong(
+        library,
+        { style: name, name: `gen-${seed()}` },
+        seed()
+      )
+      setGeneratedSheet(assembled)
+      setSheetName(assembled.name)
+    }
     maybeInstantReset()
   }
 
@@ -367,7 +418,7 @@ export function SoundtrackPlayer(): JSX.Element {
             rig={activeRig()}
             sheets={activeSheets()}
             targetSheet={activeSheet()}
-            style={style()}
+            style={activeStyle()}
             tempoBars={tempoBars()}
             library={library}
             seed={seed()}
@@ -412,6 +463,10 @@ export function SoundtrackPlayer(): JSX.Element {
         </div>
 
         <div class="transport-controls">
+          <button type="button" class="pill active" onClick={generateNewSong}>
+            Generate Song
+          </button>
+
           <button type="button" class="pill" onClick={nextSeed}>
             Seed <strong>#{seed()}</strong>
           </button>
