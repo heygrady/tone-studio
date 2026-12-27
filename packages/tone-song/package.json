@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-song",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The writing room: song sheets and patterns as text, and a composer that turns them into notes",
   "type": "module",
   "sideEffects": false,
