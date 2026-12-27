@@ -1,0 +1,113 @@
+import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
+import { clampMidiNote, midiToFrequency } from '@heygrady/tone-midi'
+import * as Tone from 'tone'
+import type { SynthProfile } from './profiles/types.js'
+
+/** `tone` moves the filter this far up and down, in cents: two octaves. */
+const TONE_REACH = 2400
+/** `decay` makes notes this much shorter or longer. */
+const DECAY_REACH = 4
+/**
+ * Seconds that a note lasts at least. Tone.js does not end a note in the moment
+ * it starts, and then it sounds forever.
+ */
+const SHORTEST = 0.01
+
+const hz = (note: number) => midiToFrequency(clampMidiNote(note))
+
+/** One note of a synth at a time: waves → filter → level. */
+export interface Voice {
+  /** @param slide - Seconds to get there from the note before */
+  start: (at: number, note: number, loudness: number, slide?: number) => void
+  /** Go to another note without starting it */
+  slideTo: (at: number, note: number, seconds: number) => void
+  end: (at: number) => void
+  turnTone: (value: number, over: number) => void
+  turnDecay: (value: number) => void
+  dispose: () => void
+}
+
+export function createVoice(
+  profile: SynthProfile,
+  output: Tone.ToneAudioNode
+): Voice {
+  const { oscillator, filter: opening, loudness } = profile
+
+  const saws = new Tone.FatOscillator({
+    type: oscillator.type,
+    count: oscillator.copies,
+    spread: oscillator.spread,
+  })
+  const sub =
+    profile.sub === undefined
+      ? undefined
+      : new Tone.Oscillator({ type: 'sine', volume: profile.sub })
+  const filter = new Tone.Filter({
+    type: 'lowpass',
+    rolloff: -24,
+    Q: opening.resonance,
+  })
+  const cutoff = new Tone.FrequencyEnvelope({
+    attack: opening.attack,
+    decay: opening.decay,
+    sustain: opening.sustain,
+    release: opening.release,
+    baseFrequency: opening.closed,
+    octaves: opening.octaves,
+    exponent: 2,
+  })
+  const level = new Tone.AmplitudeEnvelope(loudness)
+
+  cutoff.connect(filter.frequency)
+  saws.connect(filter)
+  sub?.connect(filter)
+  filter.chain(level, output)
+  // They run all the time, like in an analog synth. A new note never cuts a
+  // wave off in the middle, so it does not click.
+  saws.start(0)
+  sub?.start(0)
+  let started = 0
+
+  const slideTo: Voice['slideTo'] = (at, note, seconds) => {
+    for (const [source, pitch] of [
+      [saws, hz(note)],
+      [sub, hz(note) / 2],
+    ] as const) {
+      if (source === undefined) continue
+      source.frequency.cancelAndHoldAtTime(at)
+      if (seconds === 0) source.frequency.setValueAtTime(pitch, at)
+      else source.frequency.exponentialRampTo(pitch, seconds, at)
+    }
+  }
+
+  return {
+    slideTo,
+    start(at, note, strength, slide = 0) {
+      slideTo(at, note, slide)
+      started = at
+      level.triggerAttack(at, strength / 127)
+      cutoff.triggerAttack(at)
+    },
+    end(at) {
+      const last = Math.max(at, started + SHORTEST)
+      level.triggerRelease(last)
+      cutoff.triggerRelease(last)
+    },
+    turnTone(value, over) {
+      const cents = (value * 2 - 1) * TONE_REACH
+      safeRamp(filter.detune, cents, over, Tone.immediate())
+    },
+    turnDecay(value) {
+      const factor = DECAY_REACH ** (value * 2 - 1)
+      level.decay = loudness.decay * factor
+      level.release = loudness.release * factor
+      cutoff.decay = opening.decay * factor
+      cutoff.release = opening.release * factor
+    },
+    dispose() {
+      for (const node of [saws, sub, filter, cutoff, level]) {
+        if (node) disposeNode(node)
+      }
+    },
+  }
+}

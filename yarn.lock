@@ -671,6 +671,7 @@ __metadata:
   dependencies:
     "@heygrady/solid-tone": "workspace:^"
     "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-math": "workspace:^"
     "@heygrady/tone-midi": "workspace:^"
     "@solidjs/web": "catalog:"
     solid-js: "catalog:"

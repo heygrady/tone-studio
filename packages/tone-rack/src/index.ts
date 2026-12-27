@@ -7,7 +7,10 @@
  * @packageDocumentation
  */
 
+export * from './createDrumMachine.js'
 export * from './createSynth.js'
+export * from './DrumMachine.js'
 export type * from './Instrument.js'
 export * from './profiles/index.js'
 export * from './Synth.js'
+export type { InstrumentProps } from './useInstrument.js'

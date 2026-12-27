@@ -1,7 +1,20 @@
 import { Reverb } from '@heygrady/solid-tone/components'
 import { type Part, PARTS } from '@heygrady/tone-midi'
-import { Channel, Console, Group, Master, Return } from '@heygrady/tone-mixer'
-import { Synth } from '@heygrady/tone-rack'
+import {
+  Channel,
+  Console,
+  Ducker,
+  Group,
+  Master,
+  Return,
+} from '@heygrady/tone-mixer'
+import { DrumMachine, Synth } from '@heygrady/tone-rack'
+import {
+  isDrumMachine,
+  type Knobs,
+  type ProfileName,
+  type SynthName,
+} from '@heygrady/tone-rack/profiles'
 import {
   Clock,
   createPatchBay,
@@ -9,7 +22,8 @@ import {
   Sequencer,
 } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
-import { createContext, For, Show, useContext } from 'solid-js'
+import { createContext, createSignal, For, Show, useContext } from 'solid-js'
+import type { ToneAudioNode } from 'tone'
 import type { Session } from './session.js'
 
 export interface StudioProps {
@@ -38,6 +52,7 @@ export const usePatchBay = (): Playable => useContext(PatchBayContext)
 export function Studio(props: StudioProps): JSX.Element {
   const patchBay = createPatchBay()
   const rig = () => props.session.rig
+  const [kick, setKick] = createSignal<ToneAudioNode>()
 
   const partsIn = (group: string | undefined) =>
     PARTS.filter((part) => {
@@ -50,6 +65,38 @@ export function Studio(props: StudioProps): JSX.Element {
     <For each={partsIn(own.group)}>{(part) => <Strip part={part} />}</For>
   )
 
+  const Player = (own: {
+    part: Part
+    profile: ProfileName
+    knobs: Knobs
+  }): JSX.Element => {
+    const plug = (instrument: Playable) => patchBay.plug(own.part, instrument)
+    return (
+      <Show
+        when={isDrumMachine(own.profile) && own.profile}
+        fallback={
+          <Synth
+            profile={own.profile as SynthName}
+            knobs={own.knobs}
+            plug={plug}
+          />
+        }
+      >
+        {(profile) => (
+          <DrumMachine
+            profile={profile()}
+            knobs={own.knobs}
+            plug={plug}
+            trigger={(node) => {
+              setKick(() => node)
+              return () => setKick(undefined)
+            }}
+          />
+        )}
+      </Show>
+    )
+  }
+
   const Strip = (own: { part: Part }): JSX.Element => (
     <Show when={rig().parts[own.part]}>
       {(part) => (
@@ -60,15 +107,17 @@ export function Studio(props: StudioProps): JSX.Element {
           mute={part().channel.mute}
           sends={part().channel.sends}
         >
-          <Show when={part().profile} keyed>
-            {(profile) => (
-              <Synth
-                profile={profile}
-                knobs={part().knobs}
-                plug={(instrument) => patchBay.plug(own.part, instrument)}
-              />
-            )}
-          </Show>
+          <Ducker depth={part().channel.duck} by={kick()}>
+            <Show when={part().profile} keyed>
+              {(profile) => (
+                <Player
+                  part={own.part}
+                  profile={profile}
+                  knobs={part().knobs}
+                />
+              )}
+            </Show>
+          </Ducker>
         </Channel>
       )}
     </Show>

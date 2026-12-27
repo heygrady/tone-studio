@@ -1,3 +1,5 @@
+import type { DrumVoice } from '@heygrady/tone-midi'
+
 /** How something rises and falls, in seconds. `sustain` is from 0 to 1. */
 export interface Envelope {
   attack: number
@@ -7,13 +9,10 @@ export interface Envelope {
 }
 
 /**
- * A synth that plays one note at a time: oscillators, a filter and a level, as in
- * an analog bass or lead synth.
- *
- * It says how something sounds. How loud it is in a mix, and how much reverb it
- * has, belongs to the channel.
+ * How an instrument sounds. How loud it is in a mix, and how much reverb it has,
+ * belongs to the channel.
  */
-export interface SynthProfile {
+interface AnyProfile {
   /** One line for people who choose */
   description: string
   /** The lowest and the highest MIDI note that it plays */
@@ -23,6 +22,13 @@ export interface SynthProfile {
    * the place of another
    */
   level: number
+}
+
+/** A synth: oscillators, a filter and a level, as in an analog one. */
+export interface SynthProfile extends AnyProfile {
+  kind: 'synth'
+  /** How many notes it plays at once. Default 1: a new note takes over */
+  voices?: number
   oscillator: {
     type: 'sawtooth' | 'square' | 'triangle'
     /** How many play together, a little out of tune */
@@ -31,9 +37,9 @@ export interface SynthProfile {
     spread: number
   }
   /** A sine one octave lower, in dB. It stays in the middle and clean */
-  sub: number
+  sub?: number
   /** Seconds to slide to the next note, when the last one is still held */
-  glide: number
+  glide?: number
   /** A lowpass that opens and closes with every note */
   filter: Envelope & {
     /** Where it is when it is closed, in Hz */
@@ -46,4 +52,44 @@ export interface SynthProfile {
   loudness: Envelope
 }
 
-export type Profile = SynthProfile
+/** One of the sounds that a drum is made of. */
+export interface DrumLayer {
+  /**
+   * `sine` falls from one pitch to another, in Hz. `metal` is six squares that
+   * are out of tune with each other, over a pitch in Hz
+   */
+  source:
+    | { sine: readonly [from: number, to: number]; fall: number }
+    | { metal: number }
+    | 'noise'
+  /** How strong it is, beside the other layers */
+  level: number
+  /** Seconds until it is at a third */
+  decay: number
+  /** Seconds before it starts */
+  wait?: number
+  /** Seconds after which it is cut off, as with a noise gate */
+  gate?: number
+  /** Leaves out what is lower than this, in Hz */
+  above?: number
+  /** Leaves out what is higher than this, in Hz */
+  below?: number
+}
+
+export interface Drum {
+  /** In dB, beside the other drums */
+  level: number
+  /** Where it stands when the knob `space` is at 1. From -1 to 1. Default 0 */
+  pan?: number
+  /** How hard it is pushed, so that its peaks get round. Default 0 */
+  drive?: number
+  layers: readonly DrumLayer[]
+}
+
+/** A drum machine. Every drum is worked out once, and then played as a sample. */
+export interface DrumProfile extends AnyProfile {
+  kind: 'drums'
+  drums: Readonly<Record<DrumVoice, Drum>>
+}
+
+export type Profile = SynthProfile | DrumProfile

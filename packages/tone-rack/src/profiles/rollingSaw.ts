@@ -1,6 +1,7 @@
 import type { SynthProfile } from './types.js'
 
 export const rollingSaw: SynthProfile = {
+  kind: 'synth',
   description: 'Two saws that open and close with every note, over a sub',
   range: [24, 60],
   level: -4,

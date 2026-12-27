@@ -63,6 +63,10 @@ export {
   PITCH_BEND_MIN,
 } from './constants'
 
+// ===== Drums =====
+
+export { DRUM_NOTES, DRUM_VOICES, type DrumVoice, isDrumVoice } from './drums'
+
 // ===== Utilities =====
 
 export type { VelocityCurve } from './utils'

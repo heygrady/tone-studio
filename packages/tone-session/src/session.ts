@@ -1,9 +1,5 @@
 import { PARTS } from '@heygrady/tone-midi'
-import {
-  isProfileName,
-  type ProfileName,
-  PROFILES,
-} from '@heygrady/tone-rack/profiles'
+import { DRUM_MACHINES, SYNTHS } from '@heygrady/tone-rack/profiles'
 import * as v from 'valibot'
 
 /**
@@ -47,13 +43,16 @@ const ReturnsSchema = v.strictObject({
   ),
 })
 
-const PartSchema = v.strictObject({
-  profile: v.custom<ProfileName>(
-    isProfileName,
-    `has to be one of ${Object.keys(PROFILES)
-      .map((name) => `"${name}"`)
-      .join(', ')}`
-  ),
+/** The name of one of some profiles. */
+const profile = <Profiles extends object>(profiles: Profiles) => {
+  const names = Object.keys(profiles)
+  return v.custom<keyof Profiles>(
+    (name) => typeof name === 'string' && names.includes(name),
+    `has to be one of ${names.map((name) => `"${name}"`).join(', ')}`
+  )
+}
+
+const settings = {
   knobs: v.optional(
     v.strictObject({
       tone: knob(0.5),
@@ -70,6 +69,8 @@ const PartSchema = v.strictObject({
       mute: v.optional(v.boolean(), false),
       /** A name in `groups`. Without one it goes straight to the master */
       group: v.optional(v.string()),
+      /** How far each kick pushes it down, in dB */
+      duck: v.optional(between(0, 24), 0),
       /** How much goes to each return, in dB */
       sends: v.optional(
         v.strictObject({ reverb: v.optional(between(-60, 12)) }),
@@ -78,17 +79,22 @@ const PartSchema = v.strictObject({
     }),
     {}
   ),
+}
+const SynthSchema = v.strictObject({ profile: profile(SYNTHS), ...settings })
+const DrumsSchema = v.strictObject({
+  profile: profile(DRUM_MACHINES),
+  ...settings,
 })
 
 const RigSchema = v.strictObject({
-  parts: v.strictObject(
-    Object.fromEntries(
-      PARTS.map((part) => [part, v.optional(PartSchema)])
-    ) as Record<
-      (typeof PARTS)[number],
-      v.OptionalSchema<typeof PartSchema, undefined>
-    >
-  ),
+  parts: v.strictObject({
+    drums: v.optional(DrumsSchema),
+    bass: v.optional(SynthSchema),
+    chords: v.optional(SynthSchema),
+    arp: v.optional(SynthSchema),
+    lead: v.optional(SynthSchema),
+    effects: v.optional(SynthSchema),
+  }),
   groups: v.optional(v.record(v.string(), v.strictObject({ level })), {}),
   returns: v.optional(ReturnsSchema, {}),
   master: v.optional(v.strictObject({ level }), {}),

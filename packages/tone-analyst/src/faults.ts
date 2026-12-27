@@ -1,12 +1,14 @@
 import {
   clampMidiNote,
   type Clip,
+  DRUM_NOTES,
+  DRUM_VOICES,
   midiToNoteName,
   type Part,
   PARTS,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
-import { PROFILES } from '@heygrady/tone-rack/profiles'
+import { canPlay, PROFILES } from '@heygrady/tone-rack/profiles'
 import { barsOf, type Session, type Tape } from '@heygrady/tone-session'
 import type { Measures } from './measure.js'
 
@@ -40,15 +42,18 @@ export const partsWithNotes = ({ clips }: Session) =>
 function errorsInNotes(session: Session): string[] {
   const { clips, rig } = session
   const inClip = ({ part, bars, notes }: Clip, index: number) => {
-    const profile = rig.parts[part]?.profile
+    const name = rig.parts[part]?.profile
+    const profile = name && PROFILES[name]
     const end = bars * STEPS_PER_BAR
-    const [low, high] = profile ? PROFILES[profile].range : [0, 127]
     return notes.flatMap(({ note, step }, i) => {
       const where = `clips.${index}.notes.${i}`
       const errors: string[] = []
-      if (note < low || note > high) {
+      if (profile && !canPlay(profile, note)) {
+        const [low, high] = profile.range
         errors.push(
-          `${where}.note is ${note} (${noteName(note)}). ${profile} plays ${low} to ${high} (${noteName(low)} to ${noteName(high)}).`
+          profile.kind === 'drums'
+            ? `${where}.note is ${note}. ${name} has no such drum. It has ${DRUM_VOICES.map((drum) => `${DRUM_NOTES[drum]} (${drum})`).join(', ')}.`
+            : `${where}.note is ${note} (${noteName(note)}). ${name} plays ${low} to ${high} (${noteName(low)} to ${noteName(high)}).`
         )
       }
       if (step >= end) {
@@ -130,13 +135,16 @@ export function findObservations({
   const seen: string[] = []
 
   for (const [index, { part, notes }] of session.clips.entries()) {
+    const name = session.rig.parts[part]?.profile
+    const profile = name && PROFILES[name]
+    if (profile?.kind !== 'synth') continue
     const steps = notes.map(({ step }) => step)
     const twice = [
       ...new Set(steps.filter((step, i) => steps.indexOf(step) !== i)),
     ]
-    if (twice.length > 0 && session.rig.parts[part]) {
+    if (twice.length > 0 && (profile.voices ?? 1) === 1) {
       seen.push(
-        `clips.${index} (${part}) starts more than one note on step ${twice.join(', ')}. ${session.rig.parts[part].profile} plays one note at a time: only the last of them is heard.`
+        `clips.${index} (${part}) starts more than one note on step ${twice.join(', ')}. ${name} plays one note at a time: only the last of them is heard.`
       )
     }
   }

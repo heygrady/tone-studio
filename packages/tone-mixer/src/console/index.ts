@@ -1,6 +1,7 @@
 export * from './Channel.js'
 export { Console, type ConsoleValue, useConsole } from './ConsoleContext.js'
 export * from './createMeter.js'
+export * from './Ducker.js'
 export * from './Group.js'
 export * from './Master.js'
 export * from './Return.js'

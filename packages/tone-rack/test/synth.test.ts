@@ -4,10 +4,11 @@ import { getContext } from 'tone'
 import { describe, expect, it } from 'vite-plus/test'
 import { dB, onset, peak, pitchAt, rms } from '../../../test/levels.ts'
 import {
+  createDrumMachine,
   createSynth,
   type Knobs,
   type Profile,
-  PROFILES,
+  SYNTHS,
   type SynthProfile,
 } from '../src/index.js'
 
@@ -21,7 +22,10 @@ const listen = async (
 ) => {
   const seconds = Math.max(...keys.map(([, to]) => to)) + 1
   const [left, right] = await renderChannels(seconds, (speakers) => {
-    const synth = createSynth(profile)
+    const synth =
+      profile.kind === 'synth'
+        ? createSynth(profile)
+        : createDrumMachine(profile)
     synth.output.connect(speakers)
     for (const [knob, value] of Object.entries(knobs)) {
       synth.turn(knob as keyof Knobs, value, 0.001)
@@ -45,6 +49,7 @@ describe('the keys', () => {
   const steady = { attack: 0.002, decay: 0.01, sustain: 1, release: 0.01 }
   /** One clean wave, so that its pitch is easy to read. */
   const plain: SynthProfile = {
+    kind: 'synth',
     description: 'For tests',
     range: [36, 84],
     level: -6,
@@ -141,7 +146,7 @@ const width = ({ left, right }: { left: Float32Array; right: Float32Array }) =>
     ) / rms(left, 0, 1)
   )
 
-describe.each(Object.entries(PROFILES))('%s', (_name, profile) => {
+describe.each(Object.entries(SYNTHS))('%s', (_name, profile) => {
   const [low, high] = profile.range
   const middle = Math.round((low + high) / 2)
   const note = [[0, 0.5, middle]] as const
