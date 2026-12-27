@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+export * from './director.js'
+export * from './mixEngineer.js'
 export * from './record.js'
 export * from './session.js'
 export * from './songSession.js'

@@ -81,6 +81,136 @@ type Settings = Pick<
   'knobs' | 'channel'
 >
 
+/** Context passed to a `MixEngineer` on every step. */
+export interface MixContext {
+  readonly moods?: SoundMoods | undefined
+  readonly phrasePhase?: number | undefined
+}
+
+/**
+ * A pluggable mix engineer: transforms a base `Rig` for the current musical
+ * moment (live moods and phrase position) without mutating the original rig.
+ */
+export type MixEngineer = (rig: Rig, context: MixContext) => Rig
+
+/** Tuning parameters for `createMixEngineer`. */
+export interface MixEngineerConfig {
+  /** How far `brightness` moves `tone` across 0..1. Default `0.4`. */
+  readonly toneReach?: number | undefined
+  /** How far `energy` moves `color` across 0..1. Default `0.2`. */
+  readonly colorReach?: number | undefined
+  /** How far `space` moves reverb/delay sends, in dB. Default `10`. */
+  readonly sendReach?: number | undefined
+  /** Maximum 8-bar arp filter sweep opening. Default `0.1`. */
+  readonly arpPhraseSweep?: number | undefined
+  /** Final-bar reverb/delay throw boost on lead & chords, in dB. Default `2`. */
+  readonly phraseEndThrowDb?: number | undefined
+  /** Normalized phrase position where the throw begins. Default `0.875`. */
+  readonly phraseEndThreshold?: number | undefined
+  /** Custom per-part vertical stem layering curve in dB. */
+  readonly stemOffset?: ((part: Part, energy: number) => number) | undefined
+  /** Custom master loudness compensation curve in dB. */
+  readonly masterCompensation?: ((energy: number) => number) | undefined
+}
+
+/**
+ * Create a pluggable `MixEngineer` with optional custom curve parameters.
+ * Omitting `config` produces the calibrated default studio mix engineer.
+ */
+export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
+  const toneReach = config.toneReach ?? TONE_REACH
+  const colorReach = config.colorReach ?? COLOR_REACH
+  const sendReach = config.sendReach ?? SEND_REACH
+  const arpPhraseSweep = config.arpPhraseSweep ?? ARP_PHRASE_SWEEP
+  const phraseEndThrowDb = config.phraseEndThrowDb ?? PHRASE_END_THROW_DB
+  const phraseEndThreshold = config.phraseEndThreshold ?? PHRASE_END_THRESHOLD
+  const stemOffset = config.stemOffset ?? stemOffsetDb
+  const masterCompensation = config.masterCompensation ?? masterCompensationDb
+
+  return (rig, { moods, phrasePhase }) => {
+    if (moods === undefined && phrasePhase === undefined) return rig
+    const tone = moods === undefined ? 0 : (moods.brightness - 0.5) * toneReach
+    const color = moods === undefined ? 0 : (moods.energy - 0.5) * colorReach
+    const space = moods === undefined ? 0 : (moods.space - 0.5) * sendReach
+    const masterDelta =
+      moods === undefined ? 0 : masterCompensation(moods.energy)
+
+    const phase =
+      phrasePhase === undefined ? undefined : between0And1(phrasePhase)
+    // Smooth 8-bar arp filter sweep: opens gently across bars 1..8 and eases
+    // back to 0 right before beat 1 of the next phrase.
+    const arpToneLift =
+      phase === undefined
+        ? 0
+        : phase < 0.95
+          ? (phase / 0.95) * arpPhraseSweep
+          : ((1 - phase) / 0.05) * arpPhraseSweep
+    // Final-bar reverb/delay throw on lead and chords.
+    const throwSend =
+      phase !== undefined && phase >= phraseEndThreshold ? phraseEndThrowDb : 0
+
+    const turn = <T extends Settings>(
+      part: Part,
+      own: T | undefined
+    ): T | undefined => {
+      if (own === undefined) return undefined
+      const { knobs, channel } = own
+      const { reverb, delay } = channel.sends
+      const levelDelta =
+        moods === undefined ? 0 : stemOffset(part, moods.energy)
+      const partTone = tone + (part === 'arp' ? arpToneLift : 0)
+      const partSend =
+        space + (part === 'lead' || part === 'chords' ? throwSend : 0)
+      return {
+        ...own,
+        knobs: {
+          ...knobs,
+          tone: between0And1(knobs.tone + partTone),
+          color: between0And1(knobs.color + color),
+        },
+        channel: {
+          ...channel,
+          level:
+            levelDelta === 0
+              ? channel.level
+              : clampDb(channel.level + levelDelta),
+          sends: {
+            ...(reverb !== undefined && {
+              reverb: clampDb(reverb + partSend),
+            }),
+            ...(delay !== undefined && {
+              delay: clampDb(delay + partSend),
+            }),
+          },
+        },
+      }
+    }
+
+    const { drums, bass, chords, arp, lead, effects } = rig.parts
+    return {
+      ...rig,
+      parts: {
+        drums: turn('drums', drums),
+        bass: turn('bass', bass),
+        chords: turn('chords', chords),
+        arp: turn('arp', arp),
+        lead: turn('lead', lead),
+        effects: turn('effects', effects),
+      },
+      master: {
+        ...rig.master,
+        level:
+          masterDelta === 0
+            ? rig.master.level
+            : clampDb(rig.master.level + masterDelta),
+      },
+    }
+  }
+}
+
+/** The calibrated default studio mix engineer. */
+export const defaultMixEngineer: MixEngineer = createMixEngineer()
+
 /**
  * The mix engineer: the only one who turns knobs while music plays. Moods of 0.5
  * leave everything as the rig has it. Optional `phrasePhase` (0..1 across an
@@ -91,84 +221,7 @@ export function turnKnobs(
   moods: SoundMoods | undefined,
   phrasePhase?: number
 ): Rig {
-  if (moods === undefined && phrasePhase === undefined) return rig
-  const tone = moods === undefined ? 0 : (moods.brightness - 0.5) * TONE_REACH
-  const color = moods === undefined ? 0 : (moods.energy - 0.5) * COLOR_REACH
-  const space = moods === undefined ? 0 : (moods.space - 0.5) * SEND_REACH
-  const masterDelta =
-    moods === undefined ? 0 : masterCompensationDb(moods.energy)
-
-  const phase =
-    phrasePhase === undefined ? undefined : between0And1(phrasePhase)
-  // Smooth 8-bar arp filter sweep: opens gently to +0.10 across bars 1..8 and
-  // eases back to 0 right before beat 1 of the next phrase.
-  const arpToneLift =
-    phase === undefined
-      ? 0
-      : phase < 0.95
-        ? (phase / 0.95) * ARP_PHRASE_SWEEP
-        : ((1 - phase) / 0.05) * ARP_PHRASE_SWEEP
-  // Final-bar reverb/delay throw on lead and chords.
-  const throwSend =
-    phase !== undefined && phase >= PHRASE_END_THRESHOLD
-      ? PHRASE_END_THROW_DB
-      : 0
-
-  const turn = <T extends Settings>(
-    part: Part,
-    own: T | undefined
-  ): T | undefined => {
-    if (own === undefined) return undefined
-    const { knobs, channel } = own
-    const { reverb, delay } = channel.sends
-    const levelDelta =
-      moods === undefined ? 0 : stemOffsetDb(part, moods.energy)
-    const partTone = tone + (part === 'arp' ? arpToneLift : 0)
-    const partSend =
-      space + (part === 'lead' || part === 'chords' ? throwSend : 0)
-    return {
-      ...own,
-      knobs: {
-        ...knobs,
-        tone: between0And1(knobs.tone + partTone),
-        color: between0And1(knobs.color + color),
-      },
-      channel: {
-        ...channel,
-        level:
-          levelDelta === 0
-            ? channel.level
-            : clampDb(channel.level + levelDelta),
-        sends: {
-          ...(reverb !== undefined && {
-            reverb: clampDb(reverb + partSend),
-          }),
-          ...(delay !== undefined && {
-            delay: clampDb(delay + partSend),
-          }),
-        },
-      },
-    }
-  }
-  const { drums, bass, chords, arp, lead, effects } = rig.parts
-  return {
-    ...rig,
-    parts: {
-      drums: turn('drums', drums),
-      bass: turn('bass', bass),
-      chords: turn('chords', chords),
-      arp: turn('arp', arp),
-      lead: turn('lead', lead),
-      effects: turn('effects', effects),
-    },
-    master: {
-      ...rig.master,
-      level:
-        masterDelta === 0
-          ? rig.master.level
-          : clampDb(rig.master.level + masterDelta),
-    },
-  }
+  return defaultMixEngineer(rig, { moods, phrasePhase })
 }
 
 /** The moods at a step, on the way from one bar to the next. */

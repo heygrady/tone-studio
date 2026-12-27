@@ -166,6 +166,7 @@ describe('<Soundtrack>', () => {
             library={library}
             seed={7}
             playing
+            production="raw"
             volume={volume}
             fade={0.05}
             onReady={reverb.resolve}
@@ -425,5 +426,51 @@ describe('<Soundtrack>', () => {
 
     expect(keys[0]).toBe('A minor')
     expect(peak(left ?? new Float32Array(), 0.2, 1.9)).toBeGreaterThan(0.05)
+  })
+
+  it('accepts semantic cue, custom mixEngineer, and applies Timbral DNA in-place', async () => {
+    const reverb = Promise.withResolvers<void>()
+    let mixCalls = 0
+    const [target, setTarget] = createSignal<string | undefined>(undefined)
+
+    const [left] = await renderChannels(
+      2.2,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheets={[sheet, fastSheet]}
+          targetSheet={target()}
+          library={library}
+          seed={7}
+          playing
+          cue="peak"
+          moods={{ space: 0.4 }}
+          production="studio"
+          mixEngineer={(rig, ctx) => {
+            mixCalls++
+            expect(ctx.moods?.space).toBeCloseTo(0.4)
+            expect(ctx.moods?.energy).toBeGreaterThan(0.9)
+            return rig
+          }}
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            0.8,
+            () => {
+              setTarget('fast-variant')
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    expect(mixCalls).toBeGreaterThan(0)
+    expect(peak(left ?? new Float32Array(), 0.2, 2.0)).toBeGreaterThan(0.05)
   })
 })
