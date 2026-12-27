@@ -48,7 +48,7 @@ export const outrun: Rig = {
       knobs: { tone: 0.5, decay: 0.5, color: 0, space: 0.6 },
       channel: {
         level: -7,
-        pan: 0,
+        pan: -0.22,
         mute: false,
         duck: 3,
         sends: { reverb: -11, delay: -11 },
@@ -59,7 +59,7 @@ export const outrun: Rig = {
       knobs: { tone: 0.5, decay: 0.5, color: 0.25, space: 0.4 },
       channel: {
         level: -3.5,
-        pan: 0,
+        pan: 0.1,
         mute: false,
         duck: 0,
         sends: { reverb: -11, delay: -13 },

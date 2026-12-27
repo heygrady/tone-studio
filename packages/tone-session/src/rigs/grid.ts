@@ -47,7 +47,7 @@ export const grid: Rig = {
       knobs: { tone: 0.55, decay: 0.45, color: 0.15, space: 0.65 },
       channel: {
         level: -6.5,
-        pan: 0,
+        pan: -0.22,
         mute: false,
         duck: 3,
         sends: { reverb: -10, delay: -9 },
@@ -58,7 +58,7 @@ export const grid: Rig = {
       knobs: { tone: 0.55, decay: 0.55, color: 0.2, space: 0.5 },
       channel: {
         level: -4,
-        pan: 0,
+        pan: 0.1,
         mute: false,
         duck: 2,
         sends: { reverb: -9, delay: -12 },

@@ -234,8 +234,10 @@ function SoundtrackRoom(props: {
     }
   )
 
-  const tempo = createMemo(() =>
-    props.window.findTempo(Math.floor(step() / STEPS_PER_BAR))
+  // Lock delay sync to the active sheet's target tempo rather than the bar-by-bar
+  // tempo glide so PingPongDelay never pitch-warbles across transitions.
+  const delayTempo = createMemo(
+    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).tempo
   )
 
   const rig = createMemo(() => {
@@ -252,7 +254,7 @@ function SoundtrackRoom(props: {
   return (
     <RigConsole
       rig={rig()}
-      tempo={tempo()}
+      tempo={delayTempo()}
       patchBay={props.patchBay}
       onReady={props.onReady}
     />
