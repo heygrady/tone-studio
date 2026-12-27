@@ -49,6 +49,7 @@ Middle C is `C4`, number 60. `A4` is 69 and 440 Hz.
 | Checks | `isValidMidiNote`, `isValidMidiVelocity`, `isValidMidiValue`, `isValidMidiChannel`, `isValidMidiController`, `isValidNoteName`, `isValidPitchBend` |
 | Into range | `clampMidiNote`, `clampMidiVelocity`, `clampMidiValue`, `clampMidiChannel`, `clampMidiController`, `clampPitchBend` |
 | Constants | `MidiCC` (controller numbers), `NOTE_NAMES`, `FLAT_NOTE_NAMES`, `MIDDLE_C`, `A440_MIDI`, `DRUM_CHANNEL` and others |
+| The studio | `Part` and `PARTS`, `Midi` (a note starts or ends), `Clip` and `ClipNote` (notes as data), `STEPS_PER_BAR`. [The studio](../../docs/studio.md) says who sends them |
 | Types | the values above, `NoteName`, `MidiEventUnion` and each kind of event, `StepNote`, `ChannelConfig` |
 
 ## License
