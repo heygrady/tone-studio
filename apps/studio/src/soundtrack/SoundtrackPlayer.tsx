@@ -12,6 +12,11 @@ import {
   type SoundtrackStatus,
 } from '@heygrady/tone-session/soundtrack'
 import {
+  STINGER_KINDS,
+  type StingerKind,
+  StingerPlayer,
+} from '@heygrady/tone-session/stingers'
+import {
   assembleSongWithMotifs,
   FORM_NAMES,
   type FormName,
@@ -103,21 +108,21 @@ const PRESETS: readonly PlacePreset[] = [
     label: 'Solar Map',
     sheet: 'orbit-1',
     style: 'starlight',
-    rig: 'grid',
+    rig: 'tron',
     moods: { energy: 0.4, brightness: 0.65, space: 0.7 },
   },
   {
     label: 'Ultima / Deep',
     sheet: 'abyss-1',
     style: 'grid',
-    rig: 'grid',
+    rig: 'tron',
     moods: { energy: 0.35, brightness: 0.3, space: 0.85 },
   },
   {
     label: 'Pale / Haze',
     sheet: 'mist-1',
     style: 'dreamwave',
-    rig: 'grid',
+    rig: 'dreamwave',
     moods: { energy: 0.4, brightness: 0.5, space: 0.75 },
   },
   {
@@ -131,7 +136,7 @@ const PRESETS: readonly PlacePreset[] = [
     label: 'Cinder / Halo',
     sheet: 'crown-1',
     style: 'starlight',
-    rig: 'grid',
+    rig: 'dreamwave',
     moods: { energy: 0.7, brightness: 0.8, space: 0.55 },
   },
   {
@@ -237,6 +242,13 @@ export function SoundtrackPlayer(): JSX.Element {
     bar: 0,
     activeSheet: initialGenerated?.name ?? initialUrl.sheet,
   })
+  const [activeKey, setActiveKey] = createSignal<string>(
+    initialGenerated?.key ?? findSheet(initialUrl.sheet)?.key ?? 'A minor'
+  )
+  const [stingerTrigger, setStingerTrigger] = createSignal<
+    { readonly kind: StingerKind; readonly id: number } | undefined
+  >(undefined)
+  let nextStingerId = 0
 
   // Review & label mining state
   const [selectedTags, setSelectedTags] = createSignal<ReadonlySet<string>>(
@@ -427,6 +439,12 @@ export function SoundtrackPlayer(): JSX.Element {
     setSoloed(new Set<StemPart>())
   }
 
+  const fireStinger = (kind: StingerKind) => {
+    void startAudio()
+    nextStingerId += 1
+    setStingerTrigger({ kind, id: nextStingerId })
+  }
+
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) => {
       const next = new Set(prev)
@@ -566,9 +584,15 @@ export function SoundtrackPlayer(): JSX.Element {
             production={{ timbreDna: timbreDna() }}
             fade={switchMode() === 'instant' ? 0.08 : 0.25}
             onStatus={setStatus}
+            onKeyChange={setActiveKey}
           />
         )}
       </For>
+      <StingerPlayer
+        musicalKey={activeKey()}
+        trigger={stingerTrigger()}
+        volume={volume()}
+      />
 
       <header class="transport">
         <button
@@ -838,6 +862,26 @@ export function SoundtrackPlayer(): JSX.Element {
                       </button>
                     </div>
                   </div>
+                )}
+              </For>
+            </div>
+          </section>
+
+          <section class="audition-section">
+            <div class="section-header">
+              <h2>Stingers</h2>
+              <span class="review-count">{activeKey()}</span>
+            </div>
+            <div class="pill-row wrap">
+              <For each={STINGER_KINDS}>
+                {(kind) => (
+                  <button
+                    type="button"
+                    class="pill"
+                    onClick={() => fireStinger(kind)}
+                  >
+                    {kind}
+                  </button>
                 )}
               </For>
             </div>

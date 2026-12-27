@@ -7,7 +7,12 @@ import {
 import type { Library, SongSheet } from '@heygrady/tone-song'
 import { listen } from './check.js'
 import { findErrors, type Listening } from './faults.js'
-import { loudnessOverTime, type Measures, rounded } from './measure.js'
+import {
+  loudnessOverTime,
+  type Measures,
+  rounded,
+  truePeakOf,
+} from './measure.js'
 
 export type AuditStatus = 'PASS' | 'WARN' | 'FAIL'
 
@@ -21,6 +26,8 @@ export interface AuditTargets {
   readonly widthMin: number
   readonly crestMin: number
   readonly crestMax: number
+  /** Maximum acceptable dB amount by which `chords` may exceed `bass` when both are audible. */
+  readonly chordsOverBassMaxDb: number
   /** Maximum acceptable low-end (`< 200 Hz`) relative level (dB) on non-bass/non-drum stems. */
   readonly nonBassLowMax: number
   /** Expected mix low-end range relative to total power (dB). */
@@ -45,6 +52,7 @@ export const SYNTHWAVE_TARGETS: AuditTargets = {
   widthMin: 15,
   crestMin: 2.0,
   crestMax: 7.5,
+  chordsOverBassMaxDb: 2.0,
   nonBassLowMax: -6.0,
   mixLowMin: -11.0,
   mixLowMax: -1.0,
@@ -255,6 +263,8 @@ export interface SheetAudit {
   readonly mix: Measures
   readonly pushed: number
   readonly crest: number
+  readonly truePeakDb?: number | undefined
+  readonly bassVsChordsDb?: number | undefined
   readonly leadRestRatio?: number | undefined
   readonly dynamicArcDb?: number | undefined
   readonly interlock?: InterlockMetrics | undefined
@@ -288,14 +298,22 @@ export function evaluateSheet(
   name: string,
   listening: Pick<Listening, 'mix' | 'pushed' | 'parts'> & {
     errors?: readonly string[]
+    truePeakDb?: number | undefined
     leadRestRatio?: number | undefined
     dynamicArcDb?: number | undefined
     interlock?: InterlockMetrics | undefined
   },
   targets: AuditTargets = SYNTHWAVE_TARGETS
 ): SheetAudit {
-  const { mix, pushed, parts, leadRestRatio, dynamicArcDb, interlock } =
-    listening
+  const {
+    mix,
+    pushed,
+    parts,
+    truePeakDb,
+    leadRestRatio,
+    dynamicArcDb,
+    interlock,
+  } = listening
   const errors = listening.errors ?? []
   const crest = rounded(mix.loudest - mix.loudness)
   const recommendations: string[] = []
@@ -329,15 +347,16 @@ export function evaluateSheet(
     )
   }
 
+  const effectivePeak = truePeakDb ?? mix.peak
   const peakStatus: AuditStatus =
-    pushed > targets.pushedMax || mix.peak > 0
+    pushed > targets.pushedMax || effectivePeak > 0
       ? 'FAIL'
-      : mix.peak > targets.peakMax
+      : effectivePeak > targets.peakMax
         ? 'WARN'
         : 'PASS'
   if (peakStatus !== 'PASS') {
     recommendations.push(
-      `${name}: tame peak (${mix.peak} dBFS, pushed ${pushed} dBFS) below ${targets.peakMax} dBFS`
+      `${name}: tame peak (${mix.peak} dBFS${truePeakDb !== undefined ? `, ${truePeakDb} dBTP` : ''}, pushed ${pushed} dBFS) below ${targets.peakMax} dBFS`
     )
   }
 
@@ -397,6 +416,28 @@ export function evaluateSheet(
     )
   }
 
+  const bassPart = parts['bass']
+  const chordsPart = parts['chords']
+  const bassVsChordsDb =
+    bassPart !== undefined &&
+    chordsPart !== undefined &&
+    bassPart.loudness > -55 &&
+    chordsPart.loudness > -55
+      ? rounded(chordsPart.loudness - bassPart.loudness)
+      : undefined
+  const balanceStatus: AuditStatus =
+    bassVsChordsDb !== undefined && bassVsChordsDb > targets.chordsOverBassMaxDb
+      ? 'WARN'
+      : 'PASS'
+  if (
+    bassVsChordsDb !== undefined &&
+    bassVsChordsDb > targets.chordsOverBassMaxDb
+  ) {
+    recommendations.push(
+      `${name}: chords sit ${bassVsChordsDb} dB above bass (> ${targets.chordsOverBassMaxDb} dB); lift bass or tuck chords`
+    )
+  }
+
   const errorStatus: AuditStatus = errors.length > 0 ? 'FAIL' : 'PASS'
   if (errors.length > 0) {
     recommendations.push(`${name}: fix ${errors.length} error(s): ${errors[0]}`)
@@ -452,7 +493,10 @@ export function evaluateSheet(
     },
     {
       metric: 'peak',
-      value: `${mix.peak} dBFS (pushed ${pushed})`,
+      value:
+        truePeakDb !== undefined
+          ? `${truePeakDb} dBTP (pushed ${pushed})`
+          : `${mix.peak} dBFS (pushed ${pushed})`,
       target: `<= ${targets.peakMax} dBFS, pushed <= ${targets.pushedMax}`,
       status: peakStatus,
     },
@@ -511,6 +555,16 @@ export function evaluateSheet(
           },
         ]
       : []),
+    ...(bassVsChordsDb !== undefined
+      ? [
+          {
+            metric: 'bassVsChords',
+            value: `${bassVsChordsDb > 0 ? '+' : ''}${bassVsChordsDb} dB`,
+            target: `<= +${targets.chordsOverBassMaxDb} dB`,
+            status: balanceStatus,
+          },
+        ]
+      : []),
     {
       metric: 'errors',
       value: String(errors.length),
@@ -525,6 +579,8 @@ export function evaluateSheet(
     mix,
     pushed,
     crest,
+    ...(truePeakDb !== undefined && { truePeakDb }),
+    ...(bassVsChordsDb !== undefined && { bassVsChordsDb }),
     ...(leadRestRatio !== undefined && { leadRestRatio }),
     ...(dynamicArcDb !== undefined && { dynamicArcDb }),
     ...(interlock !== undefined && { interlock }),
@@ -569,6 +625,10 @@ export async function auditCatalog(
               production: options.production ?? 'studio',
             })
           )
+    const truePeakDb =
+      piece.tape.mix.left.length > 0
+        ? rounded(truePeakOf(piece.tape.mix))
+        : undefined
     const leadRestRatio = computeLeadRestRatio(piece.session.clips)
     const dynamicArcDb =
       piece.tape.mix.left.length > 0
@@ -582,6 +642,7 @@ export async function auditCatalog(
           mix: piece.mix,
           pushed: piece.pushed,
           parts: piece.parts,
+          truePeakDb,
           leadRestRatio,
           dynamicArcDb,
           interlock,
@@ -627,8 +688,8 @@ export function formatScorecard(audit: CatalogAudit): string {
     '',
     `**Overall:** ${audit.status} · **LUFS range:** ${audit.lufsMin}..${audit.lufsMax} (spread ${audit.lufsSpread} dB, target <= ${audit.targets.lufsSpreadMax} dB — ${audit.spreadStatus})`,
     '',
-    '| Sheet | Status | LUFS | Peak | Crest | Width | Low / Mid / High | Masking | Errors |',
-    '| --- | --- | ---: | ---: | ---: | ---: | --- | --- | ---: |',
+    '| Sheet | Status | LUFS | Peak | Crest | Width | Low / Mid / High | Rest | Arc | Clearance | Masking | Errors |',
+    '| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |',
   ]
 
   for (const s of audit.sheets) {
@@ -636,8 +697,17 @@ export function formatScorecard(audit: CatalogAudit): string {
       s.masking.length === 0
         ? 'clean'
         : s.masking.map((m) => `${m.part} (${m.lowDb})`).join(', ')
+    const rest =
+      s.leadRestRatio === undefined
+        ? 'n/a'
+        : `${Math.round(s.leadRestRatio * 100)}%`
+    const arc = s.dynamicArcDb === undefined ? 'n/a' : `${s.dynamicArcDb}`
+    const clearance =
+      s.interlock?.melodyChordClearance == null
+        ? 'n/a'
+        : `${s.interlock.melodyChordClearance} st`
     lines.push(
-      `| ${s.name} | ${s.status} | ${s.mix.loudness} | ${s.mix.peak} | ${s.crest} | ${s.mix.width}% | ${s.mix.low} / ${s.mix.middle} / ${s.mix.high} | ${masking} | ${s.errors.length} |`
+      `| ${s.name} | ${s.status} | ${s.mix.loudness} | ${s.mix.peak} | ${s.crest} | ${s.mix.width}% | ${s.mix.low} / ${s.mix.middle} / ${s.mix.high} | ${rest} | ${arc} | ${clearance} | ${masking} | ${s.errors.length} |`
     )
   }
 

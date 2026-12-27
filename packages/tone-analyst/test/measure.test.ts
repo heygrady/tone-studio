@@ -1,6 +1,6 @@
 /** Measures sounds for which the right numbers are known. */
 import { expect, it } from 'vite-plus/test'
-import { measure, SILENCE } from '../src/index.js'
+import { measure, SILENCE, truePeakOf } from '../src/index.js'
 
 const RATE = 44_100
 
@@ -70,4 +70,18 @@ it('has a number for silence too', () => {
     width: 0,
     lean: 0,
   })
+})
+
+it('detects inter-sample overshoot with 4x oversampled truePeakOf', () => {
+  // Alternating fs/4 samples offset by pi/4 sit at +/-0.707 while the true peak reaches 1.0 (0 dBTP).
+  const len = 400
+  const samples = Float32Array.from({ length: len }, (_, i) =>
+    Math.sin((Math.PI / 2) * i + Math.PI / 4)
+  )
+  const samplePeakDb = measure(mono(samples), RATE).peak
+  const truePeakDb = truePeakOf(mono(samples))
+
+  expect(samplePeakDb).toBeCloseTo(-3.01, 1)
+  expect(truePeakDb).toBeGreaterThan(samplePeakDb + 1.5)
+  expect(truePeakOf(mono(new Float32Array(100)))).toBe(SILENCE)
 })

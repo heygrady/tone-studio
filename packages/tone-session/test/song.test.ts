@@ -162,4 +162,22 @@ describe('the mix engineer', () => {
       outrun.parts.bass?.channel.sends.reverb
     )
   })
+
+  it('supports cue and mixEngineer options for offline/live parity', () => {
+    let seenEnergy: number | undefined
+    const session = songSession(sheet, library, outrun, {
+      bars: 4,
+      cue: 'peak',
+      mixEngineer: (rig, ctx) => {
+        seenEnergy = ctx.moods?.energy
+        return {
+          ...rig,
+          master: { ...rig.master, level: rig.master.level - 2 },
+        }
+      },
+    })
+
+    expect(seenEnergy).toBeGreaterThan(0.9)
+    expect(session.rig.master.level).toBe(outrun.master.level - 2)
+  })
 })
