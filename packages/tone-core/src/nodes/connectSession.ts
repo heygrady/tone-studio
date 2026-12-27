@@ -2,8 +2,8 @@ import type { AudioSession } from '../playback/AudioSession.js'
 import { watchAudio } from './watchAudio.js'
 
 /**
- * Join an `AudioSession` to Tone.js. Call it once the sounds are built. The
- * session then starts audio and knows when it can be heard.
+ * Join an `AudioSession` to Tone.js. Call it once the sounds are built, before
+ * audio runs. The session then starts audio and knows when it can be heard.
  *
  * Returns the function that takes them apart.
  */
