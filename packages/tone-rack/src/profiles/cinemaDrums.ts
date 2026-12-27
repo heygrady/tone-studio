@@ -53,13 +53,25 @@ export const cinemaDrums: DrumProfile = {
           level: 0.36,
           decay: 0.045,
         },
-        { source: 'noise', level: 0.9, decay: 0.065, above: 1100 },
+        { source: 'noise', level: 0.92, decay: 0.06, above: 1100 },
+        // Early reflection burst (12ms pre-delay, gated cleanly at 0.21s)
         {
           source: 'noise',
-          level: 0.65,
-          decay: 0.34,
+          level: 0.55,
+          decay: 0.42,
+          wait: 0.012,
           gate: 0.21,
           above: 1100,
+          below: 5800,
+        },
+        // Gated plate wash (22ms pre-delay, sharp cutoff at 0.23s)
+        {
+          source: 'noise',
+          level: 0.42,
+          decay: 0.58,
+          wait: 0.022,
+          gate: 0.23,
+          above: 1600,
           below: 4800,
         },
       ],

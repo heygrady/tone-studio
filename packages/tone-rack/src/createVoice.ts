@@ -32,13 +32,22 @@ export function createVoice(
   profile: SynthProfile,
   output: Tone.ToneAudioNode
 ): Voice {
-  const { oscillator, filter: opening, loudness } = profile
+  const { oscillator, fm, filter: opening, loudness } = profile
 
-  const saws = new Tone.FatOscillator({
-    type: oscillator.type,
-    count: oscillator.copies,
-    spread: oscillator.spread,
-  })
+  const saws =
+    fm !== undefined
+      ? new Tone.FMOscillator({
+          type: oscillator.type,
+          modulationType: 'sine',
+          harmonicity: fm.harmonicity,
+          modulationIndex: fm.modulationIndex,
+          volume: -6,
+        })
+      : new Tone.FatOscillator({
+          type: oscillator.type,
+          count: oscillator.copies,
+          spread: oscillator.spread,
+        })
   const sub =
     profile.sub === undefined
       ? undefined

@@ -48,13 +48,25 @@ export const gated80s: DrumProfile = {
       layers: [
         { source: { sine: [265, 180], fall: 0.018 }, level: 0.9, decay: 0.07 },
         { source: { sine: [410, 330], fall: 0.018 }, level: 0.42, decay: 0.05 },
-        { source: 'noise', level: 0.85, decay: 0.065, above: 900 },
+        { source: 'noise', level: 0.9, decay: 0.055, above: 1000 },
+        // Early reflection room burst (12ms pre-delay, gated cleanly at 0.22s)
         {
           source: 'noise',
-          level: 0.85,
-          decay: 0.38,
+          level: 0.7,
+          decay: 0.45,
+          wait: 0.012,
           gate: 0.22,
-          above: 1100,
+          above: 950,
+          below: 6400,
+        },
+        // Dense 80s gated plate wash (22ms pre-delay, razor-clean cutoff at 0.24s)
+        {
+          source: 'noise',
+          level: 0.55,
+          decay: 0.65,
+          wait: 0.022,
+          gate: 0.24,
+          above: 1500,
           below: 5200,
         },
       ],

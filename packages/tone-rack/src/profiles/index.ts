@@ -9,6 +9,8 @@ import { DRUM_NOTES } from '@heygrady/tone-midi'
 import { analogBrass } from './analogBrass.js'
 import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
+import { dreamBell } from './dreamBell.js'
+import { fmBass } from './fmBass.js'
 import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
 import { modularArp } from './modularArp.js'
@@ -31,6 +33,8 @@ export const SYNTHS = {
   'modular-arp': modularArp,
   'analog-brass': analogBrass,
   'cinema-strings': cinemaStrings,
+  'fm-bass': fmBass,
+  'dream-bell': dreamBell,
 } as const satisfies Record<string, SynthProfile>
 
 /** Every drum machine by its name. */

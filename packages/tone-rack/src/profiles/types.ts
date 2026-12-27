@@ -30,11 +30,16 @@ export interface SynthProfile extends AnyProfile {
   /** How many notes it plays at once. Default 1: a new note takes over */
   voices?: number
   oscillator: {
-    type: 'sawtooth' | 'square' | 'triangle'
+    type: 'sawtooth' | 'square' | 'triangle' | 'sine'
     /** How many play together, a little out of tune */
     copies: number
     /** How far the outer ones are apart, in cents */
     spread: number
+  }
+  /** Optional DX7-style FM synthesis parameters (uses FMOscillator when set) */
+  fm?: {
+    harmonicity: number
+    modulationIndex: number
   }
   /** A sine one octave lower, in dB. It stays in the middle and clean */
   sub?: number
