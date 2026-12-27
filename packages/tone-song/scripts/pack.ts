@@ -24,6 +24,7 @@ writeFileSync(
  * Written by \`yarn workspace @heygrady/tone-song pack-music\`. Change the texts instead.
  */
 
+import type { GenrePack } from './pack.js'
 import type { Library, SongSheet } from './types.js'
 
 /** All patterns and progressions of the style. */
@@ -31,5 +32,13 @@ export const library: Library = ${JSON.stringify(library)}
 
 /** All songs of the style, in the order in which they lead into each other. */
 export const sheets: SongSheet[] = ${JSON.stringify(sheets)}
+
+/** Pluggable pack bundling the Outrun / Night Drive library and sheets. */
+export const outrunPack: GenrePack = {
+  name: 'outrun',
+  library,
+  sheets,
+  defaultStyle: 'nightdrive',
+}
 `
 )

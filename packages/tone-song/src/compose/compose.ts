@@ -2,7 +2,16 @@ import type { Clip } from '@heygrady/tone-midi'
 import type { BarRange, Library, Seed, SongSheet } from '../types.js'
 import { composeBars } from './composeBars.js'
 import { layOut } from './findBar.js'
+import { humanizeClips, type HumanizeOptions } from './humanize.js'
 import { planPhrases } from './planPhrases.js'
+
+/** Optional groove and transition-FX controls for `compose`. */
+export interface ComposeOptions {
+  /** Apply deterministic micro-timing, velocity nuance, and optional swing. */
+  humanize?: HumanizeOptions
+  /** Emit automated riser, reverse-swell, and drop-impact `effects` clips. */
+  effects?: boolean
+}
 
 /**
  * Write the notes for some bars of a song.
@@ -24,13 +33,23 @@ import { planPhrases } from './planPhrases.js'
  * written with
  * @param bars - Which bars, counted from 0, without the last one: from 0 to 4 are
  * the first four
+ * @param options - Optional humanization and automated `effects` clips
  */
 export function compose(
   sheet: SongSheet,
   library: Library,
   seed: Seed,
-  bars: BarRange
+  bars: BarRange,
+  options?: ComposeOptions
 ): Clip[] {
   const planner = planPhrases(layOut([sheet], seed, false), library)
-  return composeBars(planner, library, bars, true)
+  const clips = composeBars(
+    planner,
+    library,
+    bars,
+    true,
+    undefined,
+    options?.effects ?? false
+  )
+  return humanizeClips(clips, options?.humanize, seed, bars.from)
 }

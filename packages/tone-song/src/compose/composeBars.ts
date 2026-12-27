@@ -17,6 +17,7 @@ import type {
 import { composeChords } from './composeChords.js'
 import { addFill, composeDrums, land } from './composeDrums.js'
 import { composeTune } from './composeTune.js'
+import { composeEffects } from './effects.js'
 import { barsOf, findPass } from './phrases.js'
 import type { PhrasePlan, Planner } from './planPhrases.js'
 import { makeDice } from './random.js'
@@ -44,10 +45,14 @@ function composePart(
   plan: PhrasePlan,
   planner: Planner,
   library: Library,
-  varies: boolean
+  varies: boolean,
+  effects: boolean
 ): ClipNote[] {
-  if (part === 'effects') return []
   const { place, bars: phrase, picks } = plan
+  if (part === 'effects') {
+    if (!effects) return []
+    return composeEffects({ ...place, bar }, planner.nextSection(place))
+  }
   const { section, sheet, seed, round } = place
   const spans = planner.voice(plan)
 
@@ -111,7 +116,8 @@ export function composeBars(
   library: Library,
   { from, to }: BarRange,
   varies: boolean,
-  moods?: Partial<Moods>
+  moods?: Partial<Moods>,
+  effects = false
 ): Clip[] {
   const notes = new Map<Part, ClipNote[]>()
   for (let bar = from; bar < to; bar++) {
@@ -128,7 +134,8 @@ export function composeBars(
         plan,
         planner,
         library,
-        varies
+        varies,
+        effects
       ).filter(
         ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
       )
