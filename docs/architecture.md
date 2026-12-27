@@ -33,7 +33,7 @@ All of it was once one package. An app that only needed sound effects had to tak
 - **The sequencer does not know the mixer.** It asks for the ID of the track around it, and plays the instruments that are listed under that ID. The track gives its ID through a context in `solid-tone`, which both may import.
 - **The presets are in `tone-mixer`,** because they describe levels, sends and insert effects, and only the mixer has those.
 
-A SolidJS app that mixes and sequences needs four packages until `tone-session` exists.
+A SolidJS app that mixes and sequences needs four packages until `tone-session` exists. [The studio](studio.md) says what each package will do, and names two more: `tone-song` and `tone-rack`.
 
 ## What every package keeps to
 

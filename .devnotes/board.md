@@ -2,11 +2,11 @@
 
 Open work, one row for each ticket. The details are in the ticket. The tracks are in [`tracks/`](tracks/).
 
-**Now:** the first release of `tone-core` and the new `solid-tone`.
+**Now:** one sound all the way through the studio ([261226-studio-one-sound](tickets/open/261226-studio-one-sound.md)). The design is in [docs/studio.md](../docs/studio.md).
 
 **Running:** nothing.
 
-**Waiting on the owner:** publishing the two packages, and who may install them ([261225-audio-first-release](tickets/open/261225-audio-first-release.md)).
+**Waiting on the owner:** two or three favourite songs for each style ([261226-music-first-style](tickets/open/261226-music-first-style.md)).
 
 ## audio
 
@@ -16,24 +16,30 @@ Open work, one row for each ticket. The details are in the ticket. The tracks ar
 
 ## studio
 
+In the order in which they are done, together with the ones from music.
+
 | Ticket | Summary |
 | --- | --- |
-| [261225-studio-effect-inside-track](tickets/open/261225-studio-effect-inside-track.md) | Effects inside a `Track` are skipped |
-| [261225-studio-tone-session](tickets/open/261225-studio-tone-session.md) | One simple package that joins the mixer and the sequencer |
-| [261225-studio-first-release](tickets/open/261225-studio-first-release.md) | Make the mixer and the sequencer ready to publish |
+| [261225-studio-effect-inside-track](tickets/open/261225-studio-effect-inside-track.md) | 1. Effects inside a `Track` are skipped |
+| [261226-studio-one-sound](tickets/open/261226-studio-one-sound.md) | 1. One sound all the way, from a key to the speakers and to a file |
+| [261226-studio-tape-and-analyst](tickets/open/261226-studio-tape-and-analyst.md) | 2. Recordings and reports, so that an agent can check what it made |
+| [261226-studio-full-rig](tickets/open/261226-studio-full-rig.md) | 2. All instruments, balanced, on a fixed test loop |
+| [261226-studio-editor-app](tickets/open/261226-studio-editor-app.md) | The app, which grows with each step |
+| [261225-studio-first-release](tickets/open/261225-studio-first-release.md) | 6. Make the packages ready to publish |
 
 ## music
 
 | Ticket | Summary |
 | --- | --- |
-| [261225-music-loop-editing](tickets/open/261225-music-loop-editing.md) | Change a loop while it plays, and hear it at once |
-| [261225-music-original-song](tickets/open/261225-music-original-song.md) | One original song, from start to end |
+| [261226-music-song-sheet](tickets/open/261226-music-song-sheet.md) | 2. Sheets, patterns and composer, in a text format for people and agents |
+| [261226-music-agent-sessions](tickets/open/261226-music-agent-sessions.md) | 3. An agent makes music in several turns, with feedback |
+| [261226-music-first-style](tickets/open/261226-music-first-style.md) | 4. The first style, up to a song of two minutes |
+| [261226-music-endless](tickets/open/261226-music-endless.md) | 5. Endless music that flows between moods and styles |
+| [261226-music-in-hexagonoids](tickets/open/261226-music-in-hexagonoids.md) | 6. The soundtrack in Hexagonoids |
 
 ## Parked
 
 | Ticket | Comes back when |
 | --- | --- |
 | [261225-audio-web-audio-in-node](tickets/parked/261225-audio-web-audio-in-node.md) | `node-web-audio-api` has a version newer than 2.3.0 |
-| [261225-studio-editor-app](tickets/parked/261225-studio-editor-app.md) | `tone-session` exists |
 | [261225-music-parked-code](tickets/parked/261225-music-parked-code.md) | a ticket needs a part of it |
-| [261225-music-generation](tickets/parked/261225-music-generation.md) | the original song is done |

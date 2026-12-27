@@ -1,0 +1,128 @@
+# The studio
+
+What this repo is becoming: a whole synthwave studio in code. A person uses it in an editor app, a coding agent uses it from the command line, and a game plays it live. All three work on the same thing, a **song sheet**, which is plain data.
+
+This page says what each box is for. Not all of them exist yet: the [studio track](../.devnotes/tracks/studio.md) has the state.
+
+## The rule
+
+Every box is something you could point at in a real studio. It has one job, and it passes on exactly one kind of thing:
+
+- **writing**: data, no time and no sound
+- **MIDI**: notes in time
+- **sound**
+
+If a box needs two of them on its way out, it is two boxes.
+
+## The writing room: writing
+
+| Box | Job |
+| --- | --- |
+| Style card | The rules of one genre: tempo, forms, chord families, grooves, sounds, mix |
+| Pattern library | Drums, bass, arpeggios, chord rhythms, motifs, fills. In steps of the chord, not in fixed notes, so one pattern fits any key |
+| Song sheet | Style, key, tempo and sections. A section has chords, a pattern for each part, and the six moods |
+| Composer | Takes a sheet, the library and a seed, and gives clips: the real notes. The same input always gives the same notes. It writes a few bars at a time, so it can go on forever |
+
+The six moods are energy, density, tension, brightness, space and variation, each from 0 to 1. There are no others, and no box has its own names for them.
+
+## The control room: MIDI
+
+| Box | Job |
+| --- | --- |
+| Clock | Tempo, bar and phrase. There is one, and only the sheet sets it |
+| Sequencer | Plays clips: sends MIDI at the right time |
+| Keyboard | Computer keys, keys on the screen or a MIDI keyboard. Sends the same MIDI as the sequencer |
+| Patch bay | Which part goes to which instrument. The parts are drums, bass, chords, arp, lead and effects |
+| Mix engineer | The only one who turns knobs while music plays. Turns the moods into slow moves of knobs, sends and faders |
+
+## The live room: MIDI in, sound out
+
+| Box | Job |
+| --- | --- |
+| Instrument | Has a profile and four knobs: tone, decay, color and space. Knows nothing of chords, songs or its volume in the mix |
+| Drum machine | One instrument with an output for each drum |
+| Pedal | An effect that belongs to one sound, such as chorus or distortion |
+
+## The console: sound in, sound out
+
+| Box | Job |
+| --- | --- |
+| Channel | One strip for each sound: level, pan, mute, solo and sends. It never sees a note |
+| Group | Channels that are mixed together, such as all drums |
+| Return | One reverb, one delay and one chorus for everybody, so that all of it stands in the same room |
+| Ducker | The kick pushes the bass and the pads down for a moment |
+| Master | Glue compressor, limiter and meters. Nothing gets to the speakers another way |
+| Tape machine | Records the mix, or each channel alone, to a file. Also without a browser |
+
+## Around the studio
+
+| Box | Job |
+| --- | --- |
+| DJ | Only for endless music. Picks the next section and the way to it, and changes the sheet at the start of a phrase |
+| Analyst | Listens to the tape and reports what can be measured |
+
+## One key press
+
+1. You press a key. The keyboard sends "note on, 45, loudness 100" for the part "bass".
+2. The patch bay gives it to the bass synth, and the instrument makes the sound.
+3. The sound goes through its channel and group, the returns and the master, to the speakers.
+4. You let go: "note off".
+
+The sequencer does the same from step 2 on. So does the tape machine, which has a file where the speakers are.
+
+## Contracts
+
+```ts
+type Midi = { part: Part; at: Seconds; kind: 'on' | 'off' | 'bend' | 'control'; note?: number; value: number }
+type Clip = { part: Part; bars: number; notes: { step: number; length: number; note: number; loudness: number }[] }
+
+interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over: Seconds): void; output: AudioNode }
+interface Channel { input: AudioNode; level: Decibel; pan: number; sends: Record<Return, Decibel>; output: AudioNode }
+
+compose(sheet: SongSheet, library: Library, seed: Seed, bars: Range): Clip[] // no sound, no clock
+render(sheet: SongSheet, rig: Rig): Promise<{ mix: Wav; channels: Record<Part, Wav>; report: Report }>
+```
+
+They are a start. When building shows that one is wrong, change it here in the same commit.
+
+## Equipment is components, music is data
+
+SolidJS is right for the equipment: what stands in the room, and how it is plugged together. It is wrong for the music. Notes, patterns and songs are data, so that an app, an agent and a game can all read and write them.
+
+```tsx
+<Studio rig={outrunRig}>
+  <Clock />
+  <Sequencer sheet={sheet()} />
+  <Keyboard part="lead" />
+  <LiveRoom>
+    <DrumMachine part="drums" profile="gated-80s" />
+    <Synth part="bass" profile="rolling-saw"><Chorus /></Synth>
+    <Synth part="chords" profile="warm-pad" />
+  </LiveRoom>
+  <Console>
+    <Group name="rhythm">
+      <Channel of="drums" level={-4} />
+      <Channel of="bass" duckedBy="drums.kick" />
+    </Group>
+    <Channel of="chords" sends={{ reverb: -12 }} duckedBy="drums.kick" />
+    <Return name="reverb"><Reverb /></Return>
+    <Master><Glue /><Limiter /><Meters /></Master>
+  </Console>
+</Studio>
+```
+
+The rig is data too. The components and the command line build the same studio from it, so an agent works on what a person hears.
+
+## Words
+
+These had several meanings before, so no box is called that: arranger, conductor, planner, player, engine, scene. A **track** is not a box either. It is a row in the editor that shows a part, its instrument and its channel together.
+
+## Packages
+
+| Package | Room |
+| --- | --- |
+| `tone-song` (new) | The writing room. Plain functions and data, with `tone-harmony` and `tone-rhythm` |
+| `tone-sequencer` | The control room |
+| `tone-rack` (new) | The live room. The instruments and their profiles come out of `tone-mixer` |
+| `tone-mixer` | The console |
+| `tone-session` (new) | The whole studio, and the `studio` command |

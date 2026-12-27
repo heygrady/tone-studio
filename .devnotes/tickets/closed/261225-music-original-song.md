@@ -1,9 +1,9 @@
 ---
 title: One original song, from start to end
-status: open
+status: closed
 track: music
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 One song with a beginning, a middle and an end, written by hand with these packages. It shows what is missing better than another feature would. It may become the music of [Hexagonoids](https://github.com/heygrady/hexagonoids).
@@ -21,3 +21,4 @@ Needs loop editing first ([261225-music-loop-editing](261225-music-loop-editing.
 ## Log
 
 - 2026-12-25: filed.
+- 2026-12-26: closed, replaced by [261226-music-first-style](../open/261226-music-first-style.md).
