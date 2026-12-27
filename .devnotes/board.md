@@ -42,4 +42,5 @@ In the order in which they are done, together with the ones from music.
 | Ticket | Comes back when |
 | --- | --- |
 | [261225-audio-web-audio-in-node](tickets/parked/261225-audio-web-audio-in-node.md) | `node-web-audio-api` has a version newer than 2.3.0 |
-| [261225-music-parked-code](tickets/parked/261225-music-parked-code.md) | a ticket needs a part of it |
+| [261225-music-parked-code](tickets/parked/261225-music-parked-code.md) | a ticket needs an idea from it |
+| [261226-music-more-rhythm](tickets/parked/261226-music-more-rhythm.md) | a style needs swing, triplets or two notes at once |

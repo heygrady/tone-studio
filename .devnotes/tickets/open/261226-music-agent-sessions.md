@@ -24,7 +24,7 @@ A change with an error stays, so that the next turn can repair it. A change that
 
 ## Finding its feet
 
-- **Pairs.** Eight short pieces, each once good and once with one fault: bass too loud, no ducking, a clash, mud, a dull arrangement. The agent sees the reports of both, so it learns what a number means before it makes anything.
+- **Pairs.** Eight short pieces, each once good and once with one fault. Four have it in the notes and are [in the library](../../../packages/tone-song/library/pairs/README.md): a clash with the chords, bass and kick beside each other, everything at once, a melody without a rest. Four have it in the mix and are still to be made on the studio track: bass too loud, no ducking, mud, and one more, such as too much reverb. The agent sees the reports of both, so it learns what a number means before it makes anything.
 - **Blind test.** Then it gets pairs without names and says which is the good one. An agent that cannot tell them apart by report and pictures cannot improve anything either. In that case the report is what needs work.
 - **References.** What the owner has approved, rendered in the same way as the agent's work.
 
@@ -53,3 +53,4 @@ Needs [261226-studio-tape-and-analyst](261226-studio-tape-and-analyst.md) and [2
 ## Log
 
 - 2026-12-26: filed. The owner asked for several turns and good feedback.
+- 2026-12-26: four of the eight pairs are made, the ones with a fault in the notes. The text does not say which one is good, so the same files work for the blind test. The other four need the instruments and the mixer. A fill that hides the first beat is not among them, because the format does not allow it: the groove is always back on the first beat.

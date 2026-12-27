@@ -20,7 +20,7 @@ If a box needs two of them on its way out, it is two boxes.
 | --- | --- |
 | Style card | The rules of one genre: tempo, forms, chord families, grooves, sounds, mix |
 | Pattern library | Drums, bass, arpeggios, chord rhythms, motifs, fills. In steps of the chord, not in fixed notes, so one pattern fits any key |
-| Song sheet | Style, key, tempo and sections. A section has chords, a pattern for each part, and the six moods |
+| Song sheet | Style, key, tempo and sections. A section has chords, patterns for each part, and the six moods, which can move through it |
 | Composer | Takes a sheet, the library and a seed, and gives clips: the real notes. The same input always gives the same notes. It writes a few bars at a time, so it can go on forever |
 
 The six moods are energy, density, tension, brightness, space and variation, each from 0 to 1. There are no others, and no box has its own names for them.

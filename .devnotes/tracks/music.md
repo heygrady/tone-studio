@@ -8,7 +8,7 @@ Patterns, song sheets, the composer, and the sessions in which people and agents
 
 Read first: [the studio](../../docs/studio.md), then the READMEs of [`tone-harmony`](../../packages/tone-harmony/README.md) and [`tone-rhythm`](../../packages/tone-rhythm/README.md). For writing music: [the format](../../packages/tone-song/docs/format.md).
 
-Code: `packages/tone-song`, `packages/tone-harmony`, `packages/tone-rhythm`, `packages/tone-midi`, `packages/tone-math`. The older music code is on a branch ([261225-music-parked-code](../tickets/parked/261225-music-parked-code.md)).
+Code: `packages/tone-song`, `packages/tone-harmony`, `packages/tone-rhythm`, `packages/tone-midi`, `packages/tone-math`. The older music code is kept privately, and ideas are taken from it one by one ([261225-music-parked-code](../tickets/parked/261225-music-parked-code.md)).
 
 ## Now
 
