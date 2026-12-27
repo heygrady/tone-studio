@@ -25,3 +25,5 @@ Needs [261226-studio-one-sound](261226-studio-one-sound.md) and [261226-studio-t
 ## Log
 
 - 2026-12-26: filed.
+- 2026-12-26: for whoever turns the 84 presets of `tone-mixer` into profiles: their knob `timbre` does nothing in any preset that is a `MonoSynth`. It moves `filter.frequency`, and the envelope of the filter writes over that. Two saws in stereo are also 3 dB louder in the middle than they were when tracks were mono.
+- 2026-12-26: every profile should come to about -18 LUFS. A test of `tone-analyst` checks all that are in the list.

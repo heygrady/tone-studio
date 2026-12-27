@@ -47,19 +47,19 @@ The six moods are energy, density, tension, brightness, space and variation, eac
 
 | Box | Job |
 | --- | --- |
-| Channel | One strip for each sound: level, pan, mute, solo and sends. It never sees a note |
+| Channel | One strip for each sound: level, pan, mute and sends. It never sees a note. Solo comes with the second channel |
 | Group | Channels that are mixed together, such as all drums |
 | Return | One reverb, one delay and one chorus for everybody, so that all of it stands in the same room |
 | Ducker | The kick pushes the bass and the pads down for a moment |
 | Master | Glue compressor, limiter and meters. Nothing gets to the speakers another way |
-| Tape machine | Records the mix, or each channel alone, to a file. Also without a browser |
+| Tape machine | Records the mix and each channel alone, faster than real time. Also without a browser |
 
 ## Around the studio
 
 | Box | Job |
 | --- | --- |
 | DJ | Only for endless music. Picks the next section and the way to it, and changes the sheet at the start of a phrase |
-| Analyst | Listens to the tape and reports what can be measured |
+| Analyst | Listens to the tape and reports what can be measured. `studio check` is its command |
 
 ## One key press
 
@@ -79,7 +79,6 @@ type Midi =
 type Clip = { part: Part; bars: number; notes: { step: number; length: number; note: number; loudness: number }[] }
 
 interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over?: Seconds): void; output: ToneAudioNode; dispose(): void }
-interface Channel { input: AudioNode; level: Decibel; pan: number; sends: Record<Return, Decibel>; output: AudioNode }
 
 type Session = { tempo: number; clips: Clip[]; rig: Rig } // all that the studio needs
 
@@ -91,6 +90,9 @@ They are a start. When building shows that one is wrong, change it here in the s
 
 - `Midi`, `Clip` and `Part` are in `tone-midi`, so that every box can import them and none has to import another box.
 - `Midi` has no bend and no control. Nothing sends them yet. Knobs have `turn`, and the mix engineer uses that.
+- Whoever starts a note ends it. Nothing is sent before the browser has started audio.
+- `Session` is what is on disk today, as JSON: [the format](../packages/tone-session/README.md#a-session). A song sheet will be composed into one.
+- The strips of the console are components with these settings as props. They find each other by name, and have no interface of their own.
 
 ## Equipment is components, music is data
 

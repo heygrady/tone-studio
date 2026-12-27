@@ -29,3 +29,4 @@ Whatever a view changes, it changes in the sheet, the pattern or the rig, and sa
 ## Log
 
 - 2026-12-26: filed.
+- 2026-12-26: [the app](../../../apps/studio/README.md) is there, with the view Rack for one sound. Plain Vite, because it is one page without a server. It opens a session and does not save yet.

@@ -26,9 +26,13 @@ One command does all of it: `studio check <file> --out <folder>`. It writes:
 
 - [ ] Two minutes of music are checked in less than 30 seconds, on two cores at most.
 - [ ] For each error and each observation there is a test with a piece that has that fault, and with the same piece without it.
-- [ ] Two runs on the same input give the same report.
-- [ ] Recordings are written to a folder that git ignores, and old ones are cleaned up. They can always be rendered again.
+- [x] Two runs on the same input give the same report.
+- [x] Recordings are written to a folder that git ignores, and old ones are cleaned up. They can always be rendered again.
 
 ## Log
 
 - 2026-12-26: filed.
+- 2026-12-26: `yarn studio check` works, as far as one sound needs it ([how to use it](../../../packages/tone-analyst/README.md)). All files of the table are there. All errors are there, each with a test. Still missing, because there is nothing to hear them in yet:
+  - Observations about chords, about bass and kick, and about sections. Rows in the report for sections, and chords, sections and moods in `score.png`.
+  - The time for two minutes with all parts. With one part it takes 6 seconds, and 4.5 of them are the recording. If every part costs as much as this bass, six of them come close to 30 seconds.
+  - The recordings of two minutes with six parts are 150 MB, near the 200 MB at which old ones are deleted. One WAV for each part may have to become an option.
