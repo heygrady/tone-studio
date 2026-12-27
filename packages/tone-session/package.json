@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-session",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "description": "The whole studio, from a file to the speakers, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,

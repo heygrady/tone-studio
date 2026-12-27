@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-mixer",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "The console: channels, groups, returns and a master, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,
