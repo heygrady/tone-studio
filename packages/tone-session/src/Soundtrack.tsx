@@ -100,6 +100,11 @@ export interface SoundtrackProps {
   /** Enable arrangement breathing (lead/arp conversation and 2-beat pocket drops). */
   breathe?: boolean | undefined
   /**
+   * Enable structural multi-part interlocking (melody-aware chord voicing,
+   * lead-arp hocket, and kick-locked bass).
+   */
+  interlock?: boolean | undefined
+  /**
    * Per-song deterministic timbral DNA fingerprinting via `mutateRig`.
    * Pass `true` for full strength (`1`) or a number in `0..1`.
    */
@@ -525,6 +530,7 @@ function SoundtrackPlayer(props: {
   humanize?: HumanizeOptions | undefined
   effects?: boolean | undefined
   breathe?: boolean | undefined
+  interlock?: boolean | undefined
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
@@ -565,17 +571,22 @@ function SoundtrackPlayer(props: {
   const initialHumanize = untrack(() => props.humanize)
   const initialEffects = untrack(() => props.effects)
   const initialBreathe = untrack(() => props.breathe)
+  const initialInterlock = untrack(() => props.interlock)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
     untrack(() => props.seed),
     initialHumanize !== undefined ||
       initialEffects !== undefined ||
-      initialBreathe !== undefined
+      initialBreathe !== undefined ||
+      initialInterlock !== undefined
       ? {
           ...(initialHumanize !== undefined && { humanize: initialHumanize }),
           ...(initialEffects !== undefined && { effects: initialEffects }),
           ...(initialBreathe !== undefined && { breathe: initialBreathe }),
+          ...(initialInterlock !== undefined && {
+            interlock: initialInterlock,
+          }),
         }
       : undefined
   )
@@ -665,6 +676,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         humanize={props.humanize}
         effects={props.effects}
         breathe={props.breathe}
+        interlock={props.interlock}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}
