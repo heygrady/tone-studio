@@ -57,3 +57,18 @@ progression: aurora-1
 mode: lydian
 note: Expansive heroic Lydian loop made for luminous peaks.
 harmony: I | II | vii | V
+
+progression: resolve-1
+mode: minor
+note: Dramatic minor descent suspended on the dominant before the drop.
+harmony: i | VII | VI | Vsus4
+
+progression: lament-1
+mode: minor
+note: Emotional minor lament pulling firmly home through the dominant seventh.
+harmony: i | iv | VI | V7
+
+progression: anthem-maj-1
+mode: major
+note: Soaring nostalgic progression that lifts from minor warmth into bright resolution.
+harmony: vi | IV | I | V

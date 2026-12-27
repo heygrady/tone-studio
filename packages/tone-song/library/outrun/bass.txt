@@ -1,19 +1,32 @@
 pattern: roll-1
 part: bass
 in: chord
-note: Rolling sixteenths without the second one, so that the kick has room.
+note: Rolling sixteenths without the second one, building to an octave turnaround on bar four.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.11 1.11 1.11 1.11
-loud    X..o X..o X..o X..o
+loud    X..o ..o. X..o ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.11 1.11
+loud    X..o ..o. X..o ..o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.11 1.11
+loud    X..o ..o. X..o ..o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1.11 1.11 1.51 5.8.
+loud    X..o ..o. X.oo ..X.
 
 pattern: octaves-1
 part: bass
 in: chord
-note: Eighths that jump between the root and the octave.
+note: Punchy eighths jumping between root and octave with clear downbeat accents.
 
 bar 1   1e+a 2e+a 3e+a 4e+a
 notes   1.8. 1.8. 1.8. 1.8.
+loud    X.o. ..o. X.o. ..o.
 
 pattern: glide-1
 part: bass
@@ -124,3 +137,24 @@ loud    X... .... .... ....
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1--- ---- 1--- --8.
 loud    X... .... .... ..o.
+
+pattern: pedal-turn-1
+part: bass
+in: chord
+note: Four-bar deep pedal hold opening into a rising fifth-to-octave slide at the turn.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    X... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    .... .... o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    X... .... o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1--- 5--~ 8--- ----
+loud    X... .... X... ....
