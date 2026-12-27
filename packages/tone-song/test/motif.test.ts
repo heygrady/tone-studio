@@ -113,16 +113,29 @@ describe('motif engine', () => {
 
     const introArp = sheet.sections.find((s) => s.name === 'intro')?.layers.arp
       ?.patterns
-    const cruiseBass = sheet.sections.find((s) => s.name === 'cruise')?.layers
-      .bass?.patterns
     const cruiseLead = sheet.sections.find((s) => s.name === 'cruise')?.layers
       .lead?.patterns
     const peakLead = sheet.sections.find((s) => s.name === 'peak')?.layers.lead
       ?.patterns
     expect(introArp).toEqual(['motif-arp-bespoke-42'])
-    expect(cruiseBass).toContain('motif-bass-bespoke-42')
     expect(cruiseLead).toEqual(['motif-a-bespoke-42'])
     expect(peakLead).toEqual(['motif-a-bespoke-42', 'motif-b-bespoke-42'])
+
+    // bassAnchor is only wired into ~35% of generated songs so verse bass stays varied.
+    let anchorSongs = 0
+    for (let i = 0; i < 40; i++) {
+      const sample = assembleSongWithMotifs(
+        outrun.library,
+        { style: 'nightdrive', form: 'progressive' },
+        `bass-rate-${i}`
+      ).sheet
+      const bass =
+        sample.sections.find((s) => s.name === 'cruise')?.layers.bass
+          ?.patterns ?? []
+      if (bass.includes(`motif-bass-bass-rate-${i}`)) anchorSongs++
+    }
+    expect(anchorSongs).toBeGreaterThanOrEqual(5)
+    expect(anchorSongs).toBeLessThanOrEqual(24)
 
     // Plays cleanly against the UNMODIFIED base library via sheet.patterns.
     const clips = compose(sheet, outrun.library, sheet.seed, {

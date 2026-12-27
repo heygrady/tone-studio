@@ -158,3 +158,183 @@ loud    X... .... o... ....
 bar 4   1e+a 2e+a 3e+a 4e+a
 notes   1--- 5--~ 8--- ----
 loud    X... .... X... ....
+
+pattern: offbeat-1
+part: bass
+in: chord
+note: Offbeat sixteenth-note disco octave pocket leaving beat one open for the kick.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   .1.8 .1.8 .1.5 .1.8
+loud    .o.X .o.X .o.X .o.X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .1.8 .1.8 .3.5 .8.5
+loud    .o.X .o.X .o.X .X.o
+
+pattern: funk-push-1
+part: bass
+in: chord
+note: Syncopated electro funk groove with dotted-eighth anchors and ghost sixteenth pickups.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--. ..1. .5.1 ..8.
+loud    X... ..o. .o.X ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--. ..5. .7.8 ..5.
+loud    X... ..o. .o.X ..o.
+
+pattern: melodic-walk-1
+part: bass
+in: key
+note: Four-bar lyrical post-punk bassline stepping through the scale with a bar-four resolution.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 2.3. 5.5. 3.2.
+loud    X.o. o.X. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 3.5. 6.6. 5.3.
+loud    X.o. o.X. X.o. o.o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 5.6. 7.7. 6.5.
+loud    X.o. o.X. X.o. o.o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5.3. 2.1. 3--- 2.1.
+loud    X.o. o.X. X... o.o.
+
+pattern: tron-ostinato-1
+part: bass
+in: chord
+note: Two-bar pulsing sixteenth-note ostinato with accented fifth and seventh motion.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1111 1151 1111 1171
+loud    Xo.o X.o. Xo.o X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1111 1151 1181 7151
+loud    Xo.o X.o. X.Xo .o.o
+
+pattern: dub-pocket-1
+part: bass
+in: chord
+note: Spacious half-time sub pocket with wide breathing room between low hits.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ...5 ..1- ----
+loud    X... ...o ..X. ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ...3 ..5- --1.
+loud    X... ...o ..o. ..o.
+
+pattern: seq-arp-bass-1
+part: bass
+in: chord
+note: Classic sequenced arpeggiated bass weaving root, fifth, third, and seventh.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8.5. 3.5. 8.7.
+loud    X.o. X.o. o.o. X.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8.5. 3.7. 5.8.
+loud    X.o. X.o. o.o. o.X.
+
+pattern: acid-slide-1
+part: bass
+in: chord
+note: Syncopated resonant slide bass with tight legato jumps and offbeat pops.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1~8. .1.5 1~8- .1~5
+loud    X.o. .o.o X.o. .o.X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1~8. .3.5 5~8. .7~1
+loud    X.o. .o.o X.o. .o.X
+
+pattern: walkup-1
+part: bass
+in: key
+note: Driving eighth-note pulse with a scalar walkup leading into every bar change.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 1.1. 1.3. 5.67
+loud    X.o. ..o. X.o. o.oX
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 3.3. 5.5. 5.67
+loud    X.o. ..o. X.o. o.oX
+
+pattern: heartbeat-1
+part: bass
+in: chord
+note: Sparse nocturnal heartbeat pulse for moody verses and open intros.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1- ---- 1--- --5.
+loud    X.o. .... o... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1- ---- 1--- --3.
+loud    X.o. .... o... ..o.
+
+pattern: dotted-drive-1
+part: bass
+in: chord
+note: Bouncy dotted-eighth push landing on crisp sixteenth-note pickups.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --1. 5--5 --8.
+loud    X..o ..X. o..o ..X.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --3. 5--8 --5.
+loud    X..o ..o. o..X ..o.
+
+pattern: descend-turn-1
+part: bass
+in: key
+note: Four-bar cinematic pedal hold resolving with a downward scalar cascade in bar four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    X... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 1--- ----
+loud    X... .... o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- ----
+loud    X... .... o... ....
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8--- 7--- 5--- 3---
+loud    X... o... o... o...
+
+pattern: call-response-bass-1
+part: bass
+in: chord
+note: Four-bar call-and-response pairing a tight low pocket with a melodic octave reply.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1-1. ..1. 1--- ....
+loud    X.o. ..o. o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1-1. ..5. 1--- ....
+loud    X.o. ..o. o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8-5. 3.5. 8---
+loud    X.o. X.o. o.o. X...
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8.7. 5-3. 5.3. 1---
+loud    X.o. o.o. o.o. X...

@@ -286,3 +286,33 @@ it('supports a per-bar tempo function and starting at a given step', async () =>
     ['off', 42, 4],
   ])
 })
+
+it('ends a stale same-pitch note before retriggering and never emits a premature off', async () => {
+  // Cross-step overlap: first runs 0..3, second starts at 1 and runs 1..4.
+  const cross = await play({
+    clips: [bass(note(0, 3, 40), note(1, 3, 40))],
+    loop: false,
+    steps: 6,
+  })
+  expect(short(cross)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 1],
+    ['on', 40, 1],
+    ['off', 40, 4],
+  ])
+  expectNoHangingNote(cross)
+
+  // Same-step overlap: first runs 0..0.8, second starts at 0.3 and runs 0.3..1.3.
+  const sameStep = await play({
+    clips: [bass(note(0, 0.8, 40), note(0.3, 1, 40))],
+    loop: false,
+    steps: 3,
+  })
+  expect(short(sameStep)).toEqual([
+    ['on', 40, 0],
+    ['off', 40, 0.3],
+    ['on', 40, 0.3],
+    ['off', 40, 1.3],
+  ])
+  expectNoHangingNote(sameStep)
+})
