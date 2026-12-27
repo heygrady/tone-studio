@@ -13,6 +13,7 @@ import {
   useStep,
 } from '@heygrady/tone-sequencer'
 import {
+  type HumanizeOptions,
   type Library,
   type Moods,
   reinterpretSheet,
@@ -91,6 +92,10 @@ export interface SoundtrackProps {
    * `energy`, `density`, `tension`, and `variation` feed into upcoming phrases.
    */
   moods?: Partial<Moods> | undefined
+  /** Optional deterministic groove humanization (micro-timing, velocity, swing). */
+  humanize?: HumanizeOptions | undefined
+  /** Emit automated transition risers, swells, and drop impacts on the `effects` part. */
+  effects?: boolean | undefined
   /** How many seconds ahead Soundtrack's own clock plans. Default 0.3. */
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
@@ -509,6 +514,8 @@ function SoundtrackPlayer(props: {
   playing: boolean
   volume: number
   moods?: Partial<Moods> | undefined
+  humanize?: HumanizeOptions | undefined
+  effects?: boolean | undefined
   ahead: number
   fade: number
   onReady?: (() => void) | undefined
@@ -546,10 +553,18 @@ function SoundtrackPlayer(props: {
     }
   )
 
+  const initialHumanize = untrack(() => props.humanize)
+  const initialEffects = untrack(() => props.effects)
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
-    untrack(() => props.seed)
+    untrack(() => props.seed),
+    initialHumanize !== undefined || initialEffects !== undefined
+      ? {
+          ...(initialHumanize !== undefined && { humanize: initialHumanize }),
+          ...(initialEffects !== undefined && { effects: initialEffects }),
+        }
+      : undefined
   )
 
   return (
@@ -621,6 +636,8 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         playing={wantPlaying()}
         volume={props.volume ?? 0}
         moods={props.moods}
+        humanize={props.humanize}
+        effects={props.effects}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
         onReady={props.onReady}

@@ -12,6 +12,7 @@ import {
   type SongKey,
   type SongSheet,
   startSong,
+  type StartSongOptions,
   type TransitionOptions,
 } from '@heygrady/tone-song'
 
@@ -106,9 +107,15 @@ export function mergeChunks(chunks: readonly Chunk[]): {
 export function createSongWindow(
   initialSheets: readonly SongSheet[],
   initialLibrary: Library,
-  initialSeed: Seed
+  initialSeed: Seed,
+  options?: StartSongOptions
 ): SongWindow {
-  const song: Song = startSong(initialSheets, initialLibrary, initialSeed)
+  const song: Song = startSong(
+    initialSheets,
+    initialLibrary,
+    initialSeed,
+    options
+  )
   let chunks: Chunk[] = []
   let composedTo = 0
 
