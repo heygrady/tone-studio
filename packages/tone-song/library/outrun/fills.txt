@@ -24,3 +24,78 @@ note: Everything stops for a beat, and three hits lead back in.
 bar 1   1e+a 2e+a 3e+a 4e+a
 kick    .... .... X... ....
 snare   .... .... X... .xXX
+
+pattern: whisper-1
+part: fill
+note: Gentle pickup on rim and shaker for calm transitions.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+rim     .... .... .... o.o.
+shaker  .... .... .... .xox
+
+pattern: lift-1
+part: fill
+lands: crash
+note: Open hat swell and clap snap leading straight into the next downbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... x... x..x
+clap    .... .... .... x.X.
+open    .... .... ..x- ..X-
+
+pattern: cascade-1
+part: fill
+lands: crash
+note: Two-bar sweeping descent across all three toms with a snare anchor.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... ....
+snare   .... .... .... o.o.
+tomhi   .... .... .... ..xx
+tommid  .... .... .... ....
+tomlo   .... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... .... x... x...
+snare   .... .... x.x. ..xX
+tomhi   xx.. .... .... ....
+tommid  ..xx xx.. .... ....
+tomlo   .... ..xX xx.. ....
+
+pattern: stutter-1
+part: fill
+lands: crash
+note: Sharp syncopated stop-start burst for high-tension turns.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X.X. ..x.
+snare   .... .... ..o. X.XX
+clap    .... .... .... x.x.
+
+pattern: build-1
+part: fill
+lands: crash
+note: Two-bar rising snare and kick crescendo that explodes into the phrase.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    o... o... x... x...
+snare   .... .... o.o. o.o.
+hat     x.x. x.x. x.x. x.x.
+open    .... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    x... x... X.x. X...
+snare   o.o. x.x. xxxx XXxX
+hat     .... .... .... ....
+open    .... .... .... ..x-
+
+pattern: bell-1
+part: fill
+lands: ride
+note: Crisp turnaround on ride, tambourine, and mid tom.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... .... x...
+tommid  .... .... ..x. .xx.
+ride    .... .... x... ..x.
+tamb    .... .... ..o. ..xX

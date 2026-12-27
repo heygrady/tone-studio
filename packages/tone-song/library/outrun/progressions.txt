@@ -7,3 +7,53 @@ progression: dawn-1
 mode: major
 note: Open and hopeful. The minor chord comes late.
 harmony: I | V | vi | IV
+
+progression: dusk-1
+mode: minor
+note: Suspended open calm that circles gently without heavy resolution.
+harmony: i | VII | VI | VII
+
+progression: storm-1
+mode: minor
+note: Relentless descending minor tension pulling toward the five.
+harmony: i | iv | VI | V
+
+progression: hollow-1
+mode: minor
+note: Wide drifting minor spaces held for two bars each.
+harmony: i | i | VI | VI | III | III | VII | VII
+
+progression: ascend-1
+mode: minor
+note: Uplifting minor climb turning bright on the third bar.
+harmony: VI | VII | i | III
+
+progression: horizon-1
+mode: major
+note: Radiant wide-open major sequence built around suspended warmth.
+harmony: I | Isus2 | vi | IV
+
+progression: solstice-1
+mode: major
+note: Bright anthem turnaround moving cleanly through major colors.
+harmony: IV | I | V | vi
+
+progression: drift-dor-1
+mode: dorian
+note: Floating Dorian sway between minor home and bright major four.
+harmony: i | IV | i | IV
+
+progression: tide-1
+mode: dorian
+note: Narrative four-bar Dorian loop with gentle modal lift.
+harmony: i | III | IV | VII
+
+progression: prism-1
+mode: lydian
+note: Shimmering Lydian lift anchored on the bright major two.
+harmony: I | II | vi | I
+
+progression: aurora-1
+mode: lydian
+note: Expansive heroic Lydian loop made for luminous peaks.
+harmony: I | II | vii | V

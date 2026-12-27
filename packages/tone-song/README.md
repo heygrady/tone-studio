@@ -107,7 +107,7 @@ A path is a file or a folder, and counts from the root of the repo. What is in i
 | --- | --- |
 | Text | `readItems`, `writeItem`, `writeItems`, `formatProblems` |
 | Library | `makeLibrary` |
-| Notes | `startSong` (never ends), `compose` (some bars of a sheet), `countBars`, `findBar`, `RANGES` |
+| Notes | `startSong` (never ends), `compose` (some bars of a sheet), `reinterpretSheet` (style transforms), `STYLES`, `countBars`, `findBar`, `RANGES` |
 | Moods | `findMoods` |
 | To look at | `showSheet` (the song), `showBars` (the notes), `readBack` (a pattern in words) |
 | Music as plain data, in `@heygrady/tone-song/outrun` | `library`, `sheets` |

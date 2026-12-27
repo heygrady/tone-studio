@@ -1,0 +1,61 @@
+sheet: ember-1
+style: outrun
+key: F lydian
+tempo: 112
+seed: 6723
+phrase: 8
+loop: flare
+note: Bright heroic Lydian drive with open ride cymbals and wide anthemic leads.
+
+section: glow
+bars: 8
+harmony: prism-1
+drums: walk-1 bars 5 to 8
+fill: bell-1
+bass: bounce-1 bars 5 to 8
+chords: breathe-chords-1
+arp: gleam-1, wave-1
+moods: energy 0.4 to 0.65, density 0.5 to 0.75, tension 0.3, brightness 0.6 to 0.75, space 0.65 to 0.5, variation 0.2
+
+section: flare
+bars: 16
+harmony: prism-1
+drums: cruise-1, soar-1
+fill: lift-1, bell-1, snares-1
+bass: octaves-1, bounce-1
+chords: push-1, clave-1, anthem-1
+arp: orbit-arp-1, gleam-1
+lead: beacon-1, call-1 bars 9 to 16
+moods: energy 0.65 to 0.85, density 0.75 to 0.95, tension 0.45, brightness 0.75 to 0.9, space 0.5 to 0.4, variation 0.35
+
+section: corona
+bars: 16
+harmony: aurora-1
+drums: soar-1, drive-2
+fill: build-1, cascade-1, lift-1
+bass: climb-1, octaves-1
+chords: anthem-1, pulse-1
+arp: rise-1, pendulum-1, gleam-1
+lead: apex-1, beacon-1, stride-1
+moods: energy 0.85 to 1, density 0.95 to 1, tension 0.6, brightness 0.9 to 1, space 0.4 to 0.35, variation 0.45
+
+section: float-high
+bars: 8
+harmony: I | II | I | II
+drums: half-1 bars 1 to 6
+fill: whisper-1, lift-1
+bass: breathe-1
+chords: swell-1
+arp: spark-1, gleam-1
+moods: energy 1 to 0.6, density 1 to 0.65, tension 0.4, brightness 1 to 0.7, space 0.35 to 0.65, variation 0.25
+
+section: zenith
+bars: 16
+harmony: aurora-1
+drums: soar-1, cruise-1
+fill: cascade-1, snares-1, bell-1
+bass: gallop-1, climb-1
+chords: anthem-1, push-1
+arp: rise-1, orbit-arp-1
+lead: apex-1, long-1, beacon-1
+moods: energy 0.6 to 0.9, density 0.65 to 0.95, tension 0.5, brightness 0.7 to 0.85, space 0.65 to 0.45, variation 0.4

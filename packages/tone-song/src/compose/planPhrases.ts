@@ -42,6 +42,10 @@ export interface Planner {
   ) => PhrasePlan | undefined
   /** The chords of the section that a phrase is in. */
   voice: (plan: PhrasePlan) => VoicedSpan[]
+  /** The first bar after all phrases planned so far. */
+  plannedBar: () => number
+  /** The next valid phrase boundary at or after `atBar` (and never before `plannedBar()`). */
+  nextBoundary: (atBar?: number) => number
 }
 
 /** Voiced sections to keep. A phrase needs one, and a new mood makes another. */
@@ -61,8 +65,14 @@ function isHeard(part: PatternPart, phrase: BarRange, bars: BarRange): boolean {
  * one before, so this starts at the first bar, and remembers what it has picked.
  * Everything else in the composer looks only at its own bar. At a variation of 0,
  * the patterns come in their written order, but fills are always picked.
+ *
+ * @param nextBoundaryAfter - Optional lookup for the next dynamic transition bar strictly after a bar
  */
-export function planPhrases(findPlace: FindPlace, library: Library): Planner {
+export function planPhrases(
+  findPlace: FindPlace,
+  library: Library,
+  nextBoundaryAfter?: (bar: number) => number | undefined
+): Planner {
   const plans = new Map<number, PhrasePlan>()
   const voiced = new Map<string, VoicedSpan[]>()
   /** All phrases before this bar are planned */
@@ -105,7 +115,11 @@ export function planPhrases(findPlace: FindPlace, library: Library): Planner {
         const place = findPlace(planned)
         if (!place) return
         const { to } = findPhrase(place.section, place.sheet.phrase, place.bar)
-        const end = place.start + to
+        const boundary = nextBoundaryAfter?.(planned)
+        const end =
+          boundary !== undefined
+            ? Math.min(place.start + to, boundary)
+            : place.start + to
         const section =
           moods && end > from ? setMoods(place.section, moods) : place.section
         plans.set(planned, plan({ ...place, section }))
@@ -120,10 +134,19 @@ export function planPhrases(findPlace: FindPlace, library: Library): Planner {
     voice: ({ place: { start, section } }) => {
       const place = findPlace(start)
       if (!place) return []
+      const boundary = nextBoundaryAfter?.(start)
+      const sectionEnd = start + place.section.bars
+      const end =
+        boundary !== undefined ? Math.min(sectionEnd, boundary) : sectionEnd
+      const next = findPlace(end)
       // The game can make chords richer. Which inversion they have is up to the sheet:
       // another one in the middle of a section would be a jump.
       const { tension } = section.moods
-      const id = `${start} ${JSON.stringify(tension)}`
+      const nextKey =
+        boundary !== undefined && end === boundary && next
+          ? ` ->${end}:${next.sheet.name}`
+          : ''
+      const id = `${start} ${JSON.stringify(tension)}${nextKey}`
       const known = voiced.get(id)
       if (known) return known
       const enrich = (at: Place): Place => ({
@@ -133,16 +156,26 @@ export function planPhrases(findPlace: FindPlace, library: Library): Planner {
           moods: { ...at.section.moods, tension },
         },
       })
-      const next = findPlace(start + place.section.bars)
       const isSet = tension !== place.section.moods.tension
       const spans = voiceSection(
         enrich(place),
         next && isSet ? enrich(next) : next,
-        library
+        library,
+        end < sectionEnd ? end - start : undefined
       )
       voiced.set(id, spans)
       for (const old of [...voiced.keys()].slice(0, -KEPT)) voiced.delete(old)
       return spans
+    },
+
+    plannedBar: () => planned,
+
+    nextBoundary: (atBar) => {
+      const minBar = Math.max(0, planned, Math.floor(atBar ?? 0))
+      const place = findPlace(minBar)
+      if (!place) return minBar
+      const phrase = findPhrase(place.section, place.sheet.phrase, place.bar)
+      return place.bar === phrase.from ? minBar : place.start + phrase.to
     },
   }
 }

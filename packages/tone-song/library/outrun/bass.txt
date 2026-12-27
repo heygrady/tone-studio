@@ -25,3 +25,90 @@ notes   1--- --1. 1--- 1.1.
 
 bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1--- --1. 5--~ 8--~
+
+pattern: drone-1
+part: bass
+in: chord
+note: Slow sustaining pedal roots for open atmospheric sections.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- ---- ----
+loud    o... .... .... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- ----
+loud    o... .... o... ....
+
+pattern: breathe-1
+part: bass
+in: chord
+note: Warm half-bar swells between root and fifth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 5--- ----
+loud    .... .... o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- ---- 3--- 5---
+loud    .... .... o... o...
+
+pattern: bounce-1
+part: bass
+in: chord
+note: Syncopated octave and fifth pulse locking cleanly with beat kicks.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8.1. 1.5. 8.5.
+loud    X.o. ..o. X.o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 8.5. 1.3. 5--~
+loud    X.o. ..o. X.o. ....
+
+pattern: gallop-1
+part: bass
+in: chord
+note: Driving three-note sixteenth gallop leaving space right after each kick.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.11 5.11 1.11 8.51
+loud    X.oo ..oo X.oo ..oo
+
+pattern: step-1
+part: bass
+in: chord
+note: Two-bar melodic line walking chord tones with a smooth turnaround.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- 3--- 5--- 3.1.
+loud    X... .... .... o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--- 5--- 7--- 5--~
+loud    X... .... .... o...
+
+pattern: stab-1
+part: bass
+in: chord
+note: Accented 3-3-2 dark pulse for intense combat sections.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --1- 1--1 --8.
+loud    X..X ..X. X..X ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1--1 --5- 8--5 --3.
+loud    X..X .... X... ..o.
+
+pattern: climb-1
+part: bass
+in: chord
+note: Two-bar rising octave climb sliding back into the next bar.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 1.3. 1.5. 5.1.
+loud    X.o. ..o. ..o. ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.1. 3.5. 5--~ 8--~
+loud    X.o. ..o. .... X...
