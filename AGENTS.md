@@ -66,6 +66,7 @@ One package owns each domain. A package may import only the workspaces in its ro
 | `tone-session` | The whole studio from a file, and the tape machine | tone-sequencer, tone-rack, tone-mixer, solid-tone, tone-core, tone-midi, tone-math |
 | `tone-analyst` | The analyst and the `studio` command, for Node: recordings, measures, reports, pictures | tone-session, tone-rack, tone-midi |
 | `tone-harmony` | Scales, chords, voicings, voice leading | tone-midi, tone-math |
+| `tone-song` | Song sheets and patterns as text, and the composer that turns them into notes | tone-harmony, tone-math, tone-midi, tone-rhythm |
 | `tone-rhythm` | Euclidean rhythms, drum patterns, swing, human timing | tone-math |
 | `tone-midi` | MIDI note numbers, names, velocity curves, and the data that the boxes of the studio pass on | — |
 | `tone-math` | Musical positions, easing, seeded random numbers | — |
@@ -105,3 +106,4 @@ Three rules catch most mistakes:
 - `solid-tone`: [writing a component](packages/solid-tone/docs/components.md)
 - `tone-mixer`: [the mixer](packages/tone-mixer/docs/mixer.md), [presets](packages/tone-mixer/docs/presets.md)
 - `tone-sequencer`: [how the control room works](packages/tone-sequencer/docs/sequencer.md)
+- `tone-song`: [the format](packages/tone-song/docs/format.md), [the composer](packages/tone-song/docs/composer.md)

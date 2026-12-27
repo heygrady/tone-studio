@@ -72,6 +72,7 @@ Only in this repository, for now:
 | [`tone-mixer`](packages/tone-mixer/README.md) | The console: channels, groups, returns and a master. Also 84 instrument presets |
 | [`tone-rack`](packages/tone-rack/README.md) | The live room: instruments with four knobs. One bass so far |
 | [`tone-sequencer`](packages/tone-sequencer/README.md) | The control room: a clock, a sequencer and a keyboard. Notes on time |
+| [`tone-song`](packages/tone-song/README.md) | Song sheets and patterns as text, and a composer that turns them into notes |
 | [`tone-harmony`](packages/tone-harmony/README.md) | Scales, chords, voicings and voice leading |
 | [`tone-rhythm`](packages/tone-rhythm/README.md) | Euclidean rhythms, drum patterns, swing and human timing |
 | [`tone-midi`](packages/tone-midi/README.md) | MIDI note numbers, names, velocity curves, and clips as data |

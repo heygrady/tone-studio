@@ -11,6 +11,7 @@ import {
   SNARE_PATTERNS,
   TOM_PATTERNS,
 } from '../../src/patterns/data/index.js'
+import { gridFromPattern } from '../../src/probability/index.js'
 
 describe('KICK_PATTERNS', () => {
   it('has four-on-floor pattern', () => {
@@ -63,6 +64,7 @@ describe('HAT_PATTERNS', () => {
     const offbeat = HAT_PATTERNS.find((p) => p.id === 'hat-offbeat')
     expect(offbeat).toBeDefined()
     expect(offbeat?.features.syncopation).toBe(1)
+    expect(offbeat?.grid).toEqual(gridFromPattern('..x...x...x...x.'))
   })
 
   it('has sixteenth pattern with full density', () => {

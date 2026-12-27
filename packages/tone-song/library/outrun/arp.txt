@@ -1,0 +1,26 @@
+pattern: rise-1
+part: arp
+in: chord
+note: Straight up in sixteenths, an octave in every beat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1358 1358 1358 1358
+loud    X... .... X... ....
+
+pattern: wave-1
+part: arp
+in: chord
+note: Up and down over two octaves, in eighths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 8.3. 5.3. 8.5.
+octave  .... ..^. ^.^. ....
+
+pattern: spark-1
+part: arp
+in: key
+note: The same few notes over every chord, in groups of three.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5.85 .85. 85.8 5.8.
+octave  .... .... .... ..^.

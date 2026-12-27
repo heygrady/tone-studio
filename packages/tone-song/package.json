@@ -1,0 +1,56 @@
+{
+  "name": "@heygrady/tone-song",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The writing room: song sheets and patterns as text, and a composer that turns them into notes",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "packages/tone-song"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
+    "./library/*": "./library/*"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "library",
+    "src"
+  ],
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "check": "vp run -t build && vp check",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "show": "vp run -t build && node scripts/show.ts",
+    "test": "vp run -t build && vp test"
+  },
+  "dependencies": {
+    "@heygrady/tone-harmony": "workspace:^",
+    "@heygrady/tone-math": "workspace:^",
+    "@heygrady/tone-midi": "workspace:^",
+    "@heygrady/tone-rhythm": "workspace:^"
+  },
+  "devDependencies": {
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

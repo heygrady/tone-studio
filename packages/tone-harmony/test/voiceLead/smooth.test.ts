@@ -76,10 +76,29 @@ describe('voiceLead/smooth', () => {
 
       for (const inversion of inversions) {
         for (const note of inversion) {
-          expect(note).toBeGreaterThanOrEqual(36) // C3
-          expect(note).toBeLessThanOrEqual(59) // B4
+          expect(note).toBeGreaterThanOrEqual(48) // C3
+          expect(note).toBeLessThanOrEqual(71) // B4
         }
       }
+    })
+
+    it('finds every inversion of a triad', () => {
+      expect(generateInversionsMidi([60, 64, 67], 4, 5)).toEqual([
+        [60, 64, 67],
+        [64, 67, 72],
+        [67, 72, 76],
+        [72, 76, 79],
+      ])
+    })
+
+    it('finds every inversion of a seventh chord', () => {
+      expect(generateInversionsMidi([57, 60, 64, 67], 4, 5)).toEqual([
+        [60, 64, 67, 69],
+        [64, 67, 69, 72],
+        [67, 69, 72, 76],
+        [69, 72, 76, 79],
+        [72, 76, 79, 81],
+      ])
     })
 
     it('caches results', () => {

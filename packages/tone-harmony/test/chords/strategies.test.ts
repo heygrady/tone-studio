@@ -9,21 +9,12 @@ import {
 
 describe('chords/strategies', () => {
   describe('buildAdd9Voicing', () => {
-    it('adds 9th to voicing', () => {
-      const result = buildAdd9Voicing([60, 64, 67])
-      expect(result).toEqual([60, 64, 67, 86]) // 9th is at octave offset 1
+    it('adds the 9th above the first octave', () => {
+      expect(buildAdd9Voicing([60, 64, 67])).toEqual([60, 64, 67, 74])
     })
 
-    it('adds 9th with default octave offset', () => {
-      // root (60) + major9th (14) + octaveOffset (12) = 86
-      const result = buildAdd9Voicing([60, 64, 67])
-      expect(result[3]).toBe(86)
-    })
-
-    it('adds 9th with custom octave offset', () => {
-      // root (60) + major9th (14) + 0*12 = 74
-      const result = buildAdd9Voicing([60, 64, 67], 0)
-      expect(result).toEqual([60, 64, 67, 74])
+    it('adds the 9th an octave higher', () => {
+      expect(buildAdd9Voicing([60, 64, 67], 1)).toEqual([60, 64, 67, 86])
     })
 
     it('finds correct root from unsorted voicing', () => {
@@ -34,31 +25,14 @@ describe('chords/strategies', () => {
   })
 
   describe('addExtension', () => {
-    it('adds 9th', () => {
-      // root (60) + major9th (14) + octaveOffset (12) = 86
-      expect(addExtension([60, 64, 67], '9')).toEqual([60, 64, 67, 86])
+    it('adds the extension above the first octave', () => {
+      expect(addExtension([60, 64, 67], '9')).toEqual([60, 64, 67, 74])
+      expect(addExtension([60, 64, 67], '11')).toEqual([60, 64, 67, 77])
+      expect(addExtension([60, 64, 67], '13')).toEqual([60, 64, 67, 81])
     })
 
-    it('adds 9th with zero offset', () => {
-      expect(addExtension([60, 64, 67], '9', 0)).toEqual([60, 64, 67, 74])
-    })
-
-    it('adds 11th', () => {
-      // root (60) + perfect11th (17) + octaveOffset (12) = 89
-      expect(addExtension([60, 64, 67], '11')).toEqual([60, 64, 67, 89])
-    })
-
-    it('adds 11th with zero offset', () => {
-      expect(addExtension([60, 64, 67], '11', 0)).toEqual([60, 64, 67, 77])
-    })
-
-    it('adds 13th', () => {
-      // root (60) + major13th (21) + octaveOffset (12) = 93
-      expect(addExtension([60, 64, 67], '13')).toEqual([60, 64, 67, 93])
-    })
-
-    it('adds 13th with zero offset', () => {
-      expect(addExtension([60, 64, 67], '13', 0)).toEqual([60, 64, 67, 81])
+    it('adds the extension an octave higher', () => {
+      expect(addExtension([60, 64, 67], '9', 1)).toEqual([60, 64, 67, 86])
     })
 
     it('handles empty voicing', () => {

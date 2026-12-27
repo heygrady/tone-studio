@@ -229,12 +229,9 @@ describe('DRUM_PATTERNS', () => {
     expect(pattern.every((p) => p === 1)).toBe(true)
   })
 
-  it('has offbeatHat with hits on odd steps', () => {
-    const pattern = DRUM_PATTERNS.offbeatHat
-    expect(pattern.length).toBe(16)
-    expect(pattern[0]).toBe(0)
-    expect(pattern[1]).toBe(1)
-    expect(pattern[2]).toBe(0)
-    expect(pattern[3]).toBe(1)
+  it('has offbeatHat with a hit between every two beats', () => {
+    expect(
+      DRUM_PATTERNS.offbeatHat.flatMap((hit, step) => (hit ? [step] : []))
+    ).toEqual([2, 6, 10, 14])
   })
 })

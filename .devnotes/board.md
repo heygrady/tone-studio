@@ -31,7 +31,7 @@ In the order in which they are done, together with the ones from music.
 
 | Ticket | Summary |
 | --- | --- |
-| [261226-music-song-sheet](tickets/open/261226-music-song-sheet.md) | 2. Sheets, patterns and composer, in a text format for people and agents |
+| [261226-music-song-sheet](tickets/open/261226-music-song-sheet.md) | 2. Sheets, patterns and composer, in a text format for people and agents. Built; waits for ears |
 | [261226-music-agent-sessions](tickets/open/261226-music-agent-sessions.md) | 3. An agent makes music in several turns, with feedback |
 | [261226-music-first-style](tickets/open/261226-music-first-style.md) | 4. The first style, up to a song of two minutes |
 | [261226-music-endless](tickets/open/261226-music-endless.md) | 5. Endless music that flows between moods and styles |
@@ -42,4 +42,5 @@ In the order in which they are done, together with the ones from music.
 | Ticket | Comes back when |
 | --- | --- |
 | [261225-audio-web-audio-in-node](tickets/parked/261225-audio-web-audio-in-node.md) | `node-web-audio-api` has a version newer than 2.3.0 |
-| [261225-music-parked-code](tickets/parked/261225-music-parked-code.md) | a ticket needs a part of it |
+| [261225-music-parked-code](tickets/parked/261225-music-parked-code.md) | a ticket needs an idea from it |
+| [261226-music-more-rhythm](tickets/parked/261226-music-more-rhythm.md) | a style needs swing, triplets or two notes at once |

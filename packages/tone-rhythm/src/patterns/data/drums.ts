@@ -74,8 +74,8 @@ export const HAT_PATTERNS: PatternEntry[] = [
   {
     id: 'hat-offbeat',
     name: 'Offbeat',
-    features: { density: 0.5, variation: 0.0, syncopation: 1.0 },
-    grid: gridFromPattern('.x.x.x.x.x.x.x.x'),
+    features: { density: 0.25, variation: 0.0, syncopation: 1.0 },
+    grid: gridFromPattern('..x...x...x...x.'),
   },
 ]
 

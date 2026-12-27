@@ -1,0 +1,26 @@
+pattern: toms-1
+part: fill
+lands: crash
+note: Down the toms on the last beat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... .... x...
+tomhi   .... .... .... xx..
+tomlo   .... .... .... ..xX
+
+pattern: snares-1
+part: fill
+lands: crash
+note: A snare roll that grows over two beats.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... x... x...
+snare   .... .... o.o. xxXX
+
+pattern: gap-1
+part: fill
+note: Everything stops for a beat, and three hits lead back in.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    .... .... X... ....
+snare   .... .... X... .xXX
