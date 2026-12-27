@@ -6,10 +6,15 @@
  */
 
 import { DRUM_NOTES } from '@heygrady/tone-midi'
+import { analogBrass } from './analogBrass.js'
+import { cinemaDrums } from './cinemaDrums.js'
+import { cinemaStrings } from './cinemaStrings.js'
 import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
+import { modularArp } from './modularArp.js'
 import { neonLead } from './neonLead.js'
 import { rollingSaw } from './rollingSaw.js'
+import { subDrone } from './subDrone.js'
 import type { DrumProfile, Profile, SynthProfile } from './types.js'
 import { warmPad } from './warmPad.js'
 
@@ -22,11 +27,16 @@ export const SYNTHS = {
   'warm-pad': warmPad,
   'glass-pluck': glassPluck,
   'neon-lead': neonLead,
+  'sub-drone': subDrone,
+  'modular-arp': modularArp,
+  'analog-brass': analogBrass,
+  'cinema-strings': cinemaStrings,
 } as const satisfies Record<string, SynthProfile>
 
 /** Every drum machine by its name. */
 export const DRUM_MACHINES = {
   'gated-80s': gated80s,
+  'cinema-drums': cinemaDrums,
 } as const satisfies Record<string, DrumProfile>
 
 /** Every profile by its name. */
