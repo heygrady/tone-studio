@@ -14,6 +14,15 @@ yarn studio render library/sessions/one-bass.json    # only record it
 yarn studio check packages/tone-song/library/outrun/songs/sample-1.txt
 ```
 
+### Listening as an Agent
+
+Audition any packed sheet in any style and rig in a single command (writes `mix.wav`, per-stem `.wav`s, `score.png`, `spectrum.png`, `report.md`, and `numbers.json`):
+
+```sh
+yarn studio check --sheet nightdrive-1 --style nightdrive --rig grid --bars 32
+yarn studio audit --bars 16 --rig grid
+```
+
 A file is a session, which [`tone-session`](../tone-session/README.md#a-session) describes, or a song sheet in [the song format](../tone-song/docs/format.md). A sheet may use the patterns of `library/outrun`, and gets the rig of its style. `--seed <word>` plays another take of it, and `--bars <n>` only its first bars.
 
 `check` prints the report and writes everything to `recordings/one-bass/`, or to the folder after `--out`:

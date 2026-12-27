@@ -115,6 +115,35 @@ it('plays a song sheet, and another take of it', { timeout: 30_000 }, () => {
   )
 })
 
+it(
+  'auditions a packed sheet by name with --sheet, --style, and --rig',
+  { timeout: 30_000 },
+  () => {
+    const res = studio(
+      'check',
+      '--sheet',
+      'nightdrive-1',
+      '--style',
+      'nightdrive',
+      '--rig',
+      'grid',
+      '--bars',
+      '2',
+      '--out',
+      'audition-nd'
+    )
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('# nightdrive-1')
+    expect(existsSync(join(folder, 'audition-nd/mix.wav'))).toBe(true)
+    expect(
+      studio('check', '--sheet', 'nonexistent', '--bars', '1').status
+    ).toBe(1)
+    expect(
+      studio('check', '--sheet', 'nightdrive-1', '--style', 'polka').status
+    ).toBe(1)
+  }
+)
+
 it('deletes the oldest recordings when there are too many', async () => {
   const many = join(folder, 'many')
   for (const [age, name] of ['new', 'older', 'oldest'].entries()) {

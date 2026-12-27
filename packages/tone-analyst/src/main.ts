@@ -9,6 +9,13 @@ import {
   songSession,
 } from '@heygrady/tone-session'
 import { RIGS } from '@heygrady/tone-session/rigs'
+import {
+  type Library,
+  reinterpretSheet,
+  type SongSheet,
+  STYLE_NAMES,
+  type StyleName,
+} from '@heygrady/tone-song'
 import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
 import { auditCatalog, formatScorecard } from './audit.js'
 import { check } from './check.js'
@@ -16,11 +23,14 @@ import { tidy, writeVersion } from './folder.js'
 import { toWav } from './wav.js'
 
 const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
+studio check --sheet <name> [--style <name>] [--rig <name>] [--bars <n>]
 studio render <file> [--out <file.wav>]  Only records it
 studio audit [--bars <n>] [--rig <name>] [--out <folder>]  Audits all outrun sheets against hit targets
+  --sheet <name> Sheet name from the packed outrun library
+  --style <name> Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
+  --rig <name>   Rig to play with (${Object.keys(RIGS).join(', ')})
   --seed <word>  Another take of a song
   --bars <n>     Only the first bars of a song (default 16 for audit)
-  --rig <name>   Rig to audit with (${Object.keys(RIGS).join(', ')})
 
 Without --out it writes to recordings/, which git ignores. The oldest recordings
 there are deleted when they are more than 200 MB in all.
@@ -37,35 +47,99 @@ class Mistake extends Error {}
 
 interface Options {
   out?: string | undefined
+  sheet?: string | undefined
+  style?: string | undefined
   seed?: string | undefined
   bars?: string | undefined
   rig?: string | undefined
 }
 
+function parseBars(bars: string | undefined): number | undefined {
+  if (bars === undefined) return undefined
+  const count = Number(bars)
+  if (!(Number.isInteger(count) && count > 0)) {
+    throw new Mistake(`--bars ${bars} is not a number of bars`)
+  }
+  return count
+}
+
+function parseStyle(style: string | undefined): StyleName | undefined {
+  if (style === undefined) return undefined
+  if ((STYLE_NAMES as readonly string[]).includes(style)) {
+    return style as StyleName
+  }
+  throw new Mistake(
+    `--style ${style} is not known; expected one of ${STYLE_NAMES.join(', ')}`
+  )
+}
+
+function buildSongSession(
+  sheet: SongSheet,
+  library: Library,
+  options: Options,
+  label: string
+): Session {
+  const style = parseStyle(options.style)
+  const effectiveSheet =
+    style === undefined ? sheet : reinterpretSheet(sheet, style, { library })
+  const rigName = options.rig ?? sheet.style
+  const rig = RIGS[rigName]
+  if (rig === undefined) {
+    throw new Mistake(
+      `${label}: there is no rig for ${rigName}, only for ${Object.keys(RIGS).join(', ')}`
+    )
+  }
+  return songSession(effectiveSheet, library, rig, {
+    seed: options.seed,
+    bars: parseBars(options.bars),
+  })
+}
+
 /** Has the first song in a text file composed, for the rig of its style. */
-function readSong(path: string, { seed, bars }: Options): Session {
+function readSong(path: string, options: Options): Session {
   const { library } = readFolder(join(LIBRARY_FOLDER, 'outrun'))
   const { sheets, problems, ...own } = readFolder(path, library)
   if (problems) throw new Mistake(problems)
   const [sheet] = sheets
   if (sheet === undefined) throw new Mistake(`${path}: there is no sheet in it`)
-  const rig = RIGS[sheet.style]
-  if (rig === undefined) {
-    throw new Mistake(
-      `${path}: there is no rig for the style ${sheet.style}, only for ${Object.keys(RIGS).join(', ')}`
-    )
-  }
-  const count = bars === undefined ? undefined : Number(bars)
-  if (count !== undefined && !(Number.isInteger(count) && count > 0)) {
-    throw new Mistake(`--bars ${bars} is not a number of bars`)
-  }
-  return songSession(sheet, own.library, rig, { seed, bars: count })
+  return buildSongSession(sheet, own.library, options, path)
 }
 
-async function readMusic(path: string, options: Options): Promise<unknown> {
-  if (extname(path) === '.txt') return readSong(path, options)
+async function readNamedSheet(
+  sheetName: string,
+  options: Options
+): Promise<Session> {
+  const { library, sheets } = await import('@heygrady/tone-song/outrun')
+  const sheet = sheets.find((item) => item.name === sheetName)
+  if (sheet === undefined) {
+    throw new Mistake(
+      `--sheet ${sheetName} is not known; expected one of ${sheets.map((item) => item.name).join(', ')}`
+    )
+  }
+  return buildSongSession(sheet, library, options, sheetName)
+}
+
+async function readMusic(
+  path: string | undefined,
+  options: Options
+): Promise<{ name: string; data: unknown }> {
+  if (options.sheet !== undefined) {
+    return {
+      name: options.sheet,
+      data: await readNamedSheet(options.sheet, options),
+    }
+  }
+  if (path === undefined) {
+    throw new Mistake('Give a file path or --sheet <name>')
+  }
+  if (extname(path) === '.txt') {
+    return { name: nameOf(path), data: readSong(path, options) }
+  }
   try {
-    return JSON.parse(await readFile(path, 'utf8'))
+    return {
+      name: nameOf(path),
+      data: JSON.parse(await readFile(path, 'utf8')),
+    }
   } catch (error) {
     throw new Mistake(
       `${path}: ${error instanceof Error ? error.message : error}`
@@ -75,11 +149,17 @@ async function readMusic(path: string, options: Options): Promise<unknown> {
 
 const nameOf = (path: string) => basename(path, extname(path))
 
-async function runRender(path: string, options: Options): Promise<number> {
-  const { out = join(RECORDINGS, `${nameOf(path)}.wav`) } = options
-  const { session, errors } = readSession(await readMusic(path, options))
+async function runRender(
+  path: string | undefined,
+  options: Options
+): Promise<number> {
+  const { name, data } = await readMusic(path, options)
+  const { out = join(RECORDINGS, `${name}.wav`) } = options
+  const { session, errors } = readSession(data)
   if (!session) {
-    throw new Mistake(errors.map((error) => `${path}: ${error}`).join('\n'))
+    throw new Mistake(
+      errors.map((error) => `${path ?? name}: ${error}`).join('\n')
+    )
   }
   const { mix, sampleRate } = await record(session)
   await mkdir(dirname(out), { recursive: true })
@@ -88,11 +168,14 @@ async function runRender(path: string, options: Options): Promise<number> {
   return 0
 }
 
-async function runCheck(path: string, options: Options): Promise<number> {
-  const { out = join(RECORDINGS, nameOf(path)) } = options
-  const data = await readMusic(path, options)
+async function runCheck(
+  path: string | undefined,
+  options: Options
+): Promise<number> {
+  const { name, data } = await readMusic(path, options)
+  const { out = join(RECORDINGS, name) } = options
   const { errors, files } = await writeVersion(out, (findBefore) =>
-    check(nameOf(path), data, findBefore)
+    check(name, data, findBefore)
   )
   console.log(files.get('report.md'))
   console.log(`${out}: ${[...files.keys()].join(', ')}`)
@@ -108,10 +191,7 @@ async function runAudit(options: Options): Promise<number> {
       `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
     )
   }
-  const bars = options.bars === undefined ? 16 : Number(options.bars)
-  if (!(Number.isInteger(bars) && bars > 0)) {
-    throw new Mistake(`--bars ${options.bars} is not a number of bars`)
-  }
+  const bars = parseBars(options.bars) ?? 16
   const { library, sheets } = await import('@heygrady/tone-song/outrun')
   const audit = await auditCatalog(sheets, library, rig, {
     rigName,
@@ -132,7 +212,7 @@ async function runAudit(options: Options): Promise<number> {
 
 const COMMANDS: Record<
   string,
-  (path: string, options: Options) => Promise<number>
+  (path: string | undefined, options: Options) => Promise<number>
 > = { check: runCheck, render: runRender }
 
 /** Runs the command, and returns its exit code. */
@@ -143,6 +223,8 @@ export async function main(args: string[]): Promise<number> {
       allowPositionals: true,
       options: {
         out: { type: 'string' },
+        sheet: { type: 'string' },
+        style: { type: 'string' },
         seed: { type: 'string' },
         bars: { type: 'string' },
         rig: { type: 'string' },
@@ -160,7 +242,10 @@ export async function main(args: string[]): Promise<number> {
       return code
     }
     const command = COMMANDS[name]
-    if (command === undefined || file === undefined) {
+    if (
+      command === undefined ||
+      (file === undefined && values.sheet === undefined)
+    ) {
       console.error(HELP)
       return 2
     }
