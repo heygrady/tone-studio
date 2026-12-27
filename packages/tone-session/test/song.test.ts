@@ -46,10 +46,7 @@ describe('the mix engineer', () => {
   })
 
   it('leaves the rig as it is in the middle, and moves it to both sides', () => {
-    expect(turnKnobs(outrun, moods({}))).toEqual({
-      ...outrun,
-      parts: { ...outrun.parts, effects: undefined },
-    })
+    expect(turnKnobs(outrun, moods({}))).toEqual(outrun)
     const bright = turnKnobs(outrun, moods({ brightness: 1, space: 0 }))
     expect(bright.parts.lead?.knobs.tone).toBeCloseTo(
       (outrun.parts.lead?.knobs.tone ?? 0) + 0.2

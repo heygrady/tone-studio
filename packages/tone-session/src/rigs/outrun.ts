@@ -63,6 +63,17 @@ export const outrun: Rig = {
         sends: { reverb: -9, delay: -9 },
       },
     },
+    effects: {
+      profile: 'riser-fx',
+      knobs: { tone: 0.68, decay: 0.48, color: 0.12, space: 0.8 },
+      channel: {
+        level: -5.5,
+        pan: 0,
+        mute: false,
+        duck: 2,
+        sends: { reverb: -7, delay: -10 },
+      },
+    },
   },
   groups: { rhythm: { level: 0 } },
   returns: {

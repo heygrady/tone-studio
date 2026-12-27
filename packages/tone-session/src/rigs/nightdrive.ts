@@ -64,6 +64,17 @@ export const nightdrive: Rig = {
         sends: { reverb: -8, delay: -9 },
       },
     },
+    effects: {
+      profile: 'riser-fx',
+      knobs: { tone: 0.62, decay: 0.52, color: 0.15, space: 0.85 },
+      channel: {
+        level: -5,
+        pan: 0,
+        mute: false,
+        duck: 2,
+        sends: { reverb: -6, delay: -10 },
+      },
+    },
   },
   groups: { rhythm: { level: 0 } },
   returns: {

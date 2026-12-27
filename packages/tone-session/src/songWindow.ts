@@ -9,6 +9,7 @@ import {
   type Moods,
   type Seed,
   type Song,
+  type SongKey,
   type SongSheet,
   startSong,
   type TransitionOptions,
@@ -57,6 +58,8 @@ export interface SongWindow {
   findTempo: (bar: number) => number
   /** The active sheet at a bar. */
   findSheet: (bar: number) => SongSheet
+  /** The active musical key and scale at a bar. */
+  findKey: (bar: number) => SongKey
 }
 
 /** Merge contiguous chunks into one clip per part, preserving step offsets. */
@@ -153,5 +156,6 @@ export function createSongWindow(
     findMoods: (bar) => song.findMoods(Math.max(0, bar)),
     findTempo: (bar) => song.findTempo(Math.max(0, bar)),
     findSheet: (bar) => song.findSheet(Math.max(0, bar)),
+    findKey: (bar) => song.findKey(Math.max(0, bar)),
   }
 }

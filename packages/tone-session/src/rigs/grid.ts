@@ -64,6 +64,17 @@ export const grid: Rig = {
         sends: { reverb: -9, delay: -9 },
       },
     },
+    effects: {
+      profile: 'riser-fx',
+      knobs: { tone: 0.58, decay: 0.56, color: 0.2, space: 0.9 },
+      channel: {
+        level: -4.5,
+        pan: 0,
+        mute: false,
+        duck: 2,
+        sends: { reverb: -5, delay: -12 },
+      },
+    },
   },
   groups: { rhythm: { level: 0 } },
   returns: {
