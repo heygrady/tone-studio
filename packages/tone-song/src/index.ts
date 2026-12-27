@@ -10,6 +10,15 @@ export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
 export { makeLibrary } from './makeLibrary.js'
+export {
+  type ReinterpretOptions,
+  reinterpretSheet,
+  STYLE_NAMES,
+  type StyleMoodShift,
+  type StyleName,
+  type StyleProfile,
+  STYLES,
+} from './reinterpretSheet.js'
 export { type PitchedPart, RANGES } from './ranges.js'
 export {
   type BarRange,
