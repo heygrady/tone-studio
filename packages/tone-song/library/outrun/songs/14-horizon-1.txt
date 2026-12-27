@@ -1,0 +1,60 @@
+sheet: horizon-song-1
+style: outrun
+key: G minor
+tempo: 100
+seed: 6109
+phrase: 8
+loop: twilight
+note: Hypnotic pulsing twilight cruise anchored on deep sub-pedal holds and mid-register arp interplay.
+
+section: first-star
+bars: 8
+harmony: hollow-1
+fill: whisper-1
+bass: sub-pulse-1, pedal-turn-1 bars 5 to 8
+chords: solemn-1, swell-1
+arp: motor-1, drift-arp-1
+moods: energy 0.45 to 0.58, density 0.52 to 0.7, tension 0.44, brightness 0.38 to 0.52, space 0.84 to 0.68, variation 0.2
+
+section: twilight
+bars: 16
+harmony: resolve-1
+drums: pulse-drums-1, taiko-1, drive-1 bars 1 to 14
+fill: thunder-1, toms-1, lift-1
+bass: sub-pulse-1, roll-1, pedal-turn-1
+chords: solemn-1, hold-1, swell-1
+arp: motor-1, spiral-1, orbit-arp-1
+lead: skyline-lead-1, requiem-1 bars 9 to 16
+moods: energy 0.58 to 0.76, density 0.7 to 0.88, tension 0.54, brightness 0.52 to 0.66, space 0.68 to 0.6, variation 0.4
+
+section: meridian
+bars: 16
+harmony: night-1
+drums: drive-1, cruise-1, taiko-1
+fill: thunder-1, lift-1, toms-1
+bass: roll-1, sub-pulse-1, glide-1
+chords: hold-1, anthem-1, swell-1
+arp: spiral-1, wave-1, motor-1
+lead: soar-lead-1, skyline-lead-1, starway-lead-1
+moods: energy 0.76 to 0.86, density 0.88 to 0.94, tension 0.6, brightness 0.66 to 0.72, space 0.6 to 0.56, variation 0.48
+
+section: dark-mile
+bars: 8
+harmony: dusk-1
+drums: pulse-drums-1, soft-1 bars 1 to 6
+fill: thunder-1, gap-1
+bass: sub-pulse-1, drone-1
+chords: solemn-1
+arp: motor-1, rain-1
+moods: energy 0.86 to 0.52, density 0.94 to 0.6, tension 0.52, brightness 0.72 to 0.44, space 0.56 to 0.84, variation 0.25
+
+section: daybreak-line
+bars: 16
+harmony: lament-1
+drums: cruise-1, drive-1, taiko-1
+fill: thunder-1, snares-1, lift-1
+bass: glide-1, roll-1, climb-1
+chords: swell-1, anthem-1, hold-1
+arp: motor-1, orbit-arp-1, spiral-1
+lead: starway-lead-1, requiem-1, soar-lead-1
+moods: energy 0.52 to 0.84, density 0.6 to 0.92, tension 0.6, brightness 0.44 to 0.7, space 0.84 to 0.6, variation 0.45

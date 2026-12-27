@@ -1,0 +1,60 @@
+sheet: neon-rain-1
+style: outrun
+key: F minor
+tempo: 98
+seed: 3341
+phrase: 8
+loop: wet-asphalt
+note: Rainy midnight highway with lush minor ninths, warm mid arps, and tender eight-bar answers.
+
+section: drizzle
+bars: 8
+harmony: hollow-1
+fill: whisper-1
+bass: drone-1, pedal-turn-1 bars 5 to 8
+chords: solemn-1, swell-1
+arp: rain-1, drift-arp-1
+moods: energy 0.44 to 0.56, density 0.48 to 0.66, tension 0.72, brightness 0.36 to 0.5, space 0.88 to 0.74, variation 0.2
+
+section: wet-asphalt
+bars: 16
+harmony: dusk-1
+drums: pulse-drums-1, half-1, soft-1 bars 1 to 14
+fill: whisper-1, toms-1, thunder-1
+bass: glide-1, pedal-turn-1, sub-pulse-1
+chords: swell-1, solemn-1, hold-1
+arp: orbit-arp-1, wave-1, drift-arp-1
+lead: rain-hook-1, requiem-1 bars 9 to 16
+moods: energy 0.56 to 0.74, density 0.66 to 0.86, tension 0.78, brightness 0.5 to 0.64, space 0.74 to 0.66, variation 0.42
+
+section: windshield
+bars: 16
+harmony: lament-1
+drums: drive-1, cruise-1, half-1
+fill: toms-1, lift-1, bell-1
+bass: roll-1, glide-1, step-1
+chords: swell-1, hold-1, push-1
+arp: motor-1, orbit-arp-1, wave-1
+lead: rain-hook-1, requiem-1, soar-lead-1
+moods: energy 0.74 to 0.84, density 0.86 to 0.92, tension 0.8, brightness 0.64 to 0.7, space 0.66 to 0.62, variation 0.48
+
+section: streetlight
+bars: 8
+harmony: resolve-1
+drums: soft-1, half-1 bars 1 to 6
+fill: whisper-1, gap-1
+bass: pedal-turn-1, drone-1
+chords: solemn-1, swell-1
+arp: rain-1, spark-1
+moods: energy 0.84 to 0.5, density 0.92 to 0.56, tension 0.72, brightness 0.7 to 0.42, space 0.62 to 0.86, variation 0.25
+
+section: neon-wash
+bars: 16
+harmony: night-1
+drums: cruise-1, drive-1, taiko-1
+fill: thunder-1, lift-1, toms-1
+bass: roll-1, sub-pulse-1, glide-1
+chords: swell-1, anthem-1, hold-1
+arp: orbit-arp-1, motor-1, spiral-1
+lead: rain-hook-1, skyline-lead-1, requiem-1
+moods: energy 0.5 to 0.82, density 0.56 to 0.9, tension 0.78, brightness 0.42 to 0.68, space 0.86 to 0.64, variation 0.45
