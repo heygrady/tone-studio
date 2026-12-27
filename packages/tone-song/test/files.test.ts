@@ -43,7 +43,14 @@ describe('the library', () => {
     const { library, sheets } = readFolder(join(LIBRARY_FOLDER, 'outrun'))
 
     // If this fails: yarn workspace @heygrady/tone-song pack-music
-    expect({ ...outrun }).toEqual({ library, sheets })
+    expect(outrun.library).toEqual(library)
+    expect(outrun.sheets).toEqual(sheets)
+    expect(outrun.outrunPack).toEqual({
+      name: 'outrun',
+      library,
+      sheets,
+      defaultStyle: 'nightdrive',
+    })
     expect(
       startSong(outrun.sheets, outrun.library, 1).compose({ from: 0, to: 16 })
     ).not.toEqual([])
