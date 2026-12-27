@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-sequencer",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "description": "Notes at the right time, from clips and from a keyboard, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,
