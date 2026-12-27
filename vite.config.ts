@@ -51,6 +51,7 @@ export default defineConfig({
       {
         // The packages that use Solid.
         files: [
+          'apps/**/*.{ts,tsx}',
           'packages/{solid-tone,tone-mixer,tone-rack,tone-sequencer,tone-session}/**/*.{ts,tsx}',
           'test/*.ts',
         ],

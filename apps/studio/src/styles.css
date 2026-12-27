@@ -1,0 +1,187 @@
+:root {
+  --night: #130b24;
+  --line: #57457f;
+  --text: #ded5f3;
+  /* What sounds */
+  --sound: #ff2f92;
+  /* What a hand does */
+  --hand: #46f2d2;
+  color: var(--text);
+  background: var(--night);
+  font-family: 'Saira Variable', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.rack {
+  display: grid;
+  grid-template-rows: auto 1fr minmax(180px, 34dvh);
+  gap: 24px;
+  height: 100dvh;
+  padding: clamp(16px, 3vw, 44px);
+  overflow: hidden;
+  user-select: none;
+}
+
+h1 {
+  font-size: clamp(36px, 6vw, 84px);
+  font-stretch: 125%;
+  font-weight: 100;
+  line-height: 1;
+}
+
+.signal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--sound);
+}
+
+.play,
+.knob,
+.meter {
+  position: relative;
+}
+
+.play {
+  width: clamp(56px, 7vw, 88px);
+  aspect-ratio: 1;
+  padding: 0;
+  color: var(--hand);
+  cursor: pointer;
+  background: var(--night);
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+}
+
+.play path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1;
+}
+
+.knob {
+  width: clamp(64px, 10vw, 136px);
+  cursor: ns-resize;
+  border-radius: 50%;
+  touch-action: none;
+}
+
+.knob svg {
+  display: block;
+  fill: none;
+}
+
+.knob .face {
+  fill: var(--night);
+}
+
+.knob .path {
+  stroke: var(--line);
+  stroke-width: 1.2;
+}
+
+.knob .value {
+  stroke: var(--hand);
+  stroke-width: 2;
+}
+
+.knob span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding: 2px 8px;
+  font-size: clamp(14px, 1.4vw, 18px);
+  background: var(--night);
+  translate: -50% 0;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--hand);
+  outline-offset: 4px;
+}
+
+.meter {
+  display: flex;
+  gap: 6px;
+  height: min(100%, 220px);
+  padding-left: 12px;
+  background: var(--night);
+}
+
+.meter span {
+  width: 10px;
+  border: 1.5px solid var(--line);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--sound);
+  transform-origin: bottom;
+}
+
+.keys {
+  --white: calc(100% / var(--whites));
+  position: relative;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.keys [data-note] {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  left: calc(var(--place) * var(--white));
+  width: var(--white);
+  border: 1.5px solid var(--line);
+  border-left-width: 0;
+}
+
+.keys [data-note]:first-child {
+  border-left-width: 1.5px;
+}
+
+.keys .black {
+  z-index: 1;
+  bottom: 42%;
+  width: calc(var(--white) * 0.6);
+  background: var(--night);
+  border-left-width: 1.5px;
+}
+
+.keys .clip {
+  background: var(--sound);
+}
+
+.keys .hand {
+  background: var(--hand);
+}
+
+.reach {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--place) * var(--white));
+  width: calc(var(--width) * var(--white));
+  height: 1.5px;
+  background: var(--hand);
+}
+
+.errors {
+  padding: 44px;
+  font-size: 18px;
+  line-height: 1.6;
+}

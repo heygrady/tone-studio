@@ -1,0 +1,42 @@
+{
+  "name": "@heygrady/studio",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The editor app of the studio",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heygrady/tone-studio.git",
+    "directory": "apps/studio"
+  },
+  "scripts": {
+    "build": "vp build",
+    "check": "vp run -t build && vp check",
+    "dev": "vp dev",
+    "format": "vp run -t build && vp check --fix",
+    "lint": "vp run -t build && vp lint",
+    "test:e2e": "vp run -t build && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/saira": "^5.0.0",
+    "@heygrady/solid-tone": "workspace:^",
+    "@heygrady/tone-midi": "workspace:^",
+    "@heygrady/tone-mixer": "workspace:^",
+    "@heygrady/tone-rack": "workspace:^",
+    "@heygrady/tone-sequencer": "workspace:^",
+    "@heygrady/tone-session": "workspace:^",
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:",
+    "tone": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@solidjs/vite-plugin": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

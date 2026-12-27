@@ -61,6 +61,8 @@ Published on GitHub Packages:
 | [`@heygrady/solid-tone`](packages/solid-tone/README.md) | Sounds, instruments and effects as SolidJS components. Start here if you use SolidJS. |
 | [`@heygrady/tone-core`](packages/tone-core/README.md) | Playing sounds by name, in plain Tone.js. Start here if you do not. |
 
+There is also [an editor app](apps/studio/README.md): one bass so far, with keys to play it.
+
 Only in this repository, for now:
 
 | Package | What it is for |

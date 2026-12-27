@@ -1,6 +1,6 @@
 # tone-studio
 
-Packages for sound and music in the browser, built on Tone.js. `tone-core` plays sounds by name, and `solid-tone` makes them SolidJS components. A mixer and a sequencer sit on top. A Yarn 4 monorepo with Vite+ (`vp`): the packages are in `packages/<name>`, each called `@heygrady/<name>`. [development.md](development.md) has setup, dependencies and releases.
+Packages for sound and music in the browser, built on Tone.js. `tone-core` plays sounds by name, and `solid-tone` makes them SolidJS components. A mixer and a sequencer sit on top. A Yarn 4 monorepo with Vite+ (`vp`): the packages are in `packages/<name>`, each called `@heygrady/<name>`. The editor app is in `apps/studio`. [development.md](development.md) has setup, dependencies and releases.
 
 ## How work moves
 
@@ -34,6 +34,7 @@ Run from the repo root. Do not `cd` into a package: the working folder carries o
 | `yarn lint` | the linter alone |
 | `yarn check` | the gate: format, lint, types, workspaces |
 | `yarn test` | every test; `yarn coverage` adds coverage |
+| `yarn workspace @heygrady/studio dev` | [the editor app](apps/studio/README.md), on port 4350 |
 | `yarn studio render <file>` | records music from a file: [the studio command](packages/tone-analyst/README.md) |
 
 All of these build the packages first, because packages import each other's `dist/`. While editing, run the test you are working on:
@@ -53,7 +54,7 @@ yarn vp run --filter '...@heygrady/tone-core' test      # tone-core and what dep
 
 ## Packages
 
-One package owns each domain. A package may import only the workspaces in its row. Add a row with every new package. [docs/architecture.md](docs/architecture.md) says where new code goes, and why the lines are where they are.
+One package owns each domain. A package may import only the workspaces in its row. The app may import all but `tone-analyst`, and no package may import the app. Add a row with every new package. [docs/architecture.md](docs/architecture.md) says where new code goes, and why the lines are where they are.
 
 | Package | Owns | May depend on |
 | --- | --- | --- |
@@ -61,7 +62,7 @@ One package owns each domain. A package may import only the workspaces in its ro
 | `solid-tone` (published) | The same as SolidJS components, and one for every common Tone.js node | tone-core |
 | `tone-mixer` | The console: channels, groups, returns, the master. For now also devices and presets | solid-tone, tone-core, tone-math |
 | `tone-rack` | The live room: instruments with four knobs, and their profiles. MIDI in, sound out | solid-tone, tone-core, tone-midi |
-| `tone-sequencer` | The control room: clock, sequencer, keyboard, patch bay. Sends MIDI | solid-tone, tone-midi |
+| `tone-sequencer` | The control room: clock, sequencer, keyboard, patch bay. Sends MIDI | solid-tone, tone-core, tone-midi |
 | `tone-session` | The whole studio from a file, and the tape machine | tone-sequencer, tone-rack, tone-mixer, solid-tone, tone-core, tone-midi, tone-math |
 | `tone-analyst` | The `studio` command, for Node | tone-session |
 | `tone-harmony` | Scales, chords, voicings, voice leading | tone-midi, tone-math |
@@ -85,7 +86,7 @@ Before you write music theory, rhythm or MIDI code, look whether one of the last
 
 ## Solid 2
 
-`solid-tone`, `tone-mixer`, `tone-rack`, `tone-sequencer` and `tone-session` use Solid 2, which is not Solid 1 and not React. Its guides come with the installed version, so read them there and do not work from memory:
+`solid-tone`, `tone-mixer`, `tone-rack`, `tone-sequencer` `tone-session` and the app use Solid 2, which is not Solid 1 and not React. Its guides come with the installed version, so read them there and do not work from memory:
 
 - **Before you edit Solid code,** read `node_modules/solid-js/skills/solid-2.0/SKILL.md`. Look names up in `node_modules/solid-js/CHEATSHEET.md`.
 - **When a code appears,** such as `[REACTIVE_WRITE_IN_OWNED_SCOPE]`, read its section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` and fix the cause. Do not hide it with `untrack`, `ownedWrite` or `runWithOwner(null, …)`. A code fails the test that caused it, and the linter catches many of the same mistakes.

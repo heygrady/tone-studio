@@ -29,7 +29,7 @@ The list says what happens at which second. [`test/levels.ts`](../test/levels.ts
 | `pitchAt` | Which pitch does it have at this time? |
 | `biggestStep` | Does it click? A click is a jump between two samples. |
 
-Noise is random, so compare levels and times, not exact samples. After a change that must not be heard, render the sounds before and after, and compare the files.
+`rms` and `dB` compare levels. Noise is random, so compare levels and times, not exact samples. After a change that must not be heard, render the sounds before and after, and compare the files.
 
 ## Mistakes in Solid code
 

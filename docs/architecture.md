@@ -3,9 +3,9 @@
 ## Who depends on whom
 
 ```text
-                tone-analyst                the studio command
-                     |
-                tone-session
+              app     tone-analyst          the editor, the studio command
+                 \   /
+              tone-session
              /       |       \
   tone-sequencer  tone-rack  tone-mixer     the studio
              \       |       /
