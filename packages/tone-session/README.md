@@ -23,7 +23,12 @@ A session is plain data: the notes, what plays them, and where every knob and fa
       "bass": {
         "profile": "rolling-saw",
         "knobs": { "tone": 0.6 },
-        "channel": { "level": -4, "group": "rhythm", "sends": { "reverb": -24 } }
+        "channel": {
+          "level": -4,
+          "group": "rhythm",
+          "duck": 6,
+          "sends": { "reverb": -24 }
+        }
       }
     },
     "groups": { "rhythm": { "level": 0 } },
@@ -43,10 +48,25 @@ A session is plain data: the notes, what plays them, and where every knob and fa
 | `profile` | A sound from [`tone-rack`](../tone-rack/README.md#profiles) | |
 | `knobs` | `tone`, `decay`, `color` and `space`, from 0 to 1 | 0.5, 0.5, 0, 0 |
 | `level`, and each send | In dB, -60 to 12 | level 0, no send |
-| `channel` | `level`, `pan` from -1 to 1, `mute`, `group`, `sends` | in the middle, straight to the master |
+| `channel` | `level`, `pan` from -1 to 1, `mute`, `group`, `sends`, and `duck`: how far each kick pushes it down, in dB | in the middle, straight to the master, no duck |
 | `returns.reverb` | The one room for all parts. `decay` is in seconds | 2.5 seconds |
+| `returns.delay` | The one echo for all parts: `steps` to the next echo, `feedback` from 0 to 0.9, and `reverb`, how much of it goes into the room | 3 steps, 0.35, -12 dB |
+| `moods` | `energy`, `brightness` and `space` from 0 to 1, for the start of each bar. The mix engineer turns knobs by them: 0.5 leaves all as the rig has it | nothing moves |
 
 `readSession(data)` reads one. It returns the `session`, complete, or `errors` that say where they are: `rig.parts.bass.knobs.tone is more than 1, and is 2`.
+
+## From a song sheet
+
+`songSession(sheet, library, rig)` has a song from [`tone-song`](../tone-song/README.md) composed and makes a session of it. `@heygrady/tone-session/rigs` has a rig for each style, without loading Tone.js.
+
+```ts
+import { songSession } from '@heygrady/tone-session'
+import { outrun } from '@heygrady/tone-session/rigs'
+import { library, sheets } from '@heygrady/tone-song/outrun'
+
+const [sheet] = sheets
+export const session = sheet && songSession(sheet, library, outrun, { seed: 7 })
+```
 
 ## Play it
 

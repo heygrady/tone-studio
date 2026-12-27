@@ -9,6 +9,7 @@ Sound goes in and sound comes out. It knows no notes and no tempo.
 - **`Channel`**: one for each sound, with level, pan, mute and sends
 - **`Group`**: channels that are mixed together
 - **`Return`**: where the sends arrive, for an effect that all channels share
+- **`Ducker`**: goes around an instrument, and pushes it down with every kick
 - **`Master`**: the way to the speakers. It lets nothing past -1 dBFS
 - **`Console`** goes around all of them, so that they find each other by name
 

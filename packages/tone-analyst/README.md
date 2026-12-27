@@ -11,9 +11,10 @@ Run `yarn build` once, and after every change to the code. Then, from the root o
 ```sh
 yarn studio check library/sessions/one-bass.json     # record it, and report
 yarn studio render library/sessions/one-bass.json    # only record it
+yarn studio check packages/tone-song/library/outrun/songs/sample-1.txt
 ```
 
-A file is a session. [`tone-session`](../tone-session/README.md#a-session) describes it.
+A file is a session, which [`tone-session`](../tone-session/README.md#a-session) describes, or a song sheet in [the song format](../tone-song/docs/format.md). A sheet may use the patterns of `library/outrun`, and gets the rig of its style. `--seed <word>` plays another take of it, and `--bars <n>` only its first bars.
 
 `check` prints the report and writes everything to `recordings/one-bass/`, or to the folder after `--out`:
 

@@ -45,19 +45,31 @@ They go from 0 to 1, and mean the same on every instrument.
 
 ## Profiles
 
-A profile is an instrument as plain data: its waves, its filter, how a note rises and falls, and which notes it can play. `@heygrady/tone-rack/profiles` has them without loading Tone.js.
+A profile is an instrument as plain data. `@heygrady/tone-rack/profiles` has them without loading Tone.js.
 
 | Profile | What it is |
 | --- | --- |
+| `gated-80s` | A drum machine: a round kick, and a snare and toms in a big room that is cut off |
 | `rolling-saw` | Two saws that open and close with every note, over a sub. For the bass |
+| `warm-pad` | Soft chords of three saws each, that open slowly |
+| `glass-pluck` | Short and bright, for notes that run |
+| `neon-lead` | Three saws that sing over everything, and slide |
 
-To add one, put it into `src/profiles` and into the list there. The tests listen to every profile in the list: whether its notes start and end, and whether each knob does what the table says.
+All but the bass are first guesses, and nobody has judged them yet.
+
+To add one, put it into `src/profiles` and into the list there. The tests listen to every profile in the list: whether its notes start and end, whether each knob does what the table says, and whether it is about as loud as the others.
 
 ## The synth
 
-It plays one note at a time. The newest key wins. When it is let go, the one before sounds again if it is still held, without a new start. Notes that overlap slide.
+`createSynth(profile)`, or `<Synth>`. With one voice, the newest key wins. When it is let go, the one before sounds again if it is still held, without a new start. Notes that overlap slide. With more `voices` it plays chords.
 
 Its waves run all the time, like in an analog synth, so a new note never cuts one off and does not click.
+
+## The drum machine
+
+`createDrumMachine(profile)`, or `<DrumMachine>`. It works each drum out as a sample when it is first hit, from sines, noise and metal, and plays that. A note has no end: a drum rings for as long as it does. A closed hat cuts an open one off. The numbers of the notes are `DRUM_NOTES` in [`tone-midi`](../tone-midi/README.md).
+
+Its second output, `trigger`, goes from 0 to 1 and back with every kick. It is for the ducker of the console.
 
 ## Installation
 

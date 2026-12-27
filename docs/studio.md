@@ -40,7 +40,7 @@ The six moods are energy, density, tension, brightness, space and variation, eac
 | Box | Job |
 | --- | --- |
 | Instrument | Has a profile and four knobs: tone, decay, color and space. The knobs go from 0 to 1 and mean the same on every instrument. Knows nothing of chords, songs or its volume in the mix |
-| Drum machine | One instrument with an output for each drum |
+| Drum machine | One instrument for all drums, with a second output that goes up and down with the kick |
 | Pedal | An effect that belongs to one sound, such as chorus or distortion |
 
 ## The console: sound in, sound out
@@ -49,9 +49,9 @@ The six moods are energy, density, tension, brightness, space and variation, eac
 | --- | --- |
 | Channel | One strip for each sound: level, pan, mute and sends. It never sees a note. Solo comes with the second channel |
 | Group | Channels that are mixed together, such as all drums |
-| Return | One reverb, one delay and one chorus for everybody, so that all of it stands in the same room |
-| Ducker | The kick pushes the bass and the pads down for a moment |
-| Master | Glue compressor, limiter and meters. Nothing gets to the speakers another way |
+| Return | One reverb and one delay for everybody, so that all of it stands in the same room |
+| Ducker | The kick pushes the bass and the pads down for a moment. It listens to the drum machine, not to notes |
+| Master | The last fader, a ceiling and meters. Nothing gets to the speakers another way |
 | Tape machine | Records the mix and each channel alone, faster than real time. Also without a browser |
 
 ## Around the studio
@@ -80,7 +80,7 @@ type Clip = { part: Part; bars: number; notes: { step: number; length: number; n
 
 interface Instrument { play(midi: Midi): void; turn(knob: Knob, value: number, over?: Seconds): void; output: ToneAudioNode; dispose(): void }
 
-type Session = { tempo: number; clips: Clip[]; rig: Rig } // all that the studio needs
+type Session = { tempo: number; clips: Clip[]; rig: Rig; moods?: SoundMoods[] } // all that the studio needs
 
 compose(sheet: SongSheet, library: Library, seed: Seed, bars: Range): Clip[] // no sound, no clock
 record(session: Session): Promise<{ mix: Sound; parts: Record<Part, Sound>; pushed: Sound }> // the tape machine

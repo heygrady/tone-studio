@@ -18,22 +18,23 @@ For whoever goes on, also without having been here. Kept up to date with every c
 
 **Done**
 
+- `yarn studio check packages/tone-song/library/outrun/songs/sample-1.txt` plays the whole song through the studio and reports. `--seed` and `--bars` change the take.
 - `tone-rack` has a sound for each part: `gated-80s`, `rolling-saw`, `warm-pad`, `glass-pluck` and `neon-lead`. All are first guesses of an agent that cannot hear. A profile is plain data in `packages/tone-rack/src/profiles`.
-- The ducker: `Ducker` in `tone-mixer` goes around an instrument, and the drum machine has an output that goes up and down with the kick. `channel.duck` in a session says how far, in dB.
-- A first rough song, made by [a script](../../../scripts/rough-song/rough.mjs) with its own mix. It is the state that the owner heard on 2026-12-26 and wants in the game. Its first comment has the command.
+- The rig is data in `packages/tone-session/src/rigs/outrun.ts`. It follows the first rough song, which the owner heard on 2026-12-26 and wants in the game. That one came from a script, which is in the history at `2c6665f`, in `scripts/rough-song`.
+- The ducker, the delay beside the reverb, and the mix engineer (`packages/tone-session/src/mixEngineer.ts`), who turns `tone`, `color` and the sends by brightness, energy and space.
 
 **Next, in this order**
 
-1. The rig of the script as data, and `studio render <song.txt>`.
-2. `<Soundtrack>` for a game: endless, with a clock of its own that reads the time of the audio context and plans 0.3 seconds ahead. The transport of Tone.js looks only as far ahead as `lookAhead`, and a game needs that short for its own sounds. A note whose time is past is left out, its end always comes. `playing` false fades out and takes everything apart.
-3. What it costs, on the audio thread and for each bar on the main thread.
-4. A pull request: changesets for all packages that a game needs, and no `private` in them.
-5. After that: the balance, two takes of the sample song, the four pairs of `tone-song`, and the song in the app.
+1. `<Soundtrack>` for a game, in `tone-session`: endless, from `startSong` in `tone-song`, with a clock of its own that reads the time of the audio context and plans 0.3 seconds ahead. The transport of Tone.js looks only as far ahead as `lookAhead`, and a game needs that short for its own sounds. A note whose time is past is left out, its end always comes. `playing` false fades out and takes everything apart, true goes on at the same bar.
+2. What it costs, on the audio thread and for each bar on the main thread. Suspects: 8 voices of the pad with 3 saws each, filters that are moved by signals all the time, and the reverb.
+3. A release: changesets for all packages that a game needs, and no `private` in them.
+4. After that: the balance, two takes of the sample song, the four pairs of `tone-song`, and the song in the app.
 
 **Good to know**
 
 - Everything can be judged by numbers: `yarn studio check <file>`. Levels of the rough song, each part alone in its place in the mix: drums -15, bass -21, chords -21, arp -20, lead -21 LUFS, the whole -15.5. The drums carry it, and the lead sits 4 to 5 dB over chords and arp when it plays.
-- What the script does and a session cannot yet: a delay of three steps that also goes into the reverb, nothing below 250 Hz in the reverb, a compressor on the master (threshold -16 dB, ratio 2, attack 0.03, release 0.2), and moods that move `tone` of all synths and both returns.
+- The rough song also had a compressor on the master: threshold -16 dB, ratio 2, attack 0.03, release 0.2. It is left out, because it costs time and changes every level. The kick is the loudest thing in the mix, and pushes the ceiling by up to 1 dB.
+- There is no chorus for everybody. The knob `space` does that for each instrument.
 - `findMoods` is cheap, so a mood can be read at every step.
 - Tone.js: in a recording `Tone.immediate()` is always 0, so a knob that is turned later would be heard from the start. The rack has `rightNow()` for it.
 - Tone.js: connecting an envelope to a parameter sets that parameter to 0 first. The ducker goes through a `Gain`, which only adds.
