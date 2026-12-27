@@ -1,0 +1,74 @@
+import type { Rig } from '../session.js'
+
+/**
+ * Nocturnal neon-highway Night Drive rig: true gated-reverb 80s snare,
+ * punchy DX7 FM bass engine, lush Juno-chorused strings halo, warm mid-register
+ * modular arp, and singing analog brass in a silky hall reverb.
+ */
+export const nightdrive: Rig = {
+  parts: {
+    drums: {
+      profile: 'gated-80s',
+      knobs: { tone: 0.6, decay: 0.55, color: 0.1, space: 1 },
+      channel: {
+        level: -2.5,
+        pan: 0,
+        mute: false,
+        group: 'rhythm',
+        duck: 0,
+        sends: { reverb: -12 },
+      },
+    },
+    bass: {
+      profile: 'fm-bass',
+      knobs: { tone: 0.52, decay: 0.55, color: 0.2, space: 0.05 },
+      channel: {
+        level: 2,
+        pan: 0,
+        mute: false,
+        group: 'rhythm',
+        duck: 6,
+        sends: { reverb: -28 },
+      },
+    },
+    chords: {
+      profile: 'cinema-strings',
+      knobs: { tone: 0.64, decay: 0.62, color: 0, space: 1 },
+      channel: {
+        level: -10.5,
+        pan: 0,
+        mute: false,
+        duck: 7,
+        sends: { reverb: -5, delay: -14 },
+      },
+    },
+    arp: {
+      profile: 'modular-arp',
+      knobs: { tone: 0.66, decay: 0.48, color: 0.12, space: 0.9 },
+      channel: {
+        level: -7,
+        pan: -0.42,
+        mute: false,
+        duck: 3,
+        sends: { reverb: -9, delay: -6 },
+      },
+    },
+    lead: {
+      profile: 'analog-brass',
+      knobs: { tone: 0.64, decay: 0.58, color: 0.2, space: 0.82 },
+      channel: {
+        level: -4,
+        pan: 0.28,
+        mute: false,
+        duck: 2,
+        sends: { reverb: -8, delay: -9 },
+      },
+    },
+  },
+  groups: { rhythm: { level: 0 } },
+  returns: {
+    reverb: { level: 0, decay: 3.6 },
+    delay: { level: 0, steps: 3, feedback: 0.34, reverb: -10 },
+  },
+  master: { level: -5.5 },
+}
