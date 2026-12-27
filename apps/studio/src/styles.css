@@ -396,6 +396,35 @@ h1 {
   background: color-mix(in srgb, var(--hand) 14%, var(--night));
 }
 
+.pill.muted {
+  color: var(--sound);
+  border-color: var(--sound);
+  background: color-mix(in srgb, var(--sound) 14%, var(--night));
+}
+
+.stem-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.stem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 6px;
+}
+
+.stem-name {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+}
+
 .mood-list {
   display: flex;
   flex-direction: column;

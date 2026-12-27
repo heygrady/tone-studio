@@ -1,4 +1,5 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
+import type { Rig } from '@heygrady/tone-session'
 import { grid, outrun } from '@heygrady/tone-session/rigs'
 import { Soundtrack } from '@heygrady/tone-session/soundtrack'
 import {
@@ -84,6 +85,9 @@ const PRESETS: readonly PlacePreset[] = [
 
 const TEMPO_GLIDE_OPTIONS = [0, 2, 4, 8] as const
 
+const STEM_PARTS = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
+type StemPart = (typeof STEM_PARTS)[number]
+
 const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =
   [
     { id: 'grid', label: 'grid', detail: 'cinematic sub, strings & brass' },
@@ -105,17 +109,68 @@ export function SoundtrackPlayer(): JSX.Element {
   const [rigId, setRigId] = createSignal<RigId>('grid')
   const [activePreset, setActivePreset] = createSignal<string>('Home / Rust')
   const [moodOverrides, setMoodOverrides] = createSignal<Partial<Moods>>({})
+  const [muted, setMuted] = createSignal<ReadonlySet<StemPart>>(new Set())
+  const [soloed, setSoloed] = createSignal<ReadonlySet<StemPart>>(new Set())
 
   const activeSheet = createMemo(() => findSheet(sheetName()))
   const activeSheets = createMemo(() => {
     const current = activeSheet()
     return current === undefined ? [] : [current]
   })
-  const activeRig = createMemo(() => (rigId() === 'outrun' ? outrun : grid))
+  const baseRig = createMemo(() => (rigId() === 'outrun' ? outrun : grid))
+  const activeRig = createMemo<Rig>(() => {
+    const rig = baseRig()
+    const m = muted()
+    const s = soloed()
+    if (m.size === 0 && s.size === 0) return rig
+    const hasSolo = s.size > 0
+    const isMuted = (part: StemPart) => (hasSolo ? !s.has(part) : m.has(part))
+    const apply = <T extends { channel: { mute: boolean } }>(
+      part: StemPart,
+      own: T | undefined
+    ): T | undefined =>
+      own === undefined
+        ? undefined
+        : { ...own, channel: { ...own.channel, mute: isMuted(part) } }
+    return {
+      ...rig,
+      parts: {
+        ...rig.parts,
+        drums: apply('drums', rig.parts.drums),
+        bass: apply('bass', rig.parts.bass),
+        chords: apply('chords', rig.parts.chords),
+        arp: apply('arp', rig.parts.arp),
+        lead: apply('lead', rig.parts.lead),
+      },
+    }
+  })
   const activeMoods = createMemo(() => {
     const overrides = moodOverrides()
     return Object.keys(overrides).length === 0 ? undefined : overrides
   })
+
+  const toggleMute = (part: StemPart) => {
+    setMuted((prev) => {
+      const next = new Set(prev)
+      if (next.has(part)) next.delete(part)
+      else next.add(part)
+      return next
+    })
+  }
+
+  const toggleSolo = (part: StemPart) => {
+    setSoloed((prev) => {
+      const next = new Set(prev)
+      if (next.has(part)) next.delete(part)
+      else next.add(part)
+      return next
+    })
+  }
+
+  const clearStems = () => {
+    setMuted(new Set<StemPart>())
+    setSoloed(new Set<StemPart>())
+  }
 
   const togglePlay = () => {
     void startAudio()
@@ -201,8 +256,8 @@ export function SoundtrackPlayer(): JSX.Element {
         <div class="transport-title">
           <h1>soundtrack</h1>
           <p class="transport-meta">
-            {activeSheet()?.name ?? 'none'} · {style()} · {rigId()} ·{' '}
-            {activeSheet()?.tempo ?? 0} BPM
+            {activeSheet()?.name ?? 'none'} · {activeSheet()?.key ?? ''} ·{' '}
+            {activeSheet()?.tempo ?? 0} BPM · {style()} · {rigId()}
           </p>
         </div>
 
@@ -335,6 +390,42 @@ export function SoundtrackPlayer(): JSX.Element {
                     <span class="card-title">{option.label}</span>
                     <span class="card-sub">{option.detail}</span>
                   </button>
+                )}
+              </For>
+            </div>
+          </section>
+
+          <section class="audition-section">
+            <div class="section-header">
+              <h2>Stems</h2>
+              <button type="button" class="pill" onClick={clearStems}>
+                All On
+              </button>
+            </div>
+            <div class="stem-list">
+              <For each={STEM_PARTS}>
+                {(part) => (
+                  <div class="stem-row">
+                    <span class="stem-name">{part}</span>
+                    <div class="pill-row">
+                      <button
+                        type="button"
+                        class={{ pill: true, muted: muted().has(part) }}
+                        aria-label={`Mute ${part}`}
+                        onClick={() => toggleMute(part)}
+                      >
+                        M
+                      </button>
+                      <button
+                        type="button"
+                        class={{ pill: true, active: soloed().has(part) }}
+                        aria-label={`Solo ${part}`}
+                        onClick={() => toggleSolo(part)}
+                      >
+                        S
+                      </button>
+                    </div>
+                  </div>
                 )}
               </For>
             </div>
