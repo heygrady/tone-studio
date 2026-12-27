@@ -8,6 +8,8 @@ export const neonLead: SynthProfile = {
   oscillator: { type: 'sawtooth', copies: 3, spread: 18 },
   sub: -18,
   glide: 0.045,
+  velocityFilter: 0.5,
+  drift: { rate: 0.45, depth: 4 },
   highpass: 240,
   chorus: { frequency: 0.8, delayTime: 3.2, depth: 0.5, wet: 0.45 },
   filter: {

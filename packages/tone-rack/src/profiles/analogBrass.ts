@@ -8,6 +8,8 @@ export const analogBrass: SynthProfile = {
   voices: 8,
   oscillator: { type: 'sawtooth', copies: 3, spread: 22 },
   sub: -16,
+  velocityFilter: 0.55,
+  drift: { rate: 0.35, depth: 5 },
   highpass: 140,
   chorus: { frequency: 0.6, delayTime: 3.8, depth: 0.65, wet: 0.65 },
   filter: {

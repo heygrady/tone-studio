@@ -15,12 +15,19 @@ import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
 import { modularArp } from './modularArp.js'
 import { neonLead } from './neonLead.js'
+import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { subDrone } from './subDrone.js'
-import type { DrumProfile, Profile, SynthProfile } from './types.js'
+import type {
+  DrumProfile,
+  EffectsProfile,
+  Profile,
+  SynthProfile,
+} from './types.js'
 import { warmPad } from './warmPad.js'
 
 export * from '../knobs.js'
+export { EFFECT_NOTES, type EffectVoice, riserFx } from './riserFx.js'
 export type * from './types.js'
 
 /** Every synth by its name. */
@@ -43,18 +50,31 @@ export const DRUM_MACHINES = {
   'cinema-drums': cinemaDrums,
 } as const satisfies Record<string, DrumProfile>
 
+/** Every cinematic transition FX rack by its name. */
+export const EFFECTS = {
+  'riser-fx': riserFx,
+} as const satisfies Record<string, EffectsProfile>
+
 /** Every profile by its name. */
-export const PROFILES = { ...SYNTHS, ...DRUM_MACHINES }
+export const PROFILES = { ...SYNTHS, ...DRUM_MACHINES, ...EFFECTS }
 
 export type SynthName = keyof typeof SYNTHS
 export type DrumMachineName = keyof typeof DRUM_MACHINES
+export type EffectsName = keyof typeof EFFECTS
 export type ProfileName = keyof typeof PROFILES
 
 export const isDrumMachine = (name: ProfileName): name is DrumMachineName =>
   Object.hasOwn(DRUM_MACHINES, name)
 
+export const isEffects = (name: string): name is EffectsName =>
+  Object.hasOwn(EFFECTS, name)
+
 const DRUMS = new Set<number>(Object.values(DRUM_NOTES))
+const FX_NOTES = new Set<number>(Object.values(EFFECT_NOTES))
 
 /** Whether an instrument makes a sound for a MIDI note. */
 export const canPlay = ({ kind, range }: Profile, note: number): boolean =>
-  note >= range[0] && note <= range[1] && (kind === 'synth' || DRUMS.has(note))
+  note >= range[0] &&
+  note <= range[1] &&
+  (kind === 'synth' ||
+    (kind === 'drums' ? DRUMS.has(note) : FX_NOTES.has(note)))

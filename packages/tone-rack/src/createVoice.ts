@@ -32,7 +32,14 @@ export function createVoice(
   profile: SynthProfile,
   output: Tone.ToneAudioNode
 ): Voice {
-  const { oscillator, fm, filter: opening, loudness } = profile
+  const {
+    oscillator,
+    fm,
+    filter: opening,
+    loudness,
+    velocityFilter = 0,
+    drift,
+  } = profile
 
   const saws =
     fm !== undefined
@@ -52,6 +59,18 @@ export function createVoice(
     profile.sub === undefined
       ? undefined
       : new Tone.Oscillator({ type: 'sine', volume: profile.sub })
+  const shimmer =
+    profile.shimmer === undefined
+      ? undefined
+      : new Tone.Oscillator({ type: 'sine', volume: profile.shimmer })
+  const driftLfo =
+    drift === undefined
+      ? undefined
+      : new Tone.LFO({
+          frequency: drift.rate,
+          min: -drift.depth,
+          max: drift.depth,
+        })
   const filter = new Tone.Filter({
     type: 'lowpass',
     rolloff: -24,
@@ -69,19 +88,24 @@ export function createVoice(
   const level = new Tone.AmplitudeEnvelope(loudness)
 
   cutoff.connect(filter.frequency)
+  driftLfo?.connect(saws.detune)
   saws.connect(filter)
   sub?.connect(filter)
+  shimmer?.connect(filter)
   filter.chain(level, output)
   // They run all the time, like in an analog synth. A new note never cuts a
   // wave off in the middle, so it does not click.
   saws.start(0)
   sub?.start(0)
+  shimmer?.start(0)
+  driftLfo?.start(0)
   let started = 0
 
   const slideTo: Voice['slideTo'] = (at, note, seconds) => {
     for (const [source, pitch] of [
       [saws, hz(note)],
       [sub, hz(note) / 2],
+      [shimmer, hz(note) * 2],
     ] as const) {
       if (source === undefined) continue
       source.frequency.cancelAndHoldAtTime(at)
@@ -95,8 +119,19 @@ export function createVoice(
     start(at, note, strength, slide = 0) {
       slideTo(at, note, slide)
       started = at
-      level.triggerAttack(at, strength / 127)
-      cutoff.triggerAttack(at)
+      const vel = Math.min(1, Math.max(0, strength / 127))
+      const filterVel =
+        velocityFilter > 0
+          ? Math.min(
+              1.25,
+              Math.max(
+                0.1,
+                1 - velocityFilter + velocityFilter * (strength / 100)
+              )
+            )
+          : 1
+      level.triggerAttack(at, vel)
+      cutoff.triggerAttack(at, filterVel)
     },
     end(at) {
       const last = Math.max(at, started + SHORTEST)
@@ -115,7 +150,15 @@ export function createVoice(
       cutoff.release = opening.release * factor
     },
     dispose() {
-      for (const node of [saws, sub, filter, cutoff, level]) {
+      for (const node of [
+        saws,
+        sub,
+        shimmer,
+        driftLfo,
+        filter,
+        cutoff,
+        level,
+      ]) {
         if (node) disposeNode(node)
       }
     },

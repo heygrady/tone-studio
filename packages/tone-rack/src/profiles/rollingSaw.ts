@@ -8,6 +8,7 @@ export const rollingSaw: SynthProfile = {
   oscillator: { type: 'sawtooth', copies: 2, spread: 14 },
   sub: -15,
   glide: 0.05,
+  velocityFilter: 0.45,
   filter: {
     closed: 190,
     octaves: 3.7,

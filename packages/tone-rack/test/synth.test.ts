@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { dB, onset, peak, pitchAt, rms } from '../../../test/levels.ts'
 import {
   createDrumMachine,
+  createEffects,
   createSynth,
   type Knobs,
   type Profile,
@@ -25,7 +26,9 @@ const listen = async (
     const synth =
       profile.kind === 'synth'
         ? createSynth(profile)
-        : createDrumMachine(profile)
+        : profile.kind === 'drums'
+          ? createDrumMachine(profile)
+          : createEffects(profile)
     synth.output.connect(speakers)
     for (const [knob, value] of Object.entries(knobs)) {
       synth.turn(knob as keyof Knobs, value, 0.001)

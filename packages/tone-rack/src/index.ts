@@ -8,8 +8,10 @@
  */
 
 export * from './createDrumMachine.js'
+export * from './createEffects.js'
 export * from './createSynth.js'
 export * from './DrumMachine.js'
+export * from './EffectsRack.js'
 export type * from './Instrument.js'
 export * from './profiles/index.js'
 export * from './Synth.js'
