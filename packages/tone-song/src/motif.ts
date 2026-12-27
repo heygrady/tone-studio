@@ -440,16 +440,23 @@ export function assembleSongWithMotifs(
   seed: Seed
 ): { sheet: SongSheet; library: Library } {
   const style: StyleName = options?.style ?? 'nightdrive'
-  const motifA = synthesizeLeadPattern(
+  const rawA = synthesizeLeadPattern(
     `${String(seed)}-a`,
     style,
     `motif-a-${String(seed)}`
   )
-  const motifB = synthesizeLeadPattern(
+  const rawB = synthesizeLeadPattern(
     `${String(seed)}-b`,
     style,
     `motif-b-${String(seed)}`
   )
+  const provisional = assembleSong(library, options, seed)
+  const fitPhrase = (pattern: Pattern): Pattern =>
+    pattern.bars.length > provisional.phrase
+      ? { ...pattern, bars: pattern.bars.slice(0, provisional.phrase) }
+      : pattern
+  const motifA = fitPhrase(rawA)
+  const motifB = fitPhrase(rawB)
   const extended: Library = {
     patterns: {
       ...library.patterns,
@@ -470,19 +477,13 @@ export function assembleSongWithMotifs(
     },
     seed
   )
+  let singleCount = 0
   const withMotifs: SongSheet = {
     ...sheet,
     sections: sheet.sections.map((section) => {
-      if (section.name === 'lift') {
-        return {
-          ...section,
-          layers: {
-            ...section.layers,
-            lead: { patterns: [motifA.name] },
-          },
-        }
-      }
-      if (section.name === 'peak') {
+      const lead = section.layers.lead
+      if (!lead) return section
+      if (lead.patterns.length >= 2) {
         return {
           ...section,
           layers: {
@@ -491,7 +492,15 @@ export function assembleSongWithMotifs(
           },
         }
       }
-      return section
+      const chosen = singleCount % 2 === 0 ? motifA.name : motifB.name
+      singleCount += 1
+      return {
+        ...section,
+        layers: {
+          ...section.layers,
+          lead: { patterns: [chosen] },
+        },
+      }
     }),
   }
   return { sheet: withMotifs, library: extended }

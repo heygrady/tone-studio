@@ -9,7 +9,11 @@ import {
 import * as outrun from '../src/outrun.js'
 
 describe('automated effects clips', () => {
-  const sheet = assembleSong(outrun.library, { style: 'nightdrive' }, 'fx-1')
+  const sheet = assembleSong(
+    outrun.library,
+    { style: 'nightdrive', form: 'progressive' },
+    'fx-1'
+  )
 
   it('omits effects clips unless enabled', () => {
     const clips = compose(sheet, outrun.library, sheet.seed, {
@@ -34,16 +38,23 @@ describe('automated effects clips', () => {
     expect(notes.some((n) => n.note === EFFECT_NOTES.impact)).toBe(true)
     expect(notes.some((n) => n.note === EFFECT_NOTES.swell)).toBe(true)
 
-    // `lift` starts at bar 24 (step 384): riser at bar 22 (step 352), impact at bar 24.
+    // `cruise` starts at bar 16: riser at bar 14, impact at bar 16.
     expect(
-      notes.some((n) => n.note === EFFECT_NOTES.riser && n.step === 22 * 16)
+      notes.some((n) => n.note === EFFECT_NOTES.riser && n.step === 14 * 16)
     ).toBe(true)
     expect(
-      notes.some((n) => n.note === EFFECT_NOTES.impact && n.step === 24 * 16)
+      notes.some((n) => n.note === EFFECT_NOTES.impact && n.step === 16 * 16)
     ).toBe(true)
-    // `breakdown` starts at bar 32: reverse swell at bar 31 (step 496).
+    // `breakdown` starts at bar 32: reverse swell at bar 31.
     expect(
       notes.some((n) => n.note === EFFECT_NOTES.swell && n.step === 31 * 16)
+    ).toBe(true)
+    // `peak` starts at bar 40: riser at bar 38, impact at bar 40.
+    expect(
+      notes.some((n) => n.note === EFFECT_NOTES.riser && n.step === 38 * 16)
+    ).toBe(true)
+    expect(
+      notes.some((n) => n.note === EFFECT_NOTES.impact && n.step === 40 * 16)
     ).toBe(true)
   })
 
@@ -52,7 +63,7 @@ describe('automated effects clips', () => {
       effects: true,
     })
     const fx = song
-      .compose({ from: 20, to: 28 })
+      .compose({ from: 12, to: 20 })
       .find((c) => c.part === 'effects')
     expect(fx?.notes.map((n) => n.note)).toEqual([
       EFFECT_NOTES.riser,
