@@ -81,6 +81,7 @@ export const STYLE_NAMES = [
   'darksynth',
   'starlight',
   'grid',
+  'nightdrive',
 ] as const
 
 export type StyleName = (typeof STYLE_NAMES)[number]
@@ -390,6 +391,56 @@ export const STYLES: Record<StyleName, StyleProfile> = {
         'beacon-1': ['fanfare-1', 'apex-1'],
         'stride-1': ['fanfare-1', 'strike-1'],
         'horizon-lead-1': ['fanfare-1', 'long-1'],
+      },
+    },
+  },
+  nightdrive: {
+    name: 'nightdrive',
+    description:
+      'Warm nocturnal neon-highway cruise with rolling bass, lush pads, hypnotic arps, and singing hooks',
+    tempo: { scale: 0.96, min: 96, max: 108 },
+    moods: {
+      energy: { scale: 0.82, offset: 0.1, min: 0.45, max: 0.9 },
+      density: { scale: 0.85, offset: 0.08, min: 0.5, max: 0.95 },
+      tension: { scale: 0.85, offset: 0.12, min: 0.35, max: 0.72 },
+      brightness: { scale: 0.72, offset: 0.05, min: 0.35, max: 0.72 },
+      space: { scale: 0.55, offset: 0.35, min: 0.58, max: 0.9 },
+      variation: { scale: 0.8, offset: 0.05, min: 0.2, max: 0.55 },
+    },
+    calmDrums: {
+      belowEnergy: 0.56,
+      dropBelow: 0.45,
+      patterns: ['pulse-drums-1', 'soft-1'],
+    },
+    swapPatterns: {
+      drums: {
+        'rush-1': ['drive-1', 'cruise-1'],
+        'break-1': ['drive-1', 'pulse-drums-1'],
+        'soar-1': ['drive-2', 'cruise-1'],
+        'soft-1': ['pulse-drums-1', 'half-1'],
+      },
+      fill: {
+        'stutter-1': ['toms-1', 'lift-1'],
+        'cascade-1': ['toms-1', 'snares-1'],
+      },
+      bass: {
+        'stab-1': ['roll-1', 'glide-1'],
+        'gallop-1': ['roll-1', 'octaves-1'],
+        'drone-1': ['pedal-turn-1', 'glide-1'],
+      },
+      chords: {
+        'chop-1': ['hold-1', 'swell-1'],
+        'clave-1': ['hold-1', 'push-1'],
+        'pulse-1': ['swell-1', 'push-1'],
+      },
+      arp: {
+        'dart-1': ['motor-1', 'wave-1'],
+        'fall-1': ['wave-1', 'orbit-arp-1'],
+        'rise-1': ['motor-1', 'orbit-arp-1'],
+      },
+      lead: {
+        'strike-1': ['skyline-lead-1', 'soar-lead-1'],
+        'fanfare-1': ['soar-lead-1', 'requiem-1'],
       },
     },
   },

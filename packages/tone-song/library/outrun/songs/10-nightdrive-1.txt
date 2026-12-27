@@ -1,0 +1,60 @@
+sheet: nightdrive-1
+style: outrun
+key: A minor
+tempo: 102
+seed: 1986
+phrase: 8
+loop: cruise
+note: Warm neon-highway cruise with rolling bass, lush minor pads, and soaring singing hooks.
+
+section: lights
+bars: 8
+harmony: hollow-1
+fill: whisper-1
+bass: pedal-turn-1 bars 5 to 8
+chords: swell-1, hold-1
+arp: wave-1, orbit-arp-1
+moods: energy 0.45 to 0.58, density 0.5 to 0.72, tension 0.35, brightness 0.38 to 0.54, space 0.85 to 0.65, variation 0.15
+
+section: cruise
+bars: 16
+harmony: night-1
+drums: drive-1, cruise-1 bars 1 to 14
+fill: toms-1, lift-1, thunder-1
+bass: roll-1, glide-1
+chords: hold-1, swell-1
+arp: motor-1, orbit-arp-1
+lead: skyline-lead-1 bars 9 to 16
+moods: energy 0.58 to 0.78, density 0.68 to 0.9, tension 0.45, brightness 0.54 to 0.68, space 0.65 to 0.58, variation 0.3
+
+section: overpass
+bars: 16
+harmony: resolve-1
+drums: drive-2, cruise-1
+fill: toms-1, snares-1, lift-1
+bass: octaves-1, roll-1
+chords: anthem-1, hold-1
+arp: motor-1, wave-1
+lead: soar-lead-1, skyline-lead-1, call-1
+moods: energy 0.78 to 0.88, density 0.9 to 0.95, tension 0.52, brightness 0.68 to 0.72, space 0.58 to 0.55, variation 0.4
+
+section: midnight-stop
+bars: 8
+harmony: dusk-1
+drums: half-1 bars 1 to 6
+fill: gap-1, toms-1
+bass: pedal-turn-1
+chords: solemn-1, swell-1
+arp: drift-arp-1, spark-1
+moods: energy 0.88 to 0.54, density 0.95 to 0.6, tension 0.48, brightness 0.72 to 0.45, space 0.55 to 0.82, variation 0.2
+
+section: neon-peak
+bars: 16
+harmony: lament-1
+drums: cruise-1, drive-2
+fill: thunder-1, lift-1, toms-1
+bass: roll-1, climb-1
+chords: hold-1, anthem-1
+arp: motor-1, gleam-1
+lead: soar-lead-1, skyline-lead-1, apex-1
+moods: energy 0.54 to 0.86, density 0.6 to 0.95, tension 0.58, brightness 0.45 to 0.7, space 0.82 to 0.58, variation 0.38
