@@ -36,14 +36,21 @@ interface Round {
  * next one, and on nothing else.
  *
  * @param after - The first bar of the next section
+ * @param limitBars - Stop the section early at this bar (used when a transition cuts mid-section)
  */
 export function voiceSection(
   place: Place,
   after: Place | undefined,
-  library: Library
+  library: Library,
+  limitBars?: number
 ): VoicedSpan[] {
-  const listRounds = (at: Place): Round[] => {
-    const spans = layChords(at.section, keyOf(at.sheet), library)
+  const listRounds = (at: Place, limit?: number): Round[] => {
+    const allSpans = layChords(at.section, keyOf(at.sheet), library)
+    const maxStep = limit !== undefined ? limit * STEPS_PER_BAR : undefined
+    const spans =
+      maxStep !== undefined
+        ? allSpans.filter((span) => span.from < maxStep)
+        : allSpans
     return [...Map.groupBy(spans, (span) => span.round).values()].map(
       (round) => {
         const bar = (round[0]?.from ?? 0) / STEPS_PER_BAR
@@ -54,7 +61,7 @@ export function voiceSection(
     )
   }
 
-  const rounds = listRounds(place)
+  const rounds = listRounds(place, limitBars)
   const [following] = after ? listRounds(after) : []
   return rounds.flatMap(({ spans, voicings }, index) => {
     const next = (rounds[index + 1] ?? following)?.voicings

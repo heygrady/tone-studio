@@ -33,12 +33,16 @@ import { startSong } from '@heygrady/tone-song'
 const song = startSong(sheets, library, seed)
 song.compose({ from: 0, to: 4 })
 song.compose({ from: 4, to: 8 }, { density: 0.9, tension: 0.7 })
+song.transitionTo('ember-1')
+song.setSheets(otherSheets, { tempoBars: 8 })
+song.findSheet(8)
 song.findMoods(4.5)
 song.findTempo(4)
 ```
 
 - **The bars count up** and never start again. Keep one song through menus, rounds and pauses.
 - **The sheets follow each other,** in the order of the list. The first time, each is played from its start, and after that from its `loop` section. Each round is a new take. The chords lead over from one sheet to the next. The tempo changes there too, so ask for it at every bar.
+- **Dynamic transitions** (`transitionTo(target, options)` and `setSheets(sheets, options)`) switch cleanly at the next uncomposed phrase boundary (or `atBar`, rounded up to a phrase boundary). The outgoing chords lead smoothly into the first chord of the new sheet — even when cutting mid-section — and the tempo glides smoothly over `tempoBars` (default 8; 0 for an instant change). Rapid calls before the boundary replace the pending transition instead of piling up. `findSheet(bar)` returns the sheet active at any bar.
 - **The game can set moods.** They take the place of what the sheet says, for whole phrases: a phrase that has begun stays as it is, and the next one follows. `brightness` and `space` change no note, and which inversion a chord has is always up to the sheet. `findMoods` always gives the moods of the sheet.
 - **It remembers what it has played,** so a few bars cost the same after ten hours as at the start: about 0.2 ms for four bars on a fast computer. Only the first call takes some milliseconds, because nothing is warm yet. Make that call while the game loads.
 - **It is plain data,** so all of it can run in a worker.

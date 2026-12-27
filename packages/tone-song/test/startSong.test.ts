@@ -220,3 +220,127 @@ describe('moods from the game', () => {
     expect(song.findMoods(from)).toEqual(findMoods(sampleSheet, from))
   })
 })
+
+describe('dynamic transitions', () => {
+  const third: SongSheet = {
+    ...sampleSheet,
+    name: 'third',
+    key: 'E minor',
+    tempo: sampleSheet.tempo + 16,
+  }
+
+  it('transitions to another sheet by name or object at the next phrase boundary', () => {
+    const song = startSong([sampleSheet, second], outrun, 't1')
+
+    // Compose the first 4 bars of an 8-bar phrase: phrase [0, 8) stays on sampleSheet.
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.transitionTo('second')
+    expect(switchBar).toBe(8)
+    expect(song.findSheet(0).name).toBe(sampleSheet.name)
+    expect(song.findSheet(7).name).toBe(sampleSheet.name)
+    expect(song.findSheet(8).name).toBe('second')
+
+    // Compose the remainder of the outgoing phrase and into the new sheet.
+    const rest = song.compose({ from: 4, to: 8 })
+    expect(rest.length).toBeGreaterThan(0)
+    expect(song.findMoods(8)).toEqual(findMoods(second, 0))
+
+    // Transition by sheet object to a new sheet at the next phrase boundary (16).
+    song.compose({ from: 8, to: 12 })
+    const nextSwitch = song.transitionTo(third)
+    expect(nextSwitch).toBe(16)
+    expect(song.findSheet(15).name).toBe('second')
+    expect(song.findSheet(16).name).toBe('third')
+    expect(song.compose({ from: 12, to: 20 }).length).toBeGreaterThan(0)
+  })
+
+  it('glides tempo gradually over tempoBars and supports instant switches', () => {
+    const song = startSong([sampleSheet, third], outrun, 'tempo')
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.transitionTo('third', { tempoBars: 8 })
+    expect(switchBar).toBe(8)
+
+    expect(song.findTempo(7)).toBe(sampleSheet.tempo)
+    expect(song.findTempo(8)).toBeCloseTo(sampleSheet.tempo)
+    expect(song.findTempo(12)).toBeCloseTo(
+      (sampleSheet.tempo + third.tempo) / 2
+    )
+    expect(song.findTempo(16)).toBe(third.tempo)
+
+    const instant = startSong([sampleSheet, third], outrun, 'tempo')
+    instant.compose({ from: 0, to: 4 })
+    instant.transitionTo('third', { tempoBars: 0 })
+    expect(instant.findTempo(7)).toBe(sampleSheet.tempo)
+    expect(instant.findTempo(8)).toBe(third.tempo)
+  })
+
+  it('replaces uncomposed future transitions when steering rapidly', () => {
+    const song = startSong([sampleSheet, second, third], outrun, 'rapid')
+    song.compose({ from: 0, to: 4 })
+
+    expect(song.transitionTo('second')).toBe(8)
+    expect(song.transitionTo('third')).toBe(8)
+    expect(song.findSheet(8).name).toBe('third')
+  })
+
+  it('replaces the upcoming playlist with setSheets', () => {
+    const song = startSong([sampleSheet], outrun, 'list')
+    song.compose({ from: 0, to: 4 })
+    const switchBar = song.setSheets([second, third])
+    expect(switchBar).toBe(8)
+
+    expect(song.findSheet(8).name).toBe('second')
+    expect(song.findSheet(8 + total).name).toBe('third')
+  })
+
+  it('leads chords smoothly across a mid-section transition', () => {
+    const song = startSong([sampleSheet, second], outrun, 'voice')
+    // Move into `drive` (16 bars: 8..24) and transition at bar 16 (mid-section).
+    song.compose({ from: 0, to: 12 })
+    expect(song.transitionTo('second')).toBe(16)
+
+    const chords = song
+      .compose({ from: 12, to: 20 })
+      .find(({ part }) => part === 'chords')
+    const strikes = [
+      ...Map.groupBy(chords?.notes ?? [], ({ step }) => step).values(),
+    ].map((notes) => notes.map(({ note }) => note).sort((a, b) => a - b))
+
+    expect(strikes.length).toBeGreaterThan(2)
+    for (const [index, notes] of strikes.entries()) {
+      const next = strikes[index + 1]
+      if (!next) break
+      for (const [voice, note] of notes.entries()) {
+        expect(Math.abs((next[voice] ?? note) - note)).toBeLessThanOrEqual(6)
+      }
+    }
+  })
+
+  it('is deterministic for the same seed and transition sequence', () => {
+    const run = () => {
+      const song = startSong([sampleSheet, second, third], outrun, 'det')
+      const a = song.compose({ from: 0, to: 4 })
+      song.transitionTo('second')
+      const b = song.compose({ from: 4, to: 16 })
+      song.transitionTo('third', { tempoBars: 4 })
+      const c = song.compose({ from: 16, to: 28 })
+      return [a, b, c]
+    }
+    expect(run()).toEqual(run())
+  })
+
+  it('validates transition targets up front', () => {
+    const song = startSong([sampleSheet], outrun, 'err')
+    expect(() => song.transitionTo('missing')).toThrow(
+      'There is no sheet "missing" in this song'
+    )
+    expect(() => song.setSheets([])).toThrow('at least one sheet')
+  })
+
+  it('rounds explicit atBar up to a phrase boundary', () => {
+    const song = startSong([sampleSheet, second], outrun, 'snap')
+    expect(song.transitionTo('second', { atBar: 10 })).toBe(16)
+    expect(song.findSheet(15).name).toBe(sampleSheet.name)
+    expect(song.findSheet(16).name).toBe('second')
+  })
+})
