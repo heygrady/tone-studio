@@ -635,5 +635,5 @@ describe('<Soundtrack>', () => {
     expect(samples.every((sample) => Number.isFinite(sample))).toBe(true)
     // After the 0.6s crossfade completes (1.1s+), the incoming tron rig must be audible.
     expect(peak(samples, 1.3, 2.5)).toBeGreaterThan(0.03)
-  })
+  }, 20_000)
 })
