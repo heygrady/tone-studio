@@ -729,4 +729,65 @@ describe('<Soundtrack>', () => {
     // Must emit notes right away on resume instead of restarting at step 0 with 0 notes.
     expect(notesAfterResume).toBeGreaterThan(0)
   }, 20_000)
+
+  it('uses synthFactory for matching synth profiles and falls back when it returns undefined', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const seenNames: string[] = []
+    const played: number[] = []
+    const turned: string[] = []
+    let disposed = 0
+
+    const synthFactory = (_profile: unknown, name: string) => {
+      seenNames.push(name)
+      if (name !== 'warm-pad') return undefined
+      const output = new Tone.Volume(-6)
+      return {
+        output,
+        play(midi: { kind: string; note: number }) {
+          if (midi.kind === 'on') played.push(midi.note)
+        },
+        turn(knob: string) {
+          turned.push(knob)
+        },
+        dispose() {
+          disposed += 1
+          output.dispose()
+        },
+      }
+    }
+
+    const customRig = structuredClone(lightRig)
+    customRig.parts.chords = {
+      profile: 'warm-pad',
+      knobs: { tone: 0.6, decay: 0.5, color: 0.5, space: 0.5 },
+      channel: {
+        level: -6,
+        pan: 0,
+        mute: false,
+        duck: 0,
+        sends: {},
+      },
+    }
+
+    await renderChannels(
+      0.8,
+      () => (
+        <Soundtrack
+          rig={customRig}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          synthFactory={synthFactory}
+          onReady={reverb.resolve}
+        />
+      ),
+      { channels: 2, ready: () => reverb.promise }
+    )
+
+    expect(seenNames).toContain('warm-pad')
+    expect(played.length).toBeGreaterThan(0)
+    expect(turned.length).toBeGreaterThan(0)
+    expect(disposed).toBe(1)
+  })
 })

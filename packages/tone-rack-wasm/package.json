@@ -35,7 +35,11 @@
     "lint": "vp run -t build && vp lint",
     "test": "vp run -t build && vp test"
   },
+  "peerDependencies": {
+    "tone": "^15.0.0"
+  },
   "devDependencies": {
+    "tone": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },

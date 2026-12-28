@@ -238,3 +238,19 @@ export function createToneSynthWorkletClass(
     }
   }
 }
+
+export {
+  type CreateWasmSynthOptions,
+  createWasmSynth,
+  prepareWasmSynthEngine,
+  type PrepareWasmSynthEngineOptions,
+  selectWasmCore,
+  WASM_CORE_GAIN_OFFSET_DB,
+  WASM_CORE_PROFILE_MAP,
+  type WasmInstrument,
+  type WasmKnob,
+  type WasmMidiEvent,
+  type WasmSynthFactory,
+  type WasmSynthProfileLike,
+  type WorkletNodeLike,
+} from './createWasmSynth.js'

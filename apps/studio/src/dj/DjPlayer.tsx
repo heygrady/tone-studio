@@ -5,11 +5,17 @@ import type {
   AudioMonitor,
 } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
+import {
+  prepareWasmSynthEngine,
+  type WasmSynthFactory,
+} from '@heygrady/tone-rack-wasm'
+import wasmUrl from '@heygrady/tone-rack-wasm/wasm/tone_synth.wasm?url'
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import { DJ_STATION_IDS } from '@heygrady/tone-session/dj'
 import {
   Soundtrack,
   type SoundtrackStatus,
+  type SynthInstrumentFactory,
 } from '@heygrady/tone-session/soundtrack'
 import type { BarInspection } from '@heygrady/tone-song'
 import { library } from '@heygrady/tone-song/outrun'
@@ -34,7 +40,7 @@ import {
   saveTelemetryEvent,
 } from './djAdapter.js'
 import { SignalFlow } from './SignalFlow.js'
-import { TransportBar } from './TransportBar.js'
+import { type DjEngineMode, TransportBar } from './TransportBar.js'
 
 const LED_DECAY_MS = 160
 const RIG_CROSSFADE_S = 1.5
@@ -178,6 +184,44 @@ export function DjPlayer(): JSX.Element {
   const [healthSnapshot, setHealthSnapshot] = createSignal<
     AudioHealthSnapshot | undefined
   >(undefined)
+  const [engineMode, setEngineMode] = createSignal<DjEngineMode>('wasm')
+  const [wasmFactory, setWasmFactory] = createSignal<
+    SynthInstrumentFactory | undefined
+  >(undefined)
+  const [wasmStatus, setWasmStatus] = createSignal<
+    'idle' | 'loading' | 'ready' | 'unavailable'
+  >('idle')
+
+  let wasmBootPromise: Promise<void> | undefined
+  const ensureWasmEngine = () => {
+    if (wasmFactory() !== undefined || wasmStatus() === 'unavailable') return
+    if (wasmBootPromise !== undefined) return
+    setWasmStatus('loading')
+    wasmBootPromise = prepareWasmSynthEngine({
+      workletUrl: new URL('../audio/tone-synth.worklet.ts', import.meta.url),
+      wasmUrl,
+    })
+      .then((factory: WasmSynthFactory | undefined) => {
+        if (factory === undefined) {
+          setWasmStatus('unavailable')
+          return
+        }
+        const adapted: SynthInstrumentFactory = (profile, name) =>
+          factory(profile, name) as ReturnType<SynthInstrumentFactory>
+        setWasmFactory(() => adapted)
+        setWasmStatus('ready')
+      })
+      .catch(() => {
+        setWasmStatus('unavailable')
+      })
+      .finally(() => {
+        wasmBootPromise = undefined
+      })
+  }
+
+  const activeSynthFactory = createMemo<SynthInstrumentFactory | undefined>(
+    () => (engineMode() === 'wasm' ? wasmFactory() : undefined)
+  )
 
   syncUrl(
     initialSnap.station.id,
@@ -226,22 +270,35 @@ export function DjPlayer(): JSX.Element {
   const displayMoods = createMemo(() => liveMoods() ?? targetMoods())
 
   const togglePlay = () => {
-    void startAudio()
+    void startAudio().then(() => {
+      if (engineMode() === 'wasm') ensureWasmEngine()
+    })
     setPlaying((on) => !on)
   }
 
   const nextTrack = () => {
-    void startAudio()
+    void startAudio().then(() => {
+      if (engineMode() === 'wasm') ensureWasmEngine()
+    })
     const nextSnap = dj.skipNext()
     setSnapshot(nextSnap)
     maybeSyncUrl(nextSnap)
   }
 
   const selectStation = (id: DjStationId) => {
-    void startAudio()
+    void startAudio().then(() => {
+      if (engineMode() === 'wasm') ensureWasmEngine()
+    })
     const nextSnap = dj.setStation(id)
     setSnapshot(nextSnap)
     maybeSyncUrl(nextSnap)
+  }
+
+  const selectEngineMode = (mode: DjEngineMode) => {
+    setEngineMode(mode)
+    if (mode === 'wasm') {
+      void startAudio().then(() => ensureWasmEngine())
+    }
   }
 
   const selectBarsPerTrack = (bars: number) => {
@@ -354,7 +411,11 @@ export function DjPlayer(): JSX.Element {
   }
 
   onSettled(() => {
-    const ask = () => void startAudio()
+    const ask = () => {
+      void startAudio().then(() => {
+        if (engineMode() === 'wasm') ensureWasmEngine()
+      })
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       ask()
       if (event.code !== 'Space' || event.repeat) return
@@ -397,6 +458,7 @@ export function DjPlayer(): JSX.Element {
         tempoBars={8}
         fade={RIG_CROSSFADE_S}
         transitionStyle={snapshot().current.transitionStyle}
+        synthFactory={activeSynthFactory()}
         onStatus={handleStatus}
         onActivity={handleActivity}
         onLiveRig={handleLiveRig}
@@ -408,12 +470,15 @@ export function DjPlayer(): JSX.Element {
         volume={volume()}
         snapshot={snapshot()}
         healthSnapshot={healthSnapshot()}
+        engineMode={engineMode()}
+        wasmStatus={wasmStatus()}
         telemetryCount={telemetry().length}
         telemetryEvents={telemetry()}
         onTogglePlay={togglePlay}
         onNextTrack={nextTrack}
         onSelectStation={selectStation}
         onSelectBarsPerTrack={selectBarsPerTrack}
+        onSelectEngineMode={selectEngineMode}
         onVolumeChange={setVolume}
         onSubmitFeedback={submitFeedback}
       />
