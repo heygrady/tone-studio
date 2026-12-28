@@ -57,11 +57,15 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   ): T | undefined => {
     if (own === undefined) return undefined
     const { knobs, channel } = own
-    const { reverb, delay } = channel.sends
+    const { reverb, plate, delay } = channel.sends
 
     const panReach = name === 'arp' ? 0.12 : name === 'lead' ? 0.08 : 0
     const nextPan =
       panReach > 0 ? clamp(channel.pan + jitter(panReach), -1, 1) : channel.pan
+
+    // Complementary Hall <-> Plate shift per song seed so room feel breathes
+    // smoothly with zero ConvolverNode rebuilds.
+    const roomShift = reverb !== undefined ? jitter(2.0) : 0
 
     return {
       ...own,
@@ -76,8 +80,13 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
         pan: nextPan,
         sends: {
           ...(reverb !== undefined && {
-            reverb: clamp(reverb + jitter(1.5), -60, 12),
+            reverb: clamp(reverb + roomShift, -60, 12),
+            plate: clamp((plate ?? reverb - 4) - roomShift, -60, 12),
           }),
+          ...(reverb === undefined &&
+            plate !== undefined && {
+              plate: clamp(plate + jitter(1.5), -60, 12),
+            }),
           ...(delay !== undefined && {
             delay: clamp(delay + jitter(1.5), -60, 12),
           }),

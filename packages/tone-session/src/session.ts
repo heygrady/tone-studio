@@ -46,6 +46,12 @@ const ReturnsSchema = v.strictObject({
     }),
     {}
   ),
+  plate: v.optional(
+    v.strictObject({
+      level,
+      decay: v.optional(between(0.1, 4), 1.1),
+    })
+  ),
   delay: v.optional(
     v.strictObject({
       level,
@@ -129,6 +135,7 @@ const settings = {
       sends: v.optional(
         v.strictObject({
           reverb: v.optional(between(-60, 12)),
+          plate: v.optional(between(-60, 12)),
           delay: v.optional(between(-60, 12)),
         }),
         {}

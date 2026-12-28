@@ -31,6 +31,9 @@ export interface ChannelProps extends StripProps {
  * </Channel>
  * ```
  */
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i])
+
 export function Channel(props: ChannelProps): JSX.Element {
   const { setOutputs, setSoloed, hasSolo, soloed } = useConsole()
   createEffect(
@@ -63,12 +66,26 @@ export function Channel(props: ChannelProps): JSX.Element {
   })
   useListed(() => props.name, instance, setOutputs)
 
+  // Keep mounted <Send> nodes key-stable across rig swaps: once a return send
+  // is created, omitting it from `props.sends` ramps it to -Infinity dB instead
+  // of tearing down and reconnecting its Tone.Gain node.
+  const seenSends = new Set<string>()
+  const sendNames = createMemo(
+    () => {
+      for (const name of Object.keys(props.sends ?? {})) {
+        seenSends.add(name)
+      }
+      return [...seenSends]
+    },
+    { equals: sameList }
+  )
+
   return (
     <>
       <Provider>{props.children}</Provider>
       {/* It connects by itself, and not to what is around the channel. */}
       <AudioContext value={null}>
-        <For each={Object.keys(props.sends ?? {})}>
+        <For each={sendNames()}>
           {(name) => (
             <Send
               from={instance}
