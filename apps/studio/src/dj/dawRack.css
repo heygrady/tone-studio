@@ -1,0 +1,470 @@
+.daw-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.daw-rack-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.daw-rack-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.daw-rack-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+.daw-rack-badge {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #2df0c8;
+  border: 1px solid color-mix(in srgb, #2df0c8 45%, transparent);
+  background: color-mix(in srgb, #2df0c8 10%, #07060f);
+}
+
+.daw-rack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 980px) {
+  .daw-rack-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.daw-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #110e20 0%, #0b0916 100%);
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.daw-panel.active {
+  border-color: color-mix(in srgb, #2df0c8 55%, var(--line));
+  box-shadow:
+    inset 0 1px 0 rgba(45, 240, 200, 0.12),
+    0 0 18px rgba(45, 240, 200, 0.08);
+}
+
+.daw-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.daw-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.daw-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #28243d;
+  box-shadow: inset 0 0 2px #000;
+  transition:
+    background 90ms ease,
+    box-shadow 90ms ease;
+}
+
+.daw-led.on {
+  background: #2df0c8;
+  box-shadow:
+    0 0 6px #2df0c8,
+    0 0 14px rgba(45, 240, 200, 0.7);
+}
+
+.daw-panel-part {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.daw-panel-profile {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.daw-engine-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.daw-engine-badge.wasm {
+  color: #ff69b4;
+  border-color: color-mix(in srgb, #ff3b9a 55%, transparent);
+  background: color-mix(in srgb, #ff3b9a 12%, #07060f);
+}
+
+.daw-engine-badge.bbd {
+  color: #f5b841;
+  border-color: color-mix(in srgb, #f5b841 50%, transparent);
+  background: color-mix(in srgb, #f5b841 10%, #07060f);
+}
+
+/* --- SVG Rotary Arc Knobs --- */
+.daw-knobs-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 10px 8px 8px;
+  border-radius: 8px;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+}
+
+.daw-knobs-line {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 34px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 59, 154, 0.25),
+    rgba(255, 59, 154, 0.6),
+    rgba(255, 59, 154, 0.25)
+  );
+  pointer-events: none;
+}
+
+.daw-knob {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.daw-knob-svg {
+  width: 48px;
+  height: 48px;
+}
+
+.daw-knob-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.daw-knob-fill {
+  fill: none;
+  stroke: #2df0c8;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(45, 240, 200, 0.65));
+}
+
+.daw-knob-cap {
+  fill: #141126;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+
+.daw-knob-dot {
+  fill: #ff3b9a;
+  filter: drop-shadow(0 0 3px rgba(255, 59, 154, 0.85));
+}
+
+.daw-knob-pct {
+  font-size: 11px;
+  color: #2df0c8;
+}
+
+.daw-knob-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+
+/* --- Live Mini Keyboard --- */
+.daw-kbd {
+  position: relative;
+  height: 62px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  user-select: none;
+}
+
+.daw-kbd-whites {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.daw-key-white {
+  flex: 1;
+  height: 100%;
+  border-right: 1px solid rgba(7, 6, 15, 0.85);
+  background: linear-gradient(180deg, #1b182c 0%, #24203a 100%);
+  transition:
+    background 60ms ease,
+    box-shadow 60ms ease;
+}
+
+.daw-key-white:last-child {
+  border-right: none;
+}
+
+.daw-key-white.lit {
+  background: linear-gradient(180deg, #2df0c8 0%, #ff3b9a 100%);
+  box-shadow: 0 0 12px rgba(45, 240, 200, 0.7);
+}
+
+.daw-kbd-blacks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.daw-key-black {
+  position: absolute;
+  top: 0;
+  width: 3.1%;
+  height: 58%;
+  transform: translateX(-50%);
+  background: #080612;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: none;
+  border-radius: 0 0 3px 3px;
+  transition:
+    background 60ms ease,
+    box-shadow 60ms ease;
+}
+
+.daw-key-black.lit {
+  background: #ff3b9a;
+  border-color: #2df0c8;
+  box-shadow: 0 0 10px rgba(255, 59, 154, 0.85);
+}
+
+/* --- Live 6-Pad Drum Matrix --- */
+.daw-pads {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  height: 62px;
+}
+
+.daw-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  background: #0a0816;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  transition:
+    background 60ms ease,
+    border-color 60ms ease,
+    box-shadow 60ms ease;
+}
+
+.daw-pad-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2b2644;
+}
+
+.daw-pad-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 68%, transparent);
+}
+
+.daw-pad.lit {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 59, 154, 0.28),
+    rgba(45, 240, 200, 0.2)
+  );
+  border-color: #ff3b9a;
+  box-shadow: 0 0 14px rgba(255, 59, 154, 0.45);
+}
+
+.daw-pad.lit .daw-pad-dot {
+  background: #2df0c8;
+  box-shadow: 0 0 8px #2df0c8;
+}
+
+.daw-pad.lit .daw-pad-label {
+  color: #fff;
+}
+
+/* --- Channel Strip & FX Pedals --- */
+.daw-channel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+}
+
+.daw-channel-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.daw-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 56%, transparent);
+}
+
+.daw-stat strong {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.daw-pan-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  margin-top: 3px;
+}
+
+.daw-pan-center {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.daw-pan-thumb {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #2df0c8;
+  box-shadow: 0 0 5px rgba(45, 240, 200, 0.8);
+}
+
+.daw-inserts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.daw-pedal {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: #f5b841;
+  background: color-mix(in srgb, #f5b841 10%, #07060f);
+  border: 1px solid color-mix(in srgb, #f5b841 42%, transparent);
+}
+
+/* --- Master Bus Signal Flow Footer --- */
+.daw-master-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #0b0916;
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+
+.daw-master-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.daw-master-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+}
+
+.daw-master-level {
+  font-size: 12px;
+  color: #2df0c8;
+}
+
+.daw-flow-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.daw-flow-node {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--text);
+  background: #141126;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.daw-flow-arrow {
+  color: #ff3b9a;
+  font-size: 12px;
+}

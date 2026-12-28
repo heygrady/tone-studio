@@ -29,6 +29,7 @@ import {
 } from 'solid-js'
 import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
 import './dj.css'
+import { DawRack } from './DawRack.js'
 import {
   createLiveDj,
   DJ_TRACK_LENGTHS,
@@ -44,6 +45,8 @@ import { SignalFlow } from './SignalFlow.js'
 import { type DjEngineMode, TransportBar } from './TransportBar.js'
 
 const LED_DECAY_MS = 160
+const SYNTH_NOTE_DECAY_MS = 650
+const DRUM_NOTE_DECAY_MS = 160
 const RIG_CROSSFADE_S = 1.5
 const HMR_KEY = 'tone-studio.dj-hmr.v1'
 
@@ -175,6 +178,9 @@ export function DjPlayer(): JSX.Element {
   const [activeParts, setActiveParts] = createSignal<ReadonlySet<string>>(
     new Set()
   )
+  const [activeNotes, setActiveNotes] = createSignal<
+    Readonly<Record<string, ReadonlySet<number>>>
+  >({})
   const [activePlan, setActivePlan] = createSignal<BarInspection | undefined>(
     undefined
   )
@@ -256,9 +262,12 @@ export function DjPlayer(): JSX.Element {
   }
 
   const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const noteTimers = new Map<string, ReturnType<typeof setTimeout>>()
   onCleanup(() => {
     for (const timer of ledTimers.values()) clearTimeout(timer)
     ledTimers.clear()
+    for (const timer of noteTimers.values()) clearTimeout(timer)
+    noteTimers.clear()
   })
 
   const baseRig = createMemo(() => getRig(playingRigId()))
@@ -332,9 +341,29 @@ export function DjPlayer(): JSX.Element {
     maybeSyncUrl(nextSnap)
   }
 
+  const releaseNote = (part: string, note: number) => {
+    const key = `${part}:${note}`
+    const existing = noteTimers.get(key)
+    if (existing !== undefined) {
+      clearTimeout(existing)
+      noteTimers.delete(key)
+    }
+    setActiveNotes((prev) => {
+      const current = prev[part]
+      if (current === undefined || !current.has(note)) return prev
+      const nextSet = new Set(current)
+      nextSet.delete(note)
+      return { ...prev, [part]: nextSet }
+    })
+  }
+
   const handleActivity = (midi: Midi) => {
-    if (midi.kind !== 'on') return
     const part = midi.part
+    if (midi.kind === 'off') {
+      releaseNote(part, midi.note)
+      return
+    }
+
     const existing = ledTimers.get(part)
     if (existing !== undefined) clearTimeout(existing)
 
@@ -355,6 +384,23 @@ export function DjPlayer(): JSX.Element {
       })
     }, LED_DECAY_MS)
     ledTimers.set(part, timer)
+
+    // Track individual live MIDI notes for DawRack keyboards & drum pads.
+    const noteKey = `${part}:${midi.note}`
+    const existingNoteTimer = noteTimers.get(noteKey)
+    if (existingNoteTimer !== undefined) clearTimeout(existingNoteTimer)
+    setActiveNotes((prev) => {
+      const current = prev[part]
+      if (current !== undefined && current.has(midi.note)) return prev
+      const nextSet = new Set(current)
+      nextSet.add(midi.note)
+      return { ...prev, [part]: nextSet }
+    })
+    const autoMs = part === 'drums' ? DRUM_NOTE_DECAY_MS : SYNTH_NOTE_DECAY_MS
+    noteTimers.set(
+      noteKey,
+      setTimeout(() => releaseNote(part, midi.note), autoMs)
+    )
   }
 
   const handleLiveRig = (rig: Rig, moods: SoundMoods) => {
@@ -491,6 +537,15 @@ export function DjPlayer(): JSX.Element {
         playing={playing()}
         activeParts={activeParts()}
         plan={activePlan()}
+      />
+
+      <DawRack
+        rig={displayRig()}
+        playing={playing()}
+        engineMode={engineMode()}
+        wasmStatus={wasmStatus()}
+        activeParts={activeParts()}
+        activeNotes={activeNotes()}
       />
     </main>
   )

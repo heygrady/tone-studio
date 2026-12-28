@@ -35,6 +35,7 @@ export interface DjStation {
   readonly label: string
   readonly shortLabel: string
   readonly tagline: string
+  readonly baseTempo: number
   readonly arc: readonly DjJourneyStage[]
 }
 
@@ -74,6 +75,7 @@ function toUiStation(station: EngineStation): DjStation {
     label: station.name,
     shortLabel: SHORT_LABELS[station.id],
     tagline: station.description,
+    baseTempo: station.baseTempo,
     arc: station.arc.map((step) => ({
       id: step.id,
       label: step.label,
