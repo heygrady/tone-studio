@@ -190,6 +190,9 @@ export type WorkletMessage =
  * writes its own 3-line `tone-synth.worklet.ts` and loads it via
  * `new URL('./tone-synth.worklet.ts', import.meta.url)`.
  */
+/** Maximum messages queued while `loadWasmSynth()` is resolving. */
+const MAX_PENDING_MESSAGES = 64
+
 export function createToneSynthWorkletClass(
   ProcessorBase: new () => WorkletProcessorLike,
   defaultSampleRate = 48_000
@@ -198,6 +201,16 @@ export function createToneSynthWorkletClass(
 } {
   return class ToneSynthWorkletProcessor extends ProcessorBase {
     private synth: WasmSynthCore | undefined
+    private pending: WorkletMessage[] = []
+
+    private dispatch(msg: WorkletMessage): void {
+      const synth = this.synth
+      if (synth === undefined) return
+      if (msg.type === 'noteOn') synth.noteOn(msg.midiNote, msg.velocity)
+      else if (msg.type === 'noteOff') synth.noteOff(msg.midiNote)
+      else if (msg.type === 'allNotesOff') synth.allNotesOff()
+      else if (msg.type === 'setParam') synth.setParam(msg.param, msg.value)
+    }
 
     constructor() {
       super()
@@ -211,16 +224,22 @@ export function createToneSynthWorkletClass(
             ...(msg.maxVoices !== undefined && { maxVoices: msg.maxVoices }),
           }).then((core) => {
             this.synth = core
+            const queued = this.pending
+            this.pending = []
+            for (const item of queued) {
+              this.dispatch(item)
+            }
             this.port.postMessage({ type: 'ready', core: core.core })
           })
           return
         }
-        const synth = this.synth
-        if (synth === undefined) return
-        if (msg.type === 'noteOn') synth.noteOn(msg.midiNote, msg.velocity)
-        else if (msg.type === 'noteOff') synth.noteOff(msg.midiNote)
-        else if (msg.type === 'allNotesOff') synth.allNotesOff()
-        else if (msg.type === 'setParam') synth.setParam(msg.param, msg.value)
+        if (this.synth === undefined) {
+          if (this.pending.length < MAX_PENDING_MESSAGES) {
+            this.pending.push(msg)
+          }
+          return
+        }
+        this.dispatch(msg)
       }
     }
 

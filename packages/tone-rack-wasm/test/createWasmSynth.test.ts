@@ -72,8 +72,9 @@ describe('createWasmSynth', () => {
 
     expect(mock.isConnected()).toBe(true)
     const vol = synth.output as Tone.Volume
+    const voiceNormDb = 20 * Math.log10(Math.max(1, 6 * 0.45))
     expect(vol.volume.value).toBeCloseTo(
-      -6 + WASM_CORE_GAIN_OFFSET_DB['va-supersaw'],
+      -6 + voiceNormDb + WASM_CORE_GAIN_OFFSET_DB['va-supersaw'],
       1
     )
 

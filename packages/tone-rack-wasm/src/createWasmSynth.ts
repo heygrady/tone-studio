@@ -60,16 +60,17 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
 }
 
 /**
- * Per-core gain calibration (in dB) so WASM cores sit at the same perceived
- * LUFS balance as Web Audio `createSynth` profiles without volume jumps when
- * toggling engines live.
+ * Per-core gain calibration (in dB), layered on top of the exact inverse of
+ * `lib.rs`'s `norm = 1 / max(1, max_voices * 0.45)`. Measured RMS for a 3-note
+ * chord at `tone: 0.65, velocity: 0.8` lands cleanly in `-14..-10 dBFS` across
+ * all three cores (matching Web Audio `createSynth` within ±1 dB).
  */
 export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   Record<WasmSynthCoreName, number>
 > = {
-  'va-supersaw': -3,
-  'fm-dx': -2,
-  wavetable: -3,
+  'va-supersaw': 7,
+  'fm-dx': -7,
+  wavetable: 1,
 }
 
 /** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
@@ -136,9 +137,11 @@ export function createWasmSynth(
   const rawContext =
     options.context ?? (toneContext.rawContext as BaseAudioContext)
   const getNow = options.now ?? (() => toneContext.currentTime)
-  const output = new Tone.Volume(profile.level + gainOffsetDb)
   const [lowNote, highNote] = profile.range
   const maxVoices = Math.max(1, Math.min(16, Math.round(profile.voices ?? 8)))
+  // Compensate lib.rs per-voice normalization: norm = 1 / max(1, maxVoices * 0.45)
+  const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+  const output = new Tone.Volume(profile.level + voiceNormDb + gainOffsetDb)
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
 
   let disposed = false
