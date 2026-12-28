@@ -143,7 +143,7 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
       const result = readSession({ tempo: 108, clips: [], rig })
       expect(result.errors).toBeUndefined()
     }
-    expect(tron.layers?.['strings-halo']?.profile).toBe('cinema-strings')
+    expect(tron.layers?.['strings-halo']).toBeUndefined()
     expect(tron.layers?.['bass-bite']?.profile).toBe('moog-bass')
   })
 })

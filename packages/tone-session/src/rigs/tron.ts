@@ -2,8 +2,8 @@ import type { Rig } from '../session.js'
 
 /**
  * Hybrid orchestral-electronic rig: deep sub-drone layered with warm Moog
- * mid-bass, bowed hybrid strings doubled with shimmering cinema-strings via
- * `rig.layers`, resonant modular arp, and singing analog brass.
+ * mid-bass, bowed hybrid strings in the rear hall, resonant modular arp panned
+ * left-mid, and singing analog brass sitting front-center-right.
  */
 export const tron: Rig = {
   parts: {
@@ -28,40 +28,46 @@ export const tron: Rig = {
         mute: false,
         group: 'rhythm',
         duck: 6,
-        sends: { reverb: -28 },
+        sends: { reverb: -32 },
       },
     },
     chords: {
       profile: 'hybrid-strings',
-      knobs: { tone: 0.64, decay: 0.62, color: 0.05, space: 1 },
+      knobs: { tone: 0.52, decay: 0.62, color: 0.05, space: 1 },
       channel: {
-        level: -11,
+        level: -10.5,
         pan: 0,
         mute: false,
         duck: 7,
-        sends: { reverb: -5, delay: -15 },
+        inserts: [
+          { type: 'highpass', frequency: 240, Q: 0.7 },
+          { type: 'lowpass', frequency: 3600, Q: 0.6 },
+        ],
+        sends: { reverb: -4.5, delay: -15 },
       },
     },
     arp: {
       profile: 'modular-arp',
-      knobs: { tone: 0.68, decay: 0.46, color: 0.14, space: 0.9 },
+      knobs: { tone: 0.62, decay: 0.46, color: 0.14, space: 0.9 },
       channel: {
         level: -7.5,
-        pan: -0.42,
+        pan: -0.56,
         mute: false,
         duck: 3,
-        sends: { reverb: -9, delay: -6 },
+        inserts: [{ type: 'highpass', frequency: 260, Q: 0.7 }],
+        sends: { reverb: -9, delay: -6.5 },
       },
     },
     lead: {
       profile: 'analog-brass',
-      knobs: { tone: 0.66, decay: 0.58, color: 0.2, space: 0.82 },
+      knobs: { tone: 0.6, decay: 0.58, color: 0.2, space: 0.78 },
       channel: {
         level: -4,
-        pan: 0.28,
+        pan: 0.24,
         mute: false,
         duck: 2,
-        sends: { reverb: -8, delay: -9 },
+        inserts: [{ type: 'highpass', frequency: 300, Q: 0.7 }],
+        sends: { reverb: -10.5, delay: -9 },
       },
     },
     effects: {
@@ -77,19 +83,6 @@ export const tron: Rig = {
     },
   },
   layers: {
-    'strings-halo': {
-      role: 'chords',
-      transpose: 0,
-      profile: 'cinema-strings',
-      knobs: { tone: 0.72, decay: 0.65, color: 0, space: 1 },
-      channel: {
-        level: -14.5,
-        pan: 0,
-        mute: false,
-        duck: 8,
-        sends: { reverb: -4, delay: -14 },
-      },
-    },
     'bass-bite': {
       role: 'bass',
       transpose: 0,

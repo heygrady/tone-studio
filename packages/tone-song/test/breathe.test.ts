@@ -32,35 +32,35 @@ describe('arrangement breathing', () => {
     ])
   })
 
-  it('mutes kick and trims bass across steps 8..15 on pocket drops', () => {
+  it('mutes kick and trims bass across steps 12..15 on pocket drops', () => {
     const drums = [
       { step: 0, length: 1, note: DRUM_NOTES.kick, loudness: 100 },
       { step: 4, length: 1, note: DRUM_NOTES.snare, loudness: 90 },
       { step: 8, length: 1, note: DRUM_NOTES.kick, loudness: 100 },
-      { step: 12, length: 1, note: DRUM_NOTES.snare, loudness: 90 },
+      { step: 12, length: 1, note: DRUM_NOTES.kick, loudness: 100 },
     ]
     expect(applyPocketDrop('drums', drums, 0)).toEqual([
       drums[0],
       drums[1],
-      drums[3],
+      drums[2],
     ])
 
     const bass = [
-      { step: 4, length: 8, note: 33, loudness: 90 },
+      { step: 4, length: 12, note: 33, loudness: 90 },
       { step: 12, length: 4, note: 33, loudness: 90 },
     ]
     expect(applyPocketDrop('bass', bass, 0)).toEqual([
-      { step: 4, length: 4, note: 33, loudness: 90 },
+      { step: 4, length: 8, note: 33, loudness: 90 },
     ])
   })
 
-  it('detects when a fill already covers the final 2 beats', () => {
+  it('detects when a fill already covers the final beat', () => {
     const toms = outrun.library.patterns['toms-1']
     expect(fillCoversPocket(toms)).toBe(true)
     expect(fillCoversPocket(undefined)).toBe(false)
   })
 
-  it('applies pocket drops before peak when no fill covers the pocket', () => {
+  it('applies 1-beat pocket drops before high-energy drops when no fill covers the pocket', () => {
     const base = assembleSong(
       outrun.library,
       { style: 'nightdrive', form: 'progressive' },
@@ -69,19 +69,25 @@ describe('arrangement breathing', () => {
     const noFill = {
       ...base,
       sections: base.sections.map((section) => {
+        if (section.name === 'cruise') {
+          return {
+            ...section,
+            moods: { ...section.moods, energy: 0.85 },
+          }
+        }
         if (section.name !== 'build') return section
         const { fill: _, ...restLayers } = section.layers
         return {
           ...section,
           layers: {
             ...restLayers,
-            // Extend drums all the way to bar 8 so pocket drop cuts kick on bar 15 steps 8..15.
+            // Extend drums all the way to bar 8 so pocket drop cuts kick on bar 15 steps 12..15.
             drums: { patterns: ['drive-1'] },
           },
         }
       }),
     }
-    // `build` is bars 8..15 (last bar = 15, before `cruise` drop at bar 16).
+    // `build` is bars 8..15 (last bar = 15, before high-energy `cruise` drop at bar 16).
     const plain = compose(noFill, outrun.library, noFill.seed, {
       from: 15,
       to: 16,
@@ -99,8 +105,12 @@ describe('arrangement breathing', () => {
         ?.notes.filter((n) => n.note === DRUM_NOTES.kick)
         .map((n) => n.step) ?? []
 
-    expect(kicks(plain).some((step) => step >= 8)).toBe(true)
-    expect(kicks(breathed).some((step) => step >= 8)).toBe(false)
+    expect(kicks(plain).some((step) => step >= 12)).toBe(true)
+    expect(kicks(breathed).some((step) => step >= 12)).toBe(false)
+    // Beats 1..3 stay intact (no 2-beat dropout!).
+    expect(kicks(breathed).some((step) => step === 8)).toBe(
+      kicks(plain).some((step) => step === 8)
+    )
   })
 
   it('is deterministic through startSong and leaves default compose untouched', () => {
