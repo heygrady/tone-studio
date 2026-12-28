@@ -19,6 +19,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./worklet": {
+      "types": "./dist/worklet.d.ts",
+      "default": "./dist/worklet.js"
+    },
     "./wasm/tone_synth.wasm": "./wasm/tone_synth.wasm"
   },
   "files": [
