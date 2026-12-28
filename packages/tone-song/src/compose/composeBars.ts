@@ -1,6 +1,7 @@
 import {
   type Clip,
   type ClipNote,
+  DRUM_NOTES,
   type Part,
   PARTS,
   STEPS_PER_BAR,
@@ -126,6 +127,8 @@ function findLanding(
  * @param varies - Whether repeats may change. If not, the seed still picks the patterns
  * @param moods - What the game wants, for all phrases that nobody has asked for yet
  */
+const KICK_NOTE: number = DRUM_NOTES.kick
+
 export function composeBars(
   planner: Planner,
   library: Library,
@@ -143,6 +146,10 @@ export function composeBars(
     if (!plan) continue
     const inSection = bar - plan.place.start
     const barStart = inSection * STEPS_PER_BAR
+    const tx = planner.transitionAt(bar)
+    const txStyle = tx.style ?? 'riser-drop'
+    const isPreSwitch =
+      tx.barsToNext !== undefined && tx.barsToNext >= 1 && tx.barsToNext <= 2
     const landing = findLanding(bar, plan, planner, library)
     const fill = breathe ? usePattern('fill', plan, library) : undefined
     const pocketDrop =
@@ -220,6 +227,21 @@ export function composeBars(
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
+      }
+      if (isPreSwitch) {
+        if (txStyle === 'bass-swap') {
+          if (part === 'bass') inBar = []
+          else if (part === 'drums') {
+            inBar = inBar.filter((n) => n.note !== KICK_NOTE)
+          }
+        } else if (txStyle === 'filter-wash' && part === 'lead') {
+          inBar = []
+        } else if (
+          txStyle === 'ambient-bridge' &&
+          (part === 'drums' || part === 'lead')
+        ) {
+          inBar = []
+        }
       }
       if (part === 'drums' && landing && !interlock) {
         const same = inBar.findIndex(

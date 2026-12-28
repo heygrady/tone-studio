@@ -80,11 +80,23 @@ export function isBreakSection(
   return BREAK_SECTIONS.has(target.name)
 }
 
+/** Available DJ-style transitions executed across the final 2 bars before a dynamic switch. */
+export const DJ_TRANSITION_STYLES = [
+  'riser-drop',
+  'bass-swap',
+  'filter-wash',
+  'ambient-bridge',
+] as const
+
+export type DjTransitionStyle = (typeof DJ_TRANSITION_STYLES)[number]
+
 export interface TransitionEffectInfo {
   /** Bars remaining until a dynamic `transitionTo` / `setSheets` switch bar. */
   barsToNext?: number
   /** Whether the current bar is the entry bar (bar 0) of a dynamic transition. */
   isEntry?: boolean
+  /** DJ transition style active for the upcoming or just-entered switch. */
+  style?: DjTransitionStyle
 }
 
 /**
@@ -99,11 +111,14 @@ export function composeEffects(
   const notes: ClipNote[] = []
   const barStart = place.bar * STEPS_PER_BAR
   const barsLeft = place.section.bars - place.bar
+  const txStyle: DjTransitionStyle = transition?.style ?? 'riser-drop'
 
   // Sub-boom drop impact on bar 1 beat 1 of peak/drop sections or dynamic transition entries.
+  const entryImpact =
+    transition?.isEntry === true &&
+    (txStyle === 'riser-drop' || txStyle === 'bass-swap')
   const isDropEntry =
-    (place.bar === 0 && isDropSection(place.section)) ||
-    transition?.isEntry === true
+    (place.bar === 0 && isDropSection(place.section)) || entryImpact
   if (isDropEntry) {
     notes.push({
       step: barStart,
@@ -113,8 +128,9 @@ export function composeEffects(
     })
   }
 
-  // 2-bar white-noise riser leading into a drop section OR a dynamic song transition.
-  const riserForTransition = transition?.barsToNext === 2
+  // 2-bar white-noise riser leading into a drop section OR a `riser-drop` transition.
+  const riserForTransition =
+    transition?.barsToNext === 2 && txStyle === 'riser-drop'
   const riserForSection =
     nextSection !== undefined &&
     isDropSection(nextSection.section, place.section) &&
@@ -129,19 +145,21 @@ export function composeEffects(
     })
   }
 
-  // 1-bar reverse-cymbal swell on the final bar before a breakdown section.
-  if (
+  // 1-bar reverse-cymbal swell before a breakdown OR on the final bar of a `filter-wash` transition.
+  const swellForTransition =
+    transition?.barsToNext === 1 && txStyle === 'filter-wash'
+  const swellForSection =
     !riserForTransition &&
-    nextSection &&
+    nextSection !== undefined &&
     isBreakSection(nextSection.section, place.section) &&
     nextSection.section.name !== place.section.name &&
     barsLeft === 1
-  ) {
+  if (swellForTransition || swellForSection) {
     notes.push({
       step: barStart,
       length: STEPS_PER_BAR,
       note: EFFECT_NOTES.swell,
-      loudness: 90,
+      loudness: swellForTransition ? 92 : 90,
     })
   }
 
