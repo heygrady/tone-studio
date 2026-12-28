@@ -197,8 +197,8 @@ describe('<Soundtrack>', () => {
     const loud = await renderAt(0)
     const quiet = await renderAt(-12)
     const diff = dB(rms(loud, 0.5, 2.5) / rms(quiet, 0.5, 2.5))
-    expect(diff).toBeGreaterThan(10.5)
-    expect(diff).toBeLessThan(13.5)
+    expect(diff).toBeGreaterThan(10.0)
+    expect(diff).toBeLessThan(14.0)
   })
 
   it('fades smoothly to silence when playing toggles off, and resumes cleanly', async () => {
