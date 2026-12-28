@@ -226,3 +226,39 @@ export const barsOf = (clips: readonly Clip[], part: Part): number =>
 /** How many bars the longest part has. */
 export const longest = (clips: readonly Clip[]): number =>
   Math.max(...PARTS.map((part) => barsOf(clips, part)))
+
+/** Warning threshold for estimated concurrent running oscillators/voice nodes per rig. */
+export const RIG_BUDGET_WARN = 64
+
+function estimateProfileOscillators(profileName: string): number {
+  const synth = SYNTHS[profileName as keyof typeof SYNTHS]
+  if (synth !== undefined) {
+    const voices = synth.voices ?? 1
+    const perVoice =
+      synth.oscillator.copies +
+      (synth.sub !== undefined ? 1 : 0) +
+      (synth.shimmer !== undefined ? 1 : 0) +
+      (synth.drift !== undefined ? 1 : 0) +
+      (synth.vibrato !== undefined ? 1 : 0)
+    return voices * perVoice
+  }
+  return 2
+}
+
+/**
+ * Estimate simultaneous running oscillators and voice nodes for a rig.
+ * Used to warn when a custom rig exceeds `RIG_BUDGET_WARN`.
+ */
+export function estimateRigNodes(rig: Rig): number {
+  let total = 0
+  for (const part of Object.values(rig.parts)) {
+    if (part === undefined) continue
+    total += estimateProfileOscillators(part.profile)
+    total += part.channel.inserts?.length ?? 0
+  }
+  for (const layer of Object.values(rig.layers ?? {})) {
+    total += estimateProfileOscillators(layer.profile)
+    total += layer.channel.inserts?.length ?? 0
+  }
+  return total
+}

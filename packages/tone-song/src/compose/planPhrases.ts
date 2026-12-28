@@ -55,6 +55,8 @@ export interface Planner {
 
 /** Voiced sections to keep. A phrase needs one, and a new mood makes another. */
 const KEPT = 4
+/** Maximum phrase plans retained in memory (strict O(1) bound for endless runs). */
+const MAX_CACHED_PLANS = 128
 
 /** A fill is only heard at the end of its phrase, and the others all through it. */
 function isHeard(part: PatternPart, phrase: BarRange, bars: BarRange): boolean {
@@ -130,6 +132,11 @@ export function planPhrases(
           moods && end > from ? setMoods(place.section, moods) : place.section
         plans.set(planned, plan({ ...place, section }))
         planned = end
+      }
+      while (plans.size > MAX_CACHED_PLANS) {
+        const oldest = plans.keys().next().value
+        if (oldest === undefined) break
+        plans.delete(oldest)
       }
       const place = findPlace(bar)
       if (!place) return

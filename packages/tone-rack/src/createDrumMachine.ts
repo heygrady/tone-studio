@@ -78,7 +78,9 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       safeRamp(highs.gain, gain, over, rightNow())
     },
     decay(value) {
-      longer = DECAY_REACH ** (value * 2 - 1)
+      // Quantize to discrete 5% buckets so tiny float nudges (DNA/glides)
+      // never thrash PCM drum sample buffer regeneration.
+      longer = Math.round(DECAY_REACH ** (value * 2 - 1) * 20) / 20
     },
     color: color.turn,
     space(value, over) {

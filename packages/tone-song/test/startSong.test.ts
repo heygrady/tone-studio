@@ -515,4 +515,39 @@ describe('dynamic transitions', () => {
     expect(bridgeDrumsPre).toEqual([])
     expect(bridgeLeadPre).toEqual([])
   })
+
+  it('survives a 500-bar endless soak with 10 consecutive transitions cleanly', () => {
+    const song = startSong([sampleSheet], outrun, 'soak-500', {
+      effects: true,
+      breathe: true,
+      interlock: true,
+    })
+    let bar = 0
+    let lastSwitchBar = 0
+    for (let tx = 0; tx < 10; tx++) {
+      const nextSheet = {
+        ...sampleSheet,
+        name: `soak-track-${tx + 1}`,
+        tempo: 100 + ((tx * 3) % 16),
+      }
+      for (let chunk = 0; chunk < 12; chunk++) {
+        const clips = song.compose({ from: bar, to: bar + 4 })
+        expect(clips.length).toBeGreaterThan(0)
+        const inspection = song.findPlan(bar)
+        expect(inspection).toBeDefined()
+        bar += 4
+      }
+      const switchBar = song.transitionTo(nextSheet, {
+        tempoBars: 4,
+        transitionStyle: tx % 2 === 0 ? 'riser-drop' : 'bass-swap',
+      })
+      expect(switchBar).toBeGreaterThanOrEqual(bar)
+      lastSwitchBar = switchBar
+      const bridge = song.compose({ from: bar, to: bar + 4 })
+      expect(bridge.length).toBeGreaterThan(0)
+      bar += 4
+    }
+    expect(bar).toBeGreaterThanOrEqual(500)
+    expect(song.findSheet(lastSwitchBar).name).toBe('soak-track-10')
+  })
 })

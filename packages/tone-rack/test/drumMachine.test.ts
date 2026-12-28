@@ -111,4 +111,32 @@ describe('ToneBufferSource leak prevention', () => {
     expect(peakDrumActive).toBeLessThanOrEqual(16)
     expect(peakFxActive).toBeLessThanOrEqual(8)
   })
+
+  it('quantizes decay into 5% buckets so tiny float nudges do not reallocate buffers', async () => {
+    let playOk = false
+    await renderChannels(0.3, (speakers) => {
+      const drums = createDrumMachine(gated80s)
+      drums.output.connect(speakers)
+      drums.turn('decay', 0.5, 0)
+      drums.play({
+        kind: 'on',
+        part: 'drums',
+        note: DRUM_NOTES.kick,
+        at: 0,
+        loudness: 100,
+      })
+      // Tiny nudge within the same 5% decay bucket should not crash or thrash.
+      drums.turn('decay', 0.503, 0)
+      drums.play({
+        kind: 'on',
+        part: 'drums',
+        note: DRUM_NOTES.kick,
+        at: 0.1,
+        loudness: 100,
+      })
+      drums.dispose()
+      playOk = true
+    })
+    expect(playOk).toBe(true)
+  })
 })

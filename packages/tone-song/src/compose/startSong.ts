@@ -122,6 +122,10 @@ export interface Song {
 }
 
 const DEFAULT_TEMPO_BARS = 8
+/** Bars of past segment history to retain (strict O(1) endless DJ runs). */
+const SEGMENT_HISTORY_BARS = 16
+/** Maximum distinct sheets retained in the `known` lookup map (LRU/FIFO cap). */
+const MAX_KNOWN_SHEETS = 16
 
 interface Segment {
   fromBar: number
@@ -176,9 +180,18 @@ export function startSong(
 ): Song {
   if (sheets.length === 0) throw new Error('A song needs at least one sheet')
   const known = new Map<string, SongSheet>()
+  const rememberSheet = (sheet: SongSheet) => {
+    known.delete(sheet.name)
+    known.set(sheet.name, sheet)
+    while (known.size > MAX_KNOWN_SHEETS) {
+      const oldest = known.keys().next().value
+      if (oldest === undefined) break
+      known.delete(oldest)
+    }
+  }
   for (const sheet of sheets) {
     check(sheet, library)
-    known.set(sheet.name, sheet)
+    rememberSheet(sheet)
   }
 
   let currentOptions: StartSongOptions = { ...options }
@@ -191,6 +204,20 @@ export function startSong(
       transitionStyle: 'riser-drop',
     },
   ]
+
+  const pruneSegments = (currentBar: number) => {
+    if (segments.length <= 2) return
+    const floor = Math.max(0, currentBar - SEGMENT_HISTORY_BARS)
+    let keepFrom = 0
+    for (let i = 1; i < segments.length; i++) {
+      const seg = segments[i]
+      if (seg !== undefined && seg.fromBar <= floor) keepFrom = i
+      else break
+    }
+    if (keepFrom > 0) {
+      segments = segments.slice(keepFrom)
+    }
+  }
 
   const segmentAt = (bar: number): Segment => {
     const first = segments[0]
@@ -263,9 +290,10 @@ export function startSong(
       throw new Error('A song needs at least one sheet')
     }
     for (const sheet of nextSheets) check(sheet, library)
-    for (const sheet of nextSheets) known.set(sheet.name, sheet)
+    for (const sheet of nextSheets) rememberSheet(sheet)
 
     const switchBar = planner.nextBoundary(options?.atBar)
+    pruneSegments(switchBar)
     const fromTempo = switchBar > 0 ? tempoAt(switchBar - 0.001) : undefined
     const tempoBars =
       switchBar > 0 ? Math.max(0, options?.tempoBars ?? DEFAULT_TEMPO_BARS) : 0
@@ -299,6 +327,7 @@ export function startSong(
 
   return {
     compose: (bars, moods) => {
+      pruneSegments(bars.from)
       const clips = composeBars(
         planner,
         library,
