@@ -174,11 +174,15 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     ): T | undefined => {
       if (own === undefined) return undefined
       const { knobs, channel } = own
-      const { reverb, delay } = channel.sends
+      const { reverb, plate, delay } = channel.sends
       let levelDelta = moods === undefined ? 0 : stemOffset(part, moods.energy)
       let partTone = tone + (part === 'arp' ? arpToneLift : 0)
       let partReverbSend =
         space + (part === 'lead' || part === 'chords' ? throwSend : 0)
+      // Keep tight plate warm on grooves while Hall blooms wider as space rises.
+      let partPlateSend =
+        space * 0.45 +
+        (part === 'lead' || part === 'chords' ? throwSend * 0.5 : 0)
       let partDelaySend = partReverbSend
 
       if (tStyle !== undefined && tProg > 0) {
@@ -189,10 +193,12 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         } else if (tStyle === 'filter-wash') {
           if (part === 'chords' || part === 'arp') partTone -= 0.25 * tProg
           partReverbSend += 4 * tProg
+          partPlateSend -= 2 * tProg
           partDelaySend += 4 * tProg
         } else if (tStyle === 'ambient-bridge') {
           if (part === 'drums') levelDelta -= 8 * tProg
           partReverbSend += 5 * tProg
+          partPlateSend -= 2 * tProg
         } else if (tStyle === 'riser-drop') {
           partTone += 0.12 * tProg
           partDelaySend += 2.5 * tProg
@@ -215,6 +221,9 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           sends: {
             ...(reverb !== undefined && {
               reverb: clampDb(reverb + partReverbSend),
+            }),
+            ...(plate !== undefined && {
+              plate: clampDb(plate + partPlateSend),
             }),
             ...(delay !== undefined && {
               delay: clampDb(delay + partDelaySend),

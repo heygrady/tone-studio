@@ -1,9 +1,7 @@
 import {
   Chorus,
   Compressor,
-  Distortion,
   Filter,
-  Phaser,
   PingPongDelay,
   Reverb,
 } from '@heygrady/solid-tone/components'
@@ -93,85 +91,53 @@ function sameInserts(
   )
 }
 
-function InsertNode(props: {
-  insert: ChannelInsert
+/**
+ * Permanent fixed-slot channel pedalboard (`HPF → LPF → Chorus`).
+ * Unused slots sit transparently bypassed (`20 Hz`, `20 kHz`, `wet: 0`) so
+ * rig swaps that add, remove, or reorder inserts NEVER unmount the channel's
+ * instrument or WASM `AudioWorkletNode`.
+ */
+function ChannelFxRack(props: {
+  inserts: readonly ChannelInsert[] | undefined
+  allowChorus?: boolean | undefined
   children: JSX.Element
 }): JSX.Element {
+  const hpf = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'highpass')
+  )
+  const lpf = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'lowpass')
+  )
+  const chorus = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'chorus')
+  )
+  const hasChorus = untrack(
+    () => (props.allowChorus ?? false) || chorus() !== undefined
+  )
+
   return (
-    <Switch fallback={props.children}>
-      <Match when={props.insert.type === 'chorus' ? props.insert : undefined}>
-        {(ins) => (
+    <Filter
+      type="highpass"
+      frequency={hpf()?.frequency ?? 20}
+      Q={hpf()?.Q ?? 0.7}
+    >
+      <Filter
+        type="lowpass"
+        frequency={lpf()?.frequency ?? 20_000}
+        Q={lpf()?.Q ?? 0.7}
+      >
+        <Show when={hasChorus} fallback={props.children}>
           <Chorus
-            frequency={ins().frequency}
-            delayTime={ins().delayTime}
-            depth={ins().depth}
-            wet={ins().wet}
+            frequency={chorus()?.frequency ?? 1.2}
+            delayTime={chorus()?.delayTime ?? 3.5}
+            depth={chorus()?.depth ?? 0.5}
+            wet={chorus()?.wet ?? 0}
           >
             {props.children}
           </Chorus>
-        )}
-      </Match>
-      <Match
-        when={props.insert.type === 'distortion' ? props.insert : undefined}
-      >
-        {(ins) => (
-          <Distortion distortion={ins().distortion} wet={ins().wet}>
-            {props.children}
-          </Distortion>
-        )}
-      </Match>
-      <Match when={props.insert.type === 'phaser' ? props.insert : undefined}>
-        {(ins) => (
-          <Phaser
-            frequency={ins().frequency}
-            octaves={ins().octaves}
-            baseFrequency={ins().baseFrequency}
-            wet={ins().wet}
-          >
-            {props.children}
-          </Phaser>
-        )}
-      </Match>
-      <Match when={props.insert.type === 'highpass' ? props.insert : undefined}>
-        {(ins) => (
-          <Filter type="highpass" frequency={ins().frequency} Q={ins().Q}>
-            {props.children}
-          </Filter>
-        )}
-      </Match>
-      <Match when={props.insert.type === 'lowpass' ? props.insert : undefined}>
-        {(ins) => (
-          <Filter type="lowpass" frequency={ins().frequency} Q={ins().Q}>
-            {props.children}
-          </Filter>
-        )}
-      </Match>
-    </Switch>
-  )
-}
-
-function InsertChain(props: {
-  inserts: readonly ChannelInsert[] | undefined
-  index?: number
-  children: JSX.Element
-}): JSX.Element {
-  const idx = createMemo(() =>
-    props.index !== undefined ? props.index : (props.inserts?.length ?? 0) - 1
-  )
-  const current = createMemo(() => {
-    const i = idx()
-    return i >= 0 ? props.inserts?.[i] : undefined
-  })
-  return (
-    <Show when={current()} fallback={props.children}>
-      {(insert) => (
-        <InsertNode insert={insert()}>
-          <InsertChain inserts={props.inserts} index={idx() - 1}>
-            {props.children}
-          </InsertChain>
-        </InsertNode>
-      )}
-    </Show>
+        </Show>
+      </Filter>
+    </Filter>
   )
 }
 
@@ -429,7 +395,10 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <InsertChain inserts={inserts()}>
+              <ChannelFxRack
+                inserts={inserts()}
+                allowChorus={own.part === 'chords'}
+              >
                 <Show when={part().profile}>
                   {(profile) => (
                     <Player
@@ -439,7 +408,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                     />
                   )}
                 </Show>
-              </InsertChain>
+              </ChannelFxRack>
             </Ducker>
           </Channel>
         )
@@ -474,7 +443,10 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <InsertChain inserts={inserts()}>
+              <ChannelFxRack
+                inserts={inserts()}
+                allowChorus={layer().role === 'chords'}
+              >
                 <Show when={layer().profile}>
                   {(profile) => (
                     <Player
@@ -485,7 +457,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                     />
                   )}
                 </Show>
-              </InsertChain>
+              </ChannelFxRack>
             </Ducker>
           </Channel>
         )
