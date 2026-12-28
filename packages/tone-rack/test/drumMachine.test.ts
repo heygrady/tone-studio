@@ -71,4 +71,44 @@ describe('ToneBufferSource leak prevention', () => {
     expect(created).toBeGreaterThanOrEqual(2)
     expect(activeAfterDispose).toBe(0)
   })
+
+  it('enforces hard O(1) active source caps under rapid bursts', async () => {
+    resetNodeCounters()
+    let peakDrumActive = 0
+    let peakFxActive = 0
+
+    await renderChannels(0.4, (speakers) => {
+      const drums = createDrumMachine(gated80s)
+      drums.output.connect(speakers)
+      for (let i = 0; i < 48; i++) {
+        drums.play({
+          kind: 'on',
+          part: 'drums',
+          note: DRUM_NOTES.hat,
+          at: i * 0.005,
+          loudness: 90,
+        })
+        peakDrumActive = Math.max(peakDrumActive, audioProbe.activeNodes)
+      }
+      drums.dispose()
+
+      resetNodeCounters()
+      const fx = createEffects(riserFx)
+      fx.output.connect(speakers)
+      for (let i = 0; i < 16; i++) {
+        fx.play({
+          kind: 'on',
+          part: 'effects',
+          note: EFFECT_NOTES.boom,
+          at: i * 0.01,
+          loudness: 90,
+        })
+        peakFxActive = Math.max(peakFxActive, audioProbe.activeNodes)
+      }
+      fx.dispose()
+    })
+
+    expect(peakDrumActive).toBeLessThanOrEqual(16)
+    expect(peakFxActive).toBeLessThanOrEqual(8)
+  })
 })

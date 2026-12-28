@@ -27,6 +27,8 @@ const PUSH = { attack: 0.012, decay: 0.45 }
 const HAT_RR_RATE = [1, 1.04, 0.96, 1.02] as const
 /** Deterministic round-robin gain nuance for hi-hat hits (±5%). */
 const HAT_RR_GAIN = [1, 0.95, 1.04, 0.97] as const
+/** Hard upper bound on concurrent one-shot drum hit sources (strict O(1) memory). */
+const MAX_ACTIVE_HITS = 16
 
 export interface DrumInstrument extends Instrument {
   /**
@@ -106,6 +108,19 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       const rrSlot = isHat ? hatHitCount++ % HAT_RR_RATE.length : 0
       const playbackRate = isHat ? (HAT_RR_RATE[rrSlot] ?? 1) : 1
       const rrGain = isHat ? (HAT_RR_GAIN[rrSlot] ?? 1) : 1
+      while (activeHits.size >= MAX_ACTIVE_HITS) {
+        const oldest = activeHits.values().next().value
+        if (oldest === undefined) break
+        activeHits.delete(oldest)
+        if (openHat === oldest) openHat = undefined
+        oldest.onended = () => {}
+        try {
+          oldest.stop(at)
+        } catch {
+          // Ignore if already stopped.
+        }
+        disposeNode(oldest)
+      }
       const hit = new Tone.ToneBufferSource({
         url: pad.sample,
         fadeOut: CHOKE,

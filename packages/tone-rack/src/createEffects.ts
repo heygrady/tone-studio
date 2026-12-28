@@ -29,6 +29,8 @@ const DEFAULT_TEMPO = 120
 const MAX_DURATION = 12
 /** Inharmonic square ratios for metallic reverse-cymbal texture. */
 const METAL = [1, 1.483, 1.932, 2.546, 2.63, 3.897]
+/** Hard upper bound on concurrent one-shot FX sources (strict O(1) memory). */
+const MAX_ACTIVE_FX = 8
 
 export interface EffectsOptions {
   /** Beats per minute for tempo-synced 2-bar risers and 1-bar swells. Default 120. */
@@ -291,6 +293,18 @@ export function createEffects(
         )
         entry = { buffer, longer, tempo: currentTempo }
         cache.set(voice, entry)
+      }
+      while (activeSources.size >= MAX_ACTIVE_FX) {
+        const oldest = activeSources.values().next().value
+        if (oldest === undefined) break
+        activeSources.delete(oldest)
+        oldest.onended = () => {}
+        try {
+          oldest.stop(midi.at)
+        } catch {
+          // Ignore if already stopped.
+        }
+        disposeNode(oldest)
       }
       const source = new Tone.ToneBufferSource({
         url: entry.buffer,
