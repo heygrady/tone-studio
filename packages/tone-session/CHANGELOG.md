@@ -1,5 +1,16 @@
 # @heygrady/tone-session
 
+## 1.1.0
+
+### Minor Changes
+
+- ae792d1: Add `Song.findPlan(bar)` live planner introspection, four DJ transition styles (`riser-drop`, `bass-swap`, `filter-wash`, `ambient-bridge`), the `@heygrady/tone-session/dj` infinite DJ engine (Camelot harmonic mixing, 5 stations with 6-step journey arcs, Deck A/B lookahead, structured telemetry events), and live `<Soundtrack>` hooks (`onActivity`, `onLiveRig`, `transitionStyle`, and `status.plan`).
+
+### Patch Changes
+
+- Updated dependencies [ae792d1]
+  - @heygrady/tone-song@1.1.0
+
 ## 1.0.0
 
 ### Major Changes
