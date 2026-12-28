@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { DjRigId } from '../dj/stations.js'
+import type { DjRigId } from '@heygrady/tone-dj'
 import type { Rig } from '../session.js'
 import { dreamwave } from './dreamwave.js'
 import { grid } from './grid.js'
