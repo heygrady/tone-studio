@@ -346,6 +346,7 @@ export function createWasmSynth(
       if (workletNode !== undefined) {
         try {
           workletNode.port.postMessage({ type: 'allNotesOff' })
+          workletNode.port.postMessage({ type: 'dispose' })
           workletNode.disconnect()
         } catch {
           // Ignore teardown errors on already-closed contexts.

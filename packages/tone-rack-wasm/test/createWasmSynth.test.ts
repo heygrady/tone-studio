@@ -123,7 +123,10 @@ describe('createWasmSynth', () => {
     ])
 
     synth.dispose()
-    expect(mock.messages.at(-1)).toEqual({ type: 'allNotesOff' })
+    expect(mock.messages.slice(-2)).toEqual([
+      { type: 'allNotesOff' },
+      { type: 'dispose' },
+    ])
     expect(mock.isDisconnected()).toBe(true)
   })
 
@@ -154,7 +157,10 @@ describe('createWasmSynth', () => {
     expect(
       mock.messages.some((msg) => msg.type === 'noteOn' && msg.midiNote === 67)
     ).toBe(false)
-    expect(mock.messages.at(-1)).toEqual({ type: 'allNotesOff' })
+    expect(mock.messages.slice(-2)).toEqual([
+      { type: 'allNotesOff' },
+      { type: 'dispose' },
+    ])
   })
 
   it('builds dist/worklet.js with zero tone import for AudioWorkletGlobalScope safety', async () => {

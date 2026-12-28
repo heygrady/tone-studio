@@ -186,6 +186,7 @@ export type WorkletMessage =
     }
   | { readonly type: 'noteOff'; readonly midiNote: number }
   | { readonly type: 'allNotesOff' }
+  | { readonly type: 'dispose' }
   | {
       readonly type: 'setParam'
       readonly param: WasmSynthParam
@@ -210,6 +211,7 @@ export function createToneSynthWorkletClass(
   return class ToneSynthWorkletProcessor extends ProcessorBase {
     private synth: WasmSynthCore | undefined
     private pending: WorkletMessage[] = []
+    private disposed = false
 
     private dispatch(msg: WorkletMessage): void {
       const synth = this.synth
@@ -223,14 +225,24 @@ export function createToneSynthWorkletClass(
     constructor() {
       super()
       this.port.onmessage = (event) => {
+        if (this.disposed) return
         const msg = event.data as WorkletMessage | undefined
         if (msg === undefined || typeof msg !== 'object') return
+        if (msg.type === 'dispose') {
+          this.disposed = true
+          this.synth?.allNotesOff()
+          this.synth = undefined
+          this.pending.length = 0
+          this.port.onmessage = null
+          return
+        }
         if (msg.type === 'init') {
           void loadWasmSynth(msg.wasmBytes, {
             sampleRate: msg.sampleRate ?? defaultSampleRate,
             ...(msg.core !== undefined && { core: msg.core }),
             ...(msg.maxVoices !== undefined && { maxVoices: msg.maxVoices }),
           }).then((core) => {
+            if (this.disposed) return
             this.synth = core
             const queued = this.pending
             this.pending = []
@@ -252,6 +264,7 @@ export function createToneSynthWorkletClass(
     }
 
     process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+      if (this.disposed) return false
       const synth = this.synth
       const out = outputs[0]
       if (synth === undefined || out === undefined) return true
