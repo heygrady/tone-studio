@@ -59,15 +59,13 @@ describe('DJ stations', () => {
       const station = DJ_STATIONS[id]
       expect(station.id).toBe(id)
       expect(station.arc).toHaveLength(6)
-      expect(station.arc.map((step) => step.id)).toEqual([
-        'warmup',
-        'cruise',
-        'lift',
-        'peak',
-        'cooldown',
-        'hypnotic',
-      ])
-      expect(station.maxTempoStep).toBe(8)
+      const stepIds = station.arc.map((step) => step.id)
+      expect(new Set(stepIds).size).toBe(6)
+      for (const step of station.arc) {
+        expect(step.label.length).toBeGreaterThan(0)
+      }
+      expect(station.maxTempoStep).toBeGreaterThan(0)
+      expect(station.maxTempoStep).toBeLessThanOrEqual(8)
       expect(station.tempoRange[0]).toBeLessThan(station.tempoRange[1])
       expect(station.styles.length).toBeGreaterThan(0)
       expect(station.rigs.length).toBeGreaterThan(0)

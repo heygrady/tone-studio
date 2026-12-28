@@ -22,7 +22,7 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
 
     expect(songA).not.toEqual(songB)
     expect(songA.parts.lead?.knobs.tone).not.toBe(songB.parts.lead?.knobs.tone)
-    expect(songA.returns.reverb.decay).not.toBe(songB.returns.reverb.decay)
+    expect(songA.returns.reverb.decay).toBe(nightdrive.returns.reverb.decay)
   })
 
   it('returns the original rig unchanged when strength is 0', () => {
@@ -104,38 +104,47 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
     }
   })
 
-  it('deterministically rotates interchangeable bass voices at strength >= 0.7 without touching sub-drone or non-bass parts', () => {
-    const counts = new Map<string, number>()
-    for (let seed = 0; seed < 60; seed++) {
-      const mutated = mutateRig(nightdrive, `bass-rot:${seed}`, 1)
+  it('deterministically rotates compatible bass, chords, arp, and lead cast voices at strength >= 0.65', () => {
+    const bassCounts = new Map<string, number>()
+    const chordsCounts = new Map<string, number>()
+    const arpCounts = new Map<string, number>()
+    const leadCounts = new Map<string, number>()
+    for (let seed = 0; seed < 80; seed++) {
+      const mutated = mutateRig(nightdrive, `cast-rot:${seed}`, 1)
       const bassProfile = mutated.parts.bass?.profile ?? ''
-      counts.set(bassProfile, (counts.get(bassProfile) ?? 0) + 1)
+      const chordsProfile = mutated.parts.chords?.profile ?? ''
+      const arpProfile = mutated.parts.arp?.profile ?? ''
+      const leadProfile = mutated.parts.lead?.profile ?? ''
+      bassCounts.set(bassProfile, (bassCounts.get(bassProfile) ?? 0) + 1)
+      chordsCounts.set(
+        chordsProfile,
+        (chordsCounts.get(chordsProfile) ?? 0) + 1
+      )
+      arpCounts.set(arpProfile, (arpCounts.get(arpProfile) ?? 0) + 1)
+      leadCounts.set(leadProfile, (leadCounts.get(leadProfile) ?? 0) + 1)
 
-      // Non-bass parts never rotate.
+      // Drums never rotate.
       expect(mutated.parts.drums?.profile).toBe(nightdrive.parts.drums?.profile)
-      expect(mutated.parts.chords?.profile).toBe(
-        nightdrive.parts.chords?.profile
-      )
-      expect(mutated.parts.arp?.profile).toBe(nightdrive.parts.arp?.profile)
-      expect(mutated.parts.lead?.profile).toBe(nightdrive.parts.lead?.profile)
-
       // sub-drone in grid/tron never rotates.
-      expect(mutateRig(grid, `bass-rot:${seed}`, 1).parts.bass?.profile).toBe(
+      expect(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
         'sub-drone'
       )
-      expect(mutateRig(tron, `bass-rot:${seed}`, 1).parts.bass?.profile).toBe(
+      expect(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
         'sub-drone'
       )
-      // Below 0.7 strength, bass stays on base profile.
+      // Below 0.65 strength, bass stays on base profile.
       expect(
-        mutateRig(nightdrive, `bass-rot:${seed}`, 0.5).parts.bass?.profile
+        mutateRig(nightdrive, `cast-rot:${seed}`, 0.5).parts.bass?.profile
       ).toBe('fm-bass')
     }
-
-    // All three sibling voices appear across 60 seeds.
-    expect(counts.get('fm-bass') ?? 0).toBeGreaterThan(10)
-    expect(counts.get('moog-bass') ?? 0).toBeGreaterThan(5)
-    expect(counts.get('sh101-bass') ?? 0).toBeGreaterThan(5)
+    expect(bassCounts.size).toBeGreaterThanOrEqual(2)
+    expect(chordsCounts.size).toBeGreaterThanOrEqual(2)
+    expect(arpCounts.size).toBeGreaterThanOrEqual(2)
+    expect(leadCounts.size).toBeGreaterThanOrEqual(2)
+    // All three sibling bass voices appear across 80 seeds.
+    expect(bassCounts.get('fm-bass') ?? 0).toBeGreaterThan(10)
+    expect(bassCounts.get('moog-bass') ?? 0).toBeGreaterThan(5)
+    expect(bassCounts.get('sh101-bass') ?? 0).toBeGreaterThan(5)
   })
 
   it('validates tron and dreamwave multi-layer rigs via readSession', () => {

@@ -524,12 +524,26 @@ function SoundtrackRoom(props: {
         )
       : props.rig
   )
-  const mixedRig = createMemo(() =>
-    props.mixEngineer(dnaRig(), {
+  const mixedRig = createMemo(() => {
+    const bar = mixStep() / STEPS_PER_BAR
+    const activePending = pending
+    const style = untrack(() => props.transitionStyle) ?? 'riser-drop'
+    const transition =
+      activePending !== undefined && bar >= activePending.switchBar - 4
+        ? {
+            style,
+            progress: Math.max(
+              0,
+              Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
+            ),
+          }
+        : undefined
+    return props.mixEngineer(dnaRig(), {
       moods: effectiveMoods(),
       phrasePhase: phrasePhaseAt(mixStep()),
+      ...(transition !== undefined && { transition }),
     })
-  )
+  })
   createAudioEffect(
     () => ({
       rig: mixedRig(),

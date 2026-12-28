@@ -1,4 +1,5 @@
 import { type Part, STEPS_PER_BAR } from '@heygrady/tone-midi'
+import type { DjTransitionStyle } from '@heygrady/tone-song'
 import type { Rig, SoundMoods } from './session.js'
 
 /** How far `brightness` moves the knob `tone`, from one end to the other. */
@@ -81,10 +82,18 @@ type Settings = Pick<
   'knobs' | 'channel'
 >
 
+/** Active DJ transition crossfade automation passed into `MixEngineer`. */
+export interface MixTransitionState {
+  readonly style: DjTransitionStyle
+  /** Normalized progress `0..1` across the final 2-4 bars before `switchBar`. */
+  readonly progress: number
+}
+
 /** Context passed to a `MixEngineer` on every step. */
 export interface MixContext {
   readonly moods?: SoundMoods | undefined
   readonly phrasePhase?: number | undefined
+  readonly transition?: MixTransitionState | undefined
 }
 
 /**
@@ -127,8 +136,14 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
   const stemOffset = config.stemOffset ?? stemOffsetDb
   const masterCompensation = config.masterCompensation ?? masterCompensationDb
 
-  return (rig, { moods, phrasePhase }) => {
-    if (moods === undefined && phrasePhase === undefined) return rig
+  return (rig, { moods, phrasePhase, transition }) => {
+    if (
+      moods === undefined &&
+      phrasePhase === undefined &&
+      transition === undefined
+    ) {
+      return rig
+    }
     const tone = moods === undefined ? 0 : (moods.brightness - 0.5) * toneReach
     const color = moods === undefined ? 0 : (moods.energy - 0.5) * colorReach
     const space = moods === undefined ? 0 : (moods.space - 0.5) * sendReach
@@ -149,6 +164,10 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const throwSend =
       phase !== undefined && phase >= phraseEndThreshold ? phraseEndThrowDb : 0
 
+    const tProg =
+      transition === undefined ? 0 : between0And1(transition.progress)
+    const tStyle = transition?.style
+
     const turn = <T extends Settings>(
       part: Part,
       own: T | undefined
@@ -156,11 +175,30 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       if (own === undefined) return undefined
       const { knobs, channel } = own
       const { reverb, delay } = channel.sends
-      const levelDelta =
-        moods === undefined ? 0 : stemOffset(part, moods.energy)
-      const partTone = tone + (part === 'arp' ? arpToneLift : 0)
-      const partSend =
+      let levelDelta = moods === undefined ? 0 : stemOffset(part, moods.energy)
+      let partTone = tone + (part === 'arp' ? arpToneLift : 0)
+      let partReverbSend =
         space + (part === 'lead' || part === 'chords' ? throwSend : 0)
+      let partDelaySend = partReverbSend
+
+      if (tStyle !== undefined && tProg > 0) {
+        if (tStyle === 'bass-swap') {
+          const swap = Math.max(0, (tProg - 0.5) * 2)
+          if (part === 'bass') levelDelta -= 10 * swap
+          if (part === 'drums') levelDelta -= 3 * swap
+        } else if (tStyle === 'filter-wash') {
+          if (part === 'chords' || part === 'arp') partTone -= 0.25 * tProg
+          partReverbSend += 4 * tProg
+          partDelaySend += 4 * tProg
+        } else if (tStyle === 'ambient-bridge') {
+          if (part === 'drums') levelDelta -= 8 * tProg
+          partReverbSend += 5 * tProg
+        } else if (tStyle === 'riser-drop') {
+          partTone += 0.12 * tProg
+          partDelaySend += 2.5 * tProg
+        }
+      }
+
       return {
         ...own,
         knobs: {
@@ -176,10 +214,10 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
               : clampDb(channel.level + levelDelta),
           sends: {
             ...(reverb !== undefined && {
-              reverb: clampDb(reverb + partSend),
+              reverb: clampDb(reverb + partReverbSend),
             }),
             ...(delay !== undefined && {
-              delay: clampDb(delay + partSend),
+              delay: clampDb(delay + partDelaySend),
             }),
           },
         },

@@ -629,6 +629,7 @@ describe('<Soundtrack>', () => {
           library={library}
           seed={7}
           playing
+          production="raw"
           fade={0.6}
           moods={{ energy: 0.9, brightness: 0.85, space: 0.45 }}
           onReady={() => {
@@ -778,6 +779,7 @@ describe('<Soundtrack>', () => {
           library={library}
           seed={7}
           playing
+          production="raw"
           synthFactory={synthFactory}
           onReady={reverb.resolve}
         />
