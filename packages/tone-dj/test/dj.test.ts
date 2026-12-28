@@ -116,6 +116,40 @@ describe('createDj', () => {
     expect(seenSeeds.size).toBe(26)
   })
 
+  it('uses a deterministic non-repeating Markov chapter walk and energy-delta transitions', () => {
+    const djA = createDj({ station: 'outrun-arcade', seed: 'markov-walk' })
+    const djB = createDj({ station: 'outrun-arcade', seed: 'markov-walk' })
+    const chaptersA: string[] = [djA.snapshot().current.arcStep.id]
+    const chaptersB: string[] = [djB.snapshot().current.arcStep.id]
+
+    let prev = djA.snapshot().current
+    for (let i = 0; i < 18; i++) {
+      const curr = djA.skipNext().current
+      const currB = djB.skipNext().current
+      expect(curr.arcStep.id).not.toBe(prev.arcStep.id)
+      const delta =
+        (curr.arcStep.moods.energy ?? 0.6) - (prev.arcStep.moods.energy ?? 0.6)
+      if (delta >= 0.2) {
+        expect(curr.transitionStyle).toBe('riser-drop')
+      } else if (delta <= -0.2) {
+        expect(['ambient-bridge', 'filter-wash']).toContain(
+          curr.transitionStyle
+        )
+      } else {
+        expect(['bass-swap', 'filter-wash']).toContain(curr.transitionStyle)
+      }
+      chaptersA.push(curr.arcStep.id)
+      chaptersB.push(currB.arcStep.id)
+      prev = curr
+    }
+
+    expect(chaptersA).toEqual(chaptersB)
+    // Not a rigid modulo-6 cycle.
+    const firstSix = chaptersA.slice(0, 6).join(',')
+    const nextSix = chaptersA.slice(6, 12).join(',')
+    expect(firstSix).not.toBe(nextSix)
+  })
+
   it('triggers automatic handoff at barsPerTrack - 4', () => {
     const dj = createDj({
       station: 'nightdrive-radio',
