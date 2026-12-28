@@ -7,7 +7,7 @@ import {
   DJ_STATION_IDS,
   DJ_STATIONS,
   pickNextHarmonicKey,
-} from '../src/dj/index.js'
+} from '../src/index.js'
 
 describe('Camelot harmonic mixing', () => {
   it('classifies key relationships accurately', () => {

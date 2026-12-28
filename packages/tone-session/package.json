@@ -51,6 +51,7 @@
   "dependencies": {
     "@heygrady/solid-tone": "workspace:^",
     "@heygrady/tone-core": "workspace:^",
+    "@heygrady/tone-dj": "workspace:^",
     "@heygrady/tone-math": "workspace:^",
     "@heygrady/tone-midi": "workspace:^",
     "@heygrady/tone-mixer": "workspace:^",
