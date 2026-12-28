@@ -16,6 +16,7 @@ pub const SUPERSAW_OSCS: usize = 7;
 const CORE_VA_SUPERSAW: u32 = 0;
 const CORE_FM_DX: u32 = 1;
 const CORE_WAVETABLE: u32 = 2;
+const CORE_MONO_BASS: u32 = 3;
 
 const PARAM_TONE: u32 = 0;
 const PARAM_DECAY: u32 = 1;
@@ -249,7 +250,7 @@ impl SynthState {
         };
         self.sample_rate = sr;
         self.inv_sample_rate = 1.0 / sr;
-        self.core_id = if core_id <= CORE_WAVETABLE {
+        self.core_id = if core_id <= CORE_MONO_BASS {
             core_id
         } else {
             CORE_VA_SUPERSAW
@@ -518,7 +519,27 @@ impl SynthState {
                         );
                         (op1_l * 0.72, op1_r * 0.72)
                     }
-                    _ => {
+                    CORE_MONO_BASS => {
+                        // Punchy analog ladder bass: 2 detuned PolyBLEP saws + tight mono sub-octave.
+                        let det = 0.0015 + color * 0.006;
+                        let dt_a = clamp(base_freq * (1.0 - det) * inv_sr, 0.00001, 0.45);
+                        let dt_b = clamp(base_freq * (1.0 + det) * inv_sr, 0.00001, 0.45);
+                        let dt_sub = clamp(base_freq * 0.5 * inv_sr, 0.00001, 0.45);
+                        v.phases[0] = wrap01(v.phases[0] + dt_a);
+                        v.phases[1] = wrap01(v.phases[1] + dt_b);
+                        v.phases[2] = wrap01(v.phases[2] + dt_sub);
+                        let saw_a = 2.0 * v.phases[0] - 1.0 - poly_blep(v.phases[0], dt_a);
+                        let saw_b = 2.0 * v.phases[1] - 1.0 - poly_blep(v.phases[1], dt_b);
+                        let sub = fast_sin_turns(v.phases[2]) * 0.65
+                            + (if v.phases[2] < 0.5 { 0.35 } else { -0.35 }) * color;
+                        let body = fast_tanh(((saw_a + saw_b) * 0.48 + sub * (0.45 + 0.35 * color)) * (1.1 + color * 0.9));
+                        let env_sweep = 0.3 + filter_env_depth * (v.mod_env1 * 0.7 + v.env * 0.6);
+                        let g = clamp(g_base * env_sweep, 0.005, 0.48);
+                        let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, k.min(2.4));
+                        let width = spread * 0.06 * (saw_a - saw_b);
+                        (mono + width, mono - width)
+                    }
+                    CORE_WAVETABLE | _ => {
                         // CORE_WAVETABLE: stereo unison pair morphing across 4 frames.
                         let det = 0.002 + spread * 0.008;
                         let dt_l = clamp(base_freq * (1.0 - det) * inv_sr, 0.00001, 0.45);

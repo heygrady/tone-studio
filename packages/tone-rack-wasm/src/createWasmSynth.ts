@@ -68,6 +68,8 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
   'glass-pluck': 'fm-dx',
   'modular-arp': 'wavetable',
   'dream-bell': 'wavetable',
+  'moog-bass': 'mono-bass',
+  'sh101-bass': 'mono-bass',
 }
 
 /** Per-profile WASM synth preset shaping envelope, filter sweep, and glide. */
@@ -156,6 +158,26 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         resonance: 0.18,
       },
     },
+    'moog-bass': {
+      core: 'mono-bass',
+      params: {
+        attack: 0.01,
+        sustain: 0.65,
+        filterEnv: 0.72,
+        resonance: 0.42,
+        glide: 0.06,
+      },
+    },
+    'sh101-bass': {
+      core: 'mono-bass',
+      params: {
+        attack: 0.005,
+        sustain: 0.52,
+        filterEnv: 0.85,
+        resonance: 0.52,
+        glide: 0.0,
+      },
+    },
   }
 
 /**
@@ -170,6 +192,7 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   'va-supersaw': 6,
   'fm-dx': -7,
   wavetable: 1,
+  'mono-bass': -2,
 }
 
 /** Immediate send threshold in milliseconds before falling back to `setTimeout`. */

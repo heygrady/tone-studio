@@ -54,8 +54,9 @@ describe('createWasmSynth', () => {
     expect(selectWasmCore('glass-pluck')).toBe('fm-dx')
     expect(selectWasmCore('modular-arp')).toBe('wavetable')
     expect(selectWasmCore('dream-bell')).toBe('wavetable')
+    expect(selectWasmCore('moog-bass')).toBe('mono-bass')
+    expect(selectWasmCore('sh101-bass')).toBe('mono-bass')
     expect(selectWasmCore('fm-bass')).toBeUndefined()
-    expect(selectWasmCore('moog-bass')).toBeUndefined()
     expect(selectWasmCore('gated-80s')).toBeUndefined()
     expect(selectWasmCore('fm-bass', { 'fm-bass': 'wavetable' })).toBe(
       'wavetable'
@@ -199,9 +200,9 @@ describe('createWasmSynth', () => {
           m.type === 'setParam' && m.param === 'sustain' && m.value === 0.14
       )
     ).toBe(true)
-    expect(
-      synth.reconfigure?.({ range: [28, 72], level: -3 }, 'moog-bass')
-    ).toBe(false)
+    expect(synth.reconfigure?.({ range: [28, 72], level: -3 }, 'fm-bass')).toBe(
+      false
+    )
 
     synth.dispose()
   })

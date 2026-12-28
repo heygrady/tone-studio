@@ -6,13 +6,19 @@
  * @packageDocumentation
  */
 
-export const WASM_SYNTH_CORES = ['va-supersaw', 'fm-dx', 'wavetable'] as const
+export const WASM_SYNTH_CORES = [
+  'va-supersaw',
+  'fm-dx',
+  'wavetable',
+  'mono-bass',
+] as const
 export type WasmSynthCoreName = (typeof WASM_SYNTH_CORES)[number]
 
 export const WASM_SYNTH_CORE_ID: Readonly<Record<WasmSynthCoreName, number>> = {
   'va-supersaw': 0,
   'fm-dx': 1,
   wavetable: 2,
+  'mono-bass': 3,
 }
 
 export const WASM_SYNTH_PARAMS = [

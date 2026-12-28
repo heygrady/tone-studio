@@ -126,23 +126,63 @@ const MAX_HISTORY = 16
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value))
 
+function energyOf(step: JourneyStep): number {
+  return step.moods.energy ?? 0.6
+}
+
+/**
+ * Constrained Markov chapter transition: moves forward (+1, +2) or pulls back
+ * (-1) along the station arc without ever repeating the same stage back-to-back.
+ */
+function pickNextArcIndex(
+  station: DjStation,
+  prevIndex: number | undefined,
+  rng: Rng
+): number {
+  const count = station.arc.length
+  if (count <= 1) return 0
+  if (prevIndex === undefined) return 0
+
+  const candidates: Array<{ readonly idx: number; readonly weight: number }> = [
+    { idx: (prevIndex + 1) % count, weight: 0.48 },
+    { idx: (prevIndex + 2) % count, weight: 0.28 },
+    { idx: (prevIndex - 1 + count) % count, weight: 0.24 },
+  ].filter((c) => c.idx !== prevIndex)
+
+  const total = candidates.reduce((sum, c) => sum + c.weight, 0)
+  let roll = rng.next() * total
+  for (const candidate of candidates) {
+    roll -= candidate.weight
+    if (roll <= 0) return candidate.idx
+  }
+  return candidates[0]?.idx ?? (prevIndex + 1) % count
+}
+
+/**
+ * Energy-delta DJ transition selector:
+ * - big drop (`delta <= -0.20`): `'ambient-bridge'` or `'filter-wash'`
+ * - big lift (`delta >= +0.20`): `'riser-drop'`
+ * - similar groove (`|delta| < 0.20`): `'bass-swap'` or `'filter-wash'`
+ */
 function pickTransitionStyle(
   from: DjStation,
+  prevStep: JourneyStep | undefined,
   arcStep: JourneyStep,
-  nextRig: DjRigId,
+  _nextRig: DjRigId,
   rng: Rng
 ): DjTransitionStyle {
-  if (from.id === 'deep-space' || arcStep.id === 'cooldown') {
+  if (from.id === 'deep-space') {
+    return rng.next() < 0.65 ? 'ambient-bridge' : 'filter-wash'
+  }
+  if (prevStep === undefined) return 'riser-drop'
+  const delta = energyOf(arcStep) - energyOf(prevStep)
+  if (delta <= -0.2) {
     return rng.next() < 0.6 ? 'ambient-bridge' : 'filter-wash'
   }
-  if (arcStep.id === 'peak' || nextRig === 'tron') {
-    return rng.next() < 0.55 ? 'riser-drop' : 'bass-swap'
+  if (delta >= 0.2) {
+    return 'riser-drop'
   }
-  return (
-    DJ_TRANSITION_STYLES[
-      Math.floor(rng.next() * DJ_TRANSITION_STYLES.length)
-    ] ?? 'riser-drop'
-  )
+  return rng.next() < 0.55 ? 'bass-swap' : 'filter-wash'
 }
 
 /**
@@ -204,8 +244,15 @@ function generateTrack(
 ): DjTrack {
   const trackSeed = `${baseSeed}-track-${index}`
   const rng = new Rng(trackSeed)
-  const arcStep =
-    station.arc[index % station.arc.length] ?? (station.arc[0] as JourneyStep)
+  const prevArcIndex =
+    prev === undefined
+      ? undefined
+      : Math.max(
+          0,
+          station.arc.findIndex((step) => step.id === prev.arcStep.id)
+        )
+  const arcIndex = pickNextArcIndex(station, prevArcIndex, rng)
+  const arcStep = station.arc[arcIndex] ?? (station.arc[0] as JourneyStep)
 
   // Rotate style and rig away from previous track when multiple choices exist.
   const styleChoices =
@@ -262,7 +309,13 @@ function generateTrack(
         )
   const tempoDelta = prev === undefined ? 0 : tempo - prev.tempo
 
-  const transitionStyle = pickTransitionStyle(station, arcStep, rigId, rng)
+  const transitionStyle = pickTransitionStyle(
+    station,
+    prev?.arcStep,
+    arcStep,
+    rigId,
+    rng
+  )
 
   const { sheet: rawSheet } = assembleSongWithMotifs(
     outrunPack,
