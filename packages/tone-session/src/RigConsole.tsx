@@ -7,6 +7,11 @@ import {
   PingPongDelay,
   Reverb,
 } from '@heygrady/solid-tone/components'
+import {
+  createAudioEffect,
+  useConnect,
+  useUpstream,
+} from '@heygrady/solid-tone/primitives'
 import { type Part, PARTS } from '@heygrady/tone-midi'
 import {
   Channel,
@@ -16,14 +21,23 @@ import {
   Master,
   Return,
 } from '@heygrady/tone-mixer'
-import { DrumMachine, EffectsRack, Synth } from '@heygrady/tone-rack'
+import {
+  DrumMachine,
+  EffectsRack,
+  type Instrument,
+  Synth,
+} from '@heygrady/tone-rack'
 import {
   type EffectsName,
   isDrumMachine,
   isEffects,
+  KNOBS,
   type Knobs,
+  PLAIN_KNOBS,
   type ProfileName,
   type SynthName,
+  type SynthProfile,
+  SYNTHS,
 } from '@heygrady/tone-rack/profiles'
 import type { PatchBay, Playable } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
@@ -33,6 +47,7 @@ import {
   createSignal,
   For,
   Match,
+  onCleanup,
   Show,
   Switch,
   untrack,
@@ -160,6 +175,40 @@ function InsertChain(props: {
   )
 }
 
+/**
+ * Optional factory allowing an app to substitute custom `Instrument` instances
+ * (such as WASM `AudioWorklet` synths) for matching synth profiles. Return
+ * `undefined` to fall back to the default Web Audio `Synth`.
+ */
+export type SynthInstrumentFactory = (
+  profile: SynthProfile,
+  name: SynthName
+) => Instrument | undefined
+
+function CustomSynth(props: {
+  instrument: Instrument
+  knobs?: Partial<Knobs> | undefined
+  plug: (instrument: Instrument) => () => void
+}): JSX.Element {
+  const instrument = untrack(() => props.instrument)
+  onCleanup(() => instrument.dispose())
+  useConnect(instrument.output, useUpstream())
+
+  for (const knob of KNOBS) {
+    const position = createMemo(() => props.knobs?.[knob] ?? PLAIN_KNOBS[knob])
+    let mounted = false
+    createAudioEffect(position, (value) => {
+      instrument.turn(knob, value, mounted ? undefined : 0)
+      mounted = true
+    })
+  }
+  createAudioEffect(
+    () => props.plug,
+    (plug) => plug(instrument)
+  )
+  return null
+}
+
 export interface RigConsoleProps {
   /** The instruments, channels, groups, returns and master. */
   rig: Rig
@@ -167,6 +216,11 @@ export interface RigConsoleProps {
   tempo: number
   /** Where each instrument plugs in to receive MIDI. */
   patchBay: PatchBay
+  /**
+   * Optional factory to swap in custom synth `Instrument` implementations (e.g.
+   * Rust/WASM `AudioWorklet` synths) without coupling `tone-session` to them.
+   */
+  synthFactory?: SynthInstrumentFactory | undefined
   /** Called when the reverb has made its room. Until then it is silent. */
   onReady?: (() => void) | undefined
   children?: JSX.Element
@@ -253,14 +307,37 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           untrack(() => own.transpose ?? 0)
         )
       )
+    const customInstrument = createMemo(() => {
+      if (isEffects(own.profile) || isDrumMachine(own.profile)) {
+        return undefined
+      }
+      const factory = props.synthFactory
+      if (factory === undefined) return undefined
+      const name = own.profile as SynthName
+      return factory(SYNTHS[name], name)
+    })
     return (
       <Switch
         fallback={
-          <Synth
-            profile={own.profile as SynthName}
-            knobs={own.knobs}
-            plug={plug}
-          />
+          <Show
+            when={customInstrument()}
+            keyed
+            fallback={
+              <Synth
+                profile={own.profile as SynthName}
+                knobs={own.knobs}
+                plug={plug}
+              />
+            }
+          >
+            {(instrument) => (
+              <CustomSynth
+                instrument={instrument}
+                knobs={own.knobs}
+                plug={plug}
+              />
+            )}
+          </Show>
         }
       >
         <Match when={isEffects(own.profile) ? own.profile : undefined}>

@@ -1,0 +1,145 @@
+import * as Tone from 'tone'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
+import {
+  createWasmSynth,
+  selectWasmCore,
+  WASM_CORE_GAIN_OFFSET_DB,
+  type WorkletMessage,
+  type WorkletNodeLike,
+} from '../src/index.js'
+
+function createMockWorklet() {
+  const messages: WorkletMessage[] = []
+  let connected = false
+  let disconnected = false
+  const node: WorkletNodeLike = {
+    port: {
+      postMessage(msg) {
+        messages.push(msg)
+      },
+    },
+    connect() {
+      connected = true
+    },
+    disconnect() {
+      disconnected = true
+    },
+  }
+  return {
+    node,
+    messages,
+    isConnected: () => connected,
+    isDisconnected: () => disconnected,
+  }
+}
+
+describe('createWasmSynth', () => {
+  beforeAll(() => {
+    Tone.setContext(new Tone.OfflineContext(2, 0.5, 44_100))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('maps lush synth profiles to the right WASM core and leaves bass/drums on Web Audio', () => {
+    expect(selectWasmCore('cinema-strings')).toBe('va-supersaw')
+    expect(selectWasmCore('hybrid-strings')).toBe('va-supersaw')
+    expect(selectWasmCore('analog-brass')).toBe('va-supersaw')
+    expect(selectWasmCore('warm-pad')).toBe('va-supersaw')
+    expect(selectWasmCore('neon-lead')).toBe('va-supersaw')
+    expect(selectWasmCore('glass-pluck')).toBe('fm-dx')
+    expect(selectWasmCore('fm-bass')).toBeUndefined()
+    expect(selectWasmCore('moog-bass')).toBeUndefined()
+    expect(selectWasmCore('gated-80s')).toBeUndefined()
+    expect(selectWasmCore('fm-bass', { 'fm-bass': 'wavetable' })).toBe(
+      'wavetable'
+    )
+  })
+
+  it('initializes the worklet, calibrates output volume, clamps range, and maps knobs', () => {
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'va-supersaw',
+      profile: { range: [48, 72], level: -6, voices: 6 },
+      now: () => 1.0,
+      createWorkletNode: () => mock.node,
+    })
+
+    expect(mock.isConnected()).toBe(true)
+    const vol = synth.output as Tone.Volume
+    expect(vol.volume.value).toBeCloseTo(
+      -6 + WASM_CORE_GAIN_OFFSET_DB['va-supersaw'],
+      1
+    )
+
+    expect(mock.messages[0]).toMatchObject({
+      type: 'init',
+      core: 'va-supersaw',
+      maxVoices: 6,
+    })
+
+    // Out-of-range note is ignored.
+    synth.play({ kind: 'on', at: 1.0, note: 36, loudness: 100 })
+    expect(mock.messages).toHaveLength(1)
+
+    // In-range note within 4ms fires immediately.
+    synth.play({ kind: 'on', at: 1.002, note: 60, loudness: 127 })
+    expect(mock.messages[1]).toEqual({
+      type: 'noteOn',
+      midiNote: 60,
+      velocity: 1,
+    })
+
+    // Note off fires immediately too.
+    synth.play({ kind: 'off', at: 1.003, note: 60 })
+    expect(mock.messages[2]).toEqual({ type: 'noteOff', midiNote: 60 })
+
+    // Knobs clamp to [0, 1] and map to setParam.
+    synth.turn('tone', 1.5)
+    synth.turn('space', -0.2)
+    synth.turn('decay', 0.4)
+    synth.turn('color', 0.7)
+    expect(mock.messages.slice(3)).toEqual([
+      { type: 'setParam', param: 'tone', value: 1 },
+      { type: 'setParam', param: 'space', value: 0 },
+      { type: 'setParam', param: 'decay', value: 0.4 },
+      { type: 'setParam', param: 'color', value: 0.7 },
+    ])
+
+    synth.dispose()
+    expect(mock.messages.at(-1)).toEqual({ type: 'allNotesOff' })
+    expect(mock.isDisconnected()).toBe(true)
+  })
+
+  it('schedules future notes with tracked timers and cancels them cleanly on dispose', () => {
+    vi.useFakeTimers()
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'fm-dx',
+      profile: { range: [36, 96], level: -3, voices: 8 },
+      now: () => 2.0,
+      createWorkletNode: () => mock.node,
+    })
+
+    synth.play({ kind: 'on', at: 2.05, note: 64, loudness: 100 })
+    synth.play({ kind: 'on', at: 2.2, note: 67, loudness: 90 })
+
+    // Neither has fired yet.
+    expect(mock.messages).toHaveLength(1)
+
+    vi.advanceTimersByTime(60)
+    expect(mock.messages).toHaveLength(2)
+    expect(mock.messages[1]).toMatchObject({ type: 'noteOn', midiNote: 64 })
+
+    // Dispose before the 200ms timer fires — must cancel cleanly.
+    synth.dispose()
+    vi.advanceTimersByTime(300)
+    expect(
+      mock.messages.some((msg) => msg.type === 'noteOn' && msg.midiNote === 67)
+    ).toBe(false)
+    expect(mock.messages.at(-1)).toEqual({ type: 'allNotesOff' })
+  })
+})

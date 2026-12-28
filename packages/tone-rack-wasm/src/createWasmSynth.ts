@@ -1,0 +1,344 @@
+import * as Tone from 'tone'
+import {
+  WASM_SYNTH_PARAM_ID,
+  type WasmSynthCoreName,
+  type WasmSynthParam,
+  type WorkletMessage,
+} from './index.js'
+
+/** Structural MIDI event matching `@heygrady/tone-midi`'s `Midi` union. */
+export type WasmMidiEvent =
+  | {
+      readonly kind: 'on'
+      readonly at: number
+      readonly note: number
+      readonly loudness: number
+    }
+  | {
+      readonly kind: 'off'
+      readonly at: number
+      readonly note: number
+    }
+
+/** Standard studio knob names mapped directly onto WASM core parameters. */
+export type WasmKnob = 'tone' | 'decay' | 'color' | 'space'
+
+/** Minimal synth profile fields needed to instantiate a WASM synth core. */
+export interface WasmSynthProfileLike {
+  readonly range: readonly [low: number, high: number]
+  readonly level: number
+  readonly voices?: number
+}
+
+/** Structural `Instrument` contract matching `@heygrady/tone-rack`. */
+export interface WasmInstrument {
+  readonly play: (midi: WasmMidiEvent) => void
+  readonly turn: (knob: WasmKnob, value: number, over?: number) => void
+  readonly output: Tone.ToneAudioNode
+  readonly dispose: () => void
+}
+
+/** Minimal `AudioWorkletNode` surface for real browsers and unit test mocks. */
+export interface WorkletNodeLike {
+  readonly port: {
+    postMessage: (message: WorkletMessage) => void
+  }
+  connect: (destination: AudioNode) => unknown
+  disconnect: () => void
+}
+
+/** Default mapping from studio synth profile names to Rust/WASM synth cores. */
+export const WASM_CORE_PROFILE_MAP: Readonly<
+  Record<string, WasmSynthCoreName>
+> = {
+  'cinema-strings': 'va-supersaw',
+  'hybrid-strings': 'va-supersaw',
+  'analog-brass': 'va-supersaw',
+  'warm-pad': 'va-supersaw',
+  'neon-lead': 'va-supersaw',
+  'glass-pluck': 'fm-dx',
+}
+
+/**
+ * Per-core gain calibration (in dB) so WASM cores sit at the same perceived
+ * LUFS balance as Web Audio `createSynth` profiles without volume jumps when
+ * toggling engines live.
+ */
+export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
+  Record<WasmSynthCoreName, number>
+> = {
+  'va-supersaw': -3,
+  'fm-dx': -2,
+  wavetable: -3,
+}
+
+/** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
+const IMMEDIATE_THRESHOLD_MS = 4
+/** Default processor name registered by app worklet wrappers. */
+const DEFAULT_PROCESSOR_NAME = 'tone-synth'
+
+/**
+ * Return the recommended Rust/WASM synth core for a studio synth profile name,
+ * or `undefined` when the profile should stay on Web Audio (e.g. bass/drums).
+ */
+export function selectWasmCore(
+  profileName: string,
+  overrides?: Readonly<Record<string, WasmSynthCoreName>>
+): WasmSynthCoreName | undefined {
+  if (overrides !== undefined && Object.hasOwn(overrides, profileName)) {
+    return overrides[profileName]
+  }
+  if (Object.hasOwn(WASM_CORE_PROFILE_MAP, profileName)) {
+    return WASM_CORE_PROFILE_MAP[profileName]
+  }
+  return undefined
+}
+
+export interface CreateWasmSynthOptions {
+  /** Compiled `tone_synth.wasm` bytes (pass a fresh `.slice(0)` per instance). */
+  readonly wasmBytes: ArrayBuffer
+  /** Active Rust/WASM synth core. */
+  readonly core: WasmSynthCoreName
+  /** Profile range, level (dB), and optional voice count. */
+  readonly profile: WasmSynthProfileLike
+  /** Registered `AudioWorkletProcessor` name. Default `'tone-synth'`. */
+  readonly processorName?: string | undefined
+  /** Optional `BaseAudioContext` override (defaults to `Tone.getContext().rawContext`). */
+  readonly context?: BaseAudioContext | undefined
+  /** Optional per-instance gain offset in dB (defaults to `WASM_CORE_GAIN_OFFSET_DB[core]`). */
+  readonly gainOffsetDb?: number | undefined
+  /** Optional clock reader in seconds (defaults to `Tone.getContext().currentTime`). */
+  readonly now?: (() => number) | undefined
+  /** Optional DI factory for creating the worklet node (used by unit tests). */
+  readonly createWorkletNode?:
+    | ((context: BaseAudioContext, processorName: string) => WorkletNodeLike)
+    | undefined
+}
+
+/**
+ * Wrap a Rust/WASM `AudioWorkletNode` in the studio `Instrument` contract.
+ * Bridges audio into a calibrated `Tone.Volume`, enforces `profile.range`,
+ * schedules note events cleanly with tracked timers, and maps all 4 studio
+ * knobs to WASM parameters.
+ */
+export function createWasmSynth(
+  options: CreateWasmSynthOptions
+): WasmInstrument {
+  const {
+    wasmBytes,
+    core,
+    profile,
+    processorName = DEFAULT_PROCESSOR_NAME,
+    gainOffsetDb = WASM_CORE_GAIN_OFFSET_DB[core],
+  } = options
+
+  const toneContext = Tone.getContext()
+  const rawContext =
+    options.context ?? (toneContext.rawContext as BaseAudioContext)
+  const getNow = options.now ?? (() => toneContext.currentTime)
+  const output = new Tone.Volume(profile.level + gainOffsetDb)
+  const [lowNote, highNote] = profile.range
+  const maxVoices = Math.max(1, Math.min(16, Math.round(profile.voices ?? 8)))
+  const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
+
+  let disposed = false
+  let workletNode: WorkletNodeLike | undefined
+
+  const post = (message: WorkletMessage) => {
+    if (disposed || workletNode === undefined) return
+    workletNode.port.postMessage(message)
+  }
+
+  try {
+    if (options.createWorkletNode !== undefined) {
+      workletNode = options.createWorkletNode(rawContext, processorName)
+    } else if (
+      typeof AudioWorkletNode !== 'undefined' &&
+      'audioWorklet' in rawContext &&
+      rawContext.audioWorklet !== undefined
+    ) {
+      workletNode = new AudioWorkletNode(rawContext, processorName, {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      }) as unknown as WorkletNodeLike
+    }
+  } catch {
+    // Graceful no-op fallback in headless / offline contexts without worklet support.
+    workletNode = undefined
+  }
+
+  if (workletNode !== undefined) {
+    // Bridge native AudioWorkletNode into Tone.Volume input when backed by real AudioNode.
+    const dest = output.input as unknown
+    if (
+      dest !== null &&
+      typeof dest === 'object' &&
+      ('context' in dest || options.createWorkletNode !== undefined)
+    ) {
+      try {
+        workletNode.connect(dest as AudioNode)
+      } catch {
+        // Ignore bridge mismatch in partial mock environments.
+      }
+    }
+
+    post({
+      type: 'init',
+      wasmBytes,
+      core,
+      maxVoices,
+      sampleRate: rawContext.sampleRate,
+    })
+  }
+
+  const schedule = (at: number, run: () => void) => {
+    if (disposed || workletNode === undefined) return
+    const delayMs = Math.max(0, (at - getNow()) * 1000)
+    if (delayMs <= IMMEDIATE_THRESHOLD_MS) {
+      run()
+      return
+    }
+    const timer = setTimeout(() => {
+      pendingTimers.delete(timer)
+      if (!disposed) run()
+    }, delayMs)
+    pendingTimers.add(timer)
+  }
+
+  return {
+    output,
+
+    play(midi) {
+      if (disposed || midi.note < lowNote || midi.note > highNote) return
+      if (midi.kind === 'on') {
+        const velocity = Math.max(0, Math.min(1, midi.loudness / 127))
+        schedule(midi.at, () => {
+          post({ type: 'noteOn', midiNote: midi.note, velocity })
+        })
+      } else {
+        schedule(midi.at, () => {
+          post({ type: 'noteOff', midiNote: midi.note })
+        })
+      }
+    },
+
+    turn(knob, value) {
+      if (disposed) return
+      const param: WasmSynthParam = knob
+      if (!(param in WASM_SYNTH_PARAM_ID)) return
+      const clamped = Math.max(0, Math.min(1, value))
+      post({ type: 'setParam', param, value: clamped })
+    },
+
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (const timer of pendingTimers) {
+        clearTimeout(timer)
+      }
+      pendingTimers.clear()
+      if (workletNode !== undefined) {
+        try {
+          workletNode.port.postMessage({ type: 'allNotesOff' })
+          workletNode.disconnect()
+        } catch {
+          // Ignore teardown errors on already-closed contexts.
+        }
+        workletNode = undefined
+      }
+      output.dispose()
+    },
+  }
+}
+
+/** Factory signature compatible with `<Soundtrack synthFactory={...} />`. */
+export type WasmSynthFactory = (
+  profile: WasmSynthProfileLike,
+  profileName: string
+) => WasmInstrument | undefined
+
+export interface PrepareWasmSynthEngineOptions {
+  /** Bundler URL for the app's `AudioWorkletProcessor` wrapper module. */
+  readonly workletUrl: string | URL
+  /** Bundler URL for `tone_synth.wasm`. */
+  readonly wasmUrl: string | URL
+  /** Optional `BaseAudioContext` override (defaults to `Tone.getContext().rawContext`). */
+  readonly context?: BaseAudioContext | undefined
+  /** Registered `AudioWorkletProcessor` name. Default `'tone-synth'`. */
+  readonly processorName?: string | undefined
+  /** Optional profile-to-core overrides layered over `WASM_CORE_PROFILE_MAP`. */
+  readonly coreMap?: Readonly<Record<string, WasmSynthCoreName>> | undefined
+  /** Optional gain offsets per core in dB. */
+  readonly gainOffsetsDb?:
+    | Partial<Record<WasmSynthCoreName, number>>
+    | undefined
+}
+
+const loadedWorklets = new WeakMap<BaseAudioContext, Set<string>>()
+const wasmByteCache = new Map<string, Promise<ArrayBuffer>>()
+
+function fetchWasmBytes(url: string): Promise<ArrayBuffer> {
+  const existing = wasmByteCache.get(url)
+  if (existing !== undefined) return existing
+  const pending = fetch(url).then((res) => {
+    if (!res.ok) {
+      throw new Error(
+        `Failed to fetch WASM synth binary (${res.status}): ${url}`
+      )
+    }
+    return res.arrayBuffer()
+  })
+  wasmByteCache.set(url, pending)
+  pending.catch(() => {
+    wasmByteCache.delete(url)
+  })
+  return pending
+}
+
+/**
+ * Load the app's `tone-synth` `AudioWorklet` module once per `AudioContext`,
+ * fetch `tone_synth.wasm` once, and return a reusable `WasmSynthFactory` ready
+ * to pass into `<Soundtrack synthFactory={...} />`.
+ *
+ * Returns `undefined` when `AudioWorklet` is unavailable (e.g. offline/SSR).
+ */
+export async function prepareWasmSynthEngine(
+  options: PrepareWasmSynthEngineOptions
+): Promise<WasmSynthFactory | undefined> {
+  const rawContext =
+    options.context ?? (Tone.getContext().rawContext as BaseAudioContext)
+  if (rawContext.audioWorklet === undefined) {
+    return undefined
+  }
+
+  const workletHref = String(options.workletUrl)
+  const wasmHref = String(options.wasmUrl)
+
+  let loaded = loadedWorklets.get(rawContext)
+  if (loaded === undefined) {
+    loaded = new Set()
+    loadedWorklets.set(rawContext, loaded)
+  }
+  if (!loaded.has(workletHref)) {
+    await rawContext.audioWorklet.addModule(workletHref)
+    loaded.add(workletHref)
+  }
+
+  const wasmBytes = await fetchWasmBytes(wasmHref)
+  const processorName = options.processorName ?? DEFAULT_PROCESSOR_NAME
+
+  return (profile, profileName) => {
+    const core = selectWasmCore(profileName, options.coreMap)
+    if (core === undefined) return undefined
+    const gainOffsetDb = options.gainOffsetsDb?.[core]
+    return createWasmSynth({
+      wasmBytes: wasmBytes.slice(0),
+      core,
+      profile,
+      context: rawContext,
+      processorName,
+      ...(gainOffsetDb !== undefined && { gainOffsetDb }),
+    })
+  }
+}

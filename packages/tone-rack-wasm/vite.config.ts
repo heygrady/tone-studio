@@ -8,4 +8,5 @@ export default defineConfig({
     dts: true,
     clean: true,
   },
+  test: { setupFiles: ['../../test/webAudio.ts'] },
 })

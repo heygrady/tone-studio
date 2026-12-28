@@ -42,7 +42,7 @@ import {
   type ResolvedProduction,
   resolveProduction,
 } from './production.js'
-import { RigConsole } from './RigConsole.js'
+import { RigConsole, type SynthInstrumentFactory } from './RigConsole.js'
 import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
 import { mutateRig } from './timbreDna.js'
@@ -55,6 +55,7 @@ export {
   STUDIO_HUMANIZE,
   STUDIO_PRODUCTION,
 } from './production.js'
+export type { SynthInstrumentFactory } from './RigConsole.js'
 
 /** Default lookahead for Soundtrack's own clock, in seconds. */
 const DEFAULT_AHEAD = 0.3
@@ -146,6 +147,11 @@ export interface SoundtrackProps {
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
   fade?: number | undefined
+  /**
+   * Optional factory to swap in custom synth `Instrument` implementations (e.g.
+   * Rust/WASM `AudioWorklet` synths) for matching profiles.
+   */
+  synthFactory?: SynthInstrumentFactory | undefined
   /** Called when the reverb has made its room. Until then it is silent. */
   onReady?: (() => void) | undefined
   /** Called as bars advance or a phrase-boundary transition is queued. */
@@ -260,6 +266,7 @@ function SoundtrackRoom(props: {
   moods?: Partial<Moods> | undefined
   dnaStrength: number
   mixEngineer: MixEngineer
+  synthFactory?: SynthInstrumentFactory | undefined
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -540,6 +547,7 @@ function SoundtrackRoom(props: {
       rig={mixedRig()}
       tempo={delayTempo()}
       patchBay={patchBay}
+      synthFactory={props.synthFactory}
       onReady={handleReady}
     />
   )
@@ -561,6 +569,7 @@ function SoundtrackPlayer(props: {
   mixEngineer: MixEngineer
   ahead: number
   fade: number
+  synthFactory?: SynthInstrumentFactory | undefined
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
   onKeyChange?: ((key: string) => void) | undefined
@@ -687,6 +696,7 @@ function SoundtrackPlayer(props: {
           moods={props.moods}
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
+          synthFactory={props.synthFactory}
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
@@ -747,6 +757,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         mixEngineer={props.mixEngineer ?? defaultMixEngineer}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
+        synthFactory={props.synthFactory}
         onReady={props.onReady}
         onStatus={props.onStatus}
         onKeyChange={props.onKeyChange}

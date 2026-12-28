@@ -13,17 +13,22 @@ import {
   TRANSITION_LABELS,
 } from './djAdapter.js'
 
+export type DjEngineMode = 'wasm' | 'webaudio'
+
 export interface TransportBarProps {
   readonly playing: boolean
   readonly volume: number
   readonly snapshot: DjSnapshot
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
+  readonly engineMode: DjEngineMode
+  readonly wasmStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
   readonly telemetryCount: number
   readonly telemetryEvents: readonly DjTelemetryEvent[]
   readonly onTogglePlay: () => void
   readonly onNextTrack: () => void
   readonly onSelectStation: (id: DjStationId) => void
   readonly onSelectBarsPerTrack: (bars: number) => void
+  readonly onSelectEngineMode: (mode: DjEngineMode) => void
   readonly onVolumeChange: (db: number) => void
   readonly onSubmitFeedback: (
     tags: readonly DjTelemetryTag[],
@@ -209,6 +214,43 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
       </div>
 
       <div class="dj-transport-right">
+        <div class="glide-control" role="group" aria-label="Synth engine">
+          <span>Engine</span>
+          <div class="pill-row">
+            <button
+              type="button"
+              class={{
+                pill: true,
+                compact: true,
+                active: props.engineMode === 'wasm',
+              }}
+              title={
+                props.wasmStatus === 'ready'
+                  ? '8.2 KB Rust/WASM AudioWorklet active (va-supersaw / fm-dx)'
+                  : props.wasmStatus === 'loading'
+                    ? 'Loading tone_synth.wasm AudioWorklet…'
+                    : props.wasmStatus === 'unavailable'
+                      ? 'AudioWorklet unavailable — falling back to Web Audio'
+                      : 'Will boot 8.2 KB Rust/WASM AudioWorklet on play'
+              }
+              onClick={() => props.onSelectEngineMode('wasm')}
+            >
+              WASM 8KB
+            </button>
+            <button
+              type="button"
+              class={{
+                pill: true,
+                compact: true,
+                active: props.engineMode === 'webaudio',
+              }}
+              onClick={() => props.onSelectEngineMode('webaudio')}
+            >
+              Web Audio
+            </button>
+          </div>
+        </div>
+
         <div class="glide-control">
           <span>Length</span>
           <div class="pill-row">
