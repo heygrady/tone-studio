@@ -14,6 +14,7 @@ import {
 } from './djAdapter.js'
 
 export type DjEngineMode = 'wasm' | 'webaudio'
+export type DjVisualSync = 'audio' | 'lookahead'
 
 export interface TransportBarProps {
   readonly playing: boolean
@@ -21,6 +22,7 @@ export interface TransportBarProps {
   readonly snapshot: DjSnapshot
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly engineMode: DjEngineMode
+  readonly visualSync: DjVisualSync
   readonly wasmStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
   readonly telemetryCount: number
   readonly telemetryEvents: readonly DjTelemetryEvent[]
@@ -29,6 +31,7 @@ export interface TransportBarProps {
   readonly onSelectStation: (id: DjStationId) => void
   readonly onSelectBarsPerTrack: (bars: number) => void
   readonly onSelectEngineMode: (mode: DjEngineMode) => void
+  readonly onSelectVisualSync: (mode: DjVisualSync) => void
   readonly onVolumeChange: (db: number) => void
   readonly onSubmitFeedback: (
     tags: readonly DjTelemetryTag[],
@@ -233,6 +236,36 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 onClick={() => props.onSelectEngineMode('webaudio')}
               >
                 Web Audio
+              </button>
+            </div>
+          </div>
+
+          <div class="glide-control" role="group" aria-label="Visual sync">
+            <span>Sync</span>
+            <div class="pill-row">
+              <button
+                type="button"
+                class={{
+                  pill: true,
+                  compact: true,
+                  active: props.visualSync === 'audio',
+                }}
+                title="Delay keyboard and pad highlights to match speaker playback (~300ms lookahead compensation)"
+                onClick={() => props.onSelectVisualSync('audio')}
+              >
+                Audio
+              </button>
+              <button
+                type="button"
+                class={{
+                  pill: true,
+                  compact: true,
+                  active: props.visualSync === 'lookahead',
+                }}
+                title="Show notes immediately when scheduled (300ms ahead of audio)"
+                onClick={() => props.onSelectVisualSync('lookahead')}
+              >
+                Ahead
               </button>
             </div>
           </div>

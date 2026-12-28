@@ -3,6 +3,7 @@ import { selectWasmCore } from '@heygrady/tone-rack-wasm'
 import type { ChannelInsert, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show } from 'solid-js'
+import { formatDb, formatDuck, formatSend } from '../shared/format.js'
 import './dawRack.css'
 import type { DjEngineMode } from './TransportBar.js'
 
@@ -60,21 +61,6 @@ const MASTER_CHAIN = [
   'Ceiling -1 dBFS',
   'Out',
 ] as const
-
-function formatDb(db: number): string {
-  if (!Number.isFinite(db)) return 'off'
-  return db > 0 ? `+${db.toFixed(1)} dB` : `${db.toFixed(1)} dB`
-}
-
-function formatSend(db: number | undefined): string {
-  if (db === undefined || !Number.isFinite(db)) return 'off'
-  return `${db.toFixed(1)} dB`
-}
-
-function formatDuck(db: number): string {
-  if (!Number.isFinite(db) || db <= 0) return 'off'
-  return `-${db.toFixed(0)} dB`
-}
 
 function formatInsert(insert: ChannelInsert): string {
   switch (insert.type) {

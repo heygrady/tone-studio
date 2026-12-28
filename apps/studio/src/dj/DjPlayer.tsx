@@ -27,8 +27,10 @@ import {
   onSettled,
   untrack,
 } from 'solid-js'
+import * as Tone from 'tone'
 import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
 import './dj.css'
+import { ConsoleStrip } from './ConsoleStrip.js'
 import { DawRack } from './DawRack.js'
 import {
   createLiveDj,
@@ -42,7 +44,11 @@ import {
   saveTelemetryEvent,
 } from './djAdapter.js'
 import { SignalFlow } from './SignalFlow.js'
-import { type DjEngineMode, TransportBar } from './TransportBar.js'
+import {
+  type DjEngineMode,
+  type DjVisualSync,
+  TransportBar,
+} from './TransportBar.js'
 
 const LED_DECAY_MS = 160
 const SYNTH_NOTE_DECAY_MS = 650
@@ -192,6 +198,7 @@ export function DjPlayer(): JSX.Element {
     AudioHealthSnapshot | undefined
   >(undefined)
   const [engineMode, setEngineMode] = createSignal<DjEngineMode>('wasm')
+  const [visualSync, setVisualSync] = createSignal<DjVisualSync>('audio')
   const [wasmFactory, setWasmFactory] = createSignal<
     SynthInstrumentFactory | undefined
   >(undefined)
@@ -263,7 +270,10 @@ export function DjPlayer(): JSX.Element {
 
   const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
   const noteTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const pendingVisualTimers = new Set<ReturnType<typeof setTimeout>>()
   onCleanup(() => {
+    for (const timer of pendingVisualTimers) clearTimeout(timer)
+    pendingVisualTimers.clear()
     for (const timer of ledTimers.values()) clearTimeout(timer)
     ledTimers.clear()
     for (const timer of noteTimers.values()) clearTimeout(timer)
@@ -357,7 +367,7 @@ export function DjPlayer(): JSX.Element {
     })
   }
 
-  const handleActivity = (midi: Midi) => {
+  const applyActivity = (midi: Midi) => {
     const part = midi.part
     if (midi.kind === 'off') {
       releaseNote(part, midi.note)
@@ -401,6 +411,26 @@ export function DjPlayer(): JSX.Element {
       noteKey,
       setTimeout(() => releaseNote(part, midi.note), autoMs)
     )
+  }
+
+  const handleActivity = (midi: Midi) => {
+    if (visualSync() === 'lookahead') {
+      applyActivity(midi)
+      return
+    }
+    const delayMs = Math.max(
+      0,
+      (midi.at - Tone.getContext().currentTime) * 1000
+    )
+    if (delayMs <= 4) {
+      applyActivity(midi)
+      return
+    }
+    const timer = setTimeout(() => {
+      pendingVisualTimers.delete(timer)
+      applyActivity(midi)
+    }, delayMs)
+    pendingVisualTimers.add(timer)
   }
 
   const handleLiveRig = (rig: Rig, moods: SoundMoods) => {
@@ -518,6 +548,7 @@ export function DjPlayer(): JSX.Element {
         snapshot={snapshot()}
         healthSnapshot={healthSnapshot()}
         engineMode={engineMode()}
+        visualSync={visualSync()}
         wasmStatus={wasmStatus()}
         telemetryCount={telemetry().length}
         telemetryEvents={telemetry()}
@@ -526,6 +557,7 @@ export function DjPlayer(): JSX.Element {
         onSelectStation={selectStation}
         onSelectBarsPerTrack={selectBarsPerTrack}
         onSelectEngineMode={selectEngineMode}
+        onSelectVisualSync={setVisualSync}
         onVolumeChange={setVolume}
         onSubmitFeedback={submitFeedback}
       />
@@ -546,6 +578,13 @@ export function DjPlayer(): JSX.Element {
         wasmStatus={wasmStatus()}
         activeParts={activeParts()}
         activeNotes={activeNotes()}
+      />
+
+      <ConsoleStrip
+        rig={displayRig()}
+        playing={playing()}
+        activeParts={activeParts()}
+        volume={volume()}
       />
     </main>
   )
