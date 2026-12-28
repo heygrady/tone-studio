@@ -1,5 +1,20 @@
 # @heygrady/tone-session
 
+## 1.1.6
+
+### Patch Changes
+
+- 27860d8: Add fixed O(1) Roland `'juno'` / `'solina'` 3-tap stereo BBD `createEnsemble` and the `SoundEngineBudget` / `resolveVoiceBudget` voice-budget contract; migrate `cinema-strings`, `hybrid-strings`, `analog-brass`, and `warm-pad` to BBD ensembles to cut polyphonic oscillator load dramatically while keeping wider stereo sound and LUFS calibration; update `estimateRigNodes` to match delivered voice budgets.
+- Updated dependencies [90efdc0]
+- Updated dependencies [8c24ffd]
+- Updated dependencies [98450f8]
+- Updated dependencies [c30a2fa]
+- Updated dependencies [27860d8]
+- Updated dependencies [90db2ec]
+  - @heygrady/tone-rack@1.1.0
+  - @heygrady/tone-mixer@1.1.0
+  - @heygrady/tone-core@1.4.0
+
 ## 1.1.5
 
 ### Patch Changes

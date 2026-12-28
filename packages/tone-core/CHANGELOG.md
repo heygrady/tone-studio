@@ -1,5 +1,11 @@
 # @heygrady/tone-core
 
+## 1.4.0
+
+### Minor Changes
+
+- 90db2ec: Add gain-staged `createSummingBus` (`coherent` `1/N` and `uncorrelated` `1/√N` laws) and equal-power de-zippered `createParallelBlend` primitives to `@heygrady/tone-core/nodes` (type-only re-exports from `@heygrady/tone-core`), and refactor `createEnsemble` to reuse both.
+
 ## 1.3.1
 
 ### Patch Changes
