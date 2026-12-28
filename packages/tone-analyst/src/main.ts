@@ -21,19 +21,23 @@ import { auditCatalog, formatScorecard } from './audit.js'
 import { check } from './check.js'
 import { tidy, writeVersion } from './folder.js'
 import { DEFAULT_LABELS_FILE, readLabels, summarizeLabels } from './labels.js'
+import { buildReviewPacket, loadTelemetryEntry } from './reviewPacket.js'
 import { toWav } from './wav.js'
 
 const HELP = `studio check <file> [--out <folder>]     Records the music in a file, and reports how it sounds
 studio check --sheet <name> [--style <name>] [--rig <name>] [--bars <n>]
 studio render <file> [--out <file.wav>]  Only records it
 studio audit [--bars <n>] [--rig <name> | --all-rigs] [--out <folder>]  Audits all outrun sheets against hit targets
+studio review-packet [--sheet <name> | --telemetry <file.jsonl>] [--index <n>] [--out <folder>]
 studio labels [path]                     Summarizes music review labels (default ${DEFAULT_LABELS_FILE})
-  --sheet <name> Sheet name from the packed outrun library
-  --style <name> Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
-  --rig <name>   Rig to play with (${Object.keys(RIGS).join(', ')})
-  --seed <word>  Another take of a song
-  --bars <n>     Only the first bars of a song (default 16 for audit)
-  --raw          Disable studio production pipeline (raw clips and unmutated rig)
+  --sheet <name>     Sheet name from the packed outrun library
+  --style <name>     Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
+  --rig <name>       Rig to play with (${Object.keys(RIGS).join(', ')})
+  --seed <word>      Another take of a song
+  --bars <n>         Only the first bars of a song (default 16 for audit/review-packet)
+  --raw              Disable studio production pipeline (raw clips and unmutated rig)
+  --telemetry <file> JSONL telemetry file to reproduce for review-packet
+  --index <n>        Entry index in telemetry JSONL (default -1, latest)
 
 Without --out it writes to recordings/, which git ignores. The oldest recordings
 there are deleted when they are more than 200 MB in all.
@@ -57,6 +61,8 @@ interface Options {
   rig?: string | undefined
   raw?: boolean | undefined
   'all-rigs'?: boolean | undefined
+  telemetry?: string | undefined
+  index?: string | undefined
 }
 
 function parseBars(bars: string | undefined): number | undefined {
@@ -227,6 +233,54 @@ async function runAudit(options: Options): Promise<number> {
   return audits.some((audit) => audit.status === 'FAIL') ? 1 : 0
 }
 
+async function runReviewPacket(options: Options): Promise<number> {
+  const { library, sheets } = await import('@heygrady/tone-song/outrun')
+  const telemetryData =
+    options.telemetry !== undefined
+      ? await loadTelemetryEntry(
+          options.telemetry,
+          options.index !== undefined ? Number(options.index) : -1
+        )
+      : undefined
+
+  const sheetName = options.sheet ?? telemetryData?.sheet ?? 'nightdrive-1'
+  const baseSheet = sheets.find((item) => item.name === sheetName)
+  if (baseSheet === undefined) {
+    throw new Mistake(
+      `--sheet ${sheetName} is not known; expected one of ${sheets.map((item) => item.name).join(', ')}`
+    )
+  }
+  const style = parseStyle(options.style ?? telemetryData?.style)
+  const effectiveSheet =
+    style === undefined
+      ? baseSheet
+      : reinterpretSheet(baseSheet, style, { library })
+  const rigName = options.rig ?? telemetryData?.rig ?? baseSheet.style
+  const rig = RIGS[rigName]
+  if (rig === undefined) {
+    throw new Mistake(
+      `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
+    )
+  }
+  const bars = parseBars(options.bars) ?? 16
+  const out = options.out ?? join(RECORDINGS, `review-${sheetName}`)
+  const { files } = await buildReviewPacket({
+    sheet: effectiveSheet,
+    library,
+    rig,
+    rigName,
+    seed: options.seed ?? telemetryData?.seed,
+    bars,
+    production: options.raw ? 'raw' : 'studio',
+    outDir: out,
+    name: `${sheetName}-${rigName}`,
+    telemetry: telemetryData?.report,
+  })
+  console.log(files.get('review-packet.md'))
+  console.log(`${out}: ${[...files.keys()].join(', ')}`)
+  return 0
+}
+
 const COMMANDS: Record<
   string,
   (path: string | undefined, options: Options) => Promise<number>
@@ -247,6 +301,8 @@ export async function main(args: string[]): Promise<number> {
         rig: { type: 'string' },
         raw: { type: 'boolean' },
         'all-rigs': { type: 'boolean' },
+        telemetry: { type: 'string' },
+        index: { type: 'string' },
         help: { type: 'boolean' },
       },
     })
@@ -257,6 +313,11 @@ export async function main(args: string[]): Promise<number> {
     const [name = '', file] = positionals
     if (name === 'audit') {
       const code = await runAudit(values)
+      if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
+      return code
+    }
+    if (name === 'review-packet') {
+      const code = await runReviewPacket(values)
       if (values.out === undefined) await tidy(RECORDINGS, MAX_BYTES)
       return code
     }
