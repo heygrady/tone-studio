@@ -673,7 +673,7 @@ function SoundtrackPlayer(props: {
       <Clock
         tempo={(bar) => songWindow.findTempo(bar)}
         playing={clockPlaying()}
-        startAt={resumeStep}
+        startAt={() => resumeStep}
         ahead={props.ahead}
       >
         <SoundtrackRoom

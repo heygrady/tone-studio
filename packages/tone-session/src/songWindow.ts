@@ -136,7 +136,12 @@ export function createSongWindow(
     const currentBar = Math.floor(Math.max(0, stepIndex) / STEPS_PER_BAR)
     let changed = false
 
-    if (chunks.length === 0 || currentBar >= composedTo) {
+    const first = chunks[0]
+    if (
+      first === undefined ||
+      currentBar < first.from ||
+      currentBar >= composedTo
+    ) {
       const aligned = Math.floor(currentBar / CHUNK_BARS) * CHUNK_BARS
       chunks = [composeChunk(aligned, moods)]
       composedTo = aligned + CHUNK_BARS

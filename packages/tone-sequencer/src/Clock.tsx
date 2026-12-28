@@ -15,8 +15,8 @@ export interface ClockProps {
   tempo: number | ((bar: number) => number)
   /** Default false. It starts once there is sound */
   playing?: boolean | undefined
-  /** The step to start at, whenever it starts. Default 0 */
-  startAt?: number | undefined
+  /** The step to start at, whenever it starts (number or getter). Default 0 */
+  startAt?: number | (() => number) | undefined
   /** How many seconds ahead it plans. It keeps the one it was mounted with */
   ahead?: number | undefined
   children?: JSX.Element
@@ -45,7 +45,10 @@ export function Clock(props: ClockProps): JSX.Element {
 
   createAudioEffect(playing, (on) => {
     if (!on) return
-    clock.start(untrack(() => props.startAt))
+    const startAt = untrack(() =>
+      typeof props.startAt === 'function' ? props.startAt() : props.startAt
+    )
+    clock.start(startAt)
     return clock.stop
   })
   return <ClockContext value={clock}>{props.children}</ClockContext>
