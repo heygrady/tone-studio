@@ -13,7 +13,7 @@ import { createSignal, flush, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
 import { describe, expect, it } from 'vite-plus/test'
 import { biggestStep, dB, peak, rms } from '../../../test/levels.ts'
-import { grid, outrun } from '../src/rigs/index.js'
+import { grid, outrun, tron } from '../src/rigs/index.js'
 import type { Rig } from '../src/session.js'
 import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
 import { Soundtrack } from '../src/Soundtrack.js'
@@ -596,5 +596,41 @@ describe('<Soundtrack>', () => {
     )
 
     expect(peak(left ?? new Float32Array(), 0.2, 1.6)).toBeGreaterThan(0.05)
+  })
+
+  it('produces non-silent audio when crossfading from outrun to tron rig with layers', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [activeRig, setActiveRig] = createSignal<Rig>(outrun)
+
+    const [left] = await renderChannels(
+      2.6,
+      () => (
+        <Soundtrack
+          rig={activeRig()}
+          sheet={sheet}
+          library={library}
+          seed={7}
+          playing
+          fade={0.6}
+          onReady={reverb.resolve}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            0.5,
+            () => {
+              setActiveRig(tron)
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    // After the 0.6s crossfade completes (1.1s+), the incoming tron rig must be audible.
+    expect(peak(left ?? new Float32Array(), 1.3, 2.5)).toBeGreaterThan(0.03)
   })
 })
