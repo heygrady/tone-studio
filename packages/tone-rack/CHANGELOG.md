@@ -1,5 +1,20 @@
 # @heygrady/tone-rack
 
+## 1.1.0
+
+### Minor Changes
+
+- 90efdc0: Add 10 classic synth hardware platform profiles (`SYNTH_PLATFORMS`, `resolvePlatformBudget`) exported from both `@heygrady/tone-rack` and zero-Tone `@heygrady/tone-rack/profiles`.
+- c30a2fa: Add Tier 2 offline-baked multisample synthesis engine (`bakeMultisampleBank`, `createBakedSynth`, `createBakedSynthFromProfile`) with equal-power crossfaded sustain loops, bounded polyphony with anti-click voice stealing (`oldest-released` → `oldest-active`), shared post-filter/`createEnsemble`, and zero per-note buffer allocations.
+- 27860d8: Add fixed O(1) Roland `'juno'` / `'solina'` 3-tap stereo BBD `createEnsemble` and the `SoundEngineBudget` / `resolveVoiceBudget` voice-budget contract; migrate `cinema-strings`, `hybrid-strings`, `analog-brass`, and `warm-pad` to BBD ensembles to cut polyphonic oscillator load dramatically while keeping wider stereo sound and LUFS calibration; update `estimateRigNodes` to match delivered voice budgets.
+
+### Patch Changes
+
+- 8c24ffd: Fix 3-tap BBD ensemble crackling and pops in `createEnsemble`: normalize summed `wetBus` gain to `1/3` (preventing +9.5 dB overload on loud chords), switch delay LFOs to bipolar modulation around `center >= 0.006s` (eliminating double-offset jump), and smoothly ramp initial wet mix over `50ms`.
+- 90db2ec: Add gain-staged `createSummingBus` (`coherent` `1/N` and `uncorrelated` `1/√N` laws) and equal-power de-zippered `createParallelBlend` primitives to `@heygrady/tone-core/nodes` (type-only re-exports from `@heygrady/tone-core`), and refactor `createEnsemble` to reuse both.
+- Updated dependencies [90db2ec]
+  - @heygrady/tone-core@1.4.0
+
 ## 1.0.3
 
 ### Patch Changes

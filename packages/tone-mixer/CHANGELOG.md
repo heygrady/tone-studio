@@ -1,5 +1,16 @@
 # @heygrady/tone-mixer
 
+## 1.1.0
+
+### Minor Changes
+
+- 98450f8: Expose `ceiling?: number | false` (`-24..0` dBFS clamped, default `-1`) on `<Master>`'s zero-latency soft ceiling and add an optional `limiter?: boolean` prop (default `false`) to insert a lookahead `Tone.Limiter(ceiling)` ahead of the ceiling.
+
+### Patch Changes
+
+- Updated dependencies [90db2ec]
+  - @heygrady/tone-core@1.4.0
+
 ## 1.0.0
 
 ### Major Changes
