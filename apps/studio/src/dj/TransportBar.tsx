@@ -1,0 +1,320 @@
+import type { JSX } from '@solidjs/web'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import {
+  DJ_STATIONS,
+  DJ_TELEMETRY_TAGS,
+  DJ_TRACK_LENGTHS,
+  type DjSnapshot,
+  type DjStationId,
+  type DjTelemetryEvent,
+  type DjTelemetryTag,
+  formatTelemetryJsonl,
+  TRANSITION_LABELS,
+} from './djAdapter.js'
+
+export interface TransportBarProps {
+  readonly playing: boolean
+  readonly volume: number
+  readonly snapshot: DjSnapshot
+  readonly telemetryCount: number
+  readonly telemetryEvents: readonly DjTelemetryEvent[]
+  readonly onTogglePlay: () => void
+  readonly onNextTrack: () => void
+  readonly onSelectStation: (id: DjStationId) => void
+  readonly onSelectBarsPerTrack: (bars: number) => void
+  readonly onVolumeChange: (db: number) => void
+  readonly onSubmitFeedback: (
+    tags: readonly DjTelemetryTag[],
+    note: string
+  ) => DjTelemetryEvent
+}
+
+export function TransportBar(props: TransportBarProps): JSX.Element {
+  const [popoverOpen, setPopoverOpen] = createSignal(false)
+  const [selectedTags, setSelectedTags] = createSignal<
+    ReadonlySet<DjTelemetryTag>
+  >(new Set())
+  const [note, setNote] = createSignal('')
+  const [toast, setToast] = createSignal<string | undefined>(undefined)
+
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+  const flash = (msg: string) => {
+    if (toastTimer !== undefined) clearTimeout(toastTimer)
+    setToast(msg)
+    toastTimer = setTimeout(() => setToast(undefined), 2800)
+  }
+
+  const totalSectionBars = createMemo(() => {
+    const sum = props.snapshot.current.sections.reduce(
+      (acc, span) => acc + span.bars,
+      0
+    )
+    return Math.max(1, sum)
+  })
+
+  const progressPct = createMemo(() =>
+    Math.min(
+      100,
+      Math.max(
+        0,
+        (props.snapshot.barInTrack / Math.max(1, props.snapshot.barsPerTrack)) *
+          100
+      )
+    )
+  )
+
+  const toggleTag = (tag: DjTelemetryTag) => {
+    setSelectedTags((prev) => {
+      const next = new Set(prev)
+      if (next.has(tag)) next.delete(tag)
+      else next.add(tag)
+      return next
+    })
+  }
+
+  const submitBad = () => {
+    const event = props.onSubmitFeedback([...selectedTags()], note().trim())
+    setNote('')
+    setSelectedTags(new Set<DjTelemetryTag>())
+    flash(`Saved snapshot for Track #${event.track.index}`)
+  }
+
+  const copyLatestJson = async () => {
+    const latest = props.telemetryEvents[0]
+    if (latest === undefined) {
+      flash('No telemetry snapshots yet')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(latest, null, 2))
+      flash('Copied latest JSON')
+    } catch {
+      flash('Clipboard unavailable')
+    }
+  }
+
+  const downloadJsonl = () => {
+    if (props.telemetryEvents.length === 0) {
+      flash('No telemetry snapshots yet')
+      return
+    }
+    const blob = new Blob([formatTelemetryJsonl(props.telemetryEvents)], {
+      type: 'application/x-ndjson',
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'dj-telemetry.jsonl'
+    link.click()
+    URL.revokeObjectURL(url)
+    flash(`Downloaded ${props.telemetryEvents.length} events`)
+  }
+
+  return (
+    <header class="dj-transport">
+      <div class="dj-transport-left">
+        <button
+          type="button"
+          class="dj-play-btn"
+          aria-label={props.playing ? 'Pause' : 'Play'}
+          onClick={() => props.onTogglePlay()}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d={props.playing ? 'M8 6v12M16 6v12' : 'M9 6l9 6-9 6z'}
+              stroke-width={props.playing ? 2.2 : 1.8}
+            />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="dj-next-btn"
+          onClick={() => props.onNextTrack()}
+        >
+          Next Track ⏭
+        </button>
+
+        <div class="dj-station-row" role="group" aria-label="Radio station">
+          <For each={DJ_STATIONS}>
+            {(station) => (
+              <button
+                type="button"
+                class={{
+                  pill: true,
+                  compact: true,
+                  active: props.snapshot.station.id === station.id,
+                }}
+                onClick={() => props.onSelectStation(station.id)}
+              >
+                {station.shortLabel}
+              </button>
+            )}
+          </For>
+        </div>
+      </div>
+
+      <div class="dj-lcd" aria-live="polite">
+        <div class="dj-lcd-top">
+          <span class="dj-lcd-title">
+            Track #{props.snapshot.current.index} ·{' '}
+            {props.snapshot.station.label}
+          </span>
+          <span class="dj-lcd-meta dj-mono">
+            {props.snapshot.current.style} · {props.snapshot.current.form} ·{' '}
+            {props.snapshot.current.key} · {props.snapshot.current.tempo} BPM
+          </span>
+        </div>
+
+        <div class="dj-progress-track">
+          <For each={props.snapshot.current.sections}>
+            {(span) => (
+              <div
+                class={{
+                  'dj-progress-seg': true,
+                  peak: span.role === 'peak',
+                  build: span.role === 'build',
+                }}
+                style={{ width: `${(span.bars / totalSectionBars()) * 100}%` }}
+                title={`${span.name} (${span.bars} bars)`}
+              />
+            )}
+          </For>
+          <div
+            class="dj-progress-transition"
+            title={`Transition zone: ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
+          />
+          <div
+            class="dj-progress-fill"
+            style={{ width: `${progressPct()}%` }}
+          />
+        </div>
+
+        <div class="dj-progress-labels dj-mono">
+          <span>
+            Bar {props.snapshot.barInTrack + 1} / {props.snapshot.barsPerTrack}
+          </span>
+          <span
+            class={{
+              'transition-alert': props.snapshot.inTransitionZone,
+            }}
+          >
+            {props.snapshot.inTransitionZone
+              ? `Mixing ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]} → Track #${props.snapshot.next.index}`
+              : `Next in ${props.snapshot.barsToTransition}b · ${props.snapshot.next.keyRelation}`}
+          </span>
+        </div>
+      </div>
+
+      <div class="dj-transport-right">
+        <div class="glide-control">
+          <span>Length</span>
+          <div class="pill-row">
+            <For each={DJ_TRACK_LENGTHS}>
+              {(bars) => (
+                <button
+                  type="button"
+                  class={{
+                    pill: true,
+                    compact: true,
+                    active: props.snapshot.barsPerTrack === bars,
+                  }}
+                  onClick={() => props.onSelectBarsPerTrack(bars)}
+                >
+                  {bars}b
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        <label class="range-control">
+          <span>
+            Vol{' '}
+            <strong>
+              {props.volume > 0 ? `+${props.volume}` : props.volume} dB
+            </strong>
+          </span>
+          <input
+            type="range"
+            min={-24}
+            max={2}
+            step={1}
+            value={props.volume}
+            onInput={(event) =>
+              props.onVolumeChange(Number(event.currentTarget.value))
+            }
+          />
+        </label>
+
+        <button
+          type="button"
+          class="dj-bad-btn"
+          aria-expanded={popoverOpen() ? 'true' : 'false'}
+          onClick={() => setPopoverOpen((open) => !open)}
+        >
+          Sounds Bad ({props.telemetryCount})
+        </button>
+      </div>
+
+      <Show when={popoverOpen()}>
+        <div class="dj-popover" role="dialog" aria-label="Sound telemetry">
+          <div class="dj-popover-header">
+            <span>Capture Track #{props.snapshot.current.index} Issue</span>
+            <button
+              type="button"
+              class="pill compact"
+              onClick={() => setPopoverOpen(false)}
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="pill-row wrap">
+            <For each={DJ_TELEMETRY_TAGS}>
+              {(tag) => (
+                <button
+                  type="button"
+                  class={{
+                    pill: true,
+                    compact: true,
+                    muted: selectedTags().has(tag),
+                  }}
+                  onClick={() => toggleTag(tag)}
+                >
+                  {tag}
+                </button>
+              )}
+            </For>
+          </div>
+
+          <input
+            type="text"
+            class="dj-popover-note"
+            placeholder="Optional note (e.g. bass clashed on transition)…"
+            value={note()}
+            onInput={(event) => setNote(event.currentTarget.value)}
+          />
+
+          <div class="dj-popover-actions">
+            <button type="button" class="dj-bad-btn" onClick={submitBad}>
+              Save Snapshot
+            </button>
+            <button
+              type="button"
+              class="pill compact"
+              onClick={() => void copyLatestJson()}
+            >
+              Copy JSON
+            </button>
+            <button type="button" class="pill compact" onClick={downloadJsonl}>
+              Download .jsonl
+            </button>
+          </div>
+
+          <Show when={toast()}>{(msg) => <p class="dj-toast">{msg()}</p>}</Show>
+        </div>
+      </Show>
+    </header>
+  )
+}
