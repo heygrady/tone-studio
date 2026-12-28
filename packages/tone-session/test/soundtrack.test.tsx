@@ -120,6 +120,19 @@ describe('songWindow', () => {
     expect(jumped.changed).toBe(true)
     expect(jumped.from).toBe(40)
   })
+
+  it('re-composes cleanly when stepIndex moves backward before chunks[0].from', () => {
+    const win = createSongWindow([sheet], library, 7)
+    win.advance(0)
+    const jumped = win.advance(16 * STEPS_PER_BAR)
+    expect(jumped.changed).toBe(true)
+    expect(jumped.from).toBe(16)
+
+    const backward = win.advance(0)
+    expect(backward.changed).toBe(true)
+    expect(backward.from).toBe(0)
+    expect(backward.clips.some((clip) => clip.notes.length > 0)).toBe(true)
+  })
 })
 
 describe('<Soundtrack>', () => {
@@ -656,5 +669,64 @@ describe('<Soundtrack>', () => {
     expect(readyCount).toBe(1)
     // Shared-profile swap only disposes the changed drums/bass instruments, not the console.
     expect(disposedSharedSwap).toBeLessThan(35)
+  }, 20_000)
+
+  it('resumes emitting notes immediately after advancing past bar 4 and toggling playing false -> true', async () => {
+    const reverb = Promise.withResolvers<void>()
+    const [playing, setPlaying] = createSignal(true)
+    const bars: number[] = []
+    let notesAfterResume = 0
+    let resumed = false
+
+    const fastResumeSheet: SongSheet = {
+      ...sheet,
+      name: 'fast-resume',
+      tempo: 240,
+    }
+
+    await renderChannels(
+      6.2,
+      () => (
+        <Soundtrack
+          rig={lightRig}
+          sheet={fastResumeSheet}
+          library={library}
+          seed={7}
+          playing={playing()}
+          fade={0}
+          onReady={reverb.resolve}
+          onStatus={(status) => bars.push(status.bar)}
+          onActivity={(midi) => {
+            if (resumed && midi.kind === 'on') notesAfterResume += 1
+          }}
+        />
+      ),
+      {
+        channels: 2,
+        ready: () => reverb.promise,
+        events: [
+          [
+            4.5,
+            () => {
+              // Past bar 4 at 240 BPM (1 bar = 1s)
+              setPlaying(false)
+              flush()
+            },
+          ],
+          [
+            4.9,
+            () => {
+              resumed = true
+              setPlaying(true)
+              flush()
+            },
+          ],
+        ],
+      }
+    )
+
+    expect(Math.max(...bars)).toBeGreaterThanOrEqual(4)
+    // Must emit notes right away on resume instead of restarting at step 0 with 0 notes.
+    expect(notesAfterResume).toBeGreaterThan(0)
   }, 20_000)
 })
