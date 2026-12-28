@@ -6,6 +6,7 @@ import {
   PATTERN_PARTS,
   type PatternPart,
 } from '../types.js'
+import type { DjTransitionStyle, TransitionEffectInfo } from './effects.js'
 import type { FindPlace, Place } from './findBar.js'
 import { setMoods } from './moods.js'
 import { barsOf, findPhrase } from './phrases.js'
@@ -48,8 +49,8 @@ export interface Planner {
   plannedBar: () => number
   /** The next valid phrase boundary at or after `atBar` (and never before `plannedBar()`). */
   nextBoundary: (atBar?: number) => number
-  /** Dynamic transition info for `bar` (distance to next switch and whether `bar` is a switch entry). */
-  transitionAt: (bar: number) => { barsToNext?: number; isEntry?: boolean }
+  /** Dynamic transition info for `bar` (distance to next switch, entry flag, and DJ style). */
+  transitionAt: (bar: number) => TransitionEffectInfo
 }
 
 /** Voiced sections to keep. A phrase needs one, and a new mood makes another. */
@@ -75,7 +76,8 @@ function isHeard(part: PatternPart, phrase: BarRange, bars: BarRange): boolean {
 export function planPhrases(
   findPlace: FindPlace,
   library: Library,
-  nextBoundaryAfter?: (bar: number) => number | undefined
+  nextBoundaryAfter?: (bar: number) => number | undefined,
+  transitionStyleAfter?: (bar: number) => DjTransitionStyle | undefined
 ): Planner {
   const plans = new Map<number, PhrasePlan>()
   const voiced = new Map<string, VoicedSpan[]>()
@@ -190,9 +192,16 @@ export function planPhrases(
     transitionAt: (bar) => {
       const next = nextBoundaryAfter?.(bar)
       const isEntry = bar > 0 && nextBoundaryAfter?.(bar - 1) === bar
+      const style =
+        next !== undefined
+          ? transitionStyleAfter?.(bar)
+          : isEntry
+            ? transitionStyleAfter?.(bar - 1)
+            : undefined
       return {
         ...(next !== undefined ? { barsToNext: next - bar } : {}),
         ...(isEntry ? { isEntry: true } : {}),
+        ...(style !== undefined ? { style } : {}),
       }
     },
   }

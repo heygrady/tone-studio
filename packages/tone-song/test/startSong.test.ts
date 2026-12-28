@@ -431,4 +431,88 @@ describe('dynamic transitions', () => {
     const dryAfter = dry.compose({ from: 8, to: 28 })
     expect(after).not.toEqual(dryAfter)
   })
+
+  it('inspects the active section, chord, patterns, and transition countdown with findPlan', () => {
+    const song = startSong([sampleSheet, second], outrun, 'inspect')
+    const intro = song.findPlan(0)
+    expect(intro).toBeDefined()
+    expect(intro?.bar).toBe(0)
+    expect(intro?.sheet).toBe(sampleSheet.name)
+    expect(intro?.section).toBe('intro')
+    expect(intro?.barInSection).toBe(0)
+    expect(intro?.sectionBars).toBe(8)
+    expect(intro?.chord).toBeDefined()
+    expect(Object.keys(intro?.patterns ?? {}).length).toBeGreaterThan(0)
+    expect(intro?.transition).toBeUndefined()
+
+    const switchBar = song.transitionTo('second', {
+      atBar: 8,
+      transitionStyle: 'bass-swap',
+    })
+    expect(switchBar).toBe(8)
+    const pre = song.findPlan(6)
+    expect(pre?.transition).toEqual({ barsToNext: 2, style: 'bass-swap' })
+    const entry = song.findPlan(8)
+    expect(entry?.sheet).toBe('second')
+    expect(entry?.transition).toEqual({ isEntry: true, style: 'bass-swap' })
+  })
+
+  it('executes bass-swap, filter-wash, and ambient-bridge DJ transition styles', () => {
+    const bassSwap = startSong([sampleSheet, second], outrun, 'dj-bs', {
+      effects: true,
+    })
+    bassSwap.compose({ from: 0, to: 12 })
+    expect(
+      bassSwap.transitionTo('second', { transitionStyle: 'bass-swap' })
+    ).toBe(16)
+    const bsClips = bassSwap.compose({ from: 12, to: 22 })
+    // Pre-switch bars 14 & 15 (steps 32..63 relative to from:12) drop bass and kick.
+    const bsBassPre = (
+      bsClips.find((c) => c.part === 'bass')?.notes ?? []
+    ).filter((n) => n.step >= 2 * 16 && n.step < 4 * 16)
+    const bsKickPre = (
+      bsClips.find((c) => c.part === 'drums')?.notes ?? []
+    ).filter((n) => n.step >= 2 * 16 && n.step < 4 * 16 && n.note === 36)
+    const bsFx = bsClips.find((c) => c.part === 'effects')?.notes ?? []
+    const bsBassIn = (
+      bsClips.find((c) => c.part === 'bass')?.notes ?? []
+    ).filter((n) => n.step >= 4 * 16)
+    expect(bsBassPre).toEqual([])
+    expect(bsKickPre).toEqual([])
+    expect(bsFx.some((n) => n.note === 48 && n.step === 4 * 16)).toBe(true)
+    expect(bsBassIn.length).toBeGreaterThan(0)
+
+    const wash = startSong([sampleSheet, second], outrun, 'dj-fw', {
+      effects: true,
+    })
+    wash.compose({ from: 0, to: 12 })
+    expect(
+      wash.transitionTo('second', { transitionStyle: 'filter-wash' })
+    ).toBe(16)
+    const washClips = wash.compose({ from: 12, to: 18 })
+    const washLeadPre = (
+      washClips.find((c) => c.part === 'lead')?.notes ?? []
+    ).filter((n) => n.step >= 2 * 16 && n.step < 4 * 16)
+    const washFx = washClips.find((c) => c.part === 'effects')?.notes ?? []
+    expect(washLeadPre).toEqual([])
+    // Reverse swell (MIDI 62) fires on bar 15 (step 3 * 16 relative to from:12).
+    expect(washFx.some((n) => n.note === 62 && n.step === 3 * 16)).toBe(true)
+
+    const bridge = startSong([sampleSheet, second], outrun, 'dj-ab', {
+      effects: true,
+    })
+    bridge.compose({ from: 0, to: 12 })
+    expect(
+      bridge.transitionTo('second', { transitionStyle: 'ambient-bridge' })
+    ).toBe(16)
+    const bridgeClips = bridge.compose({ from: 12, to: 18 })
+    const bridgeDrumsPre = (
+      bridgeClips.find((c) => c.part === 'drums')?.notes ?? []
+    ).filter((n) => n.step >= 2 * 16 && n.step < 4 * 16)
+    const bridgeLeadPre = (
+      bridgeClips.find((c) => c.part === 'lead')?.notes ?? []
+    ).filter((n) => n.step >= 2 * 16 && n.step < 4 * 16)
+    expect(bridgeDrumsPre).toEqual([])
+    expect(bridgeLeadPre).toEqual([])
+  })
 })
