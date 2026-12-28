@@ -667,6 +667,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@heygrady/tone-rack-wasm@workspace:packages/tone-rack-wasm":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-rack-wasm@workspace:packages/tone-rack-wasm"
+  dependencies:
+    vite: "catalog:"
+    vite-plus: "catalog:"
+  languageName: unknown
+  linkType: soft
+
 "@heygrady/tone-rack@workspace:^, @heygrady/tone-rack@workspace:packages/tone-rack":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-rack@workspace:packages/tone-rack"
