@@ -1,6 +1,7 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import {
   WASM_SYNTH_CORE_ID,
+  WASM_SYNTH_CORES,
   WASM_SYNTH_PARAMS,
   type WasmSynthCoreName,
   type WasmSynthParam,
@@ -12,19 +13,30 @@ import * as Tone from 'tone'
 import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
 import './wasmRack.css'
 
+const CORE_LABELS: Readonly<
+  Record<string, { readonly label: string; readonly detail: string }>
+> = {
+  'va-supersaw': {
+    label: 'VA SuperSaw',
+    detail: '7-osc JP-8000 (112 virtual oscs)',
+  },
+  'fm-dx': { label: 'FM DX', detail: '4-op DX7' },
+  wavetable: { label: 'Wavetable', detail: '4-frame morph' },
+  'mono-bass': {
+    label: 'Mono Bass',
+    detail: 'Analog ladder mono bass',
+  },
+}
+
 const CORE_META: ReadonlyArray<{
   readonly id: WasmSynthCoreName
   readonly label: string
   readonly detail: string
-}> = [
-  {
-    id: 'va-supersaw',
-    label: 'VA SuperSaw',
-    detail: '7-osc JP-8000 (112 virtual oscs)',
-  },
-  { id: 'fm-dx', label: 'FM DX', detail: '4-op DX7' },
-  { id: 'wavetable', label: 'Wavetable', detail: '4-frame morph' },
-]
+}> = WASM_SYNTH_CORES.map((id) => ({
+  id,
+  label: CORE_LABELS[id]?.label ?? id,
+  detail: CORE_LABELS[id]?.detail ?? id,
+}))
 
 const KEY_NOTES = [
   { note: 48, label: 'C3' },

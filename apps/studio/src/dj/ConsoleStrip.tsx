@@ -171,6 +171,7 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
             const panPct = () => ((strip.channel.pan + 1) / 2) * 100
             const insertCount = () => strip.channel.inserts?.length ?? 0
             const revDb = () => strip.channel.sends?.['reverb']
+            const pltDb = () => strip.channel.sends?.['plate']
             const dlyDb = () => strip.channel.sends?.['delay']
 
             return (
@@ -192,6 +193,13 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                       <span style={{ width: `${sendToPct(revDb())}%` }} />
                     </div>
                     <strong class="dj-mono">{formatSend(revDb())}</strong>
+                  </div>
+                  <div class="console-send-row">
+                    <span>PLT</span>
+                    <div class="console-mini-bar plt">
+                      <span style={{ width: `${sendToPct(pltDb())}%` }} />
+                    </div>
+                    <strong class="dj-mono">{formatSend(pltDb())}</strong>
                   </div>
                   <div class="console-send-row">
                     <span>DLY</span>
