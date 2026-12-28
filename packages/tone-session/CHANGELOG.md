@@ -1,5 +1,14 @@
 # @heygrady/tone-session
 
+## 1.1.2
+
+### Patch Changes
+
+- 585680a: Tighten `breathe.ts` pre-drop pocket cuts from 2 beats to 1 beat (only before high-energy `>= 0.70` drops), slim `hybrid-strings` and remove the redundant `strings-halo` layer on `tron` to cut audio-thread CPU load, and apply 3D studio mix staging across all 5 rigs.
+- Updated dependencies [585680a]
+  - @heygrady/tone-song@1.1.1
+  - @heygrady/tone-rack@1.0.1
+
 ## 1.1.1
 
 ### Patch Changes
