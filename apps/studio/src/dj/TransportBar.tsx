@@ -1,3 +1,4 @@
+import type { AudioHealthSnapshot } from '@heygrady/tone-core'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
@@ -16,6 +17,7 @@ export interface TransportBarProps {
   readonly playing: boolean
   readonly volume: number
   readonly snapshot: DjSnapshot
+  readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly telemetryCount: number
   readonly telemetryEvents: readonly DjTelemetryEvent[]
   readonly onTogglePlay: () => void
@@ -246,6 +248,24 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             }
           />
         </label>
+
+        <span
+          class={{
+            'dj-health-badge': true,
+            'dj-mono': true,
+            ok: (props.healthSnapshot?.state ?? 'ok') === 'ok',
+            warn: props.healthSnapshot?.state === 'warn',
+            dropout: props.healthSnapshot?.state === 'dropout',
+          }}
+          title={
+            props.healthSnapshot === undefined
+              ? 'Audio health monitor standby'
+              : `Peak: ${Number.isFinite(props.healthSnapshot.peakDb) ? `${props.healthSnapshot.peakDb.toFixed(1)} dB` : '-∞ dB'} · Nodes: ${props.healthSnapshot.activeNodes} · Context: ${props.healthSnapshot.contextState}`
+          }
+        >
+          <span class="dj-health-dot" aria-hidden="true" />
+          {(props.healthSnapshot?.state ?? 'ok').toUpperCase()}
+        </span>
 
         <button
           type="button"

@@ -1,4 +1,9 @@
-import { disposeNode, safeRamp, withoutRamps } from '@heygrady/tone-core/nodes'
+import {
+  disposeNode,
+  safeRamp,
+  trackNodeCreated,
+  withoutRamps,
+} from '@heygrady/tone-core/nodes'
 import { DRUM_NOTES, DRUM_VOICES } from '@heygrady/tone-midi'
 import * as Tone from 'tone'
 import { createColor } from './createColor.js'
@@ -22,6 +27,8 @@ const PUSH = { attack: 0.012, decay: 0.45 }
 const HAT_RR_RATE = [1, 1.04, 0.96, 1.02] as const
 /** Deterministic round-robin gain nuance for hi-hat hits (±5%). */
 const HAT_RR_GAIN = [1, 0.95, 1.04, 0.97] as const
+/** Hard upper bound on concurrent one-shot drum hit sources (strict O(1) memory). */
+const MAX_ACTIVE_HITS = 16
 
 export interface DrumInstrument extends Instrument {
   /**
@@ -63,6 +70,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
   )
   let openHat: Tone.ToneBufferSource | undefined
   let hatHitCount = 0
+  const activeHits = new Set<Tone.ToneBufferSource>()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
@@ -100,11 +108,31 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       const rrSlot = isHat ? hatHitCount++ % HAT_RR_RATE.length : 0
       const playbackRate = isHat ? (HAT_RR_RATE[rrSlot] ?? 1) : 1
       const rrGain = isHat ? (HAT_RR_GAIN[rrSlot] ?? 1) : 1
+      while (activeHits.size >= MAX_ACTIVE_HITS) {
+        const oldest = activeHits.values().next().value
+        if (oldest === undefined) break
+        activeHits.delete(oldest)
+        if (openHat === oldest) openHat = undefined
+        oldest.onended = () => {}
+        try {
+          oldest.stop(at)
+        } catch {
+          // Ignore if already stopped.
+        }
+        disposeNode(oldest)
+      }
       const hit = new Tone.ToneBufferSource({
         url: pad.sample,
         fadeOut: CHOKE,
         playbackRate,
       }).connect(place ?? color.input)
+      trackNodeCreated()
+      activeHits.add(hit)
+      hit.onended = () => {
+        activeHits.delete(hit)
+        if (openHat === hit) openHat = undefined
+        disposeNode(hit)
+      }
       hit.start(at, 0, undefined, (loudness / 110) ** 1.6 * rrGain)
 
       if (voice === 'hat') openHat?.stop(at)
@@ -119,6 +147,12 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
     output,
     trigger,
     dispose() {
+      for (const hit of activeHits) {
+        hit.onended = () => {}
+        disposeNode(hit)
+      }
+      activeHits.clear()
+      openHat = undefined
       color.dispose()
       for (const pad of pads.values()) {
         pad.sample?.dispose()

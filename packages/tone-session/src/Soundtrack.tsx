@@ -2,7 +2,11 @@ import {
   createAudioEffect,
   createAudioNode,
 } from '@heygrady/solid-tone/primitives'
-import { safeRamp } from '@heygrady/tone-core/nodes'
+import {
+  type AudioHealthEvent,
+  createAudioMonitor,
+  safeRamp,
+} from '@heygrady/tone-core/nodes'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   Clock,
@@ -165,6 +169,12 @@ export interface SoundtrackProps {
    * or effective live moods update (quantized to beat boundaries).
    */
   onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
+  /**
+   * Optional audio health watchdog callback receiving `nan-poison`,
+   * `silent-dropout`, `context-suspended`, `node-budget-high`, `audio-error`,
+   * and `recovered` events from the master output monitor.
+   */
+  onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
 }
 
 function baseSheets(
@@ -720,10 +730,31 @@ function SoundtrackPlayer(props: {
   onKeyChange?: ((key: string) => void) | undefined
   onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
   onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
+  onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
 }): JSX.Element {
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
   let stopTimer: number | undefined
+
+  const monitor = !Tone.getContext().isOffline
+    ? createAudioMonitor({ autoResume: true })
+    : undefined
+  let healthListener = untrack(() => props.onHealthEvent)
+  createAudioEffect(
+    () => props.onHealthEvent,
+    (fn) => {
+      healthListener = fn
+    }
+  )
+  if (monitor !== undefined) {
+    const offHealth = monitor.onEvent((event) => {
+      healthListener?.(event)
+    })
+    onCleanup(() => {
+      offHealth()
+      monitor.dispose()
+    })
+  }
 
   const clearStopTimer = () => {
     if (stopTimer === undefined) return
@@ -736,10 +767,13 @@ function SoundtrackPlayer(props: {
     () => props.playing,
     (on) => {
       clearStopTimer()
+      monitor?.setExpectingAudio(on)
       if (on) {
+        monitor?.start()
         setClockPlaying(true)
         return
       }
+      monitor?.stop()
       const duration = untrack(() => props.fade)
       if (duration <= 0) {
         setClockPlaying(false)
@@ -883,6 +917,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         onKeyChange={props.onKeyChange}
         onActivity={props.onActivity}
         onLiveRig={props.onLiveRig}
+        onHealthEvent={props.onHealthEvent}
       />
     </Show>
   )

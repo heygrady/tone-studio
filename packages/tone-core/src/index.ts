@@ -7,6 +7,14 @@
  * @packageDocumentation
  */
 
+export type {
+  AudioHealthEvent,
+  AudioHealthEventKind,
+  AudioHealthSnapshot,
+  AudioHealthState,
+  AudioMonitor,
+  AudioMonitorOptions,
+} from './audio/createAudioMonitor.js'
 export {
   AudioSession,
   type AudioSessionOptions,

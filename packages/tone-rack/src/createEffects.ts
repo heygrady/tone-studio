@@ -1,4 +1,9 @@
-import { disposeNode, safeRamp, withoutRamps } from '@heygrady/tone-core/nodes'
+import {
+  disposeNode,
+  safeRamp,
+  trackNodeCreated,
+  withoutRamps,
+} from '@heygrady/tone-core/nodes'
 import { Rng } from '@heygrady/tone-math'
 import * as Tone from 'tone'
 import { createColor } from './createColor.js'
@@ -24,6 +29,8 @@ const DEFAULT_TEMPO = 120
 const MAX_DURATION = 12
 /** Inharmonic square ratios for metallic reverse-cymbal texture. */
 const METAL = [1, 1.483, 1.932, 2.546, 2.63, 3.897]
+/** Hard upper bound on concurrent one-shot FX sources (strict O(1) memory). */
+const MAX_ACTIVE_FX = 8
 
 export interface EffectsOptions {
   /** Beats per minute for tempo-synced 2-bar risers and 1-bar swells. Default 120. */
@@ -250,6 +257,7 @@ export function createEffects(
     EffectVoice,
     { buffer: Tone.ToneAudioBuffer; longer: number; tempo: number }
   >()
+  const activeSources = new Set<Tone.ToneBufferSource>()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
@@ -286,10 +294,28 @@ export function createEffects(
         entry = { buffer, longer, tempo: currentTempo }
         cache.set(voice, entry)
       }
+      while (activeSources.size >= MAX_ACTIVE_FX) {
+        const oldest = activeSources.values().next().value
+        if (oldest === undefined) break
+        activeSources.delete(oldest)
+        oldest.onended = () => {}
+        try {
+          oldest.stop(midi.at)
+        } catch {
+          // Ignore if already stopped.
+        }
+        disposeNode(oldest)
+      }
       const source = new Tone.ToneBufferSource({
         url: entry.buffer,
         fadeOut: 0.02,
       }).connect(toneFilter)
+      trackNodeCreated()
+      activeSources.add(source)
+      source.onended = () => {
+        activeSources.delete(source)
+        disposeNode(source)
+      }
       source.start(midi.at, 0, undefined, (midi.loudness / 110) ** 1.4)
     },
     setTempo(bpm) {
@@ -304,6 +330,11 @@ export function createEffects(
     },
     output,
     dispose() {
+      for (const source of activeSources) {
+        source.onended = () => {}
+        disposeNode(source)
+      }
+      activeSources.clear()
       for (const entry of cache.values()) entry.buffer.dispose()
       cache.clear()
       color.dispose()

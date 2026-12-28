@@ -1,4 +1,9 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
+import type {
+  AudioHealthEvent,
+  AudioHealthSnapshot,
+  AudioMonitor,
+} from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import { DJ_STATION_IDS } from '@heygrady/tone-session/dj'
@@ -170,6 +175,9 @@ export function DjPlayer(): JSX.Element {
   const [liveMoods, setLiveMoods] = createSignal<SoundMoods | undefined>(
     undefined
   )
+  const [healthSnapshot, setHealthSnapshot] = createSignal<
+    AudioHealthSnapshot | undefined
+  >(undefined)
 
   syncUrl(
     initialSnap.station.id,
@@ -296,6 +304,36 @@ export function DjPlayer(): JSX.Element {
     setLiveMoods(moods)
   }
 
+  const handleHealthEvent = (event: AudioHealthEvent) => {
+    const mon = (
+      window as unknown as { __toneAudioMonitor?: AudioMonitor | undefined }
+    ).__toneAudioMonitor
+    if (mon !== undefined) setHealthSnapshot(mon.snapshot())
+    if (
+      event.kind === 'nan-poison' ||
+      event.kind === 'silent-dropout' ||
+      event.kind === 'audio-error'
+    ) {
+      try {
+        void fetch('/api/telemetry', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'audio-health',
+            event,
+            track: snapshot().current.index,
+            stationId: snapshot().station.id,
+            activeRig: playingRigId(),
+          }),
+        }).catch(() => {
+          // Ignore outside dev server.
+        })
+      } catch {
+        // Ignore fetch errors.
+      }
+    }
+  }
+
   const submitFeedback = (
     tags: readonly DjTelemetryTag[],
     note: string
@@ -332,7 +370,14 @@ export function DjPlayer(): JSX.Element {
     }
     window.addEventListener('pointerdown', ask)
     window.addEventListener('keydown', onKeyDown)
+    const healthTimer = setInterval(() => {
+      const mon = (
+        window as unknown as { __toneAudioMonitor?: AudioMonitor | undefined }
+      ).__toneAudioMonitor
+      if (mon !== undefined) setHealthSnapshot(mon.snapshot())
+    }, 1000)
     return () => {
+      clearInterval(healthTimer)
       window.removeEventListener('pointerdown', ask)
       window.removeEventListener('keydown', onKeyDown)
     }
@@ -355,12 +400,14 @@ export function DjPlayer(): JSX.Element {
         onStatus={handleStatus}
         onActivity={handleActivity}
         onLiveRig={handleLiveRig}
+        onHealthEvent={handleHealthEvent}
       />
 
       <TransportBar
         playing={playing()}
         volume={volume()}
         snapshot={snapshot()}
+        healthSnapshot={healthSnapshot()}
         telemetryCount={telemetry().length}
         telemetryEvents={telemetry()}
         onTogglePlay={togglePlay}
