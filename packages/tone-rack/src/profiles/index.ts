@@ -30,6 +30,7 @@ import type {
 } from './types.js'
 import { warmPad } from './warmPad.js'
 
+export * from '../engineBudget.js'
 export * from '../knobs.js'
 export { EFFECT_NOTES, type EffectVoice, riserFx } from './riserFx.js'
 export type * from './types.js'

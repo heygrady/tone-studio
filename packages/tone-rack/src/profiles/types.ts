@@ -1,4 +1,5 @@
 import type { DrumVoice } from '@heygrady/tone-midi'
+import type { EnsembleMode } from '../engineBudget.js'
 
 /** How something rises and falls, in seconds. `sustain` is from 0 to 1. */
 export interface Envelope {
@@ -74,6 +75,8 @@ export interface SynthProfile extends AnyProfile {
     depth: number
     wet: number
   }
+  /** Optional fixed O(1) 3-tap stereo BBD ensemble (`'juno' | 'solina'`). */
+  ensemble?: EnsembleMode | undefined
   /** A lowpass that opens and closes with every note */
   filter: Envelope & {
     /** Where it is when it is closed, in Hz */

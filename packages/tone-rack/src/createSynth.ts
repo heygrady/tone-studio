@@ -1,7 +1,9 @@
 import { disposeNode, safeRamp, withoutRamps } from '@heygrady/tone-core/nodes'
 import * as Tone from 'tone'
 import { createColor } from './createColor.js'
+import { createEnsemble, type Ensemble } from './createEnsemble.js'
 import { createVoice, type Voice } from './createVoice.js'
+import { resolveVoiceBudget } from './engineBudget.js'
 import type { Instrument } from './Instrument.js'
 import { KNOBS, type Knob, PLAIN_KNOBS } from './knobs.js'
 import type { SynthProfile } from './profiles/types.js'
@@ -84,7 +86,20 @@ function playChords(voices: readonly Voice[]): Hands {
  * ```
  */
 export function createSynth(profile: SynthProfile): Instrument {
-  const { range, voices: count = 1, glide = 0 } = profile
+  const { range, glide = 0 } = profile
+  const resolved = resolveVoiceBudget({
+    voices: profile.voices ?? 1,
+    copies: profile.oscillator.copies,
+    ensemble: profile.ensemble,
+  })
+  const count = resolved.voices
+  const deliveredProfile: SynthProfile =
+    resolved.copies === profile.oscillator.copies
+      ? profile
+      : {
+          ...profile,
+          oscillator: { ...profile.oscillator, copies: resolved.copies },
+        }
   const color = createColor()
   const highpass =
     profile.highpass !== undefined
@@ -104,31 +119,38 @@ export function createSynth(profile: SynthProfile): Instrument {
   if (highpass !== undefined) highpass.connect(color.input)
   color.output.connect(output)
 
-  // Lazy-allocate the stereo chorus branch only when `space > 0` so mono bass
-  // and dry channels never allocate or run an idle LFO.
+  // Lazy-allocate the stereo wide branch only when `space > 0` so mono bass
+  // and dry channels never allocate or run idle LFOs.
   let highs: Tone.Filter | undefined
   let chorus: Tone.Chorus | undefined
+  let ensemble: Ensemble | undefined
   let wide: Tone.Gain | undefined
   const ensureWideBranch = (): Tone.Gain => {
     if (wide !== undefined) return wide
     highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
-    chorus = new Tone.Chorus({
-      frequency: chorusSettings?.frequency ?? 0.7,
-      delayTime: chorusSettings?.delayTime ?? 4,
-      depth: chorusSettings?.depth ?? 0.6,
-      spread: 180,
-      wet: 1,
-    }).start()
     wide = new Tone.Gain(0)
-    color.output.chain(highs, chorus, wide, output)
+    if (resolved.ensemble !== undefined) {
+      ensemble = createEnsemble(resolved.ensemble, 1)
+      color.output.chain(highs, ensemble.input)
+      ensemble.output.chain(wide, output)
+    } else {
+      chorus = new Tone.Chorus({
+        frequency: chorusSettings?.frequency ?? 0.7,
+        delayTime: chorusSettings?.delayTime ?? 4,
+        depth: chorusSettings?.depth ?? 0.6,
+        spread: 180,
+        wet: 1,
+      }).start()
+      color.output.chain(highs, chorus, wide, output)
+    }
     return wide
   }
 
-  const first = createVoice(profile, voiceTarget)
+  const first = createVoice(deliveredProfile, voiceTarget)
   const voices = [
     first,
     ...Array.from({ length: count - 1 }, () =>
-      createVoice(profile, voiceTarget)
+      createVoice(deliveredProfile, voiceTarget)
     ),
   ]
   const hands = count === 1 ? playOneNote(first, glide) : playChords(voices)
@@ -164,6 +186,7 @@ export function createSynth(profile: SynthProfile): Instrument {
     output,
     dispose() {
       for (const voice of voices) voice.dispose()
+      ensemble?.dispose()
       color.dispose()
       for (const node of [highpass, highs, chorus, wide, output]) {
         if (node !== undefined) disposeNode(node)
