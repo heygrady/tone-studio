@@ -47,6 +47,7 @@ import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
 import { mutateRig } from './timbreDna.js'
 
+export { DjSoundtrack, type DjSoundtrackProps } from './DjSoundtrack.js'
 export {
   type ProductionMode,
   type ProductionOptions,

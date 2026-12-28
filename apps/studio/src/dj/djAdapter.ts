@@ -12,13 +12,7 @@ import {
   type DjTransitionStyle,
   DJ_STATIONS as SESSION_DJ_STATIONS,
 } from '@heygrady/tone-session/dj'
-import {
-  dreamwave,
-  grid,
-  nightdrive,
-  outrun,
-  tron,
-} from '@heygrady/tone-session/rigs'
+import { getRigById } from '@heygrady/tone-session/rigs'
 import type { FormName, SongSheet, StyleName } from '@heygrady/tone-song'
 
 export type { DjRigId, DjStationId, DjTransitionStyle }
@@ -96,16 +90,8 @@ export const DJ_STATIONS: readonly DjStation[] = DJ_STATION_IDS.map((id) =>
   toUiStation(SESSION_DJ_STATIONS[id])
 )
 
-const RIG_MAP: Readonly<Record<DjRigId, Rig>> = {
-  nightdrive,
-  tron,
-  dreamwave,
-  grid,
-  outrun,
-}
-
 export function getRig(id: DjRigId): Rig {
-  return RIG_MAP[id]
+  return getRigById(id)
 }
 
 export interface DjSectionSpan {

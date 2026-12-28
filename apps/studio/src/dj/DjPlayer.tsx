@@ -1,8 +1,9 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
-import type {
-  AudioHealthEvent,
-  AudioHealthSnapshot,
-  AudioMonitor,
+import {
+  type AudioHealthEvent,
+  type AudioHealthSnapshot,
+  type AudioMonitor,
+  createHealthLogger,
 } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
 import {
@@ -438,34 +439,42 @@ export function DjPlayer(): JSX.Element {
     setLiveMoods(moods)
   }
 
+  const healthLogger = createHealthLogger({
+    globalKey: '__studioAudioHealth',
+    onEvent: (event) => {
+      if (
+        event.kind === 'nan-poison' ||
+        event.kind === 'silent-dropout' ||
+        event.kind === 'clock-frozen' ||
+        event.kind === 'audio-error'
+      ) {
+        try {
+          void fetch('/api/telemetry', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              kind: 'audio-health',
+              event,
+              track: snapshot().current.index,
+              stationId: snapshot().station.id,
+              activeRig: playingRigId(),
+            }),
+          }).catch(() => {
+            // Ignore outside dev server.
+          })
+        } catch {
+          // Ignore fetch errors.
+        }
+      }
+    },
+  })
+
   const handleHealthEvent = (event: AudioHealthEvent) => {
     const mon = (
       window as unknown as { __toneAudioMonitor?: AudioMonitor | undefined }
     ).__toneAudioMonitor
     if (mon !== undefined) setHealthSnapshot(mon.snapshot())
-    if (
-      event.kind === 'nan-poison' ||
-      event.kind === 'silent-dropout' ||
-      event.kind === 'audio-error'
-    ) {
-      try {
-        void fetch('/api/telemetry', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            kind: 'audio-health',
-            event,
-            track: snapshot().current.index,
-            stationId: snapshot().station.id,
-            activeRig: playingRigId(),
-          }),
-        }).catch(() => {
-          // Ignore outside dev server.
-        })
-      } catch {
-        // Ignore fetch errors.
-      }
-    }
+    healthLogger.handleEvent(event)
   }
 
   const submitFeedback = (
