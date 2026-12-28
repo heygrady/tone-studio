@@ -1,11 +1,17 @@
 export { type AssembleOptions, assembleSong } from './assembleSong.js'
 export { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 export { compose, type ComposeOptions } from './compose/compose.js'
-export { EFFECT_NOTES } from './compose/effects.js'
+export {
+  DJ_TRANSITION_STYLES,
+  type DjTransitionStyle,
+  EFFECT_NOTES,
+  type TransitionEffectInfo,
+} from './compose/effects.js'
 export { countBars, findBar, type Spot } from './compose/findBar.js'
 export { type HumanizeOptions } from './compose/humanize.js'
 export { findMoods } from './compose/moods.js'
 export {
+  type BarInspection,
   type Song,
   type SongKey,
   startSong,

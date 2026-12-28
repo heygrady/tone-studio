@@ -1,4 +1,4 @@
-import type { Clip } from '@heygrady/tone-midi'
+import { type Clip, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { keyOf, type Mode } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
@@ -7,10 +7,13 @@ import {
   type Library,
   type Moods,
   PATTERN_PARTS,
+  type PatternPart,
+  type SectionRole,
   type Seed,
   type SongSheet,
 } from '../types.js'
 import { composeBars } from './composeBars.js'
+import type { DjTransitionStyle, TransitionEffectInfo } from './effects.js'
 import { countBars, type FindPlace, layOut, type Place } from './findBar.js'
 import { humanizeClips, type HumanizeOptions } from './humanize.js'
 import { listMoods } from './moods.js'
@@ -40,6 +43,24 @@ export interface TransitionOptions {
    * Set to `0` to switch immediately at the boundary. Defaults to `8`.
    */
   tempoBars?: number
+  /**
+   * DJ transition style executed across the final 2 bars before the switch bar.
+   * Defaults to `'riser-drop'`.
+   */
+  transitionStyle?: DjTransitionStyle
+}
+
+/** Exact real-time plan snapshot for a single bar, ready for live DJ inspection. */
+export interface BarInspection {
+  bar: number
+  sheet: string
+  section: string
+  sectionRole?: SectionRole
+  barInSection: number
+  sectionBars: number
+  chord?: string
+  patterns: Partial<Record<PatternPart, string>>
+  transition?: TransitionEffectInfo
 }
 
 /** Active musical key info at a bar, ready for key-locked stingers. */
@@ -71,6 +92,8 @@ export interface Song {
   findSheet: (bar: number) => SongSheet
   /** The active key and scale at a bar, for key-locked stingers or UI feedback. */
   findKey: (bar: number) => SongKey
+  /** Exact active section, chord, patterns, and transition countdown at `bar`. */
+  findPlan: (bar: number) => BarInspection | undefined
   /**
    * Smoothly transition to another sheet at the next phrase boundary, voice-leading
    * chords into its first chord and gliding tempo over `tempoBars`. Returns the bar
@@ -105,6 +128,7 @@ interface Segment {
   findPlace: FindPlace
   fromTempo?: number
   tempoBars: number
+  transitionStyle: DjTransitionStyle
 }
 
 /** Say now what is missing, and not in the middle of the music. */
@@ -164,6 +188,7 @@ export function startSong(
       fromBar: 0,
       findPlace: layOut(sheets, seed, true),
       tempoBars: 0,
+      transitionStyle: 'riser-drop',
     },
   ]
 
@@ -186,6 +211,13 @@ export function startSong(
     return
   }
 
+  const transitionStyleAfter = (bar: number): DjTransitionStyle | undefined => {
+    for (const segment of segments) {
+      if (segment.fromBar > bar) return segment.transitionStyle
+    }
+    return
+  }
+
   const findPlace: FindPlace = (bar) => {
     if (bar < 0) return
     const segment = segmentAt(bar)
@@ -193,7 +225,12 @@ export function startSong(
     return place && { ...place, start: place.start + segment.fromBar }
   }
 
-  const planner = planPhrases(findPlace, library, nextBoundaryAfter)
+  const planner = planPhrases(
+    findPlace,
+    library,
+    nextBoundaryAfter,
+    transitionStyleAfter
+  )
 
   const at = (bar: number): Place => {
     const place = findPlace(Math.max(0, Math.floor(bar)))
@@ -243,6 +280,7 @@ export function startSong(
         findPlace: layOut(nextSheets, segSeed, true),
         ...(fromTempo !== undefined ? { fromTempo } : {}),
         tempoBars,
+        transitionStyle: options?.transitionStyle ?? 'riser-drop',
       },
     ]
     return switchBar
@@ -286,6 +324,38 @@ export function startSong(
         mode: key.mode,
         pitchClass: key.root,
         scale: key.scale,
+      }
+    },
+    findPlan: (bar) => {
+      const safeBar = Math.max(0, Math.floor(bar))
+      const plan = planner.findPlan(safeBar)
+      if (!plan) return
+      const { place, picks } = plan
+      const barInSection = safeBar - place.start
+      const barStep = barInSection * STEPS_PER_BAR
+      const spans = planner.voice(plan)
+      const span =
+        spans.find((s) => s.from <= barStep && barStep < s.to) ?? spans[0]
+      const chord = span?.chord.name ?? span?.chord.numeral
+      const patterns: Partial<Record<PatternPart, string>> = {}
+      for (const part of PATTERN_PARTS) {
+        const name = picks[part]?.name
+        if (name !== undefined) patterns[part] = name
+      }
+      const tx = planner.transitionAt(safeBar)
+      const hasTx = tx.barsToNext !== undefined || tx.isEntry === true
+      return {
+        bar: safeBar,
+        sheet: place.sheet.name,
+        section: place.section.name,
+        ...(place.section.role !== undefined
+          ? { sectionRole: place.section.role }
+          : {}),
+        barInSection,
+        sectionBars: place.section.bars,
+        ...(chord !== undefined ? { chord } : {}),
+        patterns,
+        ...(hasTx ? { transition: tx } : {}),
       }
     },
     transitionTo,
