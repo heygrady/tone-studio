@@ -1,5 +1,11 @@
 # @heygrady/tone-session
 
+## 1.1.4
+
+### Patch Changes
+
+- 5be2207: Refactor `<Soundtrack>` and `<RigConsole>` to a permanent console architecture: mount Master, Compressor, Tape Warmth, Reverb (`ConvolverNode`), PingPongDelay, Groups, Channels, and PatchBay once per session and swap only changed synth profiles in-place when switching rigs, eliminating Web Audio teardown spikes and impulse-response regeneration mid-session.
+
 ## 1.1.3
 
 ### Patch Changes
