@@ -1,4 +1,9 @@
-import { disposeNode, safeRamp, withoutRamps } from '@heygrady/tone-core/nodes'
+import {
+  disposeNode,
+  safeRamp,
+  trackNodeCreated,
+  withoutRamps,
+} from '@heygrady/tone-core/nodes'
 import { Rng } from '@heygrady/tone-math'
 import * as Tone from 'tone'
 import { createColor } from './createColor.js'
@@ -250,6 +255,7 @@ export function createEffects(
     EffectVoice,
     { buffer: Tone.ToneAudioBuffer; longer: number; tempo: number }
   >()
+  const activeSources = new Set<Tone.ToneBufferSource>()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
@@ -290,6 +296,12 @@ export function createEffects(
         url: entry.buffer,
         fadeOut: 0.02,
       }).connect(toneFilter)
+      trackNodeCreated()
+      activeSources.add(source)
+      source.onended = () => {
+        activeSources.delete(source)
+        disposeNode(source)
+      }
       source.start(midi.at, 0, undefined, (midi.loudness / 110) ** 1.4)
     },
     setTempo(bpm) {
@@ -304,6 +316,11 @@ export function createEffects(
     },
     output,
     dispose() {
+      for (const source of activeSources) {
+        source.onended = () => {}
+        disposeNode(source)
+      }
+      activeSources.clear()
       for (const entry of cache.values()) entry.buffer.dispose()
       cache.clear()
       color.dispose()

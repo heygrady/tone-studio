@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+export * from '../audio/createAudioMonitor.js'
 export * from './audioProbe.js'
 export * from './connectSession.js'
 export * from './controls.js'
