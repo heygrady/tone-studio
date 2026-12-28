@@ -383,14 +383,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
         const duck = createMemo(() => part().channel.duck)
         const reverbSend = createMemo(() => part().channel.sends.reverb)
         const delaySend = createMemo(() => part().channel.sends.delay)
-        const sends = createMemo(() => {
-          const reverb = reverbSend()
-          const delay = delaySend()
-          return {
-            ...(reverb !== undefined && { reverb }),
-            ...(delay !== undefined && { delay }),
-          }
-        })
+        const plateSend = createMemo(() => part().channel.sends.plate)
+        const sends = createMemo(() => ({
+          reverb: reverbSend() ?? -Infinity,
+          plate: plateSend() ?? -Infinity,
+          delay: delaySend() ?? -Infinity,
+        }))
         const inserts = createMemo(() => part().channel.inserts, {
           equals: sameInserts,
         })
@@ -430,14 +428,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
         const duck = createMemo(() => layer().channel.duck)
         const reverbSend = createMemo(() => layer().channel.sends.reverb)
         const delaySend = createMemo(() => layer().channel.sends.delay)
-        const sends = createMemo(() => {
-          const reverb = reverbSend()
-          const delay = delaySend()
-          return {
-            ...(reverb !== undefined && { reverb }),
-            ...(delay !== undefined && { delay }),
-          }
-        })
+        const plateSend = createMemo(() => layer().channel.sends.plate)
+        const sends = createMemo(() => ({
+          reverb: reverbSend() ?? -Infinity,
+          plate: plateSend() ?? -Infinity,
+          delay: delaySend() ?? -Infinity,
+        }))
         const inserts = createMemo(() => layer().channel.inserts, {
           equals: sameInserts,
         })
@@ -481,6 +477,17 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             >
               <Filter type="highpass" frequency={REVERB_FROM}>
                 <Return name="reverb" level={props.rig.returns.reverb.level} />
+              </Filter>
+            </Reverb>
+            <Reverb
+              decay={untrack(() => props.rig.returns.plate?.decay ?? 1.1)}
+              wet={1}
+            >
+              <Filter type="highpass" frequency={REVERB_FROM}>
+                <Return
+                  name="plate"
+                  level={props.rig.returns.plate?.level ?? -6}
+                />
               </Filter>
             </Reverb>
             <Channel
