@@ -578,6 +578,7 @@ __metadata:
     "@heygrady/tone-midi": "workspace:^"
     "@heygrady/tone-mixer": "workspace:^"
     "@heygrady/tone-rack": "workspace:^"
+    "@heygrady/tone-rack-wasm": "workspace:^"
     "@heygrady/tone-sequencer": "workspace:^"
     "@heygrady/tone-session": "workspace:^"
     "@heygrady/tone-song": "workspace:^"
@@ -667,7 +668,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@heygrady/tone-rack-wasm@workspace:packages/tone-rack-wasm":
+"@heygrady/tone-rack-wasm@workspace:^, @heygrady/tone-rack-wasm@workspace:packages/tone-rack-wasm":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-rack-wasm@workspace:packages/tone-rack-wasm"
   dependencies:

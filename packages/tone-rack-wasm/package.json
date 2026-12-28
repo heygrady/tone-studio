@@ -18,7 +18,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./wasm/tone_synth.wasm": "./wasm/tone_synth.wasm"
   },
   "files": [
     "dist",
