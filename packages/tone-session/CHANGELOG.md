@@ -1,5 +1,17 @@
 # @heygrady/tone-session
 
+## 1.1.5
+
+### Patch Changes
+
+- 29784cc: Allow `Clock` `startAt` to accept a getter `() => number` and pass `startAt={() => resumeStep}` from `<Soundtrack>` so `Clock` resumes at the live step instead of step `0` after `AudioContext` `suspended -> running` or `playing` toggles; also guard `songWindow.advance()` to re-compose on backward seeks.
+- 39176e3: Harden endless-run Web Audio memory and CPU discipline: cap `planPhrases` history (`128` phrases), `startSong` segments (`16` bars), and `known` sheets (`16` LRU); eliminate per-step array allocations in `createClock`; share one immutable `WaveShaper` tanh curve in `createColor`; quantize `createDrumMachine` decay into 5% buckets; slim `cinema-strings` (`voices: 5, copies: 3`) and `analog-brass` (`voices: 4, copies: 2`) to cut real-time oscillator load in half; structurally memoize `RigConsole` channel inserts; and export `estimateRigNodes` / `RIG_BUDGET_WARN`.
+- Updated dependencies [29784cc]
+- Updated dependencies [39176e3]
+  - @heygrady/tone-sequencer@1.0.1
+  - @heygrady/tone-song@1.1.2
+  - @heygrady/tone-rack@1.0.3
+
 ## 1.1.4
 
 ### Patch Changes

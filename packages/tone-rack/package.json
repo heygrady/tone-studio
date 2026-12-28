@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-rack",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "The live room: instruments with four knobs, for SolidJS and Tone.js",
   "type": "module",
   "sideEffects": false,
