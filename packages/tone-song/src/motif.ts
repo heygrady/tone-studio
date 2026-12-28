@@ -46,9 +46,9 @@ interface PhraseSlot {
   mark: 'soft' | 'normal' | 'loud'
 }
 
-/** Curated synthwave phrasing templates with rests, long holds, and syncopated pickups. */
+/** Curated synthwave phrasing templates (A: sparse/conversational, B: soaring/hook) with rests, holds, and syncopation. */
 const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
-  // Ask on beat 1 -> answer beat 3 -> sing across bar 2 beat 1 -> breathe.
+  // 1 (A): Ask on beat 1 -> answer beat 3 -> sing across bar 2 beat 1 -> breathe.
   [
     { step: 0, length: 4, mark: 'loud' },
     { step: 6, length: 2, mark: 'soft' },
@@ -57,7 +57,7 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
     { step: 16, length: 8, mark: 'loud' },
     { step: 24, length: 4, mark: 'normal' },
   ],
-  // Syncopated pickup -> soaring hold -> gentle echo -> rest.
+  // 2 (A): Syncopated pickup -> soaring hold -> gentle echo -> rest.
   [
     { step: 2, length: 2, mark: 'soft' },
     { step: 4, length: 4, mark: 'loud' },
@@ -66,7 +66,7 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
     { step: 20, length: 4, mark: 'normal' },
     { step: 24, length: 4, mark: 'soft' },
   ],
-  // Wide atmospheric call with spacious silences.
+  // 3 (A): Wide atmospheric call with spacious silences.
   [
     { step: 0, length: 8, mark: 'loud' },
     { step: 10, length: 2, mark: 'soft' },
@@ -74,7 +74,7 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
     { step: 16, length: 4, mark: 'normal' },
     { step: 22, length: 6, mark: 'soft' },
   ],
-  // Driving anthem motif pushing into bar 2 with a 4+ anticipation pickup.
+  // 4 (B): Driving anthem motif pushing into bar 2 with a 4+ anticipation pickup.
   [
     { step: 0, length: 3, mark: 'loud' },
     { step: 3, length: 5, mark: 'loud' },
@@ -83,6 +83,79 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
     { step: 16, length: 4, mark: 'loud' },
     { step: 20, length: 4, mark: 'normal' },
     { step: 24, length: 4, mark: 'soft' },
+  ],
+  // 5 (A): Sparse two-note question answered softly on bar 2 offbeat.
+  [
+    { step: 4, length: 4, mark: 'normal' },
+    { step: 10, length: 4, mark: 'soft' },
+    { step: 18, length: 6, mark: 'loud' },
+    { step: 26, length: 4, mark: 'soft' },
+  ],
+  // 6 (A): Delayed entrance floating over beat 2 and landing calmly.
+  [
+    { step: 4, length: 6, mark: 'loud' },
+    { step: 12, length: 2, mark: 'soft' },
+    { step: 16, length: 4, mark: 'normal' },
+    { step: 22, length: 2, mark: 'soft' },
+    { step: 24, length: 6, mark: 'normal' },
+  ],
+  // 7 (A): Conversational call-and-response with mid-bar breath.
+  [
+    { step: 0, length: 2, mark: 'normal' },
+    { step: 2, length: 2, mark: 'normal' },
+    { step: 4, length: 4, mark: 'loud' },
+    { step: 16, length: 2, mark: 'soft' },
+    { step: 18, length: 2, mark: 'normal' },
+    { step: 20, length: 8, mark: 'loud' },
+  ],
+  // 8 (B): Soaring whole-note hook with bright pickup turnaround.
+  [
+    { step: 0, length: 12, mark: 'loud' },
+    { step: 14, length: 2, mark: 'normal' },
+    { step: 16, length: 6, mark: 'loud' },
+    { step: 22, length: 2, mark: 'normal' },
+    { step: 24, length: 4, mark: 'normal' },
+    { step: 28, length: 4, mark: 'soft' },
+  ],
+  // 9 (B): Energetic synthwave eighth-note lift resolving to sustained peak.
+  [
+    { step: 0, length: 2, mark: 'loud' },
+    { step: 2, length: 2, mark: 'normal' },
+    { step: 4, length: 2, mark: 'loud' },
+    { step: 6, length: 2, mark: 'soft' },
+    { step: 8, length: 8, mark: 'loud' },
+    { step: 16, length: 4, mark: 'loud' },
+    { step: 20, length: 8, mark: 'normal' },
+  ],
+  // 10 (B): Syncopated 3+3+2 dance hook soaring across the barline.
+  [
+    { step: 0, length: 3, mark: 'loud' },
+    { step: 3, length: 3, mark: 'normal' },
+    { step: 6, length: 2, mark: 'loud' },
+    { step: 8, length: 6, mark: 'loud' },
+    { step: 16, length: 3, mark: 'loud' },
+    { step: 19, length: 3, mark: 'normal' },
+    { step: 22, length: 6, mark: 'loud' },
+  ],
+  // 11 (B): Lydian stair-climb with long luminous top note.
+  [
+    { step: 0, length: 4, mark: 'normal' },
+    { step: 4, length: 4, mark: 'normal' },
+    { step: 8, length: 4, mark: 'loud' },
+    { step: 12, length: 4, mark: 'loud' },
+    { step: 16, length: 12, mark: 'loud' },
+    { step: 28, length: 2, mark: 'soft' },
+  ],
+  // 12 (B): Staccato anthem pulse resolving into wide answer hold.
+  [
+    { step: 0, length: 2, mark: 'loud' },
+    { step: 4, length: 2, mark: 'normal' },
+    { step: 6, length: 2, mark: 'loud' },
+    { step: 8, length: 4, mark: 'loud' },
+    { step: 14, length: 2, mark: 'soft' },
+    { step: 16, length: 8, mark: 'loud' },
+    { step: 26, length: 2, mark: 'normal' },
+    { step: 28, length: 4, mark: 'soft' },
   ],
 ]
 

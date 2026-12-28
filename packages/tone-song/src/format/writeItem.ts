@@ -49,6 +49,7 @@ function writeProgression(progression: Progression): string {
   return writeFields([
     ['progression', progression.name],
     ['mode', progression.mode],
+    ['role', progression.role],
     ['note', progression.note],
     ['harmony', writeHarmony(progression.harmony)],
   ])

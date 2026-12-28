@@ -11,12 +11,16 @@ import {
 import * as outrun from '../src/outrun.js'
 
 describe('declarative song forms', () => {
-  it('defines four 64-bar blueprints with valid loop targets', () => {
+  it('defines eight 64-bar blueprints with valid loop targets', () => {
     expect(FORM_NAMES).toEqual([
       'progressive',
       'verse-chorus',
       'ambient-drift',
       'driving-opener',
+      'pre-chorus-drop',
+      'halftime-bridge',
+      'cinematic-build',
+      'minimal-hypnotic',
     ])
     for (const name of FORM_NAMES) {
       const form = FORMS[name]
@@ -68,5 +72,15 @@ describe('declarative song forms', () => {
         : undefined
     expect(cruiseProg?.harmony.length).toBe(8)
     expect(cruiseProg?.name.startsWith('period-')).toBe(true)
+  })
+
+  it('assigns valid role metadata to every progression in the packed library', () => {
+    const progressions = Object.values(outrun.library.progressions)
+    expect(progressions.length).toBeGreaterThanOrEqual(42)
+    for (const progression of progressions) {
+      expect(['period', 'borrow', 'slow', 'standard']).toContain(
+        progression.role
+      )
+    }
   })
 })

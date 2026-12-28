@@ -28,23 +28,49 @@ interface Round {
   voicings: number[][]
 }
 
+/** Styles that prefer soft modal pivots (`V7sus4` / `bVII`) over a hard `V7` on cross-key transitions. */
+const MODAL_PIVOT_STYLES = new Set(['ambient', 'dreamwave', 'starlight'])
+
 /**
- * Replace the final bar of a chord span list with a 1-bar dominant seventh (`V7`)
- * turnaround targeting the incoming key's tonic.
+ * Replace the final bar of a chord span list with a 1-bar pivot chord targeting
+ * the incoming key's tonic: `V7sus4` or `bVII` for modal/ambient styles, or
+ * classic dominant seventh (`V7`) for driving styles.
  */
 function withTurnaroundBridge(
   spans: readonly ChordSpan[],
   targetRoot: number,
-  endStep: number
+  endStep: number,
+  fromStyle: string
 ): ChordSpan[] {
   const bridgeFrom = endStep - STEPS_PER_BAR
   if (bridgeFrom < 0 || spans.length === 0) return [...spans]
-  const dominantRoot = (targetRoot + 7) % 12
-  const dominant: Chord = {
-    numeral: 'V7',
-    name: `${NOTE_NAMES[dominantRoot] ?? 'C'}7`,
-    root: dominantRoot,
-    intervals: [0, 4, 7, 10],
+  let bridgeChord: Chord
+  if (MODAL_PIVOT_STYLES.has(fromStyle)) {
+    if (fromStyle === 'ambient') {
+      const bViiRoot = (targetRoot + 10) % 12
+      bridgeChord = {
+        numeral: 'bVII',
+        name: `${NOTE_NAMES[bViiRoot] ?? 'Bb'}`,
+        root: bViiRoot,
+        intervals: [0, 4, 7],
+      }
+    } else {
+      const dominantRoot = (targetRoot + 7) % 12
+      bridgeChord = {
+        numeral: 'V7sus4',
+        name: `${NOTE_NAMES[dominantRoot] ?? 'G'}7sus4`,
+        root: dominantRoot,
+        intervals: [0, 5, 7, 10],
+      }
+    }
+  } else {
+    const dominantRoot = (targetRoot + 7) % 12
+    bridgeChord = {
+      numeral: 'V7',
+      name: `${NOTE_NAMES[dominantRoot] ?? 'C'}7`,
+      root: dominantRoot,
+      intervals: [0, 4, 7, 10],
+    }
   }
   const kept: ChordSpan[] = []
   for (const span of spans) {
@@ -56,7 +82,7 @@ function withTurnaroundBridge(
     }
   }
   const round = kept.at(-1)?.round ?? spans[0]?.round ?? 0
-  kept.push({ chord: dominant, from: bridgeFrom, to: endStep, round })
+  kept.push({ chord: bridgeChord, from: bridgeFrom, to: endStep, round })
   return kept
 }
 
@@ -96,7 +122,7 @@ export function voiceSection(
       const toKey = keyOf(bridgeTarget.sheet)
       if (fromKey.root !== toKey.root || fromKey.mode !== toKey.mode) {
         const endStep = maxStep ?? at.section.bars * STEPS_PER_BAR
-        spans = withTurnaroundBridge(spans, toKey.root, endStep)
+        spans = withTurnaroundBridge(spans, toKey.root, endStep, at.sheet.style)
       }
     }
 

@@ -1,159 +1,251 @@
 progression: night-1
 mode: minor
+role: standard
 note: The minor chord first, then three major ones that never quite arrive.
 harmony: i | VI | III | VII
 
 progression: dawn-1
 mode: major
+role: standard
 note: Open and hopeful. The minor chord comes late.
 harmony: I | V | vi | IV
 
 progression: dusk-1
 mode: minor
+role: standard
 note: Suspended open calm that circles gently without heavy resolution.
 harmony: i | VII | VI | VII
 
 progression: storm-1
 mode: minor
+role: borrow
 note: Relentless descending minor tension pulling toward the five.
 harmony: i | iv | VI | V
 
 progression: hollow-1
 mode: minor
+role: slow
 note: Wide drifting minor spaces held for two bars each.
 harmony: i | i | VI | VI | III | III | VII | VII
 
 progression: ascend-1
 mode: minor
+role: standard
 note: Uplifting minor climb turning bright on the third bar.
 harmony: VI | VII | i | III
 
 progression: horizon-1
 mode: major
+role: standard
 note: Radiant wide-open major sequence built around suspended warmth.
 harmony: I | Isus2 | vi | IV
 
 progression: solstice-1
 mode: major
+role: standard
 note: Bright anthem turnaround moving cleanly through major colors.
 harmony: IV | I | V | vi
 
 progression: drift-dor-1
 mode: dorian
+role: standard
 note: Floating Dorian sway between minor home and bright major four.
 harmony: i | IV | i | IV
 
 progression: tide-1
 mode: dorian
+role: standard
 note: Narrative four-bar Dorian loop with gentle modal lift.
 harmony: i | III | IV | VII
 
 progression: prism-1
 mode: lydian
+role: standard
 note: Shimmering Lydian lift anchored on the bright major two.
 harmony: I | II | vi | I
 
 progression: aurora-1
 mode: lydian
+role: standard
 note: Expansive heroic Lydian loop made for luminous peaks.
 harmony: I | II | vii | V
 
 progression: resolve-1
 mode: minor
+role: borrow
 note: Dramatic minor descent suspended on the dominant before the drop.
 harmony: i | VII | VI | Vsus4
 
 progression: lament-1
 mode: minor
+role: borrow
 note: Emotional minor lament pulling firmly home through the dominant seventh.
 harmony: i | iv | VI | V7
 
 progression: anthem-maj-1
 mode: major
+role: standard
 note: Soaring nostalgic progression that lifts from minor warmth into bright resolution.
 harmony: vi | IV | I | V
 
 progression: period-min-1
 mode: minor
+role: period
 note: Eight-bar minor period ending on a half-cadence before an authentic V7 to i answer.
 harmony: i | VI | III | V | i | iv | V7 | i
 
 progression: period-min-2
 mode: minor
+role: period
 note: Eight-bar minor period balancing a suspended dominant against a clean home return.
 harmony: i | VII | VI | Vsus4 | i | VI | VII | i
 
 progression: period-min-3
 mode: minor
+role: period
 note: Eight-bar soaring minor period moving from open major lift into a firm dominant pull.
 harmony: i | iv | III | VII | i | VI | V7 | i
 
 progression: period-decep-1
 mode: minor
+role: period
 note: Eight-bar period with a deceptive cadence landing on the warm major six.
 harmony: i | VI | iv | V | i | VII | V | VI
 
 progression: period-maj-1
 mode: major
+role: period
 note: Eight-bar hopeful major period pausing on V before coming home to I.
 harmony: I | vi | IV | V | I | vi | IV | I
 
 progression: period-maj-2
 mode: major
+role: period
 note: Eight-bar anthem major period using Vsus4 anticipation into V7 resolution.
 harmony: I | V | vi | Vsus4 | IV | I | V7 | I
 
 progression: period-dor-1
 mode: dorian
+role: period
 note: Eight-bar Dorian period swinging between minor home and luminous major four.
 harmony: i | IV | III | VII | i | IV | v | i
 
 progression: period-lyd-1
 mode: lydian
+role: period
 note: Eight-bar Lydian period hovering on major two before returning to tonic glow.
 harmony: I | II | vi | V | I | II | vii | I
 
 progression: borrow-min-1
 mode: minor
+role: borrow
 note: Emotional minor progression pulling home through the minor four and dominant seventh.
 harmony: i | iv | VI | V7
 
 progression: borrow-min-2
 mode: minor
+role: borrow
 note: Bittersweet minor loop stepping through major three into borrowed dominant color.
 harmony: i | III | iv | V7
 
 progression: borrow-maj-1
 mode: major
+role: borrow
 note: Epic major progression borrowing flat-six and flat-seven for wide cinematic lift.
 harmony: I | bVI | bVII | I
 
 progression: borrow-maj-2
 mode: major
+role: borrow
 note: Nostalgic major cadence melting through the borrowed minor four back to home.
 harmony: I | IV | iv | I
 
 progression: borrow-maj-3
 mode: major
+role: borrow
 note: Twilight turnaround blending relative minor with borrowed flat-six warmth.
 harmony: vi | bVI | I | V
 
 progression: slow-min-1
 mode: minor
+role: slow
 note: Spacious eight-bar slow harmonic rhythm holding chords for two bars into a Vsus4 lift.
 harmony: i | i | VI | VI | III | III | VII | Vsus4
 
 progression: slow-min-2
 mode: minor
+role: slow
 note: Monumental eight-bar slow descent resolving through dominant tension at bar eight.
 harmony: i | i | iv | iv | VI | VI | V | V7
 
 progression: climb-min-1
 mode: minor
+role: borrow
 note: Driving four-bar climb accelerating to two chords per bar in the turnaround.
 harmony: i | VI | III VII | iv V7
 
 progression: climb-maj-1
 mode: major
+role: borrow
 note: Bright four-bar anthem accelerating to two chords per bar into the dominant push.
 harmony: I | vi | IV V | ii V7
+
+progression: slow-dor-1
+mode: dorian
+role: slow
+note: Wide floating Dorian pads held for two bars each across tonic and bright four.
+harmony: i | i | IV | IV | III | III | VII | VII
+
+progression: borrow-dor-1
+mode: dorian
+role: borrow
+note: Dorian drive rising through major four into a suspended turnaround.
+harmony: i | VII | IV | Vsus4
+
+progression: glide-dor-1
+mode: dorian
+role: standard
+note: Nocturnal Dorian motion leaning gently between two and four.
+harmony: i | ii | IV | i
+
+progression: period-dor-2
+mode: dorian
+role: period
+note: Eight-bar Dorian arc climbing to major seven before settling softly home.
+harmony: i | ii | IV | VII | i | III | IV | i
+
+progression: slow-lyd-1
+mode: lydian
+role: slow
+note: Luminous eight-bar Lydian expanse with two-bar holds across I, II, and vi.
+harmony: I | I | II | II | vi | vi | V | V
+
+progression: borrow-lyd-1
+mode: lydian
+role: borrow
+note: Sparkling Lydian lift pulling gently through major seven and five.
+harmony: I | II | vii | Vsus4
+
+progression: halo-lyd-1
+mode: lydian
+role: standard
+note: Radiant four-bar Lydian shimmer built for sunlit synthwave leads.
+harmony: I | vi | II | V
+
+progression: period-lyd-2
+mode: lydian
+role: period
+note: Eight-bar solar Lydian period answering an open hover with a bright home return.
+harmony: I | II | III | vi | I | II | V | I
+
+progression: pulse-min-1
+mode: minor
+role: borrow
+note: Heavy industrial minor descent pushing firmly into dominant seventh tension.
+harmony: i | VI | VII | V7
+
+progression: velvet-min-1
+mode: minor
+role: period
+note: Eight-bar nocturnal minor period pairing suspended four-bar question with warm VI lift.
+harmony: i | iv | VII | Vsus4 | VI | III | iv | V7
