@@ -1,10 +1,4 @@
 /**
- * Stateful infinite DJ radio engine with Camelot harmonic mixing, journey arcs,
- * Deck A/B lookahead, and structured telemetry events. Zero Tone.js dependency.
- *
- * @packageDocumentation
+ * Backwards-compatible re-export of `@heygrady/tone-dj`.
  */
-
-export * from './camelot.js'
-export * from './createDj.js'
-export * from './stations.js'
+export * from '@heygrady/tone-dj'

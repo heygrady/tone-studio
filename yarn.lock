@@ -623,6 +623,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@heygrady/tone-dj@workspace:^, @heygrady/tone-dj@workspace:packages/tone-dj":
+  version: 0.0.0-use.local
+  resolution: "@heygrady/tone-dj@workspace:packages/tone-dj"
+  dependencies:
+    "@heygrady/tone-math": "workspace:^"
+    "@heygrady/tone-song": "workspace:^"
+    vite-plus: "catalog:"
+  languageName: unknown
+  linkType: soft
+
 "@heygrady/tone-harmony@workspace:^, @heygrady/tone-harmony@workspace:packages/tone-harmony":
   version: 0.0.0-use.local
   resolution: "@heygrady/tone-harmony@workspace:packages/tone-harmony"
@@ -733,6 +743,7 @@ __metadata:
   dependencies:
     "@heygrady/solid-tone": "workspace:^"
     "@heygrady/tone-core": "workspace:^"
+    "@heygrady/tone-dj": "workspace:^"
     "@heygrady/tone-math": "workspace:^"
     "@heygrady/tone-midi": "workspace:^"
     "@heygrady/tone-mixer": "workspace:^"
