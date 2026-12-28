@@ -13,6 +13,8 @@ import {
   useStep,
 } from '@heygrady/tone-sequencer'
 import {
+  type BarInspection,
+  type DjTransitionStyle,
   type GenrePack,
   type Library,
   type Moods,
@@ -72,6 +74,7 @@ export interface SoundtrackStatus {
   activeSheet: string
   pendingSheet?: string | undefined
   switchBar?: number | undefined
+  plan?: BarInspection | undefined
 }
 
 export interface SoundtrackProps {
@@ -100,6 +103,11 @@ export interface SoundtrackProps {
    * Pass `0` for an instant tempo change at the phrase boundary.
    */
   tempoBars?: number | undefined
+  /**
+   * Transition choreography used across the final 2 bars before a sheet/style
+   * handoff (`'riser-drop' | 'bass-swap' | 'filter-wash' | 'ambient-bridge'`).
+   */
+  transitionStyle?: DjTransitionStyle | undefined
   /**
    * Optional `GenrePack` supplying default `library` and `sheets` when omitted.
    */
@@ -315,6 +323,7 @@ function SoundtrackRoom(props: {
   sheets: readonly SongSheet[]
   target?: SongSheet | undefined
   tempoBars?: number | undefined
+  transitionStyle?: DjTransitionStyle | undefined
   seed: Seed
   cue?: MusicCue | undefined
   moods?: Partial<Moods> | undefined
@@ -526,9 +535,11 @@ function SoundtrackRoom(props: {
       pending = undefined
     }
     const activeSheet = props.window.findSheet(bar).name
+    const plan = props.window.findPlan(bar)
     props.onStatus?.({
       bar,
       activeSheet,
+      ...(plan !== undefined && { plan }),
       ...(pending !== undefined && {
         pendingSheet: pending.sheet,
         switchBar: pending.switchBar,
@@ -563,10 +574,17 @@ function SoundtrackRoom(props: {
       sheets: props.sheets,
       target: props.target,
       tempoBars: props.tempoBars,
+      transitionStyle: props.transitionStyle,
     }),
-    ({ sheets, target, tempoBars }) => {
+    ({ sheets, target, tempoBars, transitionStyle }) => {
       if (sheets.length === 0) return
-      const options = tempoBars === undefined ? undefined : { tempoBars }
+      const options =
+        tempoBars === undefined && transitionStyle === undefined
+          ? undefined
+          : {
+              ...(tempoBars !== undefined && { tempoBars }),
+              ...(transitionStyle !== undefined && { transitionStyle }),
+            }
       if (target !== undefined && target.name !== activeTarget?.name) {
         activeTarget = target
         activeSheets = sheets
@@ -686,6 +704,7 @@ function SoundtrackPlayer(props: {
   sheets: readonly SongSheet[]
   target?: SongSheet | undefined
   tempoBars?: number | undefined
+  transitionStyle?: DjTransitionStyle | undefined
   library: Library
   seed: Seed
   playing: boolean
@@ -792,6 +811,7 @@ function SoundtrackPlayer(props: {
           sheets={props.sheets}
           target={props.target}
           tempoBars={props.tempoBars}
+          transitionStyle={props.transitionStyle}
           seed={props.seed}
           cue={props.cue}
           moods={props.moods}
@@ -847,6 +867,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         sheets={playlist().sheets}
         target={playlist().target}
         tempoBars={props.tempoBars}
+        transitionStyle={props.transitionStyle}
         library={resolvedLibrary()}
         seed={seed()}
         playing={wantPlaying()}

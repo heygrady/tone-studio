@@ -1,6 +1,8 @@
 import { Rng } from '@heygrady/tone-math'
 import {
   assembleSongWithMotifs,
+  DJ_TRANSITION_STYLES,
+  type DjTransitionStyle,
   FORM_NAMES,
   type FormName,
   type Moods,
@@ -22,15 +24,7 @@ import {
   type JourneyStep,
 } from './stations.js'
 
-/** Authentic DJ transition styles supported across Deck A → Deck B handoffs. */
-export const DJ_TRANSITION_STYLES = [
-  'riser-drop',
-  'bass-swap',
-  'filter-wash',
-  'ambient-bridge',
-] as const
-
-export type DjTransitionStyle = (typeof DJ_TRANSITION_STYLES)[number]
+export { DJ_TRANSITION_STYLES, type DjTransitionStyle }
 
 /** A single generated track on Deck A or Deck B. */
 export interface DjTrack {

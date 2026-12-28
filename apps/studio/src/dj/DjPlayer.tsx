@@ -1,14 +1,17 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
+import type { Midi } from '@heygrady/tone-midi'
+import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import {
   Soundtrack,
   type SoundtrackStatus,
 } from '@heygrady/tone-session/soundtrack'
+import type { BarInspection } from '@heygrady/tone-song'
 import { library } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, onSettled } from 'solid-js'
+import { createMemo, createSignal, onCleanup, onSettled } from 'solid-js'
 import './dj.css'
 import {
-  createLocalDj,
+  createLiveDj,
   type DjStationId,
   type DjTelemetryEvent,
   type DjTelemetryTag,
@@ -19,15 +22,16 @@ import {
 import { SignalFlow } from './SignalFlow.js'
 import { TransportBar } from './TransportBar.js'
 
+const LED_DECAY_MS = 160
+
 /**
- * Default infinite synthwave DJ Radio and live Signal-Flow Patchbay view.
- *
- * TODO(dj-merge): Wire `@heygrady/tone-session/dj`, `<Soundtrack onActivity={...}>`,
- * and `Song.findPlan(bar)` once Lanes 1 & 2 merge.
+ * Default infinite synthwave DJ Radio and live Signal-Flow Patchbay view,
+ * backed by `@heygrady/tone-session/dj`, `<Soundtrack>` live hooks, and
+ * `Song.findPlan(bar)` introspection.
  */
 export function DjPlayer(): JSX.Element {
   const startAudio = useStartAudio()
-  const dj = createLocalDj('synthwave-fm')
+  const dj = createLiveDj('synthwave-fm')
 
   const [playing, setPlaying] = createSignal(false)
   const [volume, setVolume] = createSignal(-2)
@@ -36,15 +40,30 @@ export function DjPlayer(): JSX.Element {
     loadTelemetryEvents()
   )
   const [activeParts, setActiveParts] = createSignal<ReadonlySet<string>>(
-    new Set(['drums', 'bass'])
+    new Set()
+  )
+  const [activePlan, setActivePlan] = createSignal<BarInspection | undefined>(
+    undefined
+  )
+  const [liveRig, setLiveRig] = createSignal<Rig | undefined>(undefined)
+  const [liveMoods, setLiveMoods] = createSignal<SoundMoods | undefined>(
+    undefined
   )
 
-  const activeRig = createMemo(() => getRig(snapshot().current.rigId))
-  const activeMoods = createMemo(() => {
+  const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  onCleanup(() => {
+    for (const timer of ledTimers.values()) clearTimeout(timer)
+    ledTimers.clear()
+  })
+
+  const baseRig = createMemo(() => getRig(snapshot().current.rigId))
+  const displayRig = createMemo(() => liveRig() ?? baseRig())
+  const targetMoods = createMemo(() => {
     const snap = snapshot()
     const stage = snap.station.arc[snap.current.arcStageIndex]
-    return stage?.moods ?? { energy: 0.6, brightness: 0.55, space: 0.68 }
+    return stage?.moods ?? dj.targetMoods()
   })
+  const displayMoods = createMemo(() => liveMoods() ?? targetMoods())
 
   const togglePlay = () => {
     void startAudio()
@@ -66,51 +85,56 @@ export function DjPlayer(): JSX.Element {
   }
 
   const handleStatus = (status: SoundtrackStatus) => {
-    const nextSnap = dj.onBar(status.bar)
-    setSnapshot(nextSnap)
-    // Gentle visual LED pulse synced to bar ticks until `onActivity` merges.
-    const pulse = new Set<string>(['drums', 'bass'])
-    if (status.bar % 2 === 0) pulse.add('chords')
-    if (status.bar % 2 === 1) pulse.add('arp')
-    if (status.bar % 4 === 2) pulse.add('lead')
-    setActiveParts(pulse)
+    setSnapshot(dj.onBar(status.bar))
+    if (status.plan !== undefined) {
+      setActivePlan(status.plan)
+    }
+  }
+
+  const handleActivity = (midi: Midi) => {
+    if (midi.kind !== 'on') return
+    const part = midi.part
+    const existing = ledTimers.get(part)
+    if (existing !== undefined) clearTimeout(existing)
+
+    setActiveParts((prev) => {
+      if (prev.has(part)) return prev
+      const next = new Set(prev)
+      next.add(part)
+      return next
+    })
+
+    const timer = setTimeout(() => {
+      ledTimers.delete(part)
+      setActiveParts((prev) => {
+        if (!prev.has(part)) return prev
+        const next = new Set(prev)
+        next.delete(part)
+        return next
+      })
+    }, LED_DECAY_MS)
+    ledTimers.set(part, timer)
+  }
+
+  const handleLiveRig = (rig: Rig, moods: SoundMoods) => {
+    setLiveRig(rig)
+    setLiveMoods(moods)
   }
 
   const submitFeedback = (
     tags: readonly DjTelemetryTag[],
     note: string
   ): DjTelemetryEvent => {
-    const snap = snapshot()
-    const event: DjTelemetryEvent = {
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      at: new Date().toISOString(),
-      kind: 'sounds-bad',
-      tags,
-      ...(note.length > 0 && { note }),
-      stationId: snap.station.id,
-      barsPerTrack: snap.barsPerTrack,
-      barInTrack: snap.barInTrack,
-      track: {
-        index: snap.current.index,
-        name: snap.current.sheet.name,
-        seed: snap.current.seed,
-        style: snap.current.style,
-        form: snap.current.form,
-        key: snap.current.key,
-        tempo: snap.current.tempo,
-        rig: snap.current.rigId,
-        transitionStyle: snap.current.transitionStyle,
-      },
-      nextTrack: {
-        name: snap.next.sheet.name,
-        style: snap.next.style,
-        key: snap.next.key,
-        tempo: snap.next.tempo,
-        rig: snap.next.rigId,
-        keyRelation: snap.next.keyRelation,
-      },
-      moods: activeMoods(),
-    }
+    const plan = activePlan()
+    const event = dj.recordTelemetry(tags, note, {
+      moods: displayMoods(),
+      activeRig: snapshot().current.rigId,
+      ...(plan !== undefined && {
+        section: plan.section,
+        chord: plan.chord,
+        patterns: plan.patterns,
+      }),
+    })
     setTelemetry(saveTelemetryEvent(event))
     return event
   }
@@ -141,16 +165,19 @@ export function DjPlayer(): JSX.Element {
   return (
     <main class="dj-shell">
       <Soundtrack
-        rig={activeRig()}
+        rig={baseRig()}
         sheets={[snapshot().current.sheet, snapshot().next.sheet]}
         targetSheet={snapshot().current.sheet}
         library={library}
         seed={snapshot().current.seed}
         playing={playing()}
         volume={volume()}
-        moods={activeMoods()}
+        moods={targetMoods()}
         tempoBars={8}
+        transitionStyle={snapshot().current.transitionStyle}
         onStatus={handleStatus}
+        onActivity={handleActivity}
+        onLiveRig={handleLiveRig}
       />
 
       <TransportBar
@@ -169,10 +196,11 @@ export function DjPlayer(): JSX.Element {
 
       <SignalFlow
         snapshot={snapshot()}
-        rig={activeRig()}
-        moods={activeMoods()}
+        rig={displayRig()}
+        moods={displayMoods()}
         playing={playing()}
         activeParts={activeParts()}
+        plan={activePlan()}
       />
     </main>
   )

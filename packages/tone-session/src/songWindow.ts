@@ -5,6 +5,7 @@ import {
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
 import {
+  type BarInspection,
   type Library,
   type Moods,
   type Seed,
@@ -61,6 +62,8 @@ export interface SongWindow {
   findSheet: (bar: number) => SongSheet
   /** The active musical key and scale at a bar. */
   findKey: (bar: number) => SongKey
+  /** Full planner introspection snapshot for a bar. */
+  findPlan: (bar: number) => BarInspection | undefined
   /** Reactively update composition options (`humanize`, `effects`, `breathe`, `interlock`). */
   setOptions: (options: Partial<StartSongOptions>) => void
 }
@@ -166,6 +169,7 @@ export function createSongWindow(
     findTempo: (bar) => song.findTempo(Math.max(0, bar)),
     findSheet: (bar) => song.findSheet(Math.max(0, bar)),
     findKey: (bar) => song.findKey(Math.max(0, bar)),
+    findPlan: (bar) => song.findPlan(Math.max(0, bar)),
     setOptions: (opts) => song.setOptions(opts),
   }
 }

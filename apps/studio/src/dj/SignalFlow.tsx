@@ -1,4 +1,5 @@
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
+import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For } from 'solid-js'
 import { type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
@@ -9,6 +10,7 @@ export interface SignalFlowProps {
   readonly moods: SoundMoods
   readonly playing: boolean
   readonly activeParts: ReadonlySet<string>
+  readonly plan?: BarInspection | undefined
 }
 
 const PART_ORDER = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
@@ -189,8 +191,11 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
             <div class="dj-col-header">
               <h2>Live Pattern Matrix</h2>
               <span class="dj-col-tag dj-mono">
-                {currentSection()?.name ?? 'intro'} ·{' '}
-                {currentSection()?.role ?? 'section'}
+                {props.plan?.section ?? currentSection()?.name ?? 'intro'} ·{' '}
+                {props.plan?.chord ??
+                  props.plan?.sectionRole ??
+                  currentSection()?.role ??
+                  'section'}
               </span>
             </div>
             <div class="dj-pattern-matrix">
@@ -199,7 +204,9 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   <div class="dj-pattern-cell">
                     <span class="dj-pattern-part">{part}</span>
                     <span class="dj-pattern-name dj-mono">
-                      {props.snapshot.current.activePatterns[part] ?? '—'}
+                      {props.plan?.patterns[part] ??
+                        props.snapshot.current.activePatterns[part] ??
+                        '—'}
                     </span>
                   </div>
                 )}
