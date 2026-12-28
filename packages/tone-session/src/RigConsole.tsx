@@ -180,10 +180,14 @@ function InsertChain(props: {
  * (such as WASM `AudioWorklet` synths) for matching synth profiles. Return
  * `undefined` to fall back to the default Web Audio `Synth`.
  */
+export interface ReconfigurableInstrument extends Instrument {
+  readonly reconfigure?: (profile: SynthProfile, name: SynthName) => boolean
+}
+
 export type SynthInstrumentFactory = (
   profile: SynthProfile,
   name: SynthName
-) => Instrument | undefined
+) => ReconfigurableInstrument | undefined
 
 function CustomSynth(props: {
   instrument: Instrument
@@ -307,14 +311,33 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           untrack(() => own.transpose ?? 0)
         )
       )
+    let cachedCustom: ReconfigurableInstrument | undefined
+    let cachedFactory: SynthInstrumentFactory | undefined
     const customInstrument = createMemo(() => {
       if (isEffects(own.profile) || isDrumMachine(own.profile)) {
+        cachedCustom = undefined
+        cachedFactory = undefined
         return undefined
       }
       const factory = props.synthFactory
-      if (factory === undefined) return undefined
+      if (factory === undefined) {
+        cachedCustom = undefined
+        cachedFactory = undefined
+        return undefined
+      }
       const name = own.profile as SynthName
-      return factory(SYNTHS[name], name)
+      // Hot-swap WASM core/preset in-place when the same factory is active.
+      if (
+        cachedCustom !== undefined &&
+        cachedFactory === factory &&
+        cachedCustom.reconfigure !== undefined &&
+        cachedCustom.reconfigure(SYNTHS[name], name)
+      ) {
+        return cachedCustom
+      }
+      cachedFactory = factory
+      cachedCustom = factory(SYNTHS[name], name)
+      return cachedCustom
     })
     return (
       <Switch
@@ -323,11 +346,15 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             when={customInstrument()}
             keyed
             fallback={
-              <Synth
-                profile={own.profile as SynthName}
-                knobs={own.knobs}
-                plug={plug}
-              />
+              <Show when={own.profile} keyed>
+                {(profile) => (
+                  <Synth
+                    profile={profile as SynthName}
+                    knobs={own.knobs}
+                    plug={plug}
+                  />
+                )}
+              </Show>
             }
           >
             {(instrument) => (
@@ -340,10 +367,10 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           </Show>
         }
       >
-        <Match when={isEffects(own.profile) ? own.profile : undefined}>
+        <Match when={isEffects(own.profile) ? own.profile : undefined} keyed>
           {(profile) => (
             <EffectsRack
-              profile={profile()}
+              profile={profile}
               knobs={own.knobs}
               tempo={props.tempo}
               plug={plug}
@@ -356,10 +383,11 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               ? own.profile
               : undefined
           }
+          keyed
         >
           {(profile) => (
             <DrumMachine
-              profile={profile()}
+              profile={profile}
               knobs={own.knobs}
               plug={plug}
               trigger={(node) => {
@@ -404,11 +432,11 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           >
             <Ducker depth={duck()} by={kick()}>
               <InsertChain inserts={inserts()}>
-                <Show when={part().profile} keyed>
+                <Show when={part().profile}>
                   {(profile) => (
                     <Player
                       part={own.part}
-                      profile={profile}
+                      profile={profile()}
                       knobs={part().knobs}
                     />
                   )}
@@ -451,11 +479,11 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           >
             <Ducker depth={duck()} by={kick()}>
               <InsertChain inserts={inserts()}>
-                <Show when={layer().profile} keyed>
+                <Show when={layer().profile}>
                   {(profile) => (
                     <Player
                       part={layer().role}
-                      profile={profile}
+                      profile={profile()}
                       knobs={layer().knobs}
                       transpose={layer().transpose}
                     />
