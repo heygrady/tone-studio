@@ -30,6 +30,10 @@
     "./stingers": {
       "types": "./dist/stingers/index.d.ts",
       "default": "./dist/stingers/index.js"
+    },
+    "./dj": {
+      "types": "./dist/dj/index.d.ts",
+      "default": "./dist/dj/index.js"
     }
   },
   "files": [

@@ -147,6 +147,16 @@ export interface SoundtrackProps {
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
   /** Called on mount and whenever the active musical key changes (e.g. `"A minor"`). */
   onKeyChange?: ((key: string) => void) | undefined
+  /**
+   * Optional live MIDI activity tap invoked for every routed MIDI event across
+   * rig crossfades. Safe for visualizers and signal-flow patchbays.
+   */
+  onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
+  /**
+   * Optional introspection hook called whenever the active slot's mixed rig
+   * or effective live moods update (quantized to beat boundaries).
+   */
+  onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
 }
 
 function baseSheets(
@@ -316,6 +326,8 @@ function SoundtrackRoom(props: {
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
   onKeyChange?: ((key: string) => void) | undefined
+  onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
+  onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
 }): JSX.Element {
   const clock = useClock()
   const step = useStep()
@@ -330,10 +342,19 @@ function SoundtrackRoom(props: {
     0
   )
   const [slots, setSlots] = createSignal<readonly RigSlot[]>([initialSlot])
+  const [activeSlotId, setActiveSlotId] = createSignal(initialSlot.id)
   let activeRig: Rig = initialSlot.rig
   let activePatchBay: PatchBay = initialSlot.patchBay
   const outgoingBays = new Set<PatchBay>()
   const cleanupTimers = new Map<number, number>()
+
+  let activityListener = untrack(() => props.onActivity)
+  createAudioEffect(
+    () => props.onActivity,
+    (fn) => {
+      activityListener = fn
+    }
+  )
 
   const clearSlotTimers = () => {
     const ctx = Tone.getContext()
@@ -347,6 +368,13 @@ function SoundtrackRoom(props: {
       activePatchBay.play(midi)
       if (midi.kind === 'off') {
         for (const bay of outgoingBays) bay.play(midi)
+      }
+      if (activityListener !== undefined) {
+        try {
+          activityListener(midi)
+        } catch {
+          // Visualizer / telemetry taps must never disrupt audio playback.
+        }
       }
     },
   }
@@ -368,6 +396,7 @@ function SoundtrackRoom(props: {
         clearSlotTimers()
         outgoingBays.clear()
         activePatchBay = incomingBay
+        setActiveSlotId(incomingId)
         setSlots([makeRigSlot(incomingId, nextRig, incomingBay, 1, 1, 0)])
         return
       }
@@ -379,6 +408,7 @@ function SoundtrackRoom(props: {
         slot.setGain(0)
       }
       activePatchBay = incomingBay
+      setActiveSlotId(incomingId)
 
       const incoming = makeRigSlot(incomingId, nextRig, incomingBay, 0, 1, fade)
       setSlots([...previous, incoming])
@@ -618,6 +648,20 @@ function SoundtrackRoom(props: {
             phrasePhase: phrasePhaseAt(mixStep()),
           })
         )
+        createAudioEffect(
+          () =>
+            slot.id === activeSlotId()
+              ? {
+                  rig: mixedRig(),
+                  moods: effectiveMoods(),
+                  notify: props.onLiveRig,
+                }
+              : undefined,
+          (entry) => {
+            if (entry?.notify === undefined) return
+            entry.notify(entry.rig, entry.moods)
+          }
+        )
         return (
           <SlotFader
             initialGain={slot.initialGain}
@@ -655,6 +699,8 @@ function SoundtrackPlayer(props: {
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
   onKeyChange?: ((key: string) => void) | undefined
+  onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
+  onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
 }): JSX.Element {
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
@@ -759,6 +805,8 @@ function SoundtrackPlayer(props: {
           onReady={props.onReady}
           onStatus={props.onStatus}
           onKeyChange={props.onKeyChange}
+          onActivity={props.onActivity}
+          onLiveRig={props.onLiveRig}
         />
       </Clock>
     </OutputFader>
@@ -812,6 +860,8 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         onReady={props.onReady}
         onStatus={props.onStatus}
         onKeyChange={props.onKeyChange}
+        onActivity={props.onActivity}
+        onLiveRig={props.onLiveRig}
       />
     </Show>
   )
