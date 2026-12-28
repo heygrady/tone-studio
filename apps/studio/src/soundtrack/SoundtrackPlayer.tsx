@@ -165,6 +165,10 @@ const FORM_LABELS: Readonly<Record<FormName, string>> = {
   'verse-chorus': 'Verse-Chorus',
   'ambient-drift': 'Ambient-Drift',
   'driving-opener': 'Driving-Opener',
+  'pre-chorus-drop': 'Pre-Chorus Drop',
+  'halftime-bridge': 'Half-Time Bridge',
+  'cinematic-build': 'Cinematic Build',
+  'minimal-hypnotic': 'Minimal Hypnotic',
 }
 
 const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =

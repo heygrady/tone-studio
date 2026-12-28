@@ -1,11 +1,18 @@
 import { NUMERAL_EXAMPLE, readChord } from '../harmony/chord.js'
 import { exampleKey, isMode, MODES, readKey } from '../harmony/key.js'
-import type { Progression } from '../types.js'
+import {
+  PROGRESSION_ROLES,
+  type Progression,
+  type ProgressionRole,
+} from '../types.js'
 import { type Block, isField } from './lines.js'
 import { choices } from './nearest.js'
 import type { Report } from './Problem.js'
 import { readFields } from './readFields.js'
 import { readHarmony } from './readHarmony.js'
+
+const isProgressionRole = (value: string): value is ProgressionRole =>
+  (PROGRESSION_ROLES as readonly string[]).includes(value)
 
 export function readProgression(
   block: Block,
@@ -14,7 +21,7 @@ export function readProgression(
 ): Progression | undefined {
   const found = readFields(
     block.lines.filter(isField),
-    ['mode', 'harmony', 'note'],
+    ['mode', 'role', 'harmony', 'note'],
     report
   )
   for (const line of block.lines) {
@@ -59,6 +66,14 @@ export function readProgression(
   }
   if (!mode || !isMode(mode.value.text) || !harmony) return
 
+  const roleField = found.get('role')
+  if (roleField && !isProgressionRole(roleField.value.text)) {
+    report(
+      roleField.value,
+      `\`${roleField.value.text}\` is not a progression role`,
+      choices(roleField.value.text, PROGRESSION_ROLES)
+    )
+  }
   const bars = readHarmony(harmony.value, exampleKey(mode.value.text), report)
   if (!bars) return
   const progression: Progression = {
@@ -66,6 +81,9 @@ export function readProgression(
     name,
     mode: mode.value.text,
     harmony: bars,
+  }
+  if (roleField && isProgressionRole(roleField.value.text)) {
+    progression.role = roleField.value.text
   }
   const note = found.get('note')
   if (note) progression.note = note.value.text

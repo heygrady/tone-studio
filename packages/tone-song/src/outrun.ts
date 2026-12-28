@@ -2449,6 +2449,7 @@ export const library: Library = {
       name: 'night-1',
       mode: 'minor',
       harmony: [['i'], ['VI'], ['III'], ['VII']],
+      role: 'standard',
       note: 'The minor chord first, then three major ones that never quite arrive.',
     },
     'dawn-1': {
@@ -2456,6 +2457,7 @@ export const library: Library = {
       name: 'dawn-1',
       mode: 'major',
       harmony: [['I'], ['V'], ['vi'], ['IV']],
+      role: 'standard',
       note: 'Open and hopeful. The minor chord comes late.',
     },
     'dusk-1': {
@@ -2463,6 +2465,7 @@ export const library: Library = {
       name: 'dusk-1',
       mode: 'minor',
       harmony: [['i'], ['VII'], ['VI'], ['VII']],
+      role: 'standard',
       note: 'Suspended open calm that circles gently without heavy resolution.',
     },
     'storm-1': {
@@ -2470,6 +2473,7 @@ export const library: Library = {
       name: 'storm-1',
       mode: 'minor',
       harmony: [['i'], ['iv'], ['VI'], ['V']],
+      role: 'borrow',
       note: 'Relentless descending minor tension pulling toward the five.',
     },
     'hollow-1': {
@@ -2486,6 +2490,7 @@ export const library: Library = {
         ['VII'],
         ['VII'],
       ],
+      role: 'slow',
       note: 'Wide drifting minor spaces held for two bars each.',
     },
     'ascend-1': {
@@ -2493,6 +2498,7 @@ export const library: Library = {
       name: 'ascend-1',
       mode: 'minor',
       harmony: [['VI'], ['VII'], ['i'], ['III']],
+      role: 'standard',
       note: 'Uplifting minor climb turning bright on the third bar.',
     },
     'horizon-1': {
@@ -2500,6 +2506,7 @@ export const library: Library = {
       name: 'horizon-1',
       mode: 'major',
       harmony: [['I'], ['Isus2'], ['vi'], ['IV']],
+      role: 'standard',
       note: 'Radiant wide-open major sequence built around suspended warmth.',
     },
     'solstice-1': {
@@ -2507,6 +2514,7 @@ export const library: Library = {
       name: 'solstice-1',
       mode: 'major',
       harmony: [['IV'], ['I'], ['V'], ['vi']],
+      role: 'standard',
       note: 'Bright anthem turnaround moving cleanly through major colors.',
     },
     'drift-dor-1': {
@@ -2514,6 +2522,7 @@ export const library: Library = {
       name: 'drift-dor-1',
       mode: 'dorian',
       harmony: [['i'], ['IV'], ['i'], ['IV']],
+      role: 'standard',
       note: 'Floating Dorian sway between minor home and bright major four.',
     },
     'tide-1': {
@@ -2521,6 +2530,7 @@ export const library: Library = {
       name: 'tide-1',
       mode: 'dorian',
       harmony: [['i'], ['III'], ['IV'], ['VII']],
+      role: 'standard',
       note: 'Narrative four-bar Dorian loop with gentle modal lift.',
     },
     'prism-1': {
@@ -2528,6 +2538,7 @@ export const library: Library = {
       name: 'prism-1',
       mode: 'lydian',
       harmony: [['I'], ['II'], ['vi'], ['I']],
+      role: 'standard',
       note: 'Shimmering Lydian lift anchored on the bright major two.',
     },
     'aurora-1': {
@@ -2535,6 +2546,7 @@ export const library: Library = {
       name: 'aurora-1',
       mode: 'lydian',
       harmony: [['I'], ['II'], ['vii'], ['V']],
+      role: 'standard',
       note: 'Expansive heroic Lydian loop made for luminous peaks.',
     },
     'resolve-1': {
@@ -2542,6 +2554,7 @@ export const library: Library = {
       name: 'resolve-1',
       mode: 'minor',
       harmony: [['i'], ['VII'], ['VI'], ['Vsus4']],
+      role: 'borrow',
       note: 'Dramatic minor descent suspended on the dominant before the drop.',
     },
     'lament-1': {
@@ -2549,6 +2562,7 @@ export const library: Library = {
       name: 'lament-1',
       mode: 'minor',
       harmony: [['i'], ['iv'], ['VI'], ['V7']],
+      role: 'borrow',
       note: 'Emotional minor lament pulling firmly home through the dominant seventh.',
     },
     'anthem-maj-1': {
@@ -2556,6 +2570,7 @@ export const library: Library = {
       name: 'anthem-maj-1',
       mode: 'major',
       harmony: [['vi'], ['IV'], ['I'], ['V']],
+      role: 'standard',
       note: 'Soaring nostalgic progression that lifts from minor warmth into bright resolution.',
     },
     'period-min-1': {
@@ -2563,6 +2578,7 @@ export const library: Library = {
       name: 'period-min-1',
       mode: 'minor',
       harmony: [['i'], ['VI'], ['III'], ['V'], ['i'], ['iv'], ['V7'], ['i']],
+      role: 'period',
       note: 'Eight-bar minor period ending on a half-cadence before an authentic V7 to i answer.',
     },
     'period-min-2': {
@@ -2579,6 +2595,7 @@ export const library: Library = {
         ['VII'],
         ['i'],
       ],
+      role: 'period',
       note: 'Eight-bar minor period balancing a suspended dominant against a clean home return.',
     },
     'period-min-3': {
@@ -2586,6 +2603,7 @@ export const library: Library = {
       name: 'period-min-3',
       mode: 'minor',
       harmony: [['i'], ['iv'], ['III'], ['VII'], ['i'], ['VI'], ['V7'], ['i']],
+      role: 'period',
       note: 'Eight-bar soaring minor period moving from open major lift into a firm dominant pull.',
     },
     'period-decep-1': {
@@ -2593,6 +2611,7 @@ export const library: Library = {
       name: 'period-decep-1',
       mode: 'minor',
       harmony: [['i'], ['VI'], ['iv'], ['V'], ['i'], ['VII'], ['V'], ['VI']],
+      role: 'period',
       note: 'Eight-bar period with a deceptive cadence landing on the warm major six.',
     },
     'period-maj-1': {
@@ -2600,6 +2619,7 @@ export const library: Library = {
       name: 'period-maj-1',
       mode: 'major',
       harmony: [['I'], ['vi'], ['IV'], ['V'], ['I'], ['vi'], ['IV'], ['I']],
+      role: 'period',
       note: 'Eight-bar hopeful major period pausing on V before coming home to I.',
     },
     'period-maj-2': {
@@ -2607,6 +2627,7 @@ export const library: Library = {
       name: 'period-maj-2',
       mode: 'major',
       harmony: [['I'], ['V'], ['vi'], ['Vsus4'], ['IV'], ['I'], ['V7'], ['I']],
+      role: 'period',
       note: 'Eight-bar anthem major period using Vsus4 anticipation into V7 resolution.',
     },
     'period-dor-1': {
@@ -2614,6 +2635,7 @@ export const library: Library = {
       name: 'period-dor-1',
       mode: 'dorian',
       harmony: [['i'], ['IV'], ['III'], ['VII'], ['i'], ['IV'], ['v'], ['i']],
+      role: 'period',
       note: 'Eight-bar Dorian period swinging between minor home and luminous major four.',
     },
     'period-lyd-1': {
@@ -2621,6 +2643,7 @@ export const library: Library = {
       name: 'period-lyd-1',
       mode: 'lydian',
       harmony: [['I'], ['II'], ['vi'], ['V'], ['I'], ['II'], ['vii'], ['I']],
+      role: 'period',
       note: 'Eight-bar Lydian period hovering on major two before returning to tonic glow.',
     },
     'borrow-min-1': {
@@ -2628,6 +2651,7 @@ export const library: Library = {
       name: 'borrow-min-1',
       mode: 'minor',
       harmony: [['i'], ['iv'], ['VI'], ['V7']],
+      role: 'borrow',
       note: 'Emotional minor progression pulling home through the minor four and dominant seventh.',
     },
     'borrow-min-2': {
@@ -2635,6 +2659,7 @@ export const library: Library = {
       name: 'borrow-min-2',
       mode: 'minor',
       harmony: [['i'], ['III'], ['iv'], ['V7']],
+      role: 'borrow',
       note: 'Bittersweet minor loop stepping through major three into borrowed dominant color.',
     },
     'borrow-maj-1': {
@@ -2642,6 +2667,7 @@ export const library: Library = {
       name: 'borrow-maj-1',
       mode: 'major',
       harmony: [['I'], ['bVI'], ['bVII'], ['I']],
+      role: 'borrow',
       note: 'Epic major progression borrowing flat-six and flat-seven for wide cinematic lift.',
     },
     'borrow-maj-2': {
@@ -2649,6 +2675,7 @@ export const library: Library = {
       name: 'borrow-maj-2',
       mode: 'major',
       harmony: [['I'], ['IV'], ['iv'], ['I']],
+      role: 'borrow',
       note: 'Nostalgic major cadence melting through the borrowed minor four back to home.',
     },
     'borrow-maj-3': {
@@ -2656,6 +2683,7 @@ export const library: Library = {
       name: 'borrow-maj-3',
       mode: 'major',
       harmony: [['vi'], ['bVI'], ['I'], ['V']],
+      role: 'borrow',
       note: 'Twilight turnaround blending relative minor with borrowed flat-six warmth.',
     },
     'slow-min-1': {
@@ -2672,6 +2700,7 @@ export const library: Library = {
         ['VII'],
         ['Vsus4'],
       ],
+      role: 'slow',
       note: 'Spacious eight-bar slow harmonic rhythm holding chords for two bars into a Vsus4 lift.',
     },
     'slow-min-2': {
@@ -2679,6 +2708,7 @@ export const library: Library = {
       name: 'slow-min-2',
       mode: 'minor',
       harmony: [['i'], ['i'], ['iv'], ['iv'], ['VI'], ['VI'], ['V'], ['V7']],
+      role: 'slow',
       note: 'Monumental eight-bar slow descent resolving through dominant tension at bar eight.',
     },
     'climb-min-1': {
@@ -2686,6 +2716,7 @@ export const library: Library = {
       name: 'climb-min-1',
       mode: 'minor',
       harmony: [['i'], ['VI'], ['III', 'VII'], ['iv', 'V7']],
+      role: 'borrow',
       note: 'Driving four-bar climb accelerating to two chords per bar in the turnaround.',
     },
     'climb-maj-1': {
@@ -2693,7 +2724,106 @@ export const library: Library = {
       name: 'climb-maj-1',
       mode: 'major',
       harmony: [['I'], ['vi'], ['IV', 'V'], ['ii', 'V7']],
+      role: 'borrow',
       note: 'Bright four-bar anthem accelerating to two chords per bar into the dominant push.',
+    },
+    'slow-dor-1': {
+      kind: 'progression',
+      name: 'slow-dor-1',
+      mode: 'dorian',
+      harmony: [
+        ['i'],
+        ['i'],
+        ['IV'],
+        ['IV'],
+        ['III'],
+        ['III'],
+        ['VII'],
+        ['VII'],
+      ],
+      role: 'slow',
+      note: 'Wide floating Dorian pads held for two bars each across tonic and bright four.',
+    },
+    'borrow-dor-1': {
+      kind: 'progression',
+      name: 'borrow-dor-1',
+      mode: 'dorian',
+      harmony: [['i'], ['VII'], ['IV'], ['Vsus4']],
+      role: 'borrow',
+      note: 'Dorian drive rising through major four into a suspended turnaround.',
+    },
+    'glide-dor-1': {
+      kind: 'progression',
+      name: 'glide-dor-1',
+      mode: 'dorian',
+      harmony: [['i'], ['ii'], ['IV'], ['i']],
+      role: 'standard',
+      note: 'Nocturnal Dorian motion leaning gently between two and four.',
+    },
+    'period-dor-2': {
+      kind: 'progression',
+      name: 'period-dor-2',
+      mode: 'dorian',
+      harmony: [['i'], ['ii'], ['IV'], ['VII'], ['i'], ['III'], ['IV'], ['i']],
+      role: 'period',
+      note: 'Eight-bar Dorian arc climbing to major seven before settling softly home.',
+    },
+    'slow-lyd-1': {
+      kind: 'progression',
+      name: 'slow-lyd-1',
+      mode: 'lydian',
+      harmony: [['I'], ['I'], ['II'], ['II'], ['vi'], ['vi'], ['V'], ['V']],
+      role: 'slow',
+      note: 'Luminous eight-bar Lydian expanse with two-bar holds across I, II, and vi.',
+    },
+    'borrow-lyd-1': {
+      kind: 'progression',
+      name: 'borrow-lyd-1',
+      mode: 'lydian',
+      harmony: [['I'], ['II'], ['vii'], ['Vsus4']],
+      role: 'borrow',
+      note: 'Sparkling Lydian lift pulling gently through major seven and five.',
+    },
+    'halo-lyd-1': {
+      kind: 'progression',
+      name: 'halo-lyd-1',
+      mode: 'lydian',
+      harmony: [['I'], ['vi'], ['II'], ['V']],
+      role: 'standard',
+      note: 'Radiant four-bar Lydian shimmer built for sunlit synthwave leads.',
+    },
+    'period-lyd-2': {
+      kind: 'progression',
+      name: 'period-lyd-2',
+      mode: 'lydian',
+      harmony: [['I'], ['II'], ['III'], ['vi'], ['I'], ['II'], ['V'], ['I']],
+      role: 'period',
+      note: 'Eight-bar solar Lydian period answering an open hover with a bright home return.',
+    },
+    'pulse-min-1': {
+      kind: 'progression',
+      name: 'pulse-min-1',
+      mode: 'minor',
+      harmony: [['i'], ['VI'], ['VII'], ['V7']],
+      role: 'borrow',
+      note: 'Heavy industrial minor descent pushing firmly into dominant seventh tension.',
+    },
+    'velvet-min-1': {
+      kind: 'progression',
+      name: 'velvet-min-1',
+      mode: 'minor',
+      harmony: [
+        ['i'],
+        ['iv'],
+        ['VII'],
+        ['Vsus4'],
+        ['VI'],
+        ['III'],
+        ['iv'],
+        ['V7'],
+      ],
+      role: 'period',
+      note: 'Eight-bar nocturnal minor period pairing suspended four-bar question with warm VI lift.',
     },
   },
 }

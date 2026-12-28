@@ -75,7 +75,7 @@ export function duckArpUnderLead(
 }
 
 /**
- * Mute `kick` and `bass` across the final 2 beats (`steps 8..15`) of a bar so
+ * Mute `kick` and `bass` across the final beat (`steps 12..15`) of a bar so
  * beat 1 of the following drop hits harder.
  */
 export function applyPocketDrop(
