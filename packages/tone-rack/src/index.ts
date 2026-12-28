@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+export * from './createBakedSynth.js'
 export * from './createDrumMachine.js'
 export * from './createEffects.js'
 export * from './createEnsemble.js'
