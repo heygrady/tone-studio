@@ -152,46 +152,38 @@ export function createWasmSynth(
   try {
     if (options.createWorkletNode !== undefined) {
       workletNode = options.createWorkletNode(rawContext, processorName)
-    } else if (
-      typeof AudioWorkletNode !== 'undefined' &&
-      'audioWorklet' in rawContext &&
-      rawContext.audioWorklet !== undefined
-    ) {
-      workletNode = new AudioWorkletNode(rawContext, processorName, {
+      workletNode.connect(output.input as unknown as AudioNode)
+    } else if (options.context === undefined) {
+      // Tone.js v15 wraps the native AudioContext in standardized-audio-context.
+      // Use toneContext.createAudioWorkletNode so the node matches Tone.connect().
+      const node = toneContext.createAudioWorkletNode(processorName, {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],
-      }) as unknown as WorkletNodeLike
-    }
-  } catch {
-    // Graceful no-op fallback in headless / offline contexts without worklet support.
-    workletNode = undefined
-  }
-
-  if (workletNode !== undefined) {
-    if (options.createWorkletNode !== undefined) {
-      workletNode.connect(output.input as unknown as AudioNode)
+      })
+      Tone.connect(node as unknown as AudioNode, output)
+      workletNode = node as unknown as WorkletNodeLike
     } else {
-      try {
-        // Tone.Volume.input is a Tone.Gain wrapper, not a native AudioNode;
-        // Tone.connect unwraps the ToneAudioNode destination cleanly.
-        Tone.connect(workletNode as unknown as AudioNode, output)
-      } catch (err) {
-        console.error(
-          '[tone-rack-wasm] Failed to connect AudioWorkletNode to output:',
-          err
-        )
-      }
+      const node = new AudioWorkletNode(rawContext, processorName, {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      })
+      Tone.connect(node as unknown as AudioNode, output)
+      workletNode = node as unknown as WorkletNodeLike
     }
-
-    post({
-      type: 'init',
-      wasmBytes,
-      core,
-      maxVoices,
-      sampleRate: rawContext.sampleRate,
-    })
+  } catch (err) {
+    output.dispose()
+    throw err
   }
+
+  post({
+    type: 'init',
+    wasmBytes,
+    core,
+    maxVoices,
+    sampleRate: rawContext.sampleRate,
+  })
 
   const schedule = (at: number, run: () => void) => {
     if (disposed || workletNode === undefined) return
@@ -310,8 +302,9 @@ function fetchWasmBytes(url: string): Promise<ArrayBuffer> {
 export async function prepareWasmSynthEngine(
   options: PrepareWasmSynthEngineOptions
 ): Promise<WasmSynthFactory | undefined> {
+  const toneContext = Tone.getContext()
   const rawContext =
-    options.context ?? (Tone.getContext().rawContext as BaseAudioContext)
+    options.context ?? (toneContext.rawContext as BaseAudioContext)
   if (rawContext.audioWorklet === undefined) {
     return undefined
   }
@@ -325,7 +318,11 @@ export async function prepareWasmSynthEngine(
     loadedWorklets.set(rawContext, loaded)
   }
   if (!loaded.has(workletHref)) {
-    await rawContext.audioWorklet.addModule(workletHref)
+    if (options.context === undefined) {
+      await toneContext.addAudioWorkletModule(workletHref)
+    } else {
+      await rawContext.audioWorklet.addModule(workletHref)
+    }
     loaded.add(workletHref)
   }
 
@@ -336,13 +333,21 @@ export async function prepareWasmSynthEngine(
     const core = selectWasmCore(profileName, options.coreMap)
     if (core === undefined) return undefined
     const gainOffsetDb = options.gainOffsetsDb?.[core]
-    return createWasmSynth({
-      wasmBytes: wasmBytes.slice(0),
-      core,
-      profile,
-      context: rawContext,
-      processorName,
-      ...(gainOffsetDb !== undefined && { gainOffsetDb }),
-    })
+    try {
+      return createWasmSynth({
+        wasmBytes: wasmBytes.slice(0),
+        core,
+        profile,
+        processorName,
+        ...(options.context !== undefined && { context: options.context }),
+        ...(gainOffsetDb !== undefined && { gainOffsetDb }),
+      })
+    } catch (err) {
+      console.error(
+        `[tone-rack-wasm] Falling back to Web Audio for "${profileName}":`,
+        err
+      )
+      return undefined
+    }
   }
 }

@@ -4,6 +4,7 @@ import * as Tone from 'tone'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   createWasmSynth,
+  prepareWasmSynthEngine,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,
   type WorkletMessage,
@@ -160,5 +161,44 @@ describe('createWasmSynth', () => {
     const source = await readFile(workletPath, 'utf8')
     expect(source).not.toMatch(/from\s+['"]tone['"]/)
     expect(source).not.toMatch(/import\s+['"]tone['"]/)
+  })
+
+  it('returns undefined from prepareWasmSynthEngine factory when worklet node creation fails instead of a silent zombie', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(new ArrayBuffer(8), { status: 200 }))
+    const origNode = (globalThis as { AudioWorkletNode?: unknown })
+      .AudioWorkletNode
+    ;(globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode =
+      class FailingWorkletNode {
+        constructor() {
+          throw new TypeError("parameter 1 is not of type 'BaseAudioContext'")
+        }
+      }
+
+    try {
+      const mockCtx = {
+        sampleRate: 44_100,
+        audioWorklet: {
+          addModule: vi.fn().mockResolvedValue(undefined),
+        },
+      } as unknown as BaseAudioContext
+
+      const factory = await prepareWasmSynthEngine({
+        workletUrl: 'https://example.com/tone-synth.worklet.js',
+        wasmUrl: 'https://example.com/tone_synth.wasm',
+        context: mockCtx,
+      })
+      expect(factory).toBeDefined()
+      const inst = factory?.({ range: [36, 96], level: -6 }, 'warm-pad')
+      expect(inst).toBeUndefined()
+      expect(errorSpy).toHaveBeenCalled()
+    } finally {
+      ;(globalThis as { AudioWorkletNode?: unknown }).AudioWorkletNode =
+        origNode
+      fetchSpy.mockRestore()
+      errorSpy.mockRestore()
+    }
   })
 })

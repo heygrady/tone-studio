@@ -68,7 +68,7 @@ export function WasmRack(): JSX.Element {
   const [heldNotes, setHeldNotes] = createSignal<ReadonlySet<number>>(new Set())
 
   let workletNode: AudioWorkletNode | undefined
-  let gainNode: GainNode | undefined
+  let gainNode: Tone.Gain | undefined
   let cachedWasm: ArrayBuffer | undefined
   let workletLoaded = false
   let arpTimer: ReturnType<typeof setInterval> | undefined
@@ -99,14 +99,15 @@ export function WasmRack(): JSX.Element {
     bootPromise = (async () => {
       try {
         await startAudio()
-        const raw = Tone.getContext().rawContext as AudioContext
+        const toneContext = Tone.getContext()
+        const raw = toneContext.rawContext as AudioContext
         if (raw.audioWorklet === undefined) {
           setStatus('AudioWorklet is unavailable in this browser context')
           return undefined
         }
         if (!workletLoaded) {
           setStatus('Loading tone-synth.worklet.ts…')
-          await raw.audioWorklet.addModule(workletUrl)
+          await toneContext.addAudioWorkletModule(workletUrl)
           workletLoaded = true
         }
         if (cachedWasm === undefined) {
@@ -119,18 +120,16 @@ export function WasmRack(): JSX.Element {
           workletNode = undefined
         }
         if (gainNode === undefined) {
-          gainNode = raw.createGain()
-          gainNode.gain.value = 0.45
-          gainNode.connect(raw.destination)
+          gainNode = new Tone.Gain(0.45).toDestination()
         }
 
-        const node = new AudioWorkletNode(raw, 'tone-synth', {
+        const node = toneContext.createAudioWorkletNode('tone-synth', {
           numberOfInputs: 0,
           numberOfOutputs: 1,
           outputChannelCount: [2],
         })
-        node.connect(gainNode)
-        workletNode = node
+        Tone.connect(node as unknown as AudioNode, gainNode)
+        workletNode = node as unknown as AudioWorkletNode
 
         const selectedCore = core()
         await new Promise<void>((resolve) => {
@@ -140,7 +139,12 @@ export function WasmRack(): JSX.Element {
             if (msg?.type === 'ready') {
               resolve()
             }
-            if (prevHandler !== null) prevHandler.call(node.port, event)
+            if (prevHandler !== null) {
+              prevHandler.call(
+                node.port as unknown as MessagePort,
+                event as MessageEvent
+              )
+            }
           }
           // Clone buffer so transferring/re-initializing across core switches keeps cachedWasm intact.
           node.port.postMessage({
@@ -294,7 +298,7 @@ export function WasmRack(): JSX.Element {
     stopArp()
     workletNode?.port.postMessage({ type: 'allNotesOff' })
     workletNode?.disconnect()
-    gainNode?.disconnect()
+    gainNode?.dispose()
     workletNode = undefined
     gainNode = undefined
   })
