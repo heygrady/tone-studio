@@ -1,5 +1,13 @@
 # @heygrady/tone-rack
 
+## 1.0.2
+
+### Patch Changes
+
+- 63d73a5: Add `createAudioMonitor` read-only master audio health watchdog (`nan-poison`, `silent-dropout`, `context-suspended`, `context-interrupted`, `node-budget-high`, `audio-error`) and `audioProbe` live node counters in `@heygrady/tone-core`, fix per-hit `ToneBufferSource` disposal leaks in `createDrumMachine` and `createEffects` in `@heygrady/tone-rack`, and wire `onHealthEvent` into `<Soundtrack>` and Studio's Audio Health LED.
+- Updated dependencies [63d73a5]
+  - @heygrady/tone-core@1.3.0
+
 ## 1.0.1
 
 ### Patch Changes
