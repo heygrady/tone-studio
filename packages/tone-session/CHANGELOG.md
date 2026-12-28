@@ -1,5 +1,11 @@
 # @heygrady/tone-session
 
+## 1.1.1
+
+### Patch Changes
+
+- b352c26: Add DJ cue-in trimming for energetic transitions (`riser-drop` / `bass-swap`) so Track #2+ lands on its groove instead of a long drumless intro, and verify `outrun` → `tron` peak crossfades.
+
 ## 1.1.0
 
 ### Minor Changes
