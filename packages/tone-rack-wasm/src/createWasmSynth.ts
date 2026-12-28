@@ -57,18 +57,108 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
   'warm-pad': 'va-supersaw',
   'neon-lead': 'va-supersaw',
   'glass-pluck': 'fm-dx',
+  'modular-arp': 'wavetable',
+  'dream-bell': 'wavetable',
 }
+
+/** Per-profile WASM synth preset shaping envelope, filter sweep, and glide. */
+export interface WasmProfilePreset {
+  readonly core: WasmSynthCoreName
+  readonly params: Readonly<Partial<Record<WasmSynthParam, number>>>
+  /** Optional preset gain trim in dB on top of `WASM_CORE_GAIN_OFFSET_DB[core]`. */
+  readonly gainTrimDb?: number
+}
+
+/**
+ * Curated per-profile presets so every mapped studio profile has its own
+ * distinct envelope swell, filter sweep, resonance, and portamento glide.
+ */
+export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
+  {
+    'cinema-strings': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.68,
+        sustain: 0.88,
+        filterEnv: 0.2,
+        resonance: 0.12,
+      },
+    },
+    'hybrid-strings': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.56,
+        sustain: 0.85,
+        filterEnv: 0.3,
+        resonance: 0.15,
+      },
+    },
+    'warm-pad': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.62,
+        sustain: 0.9,
+        filterEnv: 0.18,
+        resonance: 0.1,
+      },
+    },
+    'analog-brass': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.24,
+        sustain: 0.72,
+        filterEnv: 0.78,
+        resonance: 0.3,
+      },
+    },
+    'neon-lead': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.03,
+        sustain: 0.82,
+        filterEnv: 0.55,
+        glide: 0.22,
+        resonance: 0.24,
+      },
+    },
+    'glass-pluck': {
+      core: 'fm-dx',
+      params: {
+        attack: 0.01,
+        sustain: 0.14,
+        filterEnv: 0.5,
+      },
+    },
+    'modular-arp': {
+      core: 'wavetable',
+      params: {
+        attack: 0.02,
+        sustain: 0.32,
+        filterEnv: 0.65,
+        resonance: 0.26,
+      },
+    },
+    'dream-bell': {
+      core: 'wavetable',
+      params: {
+        attack: 0.01,
+        sustain: 0.28,
+        filterEnv: 0.45,
+        resonance: 0.18,
+      },
+    },
+  }
 
 /**
  * Per-core gain calibration (in dB), layered on top of the exact inverse of
  * `lib.rs`'s `norm = 1 / max(1, max_voices * 0.45)`. Measured RMS for a 3-note
- * chord at `tone: 0.65, velocity: 0.8` lands cleanly in `-14..-10 dBFS` across
- * all three cores (matching Web Audio `createSynth` within ±1 dB).
+ * chord at `tone: 0.65, velocity: 0.8` lands cleanly in `-15..-9 dBFS` across
+ * all presets and cores (matching Web Audio `createSynth` within ±2 dB).
  */
 export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   Record<WasmSynthCoreName, number>
 > = {
-  'va-supersaw': 7,
+  'va-supersaw': 6,
   'fm-dx': -7,
   wavetable: 1,
 }
@@ -102,6 +192,10 @@ export interface CreateWasmSynthOptions {
   readonly core: WasmSynthCoreName
   /** Profile range, level (dB), and optional voice count. */
   readonly profile: WasmSynthProfileLike
+  /** Optional initial preset params (applied immediately after `init`). */
+  readonly presetParams?:
+    | Readonly<Partial<Record<WasmSynthParam, number>>>
+    | undefined
   /** Registered `AudioWorkletProcessor` name. Default `'tone-synth'`. */
   readonly processorName?: string | undefined
   /** Optional `BaseAudioContext` override (defaults to `Tone.getContext().rawContext`). */
@@ -187,6 +281,18 @@ export function createWasmSynth(
     maxVoices,
     sampleRate: rawContext.sampleRate,
   })
+
+  if (options.presetParams !== undefined) {
+    for (const [param, value] of Object.entries(options.presetParams)) {
+      if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+        post({
+          type: 'setParam',
+          param: param as WasmSynthParam,
+          value: Math.max(0, Math.min(1, value)),
+        })
+      }
+    }
+  }
 
   const schedule = (at: number, run: () => void) => {
     if (disposed || workletNode === undefined) return
@@ -335,15 +441,22 @@ export async function prepareWasmSynthEngine(
   return (profile, profileName) => {
     const core = selectWasmCore(profileName, options.coreMap)
     if (core === undefined) return undefined
-    const gainOffsetDb = options.gainOffsetsDb?.[core]
+    const preset = Object.hasOwn(WASM_PROFILE_PRESETS, profileName)
+      ? WASM_PROFILE_PRESETS[profileName]
+      : undefined
+    const presetCoreMatch = preset?.core === core ? preset : undefined
+    const baseOffset =
+      options.gainOffsetsDb?.[core] ?? WASM_CORE_GAIN_OFFSET_DB[core]
+    const gainOffsetDb = baseOffset + (presetCoreMatch?.gainTrimDb ?? 0)
     try {
       return createWasmSynth({
         wasmBytes: wasmBytes.slice(0),
         core,
         profile,
         processorName,
+        presetParams: presetCoreMatch?.params,
+        gainOffsetDb,
         ...(options.context !== undefined && { context: options.context }),
-        ...(gainOffsetDb !== undefined && { gainOffsetDb }),
       })
     } catch (err) {
       console.error(

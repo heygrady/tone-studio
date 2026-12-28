@@ -46,6 +46,10 @@ const INITIAL_PARAMS: Record<WasmSynthParam, number> = {
   color: 0.45,
   space: 0.72,
   resonance: 0.25,
+  attack: 0.15,
+  sustain: 0.62,
+  filterEnv: 0.45,
+  glide: 0.0,
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   createToneSynthWorkletClass,
   loadWasmSynth,
   WASM_CORE_GAIN_OFFSET_DB,
+  WASM_PROFILE_PRESETS,
   WASM_SYNTH_CORES,
   type WasmSynthCoreName,
   type WorkletProcessorLike,
@@ -214,4 +215,154 @@ describe('tone-rack-wasm', () => {
     const { peak } = measureBlocks(outL, outR)
     expect(peak).toBeGreaterThan(0.01)
   })
+
+  it('shapes onset, sustain, filterEnv, and glide via params 5..8', async () => {
+    const renderRms = async (
+      setup: (s: Awaited<ReturnType<typeof loadWasmSynth>>) => void,
+      skipBlocks: number,
+      takeBlocks: number
+    ) => {
+      const s = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'va-supersaw',
+        maxVoices: 1,
+      })
+      setup(s)
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < skipBlocks + takeBlocks; b++) {
+        const { left, right } = s.render(128)
+        if (b < skipBlocks) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          sumSq += l * l + r * r
+          count += 2
+        }
+      }
+      return Math.sqrt(sumSq / Math.max(1, count))
+    }
+
+    // Slow attack (0.8) must be quieter than fast attack (0.02) over the first ~23ms.
+    const fastOnset = await renderRms(
+      (s) => {
+        s.setParam('attack', 0.02)
+        s.noteOn(60, 0.85)
+      },
+      0,
+      8
+    )
+    const slowOnset = await renderRms(
+      (s) => {
+        s.setParam('attack', 0.8)
+        s.noteOn(60, 0.85)
+      },
+      0,
+      8
+    )
+    expect(fastOnset).toBeGreaterThan(slowOnset * 2)
+
+    // Low sustain (0.15) must drop below high sustain (0.9) after decay settles.
+    const lowSus = await renderRms(
+      (s) => {
+        s.setParam('attack', 0.02)
+        s.setParam('decay', 0.05)
+        s.setParam('sustain', 0.15)
+        s.noteOn(60, 0.85)
+      },
+      120,
+      20
+    )
+    const highSus = await renderRms(
+      (s) => {
+        s.setParam('attack', 0.02)
+        s.setParam('decay', 0.05)
+        s.setParam('sustain', 0.9)
+        s.noteOn(60, 0.85)
+      },
+      120,
+      20
+    )
+    expect(highSus).toBeGreaterThan(lowSus * 2)
+
+    // High filterEnv (0.9) must produce stronger output than low filterEnv (0.05).
+    const flatEnv = await renderRms(
+      (s) => {
+        s.setParam('tone', 0.25)
+        s.setParam('filterEnv', 0.05)
+        s.noteOn(60, 0.85)
+      },
+      2,
+      12
+    )
+    const deepEnv = await renderRms(
+      (s) => {
+        s.setParam('tone', 0.25)
+        s.setParam('filterEnv', 0.9)
+        s.noteOn(60, 0.85)
+      },
+      2,
+      12
+    )
+    expect(deepEnv).toBeGreaterThan(flatEnv)
+
+    // Glide retriggers smoothly without NaN or silence.
+    const glideRms = await renderRms(
+      (s) => {
+        s.setParam('glide', 0.5)
+        s.noteOn(60, 0.85)
+        s.render(128)
+        s.noteOn(72, 0.85)
+      },
+      0,
+      16
+    )
+    expect(Number.isFinite(glideRms)).toBe(true)
+    expect(glideRms).toBeGreaterThan(0.02)
+  })
+
+  it.each(Object.entries(WASM_PROFILE_PRESETS))(
+    'calibrates preset %s RMS into -16..-6 dBFS',
+    async (name, preset) => {
+      const maxVoices = name === 'neon-lead' ? 1 : 8
+      const notes = name === 'neon-lead' ? [69] : [57, 60, 64]
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: preset.core,
+        maxVoices,
+      })
+      synth.setParam('tone', 0.65)
+      synth.setParam('decay', 0.55)
+      synth.setParam('color', 0.5)
+      synth.setParam('space', 0.5)
+      for (const [param, value] of Object.entries(preset.params)) {
+        if (value !== undefined) {
+          synth.setParam(param as Parameters<typeof synth.setParam>[0], value)
+        }
+      }
+      for (const note of notes) synth.noteOn(note, 0.8)
+
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 140; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 25) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          sumSq += l * l + r * r
+          count += 2
+        }
+      }
+      const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
+      const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const calibratedDb =
+        rawRmsDb +
+        voiceNormDb +
+        WASM_CORE_GAIN_OFFSET_DB[preset.core] +
+        (preset.gainTrimDb ?? 0)
+      expect(calibratedDb).toBeGreaterThanOrEqual(-16)
+      expect(calibratedDb).toBeLessThanOrEqual(-6)
+    }
+  )
 })
