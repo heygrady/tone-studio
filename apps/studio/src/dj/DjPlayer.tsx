@@ -27,6 +27,7 @@ import {
   onSettled,
   untrack,
 } from 'solid-js'
+import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
 import './dj.css'
 import {
   createLiveDj,
@@ -198,7 +199,7 @@ export function DjPlayer(): JSX.Element {
     if (wasmBootPromise !== undefined) return
     setWasmStatus('loading')
     wasmBootPromise = prepareWasmSynthEngine({
-      workletUrl: new URL('../audio/tone-synth.worklet.ts', import.meta.url),
+      workletUrl,
       wasmUrl,
     })
       .then((factory: WasmSynthFactory | undefined) => {
