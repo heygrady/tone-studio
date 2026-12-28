@@ -9,9 +9,10 @@ export const ARP_DUCK_AMOUNT = 18
 export const ARP_DROP_BELOW = 70
 
 const KICK_NOTE: number = DRUM_NOTES.kick
-const POCKET_START = 8
+const POCKET_START = 12
+const MIN_DROP_ENERGY = 0.7
 
-/** Whether a fill pattern has any drum hits in the final 2 beats (`steps 8..15`). */
+/** Whether a fill pattern has any drum hits in the final beat (`steps 12..15`). */
 export function fillCoversPocket(fill: Pattern | undefined): boolean {
   const lastBar = fill?.bars.at(-1)
   if (!lastBar) return false
@@ -21,8 +22,9 @@ export function fillCoversPocket(fill: Pattern | undefined): boolean {
 }
 
 /**
- * Whether this bar should apply a tight 2-beat pocket drop (`steps 8..15`) right
- * before a major `lift`/`peak` section drop (skipped when a fill covers the pocket).
+ * Whether this bar should apply a tight 1-beat pocket drop (`steps 12..15`) right
+ * before a high-energy (`energy >= 0.70`) `lift`/`peak` section drop (skipped
+ * when a fill covers the pocket).
  */
 export function shouldPocketDrop(
   place: Place,
@@ -33,6 +35,14 @@ export function shouldPocketDrop(
   if (place.bar !== place.section.bars - 1) return false
   if (!isDropSection(nextSection.section, place.section)) return false
   if (nextSection.section.name === place.section.name) return false
+  const rawEnergy = nextSection.section.moods?.energy
+  const dropEnergy =
+    typeof rawEnergy === 'number'
+      ? rawEnergy
+      : rawEnergy !== undefined
+        ? rawEnergy.from
+        : 0
+  if (dropEnergy < MIN_DROP_ENERGY) return false
   return !fillCoversPocket(fill)
 }
 
