@@ -24,6 +24,7 @@
     "@heygrady/tone-midi": "workspace:^",
     "@heygrady/tone-mixer": "workspace:^",
     "@heygrady/tone-rack": "workspace:^",
+    "@heygrady/tone-rack-wasm": "workspace:^",
     "@heygrady/tone-sequencer": "workspace:^",
     "@heygrady/tone-session": "workspace:^",
     "@heygrady/tone-song": "workspace:^",

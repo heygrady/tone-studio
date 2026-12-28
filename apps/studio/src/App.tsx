@@ -5,6 +5,7 @@ import { createSignal, For, Match, Show, Switch } from 'solid-js'
 import oneBass from '../../../library/sessions/one-bass.json'
 import { DjPlayer } from './dj/DjPlayer.js'
 import { Rack } from './rack/Rack.js'
+import { WasmRack } from './rack/WasmRack.js'
 import { SoundtrackPlayer } from './soundtrack/SoundtrackPlayer.js'
 
 const { session, errors } = readSession(oneBass)
@@ -58,7 +59,12 @@ export const App = (): JSX.Element => {
           </Match>
           <Match when={tab() === 'rack'}>
             <Show when={session} fallback={<Errors />}>
-              {(start) => <Rack session={start()} part="bass" />}
+              {(start) => (
+                <>
+                  <Rack session={start()} part="bass" />
+                  <WasmRack />
+                </>
+              )}
             </Show>
           </Match>
         </Switch>
