@@ -1,0 +1,585 @@
+#![no_std]
+
+use core::panic::PanicInfo;
+use core::ptr::addr_of;
+use core::ptr::addr_of_mut;
+
+#[panic_handler]
+fn panic(_info: &PanicInfo) -> ! {
+    loop {}
+}
+
+pub const MAX_VOICES: usize = 16;
+pub const MAX_BLOCK_FRAMES: usize = 128;
+pub const SUPERSAW_OSCS: usize = 7;
+
+const CORE_VA_SUPERSAW: u32 = 0;
+const CORE_FM_DX: u32 = 1;
+const CORE_WAVETABLE: u32 = 2;
+
+const PARAM_TONE: u32 = 0;
+const PARAM_DECAY: u32 = 1;
+const PARAM_COLOR: u32 = 2;
+const PARAM_SPACE: u32 = 3;
+const PARAM_RESONANCE: u32 = 4;
+
+const SUPERSAW_DETUNE: [f32; SUPERSAW_OSCS] = [
+    -0.11002313,
+    -0.06288439,
+    -0.01952356,
+    0.0,
+    0.01991221,
+    0.06216538,
+    0.10745242,
+];
+
+const SUPERSAW_PAN: [f32; SUPERSAW_OSCS] = [-0.95, -0.6, -0.25, 0.0, 0.25, 0.6, 0.95];
+
+const SUPERSAW_GAIN: [f32; SUPERSAW_OSCS] = [0.42, 0.55, 0.68, 0.95, 0.68, 0.55, 0.42];
+
+const STAGE_IDLE: u8 = 0;
+const STAGE_ATTACK: u8 = 1;
+const STAGE_DECAY: u8 = 2;
+const STAGE_SUSTAIN: u8 = 3;
+const STAGE_RELEASE: u8 = 4;
+
+#[inline(always)]
+fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
+}
+
+#[inline(always)]
+fn wrap01(x: f32) -> f32 {
+    let f = x - (x as i32 as f32);
+    if f < 0.0 {
+        f + 1.0
+    } else {
+        f
+    }
+}
+
+/// Fast sine approximation over phase in `[0, 1)` turns (~0.001 max error).
+#[inline(always)]
+fn fast_sin_turns(turns: f32) -> f32 {
+    let t = wrap01(turns);
+    let x = if t < 0.5 { t * 2.0 } else { (t - 0.5) * 2.0 };
+    // Parabolic sine with precision correction on [0, 1] -> [0, pi].
+    let y = 4.0 * x * (1.0 - x);
+    let y_abs = if y < 0.0 { -y } else { y };
+    let refined = 0.225 * (y * y_abs - y) + y;
+    if t < 0.5 {
+        refined
+    } else {
+        -refined
+    }
+}
+
+#[inline(always)]
+fn fast_tanh(x: f32) -> f32 {
+    if x <= -3.0 {
+        -1.0
+    } else if x >= 3.0 {
+        1.0
+    } else {
+        let x2 = x * x;
+        x * (27.0 + x2) / (27.0 + 9.0 * x2)
+    }
+}
+
+/// Fast 2^x approximation for pitch calculation (`midi_to_hz`).
+#[inline(always)]
+fn fast_pow2(x: f32) -> f32 {
+    let i = if x >= 0.0 {
+        x as i32
+    } else {
+        let t = x as i32;
+        if (t as f32) == x {
+            t
+        } else {
+            t - 1
+        }
+    };
+    let f = x - (i as f32);
+    // Cubic minimax approximation of 2^f on [0, 1].
+    let poly = 1.0 + f * (0.6931472 + f * (0.2402265 + f * 0.0558011));
+    let bits = (((i + 127).clamp(1, 254)) as u32) << 23;
+    poly * f32::from_bits(bits)
+}
+
+#[inline(always)]
+fn midi_to_hz(midi: u32) -> f32 {
+    let note = clamp(midi as f32, 0.0, 127.0);
+    440.0 * fast_pow2((note - 69.0) * (1.0 / 12.0))
+}
+
+#[inline(always)]
+fn poly_blep(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let x = t / dt;
+        x + x - x * x - 1.0
+    } else if t > 1.0 - dt {
+        let x = (t - 1.0) / dt;
+        x * x + x + x + 1.0
+    } else {
+        0.0
+    }
+}
+
+/// 4-frame band-limited wavetable morph (sine -> triangle -> saw -> pulse).
+#[inline(always)]
+fn wavetable_sample(phase: f32, dt: f32, morph: f32) -> f32 {
+    let s = fast_sin_turns(phase);
+    let tri = if phase < 0.25 {
+        phase * 4.0
+    } else if phase < 0.75 {
+        2.0 - phase * 4.0
+    } else {
+        phase * 4.0 - 4.0
+    };
+    let saw = 2.0 * phase - 1.0 - poly_blep(phase, dt);
+    let pulse = (if phase < 0.35 { 0.85 } else { -0.85 })
+        + poly_blep(phase, dt)
+        - poly_blep(wrap01(phase + 0.65), dt);
+
+    let m = clamp(morph, 0.0, 1.0) * 3.0;
+    if m < 1.0 {
+        s + (tri - s) * m
+    } else if m < 2.0 {
+        let u = m - 1.0;
+        tri + (saw - tri) * u
+    } else {
+        let u = m - 2.0;
+        saw + (pulse - saw) * u
+    }
+}
+
+#[derive(Copy, Clone)]
+struct Voice {
+    stage: u8,
+    note: u32,
+    velocity: f32,
+    freq: f32,
+    env: f32,
+    mod_env1: f32,
+    mod_env2: f32,
+    trigger_seq: u32,
+    phases: [f32; SUPERSAW_OSCS],
+    fm_feedback: f32,
+    // 2 cascaded 2-pole ZDF/TPT lowpass states per channel (24dB/oct).
+    lp_l: [f32; 4],
+    lp_r: [f32; 4],
+}
+
+impl Voice {
+    const fn new() -> Self {
+        Self {
+            stage: STAGE_IDLE,
+            note: 0,
+            velocity: 0.0,
+            freq: 220.0,
+            env: 0.0,
+            mod_env1: 0.0,
+            mod_env2: 0.0,
+            trigger_seq: 0,
+            phases: [0.0; SUPERSAW_OSCS],
+            fm_feedback: 0.0,
+            lp_l: [0.0; 4],
+            lp_r: [0.0; 4],
+        }
+    }
+}
+
+struct SynthState {
+    sample_rate: f32,
+    inv_sample_rate: f32,
+    core_id: u32,
+    max_voices: usize,
+    seq: u32,
+    // Parameters in [0, 1]
+    tone: f32,
+    decay: f32,
+    color: f32,
+    space: f32,
+    resonance: f32,
+    voices: [Voice; MAX_VOICES],
+}
+
+impl SynthState {
+    const fn new() -> Self {
+        Self {
+            sample_rate: 44100.0,
+            inv_sample_rate: 1.0 / 44100.0,
+            core_id: CORE_VA_SUPERSAW,
+            max_voices: 8,
+            seq: 0,
+            tone: 0.65,
+            decay: 0.45,
+            color: 0.55,
+            space: 0.7,
+            resonance: 0.25,
+            voices: [Voice::new(); MAX_VOICES],
+        }
+    }
+
+    fn init(&mut self, sample_rate: f32, core_id: u32, max_voices: u32) {
+        let sr = if sample_rate >= 8000.0 && sample_rate <= 192000.0 {
+            sample_rate
+        } else {
+            44100.0
+        };
+        self.sample_rate = sr;
+        self.inv_sample_rate = 1.0 / sr;
+        self.core_id = if core_id <= CORE_WAVETABLE {
+            core_id
+        } else {
+            CORE_VA_SUPERSAW
+        };
+        self.max_voices = (max_voices as usize).clamp(1, MAX_VOICES);
+        self.seq = 0;
+        for v in self.voices.iter_mut() {
+            *v = Voice::new();
+        }
+    }
+
+    fn alloc_voice(&mut self) -> usize {
+        // 1. Idle voice
+        for i in 0..self.max_voices {
+            if self.voices[i].stage == STAGE_IDLE {
+                return i;
+            }
+        }
+        // 2. Oldest released voice
+        let mut best_idx = 0;
+        let mut best_seq = u32::MAX;
+        let mut found_released = false;
+        for i in 0..self.max_voices {
+            if self.voices[i].stage == STAGE_RELEASE && self.voices[i].trigger_seq < best_seq {
+                best_seq = self.voices[i].trigger_seq;
+                best_idx = i;
+                found_released = true;
+            }
+        }
+        if found_released {
+            return best_idx;
+        }
+        // 3. Quietest active voice
+        let mut quiet_idx = 0;
+        let mut quiet_env = f32::MAX;
+        for i in 0..self.max_voices {
+            if self.voices[i].env < quiet_env {
+                quiet_env = self.voices[i].env;
+                quiet_idx = i;
+            }
+        }
+        if quiet_env < 0.08 {
+            return quiet_idx;
+        }
+        // 4. Oldest active voice
+        let mut old_idx = 0;
+        let mut old_seq = u32::MAX;
+        for i in 0..self.max_voices {
+            if self.voices[i].trigger_seq < old_seq {
+                old_seq = self.voices[i].trigger_seq;
+                old_idx = i;
+            }
+        }
+        old_idx
+    }
+
+    fn note_on(&mut self, midi_note: u32, velocity: f32) {
+        let vel = clamp(velocity, 0.01, 1.0);
+        let idx = self.alloc_voice();
+        self.seq = self.seq.wrapping_add(1);
+        let v = &mut self.voices[idx];
+        v.stage = STAGE_ATTACK;
+        v.note = midi_note.min(127);
+        v.velocity = vel;
+        v.freq = midi_to_hz(v.note);
+        v.mod_env1 = 1.0;
+        v.mod_env2 = 1.0;
+        v.trigger_seq = self.seq;
+        // Scatter initial oscillator phases deterministically to avoid sharp DC clicks.
+        let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
+        for osc in 0..SUPERSAW_OSCS {
+            v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
+        }
+        v.fm_feedback = 0.0;
+        v.lp_l = [0.0; 4];
+        v.lp_r = [0.0; 4];
+    }
+
+    fn note_off(&mut self, midi_note: u32) {
+        let note = midi_note.min(127);
+        for i in 0..self.max_voices {
+            let v = &mut self.voices[i];
+            if v.stage != STAGE_IDLE && v.stage != STAGE_RELEASE && v.note == note {
+                v.stage = STAGE_RELEASE;
+            }
+        }
+    }
+
+    fn all_notes_off(&mut self) {
+        for i in 0..self.max_voices {
+            if self.voices[i].stage != STAGE_IDLE {
+                self.voices[i].stage = STAGE_RELEASE;
+            }
+        }
+    }
+
+    fn set_param(&mut self, param_id: u32, value: f32) {
+        let v = clamp(value, 0.0, 1.0);
+        match param_id {
+            PARAM_TONE => self.tone = v,
+            PARAM_DECAY => self.decay = v,
+            PARAM_COLOR => self.color = v,
+            PARAM_SPACE => self.space = v,
+            PARAM_RESONANCE => self.resonance = v,
+            _ => {}
+        }
+    }
+
+    fn active_voices(&self) -> u32 {
+        let mut count = 0u32;
+        for i in 0..self.max_voices {
+            if self.voices[i].stage != STAGE_IDLE {
+                count += 1;
+            }
+        }
+        count
+    }
+
+    #[inline(always)]
+    fn ladder_filter(states: &mut [f32; 4], input: f32, g: f32, k: f32) -> f32 {
+        let fb = k * states[3];
+        let x = fast_tanh(input - fb);
+        let mut s = x;
+        for stage in states.iter_mut() {
+            let v = (s - *stage) * g;
+            let y = v + *stage;
+            *stage = y + v;
+            s = y;
+        }
+        s
+    }
+
+    fn render(&mut self, frames: usize, out_l: &mut [f32; MAX_BLOCK_FRAMES], out_r: &mut [f32; MAX_BLOCK_FRAMES]) {
+        let n = frames.min(MAX_BLOCK_FRAMES);
+        let inv_sr = self.inv_sample_rate;
+        let core_id = self.core_id;
+
+        // Envelope rates derived from decay param.
+        let attack_inc = inv_sr / 0.008;
+        let decay_sec = 0.08 + self.decay * 1.4;
+        let release_sec = 0.06 + self.decay * 1.2;
+        let decay_coeff = 1.0 - (inv_sr / decay_sec).min(0.5);
+        let release_inc = inv_sr / release_sec;
+        let sustain_level = if core_id == CORE_FM_DX { 0.35 } else { 0.62 };
+
+        // Cutoff frequency (160 Hz -> 14 kHz exponential feel).
+        let cutoff_hz = 160.0 * fast_pow2(self.tone * 6.45);
+        let g_base = clamp(cutoff_hz * 3.14159265 * inv_sr, 0.005, 0.48);
+        let k = self.resonance * 2.8;
+
+        let spread = self.space;
+        let detune_amt = 0.03 + self.color * 0.22;
+        let color = self.color;
+
+        for i in 0..n {
+            out_l[i] = 0.0;
+            out_r[i] = 0.0;
+        }
+
+        let norm = 1.0 / ((self.max_voices as f32 * 0.45).max(1.0));
+
+        for vi in 0..self.max_voices {
+            let v = &mut self.voices[vi];
+            if v.stage == STAGE_IDLE {
+                continue;
+            }
+            let base_freq = v.freq;
+            let vel = v.velocity;
+
+            for i in 0..n {
+                // Advance ADSR.
+                match v.stage {
+                    STAGE_ATTACK => {
+                        v.env += attack_inc;
+                        if v.env >= 1.0 {
+                            v.env = 1.0;
+                            v.stage = STAGE_DECAY;
+                        }
+                    }
+                    STAGE_DECAY => {
+                        v.env = sustain_level + (v.env - sustain_level) * decay_coeff;
+                        if v.env <= sustain_level + 0.002 {
+                            v.env = sustain_level;
+                            v.stage = STAGE_SUSTAIN;
+                        }
+                    }
+                    STAGE_SUSTAIN => {}
+                    STAGE_RELEASE => {
+                        v.env -= release_inc;
+                        if v.env <= 0.0005 {
+                            v.env = 0.0;
+                            v.stage = STAGE_IDLE;
+                            break;
+                        }
+                    }
+                    _ => break,
+                }
+
+                v.mod_env1 *= 0.9994;
+                v.mod_env2 *= 0.9985;
+
+                let (raw_l, raw_r) = match core_id {
+                    CORE_VA_SUPERSAW => {
+                        let mut sum_l = 0.0;
+                        let mut sum_r = 0.0;
+                        for osc in 0..SUPERSAW_OSCS {
+                            let ratio = 1.0 + SUPERSAW_DETUNE[osc] * detune_amt;
+                            let dt = clamp(base_freq * ratio * inv_sr, 0.00001, 0.45);
+                            let p = wrap01(v.phases[osc] + dt);
+                            v.phases[osc] = p;
+                            let sig = (2.0 * p - 1.0 - poly_blep(p, dt)) * SUPERSAW_GAIN[osc];
+                            let pan = SUPERSAW_PAN[osc] * spread;
+                            let gl = 0.5 * (1.0 - pan);
+                            let gr = 0.5 * (1.0 + pan);
+                            sum_l += sig * gl;
+                            sum_r += sig * gr;
+                        }
+                        let g = clamp(g_base * (0.6 + 0.9 * v.env), 0.005, 0.48);
+                        (
+                            Self::ladder_filter(&mut v.lp_l, sum_l * 0.48, g, k),
+                            Self::ladder_filter(&mut v.lp_r, sum_r * 0.48, g, k),
+                        )
+                    }
+                    CORE_FM_DX => {
+                        // 4-op DX-style FM: op4 -> op3 -> op1 (carrier), op2 -> op1 (bell)
+                        let dt1 = clamp(base_freq * inv_sr, 0.00001, 0.45);
+                        let dt2 = clamp(base_freq * 3.0 * inv_sr, 0.00001, 0.45);
+                        let dt3 = clamp(base_freq * 2.0 * inv_sr, 0.00001, 0.45);
+                        let dt4 = clamp(base_freq * 7.0 * inv_sr, 0.00001, 0.45);
+                        v.phases[0] = wrap01(v.phases[0] + dt1);
+                        v.phases[1] = wrap01(v.phases[1] + dt2);
+                        v.phases[2] = wrap01(v.phases[2] + dt3);
+                        v.phases[3] = wrap01(v.phases[3] + dt4);
+
+                        let mod_index = (0.3 + color * 2.2) * vel;
+                        let op4 = fast_sin_turns(v.phases[3] + v.fm_feedback * 0.08) * v.mod_env2;
+                        v.fm_feedback = op4;
+                        let op3 = fast_sin_turns(v.phases[2] + op4 * 0.25 * mod_index) * v.mod_env1;
+                        let op2 = fast_sin_turns(v.phases[1]) * v.mod_env2 * 0.32 * mod_index;
+                        let op1_l = fast_sin_turns(v.phases[0] + (op3 * 0.38 + op2) * mod_index);
+                        let op1_r = fast_sin_turns(
+                            v.phases[0] + 0.006 * spread + (op3 * 0.38 - op2 * spread * 0.45) * mod_index,
+                        );
+                        (op1_l * 0.72, op1_r * 0.72)
+                    }
+                    _ => {
+                        // CORE_WAVETABLE: stereo unison pair morphing across 4 frames.
+                        let det = 0.002 + spread * 0.008;
+                        let dt_l = clamp(base_freq * (1.0 - det) * inv_sr, 0.00001, 0.45);
+                        let dt_r = clamp(base_freq * (1.0 + det) * inv_sr, 0.00001, 0.45);
+                        v.phases[0] = wrap01(v.phases[0] + dt_l);
+                        v.phases[1] = wrap01(v.phases[1] + dt_r);
+                        let morph = clamp(color * 0.75 + v.mod_env1 * 0.35, 0.0, 1.0);
+                        let wt_l = wavetable_sample(v.phases[0], dt_l, morph);
+                        let wt_r = wavetable_sample(v.phases[1], dt_r, morph);
+                        let g = clamp(g_base * (0.65 + 0.85 * v.env), 0.005, 0.48);
+                        (
+                            Self::ladder_filter(&mut v.lp_l, wt_l * 0.72, g, k * 0.85),
+                            Self::ladder_filter(&mut v.lp_r, wt_r * 0.72, g, k * 0.85),
+                        )
+                    }
+                };
+
+                let amp = v.env * vel * norm;
+                out_l[i] += raw_l * amp;
+                out_r[i] += raw_r * amp;
+            }
+        }
+
+        // Soft limiter at master output so samples always stay bounded in [-1, 1].
+        for i in 0..n {
+            out_l[i] = fast_tanh(out_l[i]);
+            out_r[i] = fast_tanh(out_r[i]);
+        }
+    }
+}
+
+static mut SYNTH: SynthState = SynthState::new();
+static mut LEFT_BUF: [f32; MAX_BLOCK_FRAMES] = [0.0; MAX_BLOCK_FRAMES];
+static mut RIGHT_BUF: [f32; MAX_BLOCK_FRAMES] = [0.0; MAX_BLOCK_FRAMES];
+
+#[no_mangle]
+pub extern "C" fn left_buf_ptr() -> *const f32 {
+    addr_of!(LEFT_BUF) as *const f32
+}
+
+#[no_mangle]
+pub extern "C" fn right_buf_ptr() -> *const f32 {
+    addr_of!(RIGHT_BUF) as *const f32
+}
+
+#[no_mangle]
+pub extern "C" fn max_block_frames() -> u32 {
+    MAX_BLOCK_FRAMES as u32
+}
+
+#[no_mangle]
+pub extern "C" fn synth_init(sample_rate: f32, core_id: u32, max_voices: u32) {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).init(sample_rate, core_id, max_voices);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_note_on(midi_note: u32, velocity: f32) {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).note_on(midi_note, velocity);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_note_off(midi_note: u32) {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).note_off(midi_note);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_all_notes_off() {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).all_notes_off();
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_set_param(param_id: u32, value: f32) {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).set_param(param_id, value);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_active_voices() -> u32 {
+    unsafe { (*addr_of!(SYNTH)).active_voices() }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_render(frames: u32) -> u32 {
+    let n = (frames as usize).min(MAX_BLOCK_FRAMES);
+    unsafe {
+        let synth = &mut *addr_of_mut!(SYNTH);
+        let left = &mut *addr_of_mut!(LEFT_BUF);
+        let right = &mut *addr_of_mut!(RIGHT_BUF);
+        synth.render(n, left, right);
+    }
+    n as u32
+}
