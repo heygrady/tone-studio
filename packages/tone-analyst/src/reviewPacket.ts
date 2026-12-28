@@ -2,15 +2,21 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   type ProductionMode,
+  resolveProduction,
   type Rig,
   songSession,
   type Sound,
 } from '@heygrady/tone-session'
 import {
   type BarInspection,
+  compose,
+  type ComposeOptions,
+  findMoods,
+  type FormName,
   type Library,
   type SongSheet,
   startSong,
+  type StyleName,
 } from '@heygrady/tone-song'
 import { listen } from './check.js'
 import { type Measures, rounded, SILENCE, truePeakOf } from './measure.js'
@@ -66,6 +72,7 @@ export interface ReviewPacketMetadata {
   readonly key: string
   readonly tempo: number
   readonly seed: string
+  readonly fromBar?: number | undefined
   readonly bars: number
   readonly production: ProductionMode
   readonly sampleRate: number
@@ -214,7 +221,8 @@ export function analyzeBarTimeline(
   tempo: number,
   barCount: number,
   plans?: readonly (BarInspection | undefined)[],
-  extraSounds?: readonly Sound[]
+  extraSounds?: readonly Sound[],
+  fromBar = 0
 ): {
   barTimeline: BarTimelineEntry[]
   silenceGaps: SilenceGap[]
@@ -228,11 +236,12 @@ export function analyzeBarTimeline(
     nanCount += countNanSamples(extra)
   }
 
-  for (let bar = 0; bar < barCount; bar++) {
-    const startSec = rounded(bar * secondsPerBar)
-    const endSec = rounded((bar + 1) * secondsPerBar)
-    const fromSample = Math.round(bar * samplesPerBar)
-    const toSample = Math.round((bar + 1) * samplesPerBar)
+  for (let i = 0; i < barCount; i++) {
+    const bar = fromBar + i
+    const startSec = rounded(i * secondsPerBar)
+    const endSec = rounded((i + 1) * secondsPerBar)
+    const fromSample = Math.round(i * samplesPerBar)
+    const toSample = Math.round((i + 1) * samplesPerBar)
     const barSound = sliceSound(mix, fromSample, toSample)
     const barNans = countNanSamples(barSound)
     const rmsDb = rounded(rmsDbOf(barSound))
@@ -240,7 +249,7 @@ export function analyzeBarTimeline(
       barSound.left.length > 0 && barNans === 0
         ? rounded(truePeakOf(barSound))
         : SILENCE
-    const plan = plans?.[bar]
+    const plan = plans?.[i]
     const patterns: Record<string, string> = {}
     if (plan) {
       for (const [part, name] of Object.entries(plan.patterns)) {
@@ -265,13 +274,15 @@ export function analyzeBarTimeline(
   }
 
   const silenceGaps: SilenceGap[] = []
-  let gapStart: number | undefined
-  for (const entry of barTimeline) {
+  let gapStartIdx: number | undefined
+  for (let i = 0; i < barTimeline.length; i++) {
+    const entry = barTimeline[i]
+    if (entry === undefined) continue
     if (entry.isSilent) {
-      if (gapStart === undefined) gapStart = entry.bar
-    } else if (gapStart !== undefined) {
-      const first = barTimeline[gapStart]
-      const last = barTimeline[entry.bar - 1]
+      if (gapStartIdx === undefined) gapStartIdx = i
+    } else if (gapStartIdx !== undefined) {
+      const first = barTimeline[gapStartIdx]
+      const last = barTimeline[i - 1]
       if (first && last) {
         const durationSec = rounded(last.endSec - first.startSec)
         if (durationSec >= SILENCE_GAP_MIN_SECONDS) {
@@ -284,11 +295,11 @@ export function analyzeBarTimeline(
           })
         }
       }
-      gapStart = undefined
+      gapStartIdx = undefined
     }
   }
-  if (gapStart !== undefined) {
-    const first = barTimeline[gapStart]
+  if (gapStartIdx !== undefined) {
+    const first = barTimeline[gapStartIdx]
     const last = barTimeline.at(-1)
     if (first && last) {
       const durationSec = rounded(last.endSec - first.startSec)
@@ -319,7 +330,7 @@ export function formatReviewPacketMarkdown(packet: ReviewPacket): string {
     '',
     `- **Sheet:** ${metadata.sheet} · **Style:** ${metadata.style} · **Rig:** ${metadata.rig}`,
     `- **Key:** ${metadata.key} · **Tempo:** ${metadata.tempo} BPM · **Seed:** ${metadata.seed}`,
-    `- **Window:** ${metadata.bars} bars (${metadata.durationSec}s @ ${metadata.sampleRate} Hz) · **Production:** ${metadata.production}`,
+    `- **Window:** bars ${metadata.fromBar ?? 0}..${(metadata.fromBar ?? 0) + metadata.bars} (${metadata.bars} bars, ${metadata.durationSec}s @ ${metadata.sampleRate} Hz) · **Production:** ${metadata.production}`,
     '',
     '## Master Measurements (Raw)',
     '',
@@ -387,7 +398,10 @@ export function formatReviewPacketMarkdown(packet: ReviewPacket): string {
 
 export interface LoadedTelemetry {
   readonly sheet?: string | undefined
-  readonly style?: string | undefined
+  readonly style?: StyleName | undefined
+  readonly form?: FormName | undefined
+  readonly key?: string | undefined
+  readonly tempo?: number | undefined
   readonly rig?: string | undefined
   readonly seed?: string | undefined
   readonly bar?: number | undefined
@@ -420,22 +434,40 @@ export async function loadTelemetryEntry(
     ((event['snapshot'] as Record<string, unknown> | undefined)?.['current'] as
       | Record<string, unknown>
       | undefined)
-  const deckSheet = current?.['sheet'] as Record<string, unknown> | undefined
+  const deckSheet = current?.['sheet'] as
+    | Record<string, unknown>
+    | string
+    | undefined
   const tags = Array.isArray(event['tags'])
     ? event['tags'].filter((t): t is string => typeof t === 'string')
-    : undefined
+    : typeof event['tag'] === 'string'
+      ? event['tag']
+          .split(',')
+          .map((t) => t.trim())
+          .filter((t) => t.length > 0)
+      : undefined
   const sheet =
     typeof event['sheet'] === 'string'
       ? event['sheet']
-      : typeof deckSheet?.['name'] === 'string'
-        ? deckSheet['name']
-        : undefined
-  const style =
+      : typeof deckSheet === 'string'
+        ? deckSheet
+        : typeof deckSheet?.['name'] === 'string'
+          ? deckSheet['name']
+          : undefined
+  const rawStyle =
     typeof event['style'] === 'string'
       ? event['style']
       : typeof current?.['style'] === 'string'
         ? current['style']
         : undefined
+  const style = rawStyle as StyleName | undefined
+  const form =
+    typeof current?.['form'] === 'string'
+      ? (current['form'] as FormName)
+      : undefined
+  const key = typeof current?.['key'] === 'string' ? current['key'] : undefined
+  const tempo =
+    typeof current?.['tempo'] === 'number' ? current['tempo'] : undefined
   const rig =
     typeof event['rig'] === 'string'
       ? event['rig']
@@ -453,6 +485,9 @@ export async function loadTelemetryEntry(
   return {
     sheet,
     style,
+    form,
+    key,
+    tempo,
     rig,
     seed,
     bar,
@@ -472,6 +507,7 @@ export interface BuildReviewPacketOptions {
   readonly rig: Rig
   readonly rigName: string
   readonly seed?: string | undefined
+  readonly from?: number | undefined
   readonly bars?: number | undefined
   readonly production?: ProductionMode | undefined
   readonly outDir?: string | undefined
@@ -490,16 +526,46 @@ export async function buildReviewPacket(
   packet: ReviewPacket
   files: Map<string, Uint8Array | string>
 }> {
-  const barCount = options.bars ?? 16
+  const fromBar = Math.max(0, Math.floor(options.from ?? 0))
+  const barCount = options.bars ?? 32
   const production: ProductionMode = options.production ?? 'studio'
   const seed = options.seed ?? options.sheet.seed
   const name = options.name ?? options.sheet.name
 
-  const session = songSession(options.sheet, options.library, options.rig, {
+  const baseSession = songSession(options.sheet, options.library, options.rig, {
     seed,
-    bars: barCount,
+    bars: fromBar === 0 ? barCount : 1,
     production,
   })
+  const prod = resolveProduction(production)
+  const composeOptions: ComposeOptions | undefined =
+    prod.humanize !== undefined ||
+    prod.effects ||
+    prod.breathe ||
+    prod.interlock
+      ? {
+          ...(prod.humanize !== undefined && { humanize: prod.humanize }),
+          ...(prod.effects && { effects: true }),
+          ...(prod.breathe && { breathe: true }),
+          ...(prod.interlock && { interlock: true }),
+        }
+      : undefined
+  const session =
+    fromBar === 0
+      ? baseSession
+      : {
+          ...baseSession,
+          clips: compose(
+            options.sheet,
+            options.library,
+            seed,
+            { from: fromBar, to: fromBar + barCount },
+            composeOptions
+          ),
+          moods: Array.from({ length: barCount + 1 }, (_, i) =>
+            findMoods(options.sheet, fromBar + i)
+          ).flatMap((m) => (m === undefined ? [] : [m])),
+        }
   const piece = await listen(session)
   const { tape, mix, pushed, parts } = piece
 
@@ -509,8 +575,8 @@ export async function buildReviewPacket(
     interlock: production !== 'raw',
   })
   const plans: (BarInspection | undefined)[] = []
-  for (let bar = 0; bar < barCount; bar++) {
-    plans.push(song.findPlan(bar))
+  for (let i = 0; i < barCount; i++) {
+    plans.push(song.findPlan(fromBar + i))
   }
 
   const { barTimeline, silenceGaps, nanCount } = analyzeBarTimeline(
@@ -519,7 +585,8 @@ export async function buildReviewPacket(
     options.sheet.tempo,
     barCount,
     plans,
-    Object.values(tape.parts)
+    Object.values(tape.parts),
+    fromBar
   )
 
   const durationSec = rounded(tape.mix.left.length / tape.sampleRate)
@@ -538,6 +605,7 @@ export async function buildReviewPacket(
       key: options.sheet.key,
       tempo: options.sheet.tempo,
       seed,
+      fromBar,
       bars: barCount,
       production,
       sampleRate: tape.sampleRate,

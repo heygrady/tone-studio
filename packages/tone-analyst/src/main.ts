@@ -10,6 +10,7 @@ import {
 } from '@heygrady/tone-session'
 import { RIGS } from '@heygrady/tone-session/rigs'
 import {
+  assembleSongWithMotifs,
   type Library,
   reinterpretSheet,
   type SongSheet,
@@ -17,6 +18,7 @@ import {
   type StyleName,
 } from '@heygrady/tone-song'
 import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
+import { outrunPack } from '@heygrady/tone-song/packs'
 import { auditCatalog, formatScorecard } from './audit.js'
 import { check } from './check.js'
 import { tidy, writeVersion } from './folder.js'
@@ -34,7 +36,8 @@ studio labels [path]                     Summarizes music review labels (default
   --style <name>     Re-interpret the sheet in a style (${STYLE_NAMES.join(', ')})
   --rig <name>       Rig to play with (${Object.keys(RIGS).join(', ')})
   --seed <word>      Another take of a song
-  --bars <n>         Only the first bars of a song (default 16 for audit/review-packet)
+  --bars <n>         Number of bars to render (default 16 for audit, 32 for review-packet)
+  --from <bar>       Starting bar offset for review-packet (default 0)
   --raw              Disable studio production pipeline (raw clips and unmutated rig)
   --telemetry <file> JSONL telemetry file to reproduce for review-packet
   --index <n>        Entry index in telemetry JSONL (default -1, latest)
@@ -57,12 +60,22 @@ interface Options {
   sheet?: string | undefined
   style?: string | undefined
   seed?: string | undefined
+  from?: string | undefined
   bars?: string | undefined
   rig?: string | undefined
   raw?: boolean | undefined
   'all-rigs'?: boolean | undefined
   telemetry?: string | undefined
   index?: string | undefined
+}
+
+function parseFrom(from: string | undefined): number {
+  if (from === undefined) return 0
+  const bar = Number(from)
+  if (!(Number.isInteger(bar) && bar >= 0)) {
+    throw new Mistake(`--from ${from} is not a non-negative bar number`)
+  }
+  return bar
 }
 
 function parseBars(bars: string | undefined): number | undefined {
@@ -244,25 +257,43 @@ async function runReviewPacket(options: Options): Promise<number> {
       : undefined
 
   const sheetName = options.sheet ?? telemetryData?.sheet ?? 'nightdrive-1'
-  const baseSheet = sheets.find((item) => item.name === sheetName)
-  if (baseSheet === undefined) {
+  const staticSheet = sheets.find((item) => item.name === sheetName)
+  const style = parseStyle(options.style ?? telemetryData?.style)
+  let effectiveSheet: SongSheet
+  if (staticSheet !== undefined) {
+    effectiveSheet =
+      style === undefined
+        ? staticSheet
+        : reinterpretSheet(staticSheet, style, { library })
+  } else if (telemetryData !== undefined) {
+    const assembled = assembleSongWithMotifs(
+      outrunPack,
+      {
+        name: sheetName,
+        ...(style !== undefined && { style }),
+        ...(telemetryData.form !== undefined && { form: telemetryData.form }),
+        ...(telemetryData.key !== undefined && { key: telemetryData.key }),
+        ...(telemetryData.tempo !== undefined && {
+          tempo: telemetryData.tempo,
+        }),
+      },
+      options.seed ?? telemetryData.seed ?? sheetName
+    )
+    effectiveSheet = assembled.sheet
+  } else {
     throw new Mistake(
       `--sheet ${sheetName} is not known; expected one of ${sheets.map((item) => item.name).join(', ')}`
     )
   }
-  const style = parseStyle(options.style ?? telemetryData?.style)
-  const effectiveSheet =
-    style === undefined
-      ? baseSheet
-      : reinterpretSheet(baseSheet, style, { library })
-  const rigName = options.rig ?? telemetryData?.rig ?? baseSheet.style
+  const rigName = options.rig ?? telemetryData?.rig ?? effectiveSheet.style
   const rig = RIGS[rigName]
   if (rig === undefined) {
     throw new Mistake(
       `--rig ${rigName} is not known; expected one of ${Object.keys(RIGS).join(', ')}`
     )
   }
-  const bars = parseBars(options.bars) ?? 16
+  const from = parseFrom(options.from)
+  const bars = parseBars(options.bars) ?? 32
   const out = options.out ?? join(RECORDINGS, `review-${sheetName}`)
   const { files } = await buildReviewPacket({
     sheet: effectiveSheet,
@@ -270,6 +301,7 @@ async function runReviewPacket(options: Options): Promise<number> {
     rig,
     rigName,
     seed: options.seed ?? telemetryData?.seed,
+    from,
     bars,
     production: options.raw ? 'raw' : 'studio',
     outDir: out,
@@ -297,6 +329,7 @@ export async function main(args: string[]): Promise<number> {
         sheet: { type: 'string' },
         style: { type: 'string' },
         seed: { type: 'string' },
+        from: { type: 'string' },
         bars: { type: 'string' },
         rig: { type: 'string' },
         raw: { type: 'boolean' },
