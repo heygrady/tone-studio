@@ -221,6 +221,27 @@ describe('tone-rack-wasm', () => {
     expect(proc.process([], [[outL, outR]])).toBe(false)
   })
 
+  it('hot-reconfigures va-supersaw -> fm-dx -> wavetable in-place with valid audio', async () => {
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate: 44_100,
+      core: 'va-supersaw',
+      maxVoices: 8,
+    })
+
+    for (const nextCore of ['fm-dx', 'wavetable', 'va-supersaw'] as const) {
+      synth.reconfigure(nextCore, 6)
+      expect(synth.core).toBe(nextCore)
+      expect(synth.maxVoices).toBe(6)
+      expect(synth.activeVoices()).toBe(0)
+      synth.noteOn(60, 0.85)
+      synth.noteOn(64, 0.85)
+      const { left, right } = synth.render(128)
+      const stats = measureBlocks(left, right)
+      expect(stats.hasNan).toBe(false)
+      expect(stats.peak).toBeGreaterThan(0.01)
+    }
+  })
+
   it('shapes onset, sustain, filterEnv, and glide via params 5..8', async () => {
     const renderRms = async (
       setup: (s: Awaited<ReturnType<typeof loadWasmSynth>>) => void,

@@ -36,6 +36,15 @@ export interface WasmInstrument {
   readonly turn: (knob: WasmKnob, value: number, over?: number) => void
   readonly output: Tone.ToneAudioNode
   readonly dispose: () => void
+  /**
+   * Optional hot-swap hook used by `RigConsole` to switch WASM cores/presets
+   * in-place without tearing down the `AudioWorkletNode`. Returns `true` when
+   * handled in-place, or `false` when the host should fall back to Web Audio.
+   */
+  readonly reconfigure?: (
+    profile: WasmSynthProfileLike,
+    profileName: string
+  ) => boolean
 }
 
 /** Minimal `AudioWorkletNode` surface for real browsers and unit test mocks. */
@@ -186,8 +195,8 @@ export function selectWasmCore(
 }
 
 export interface CreateWasmSynthOptions {
-  /** Compiled `tone_synth.wasm` bytes (pass a fresh `.slice(0)` per instance). */
-  readonly wasmBytes: ArrayBuffer
+  /** Compiled `tone_synth.wasm` module or bytes (pass a fresh `.slice(0)` if raw `ArrayBuffer`). */
+  readonly wasmBytes: ArrayBuffer | WebAssembly.Module
   /** Active Rust/WASM synth core. */
   readonly core: WasmSynthCoreName
   /** Profile range, level (dB), and optional voice count. */
@@ -195,6 +204,16 @@ export interface CreateWasmSynthOptions {
   /** Optional initial preset params (applied immediately after `init`). */
   readonly presetParams?:
     | Readonly<Partial<Record<WasmSynthParam, number>>>
+    | undefined
+  /** Optional resolver enabling in-place `reconfigure(profile, profileName)` hot-swaps. */
+  readonly resolveReconfigure?: (profileName: string) =>
+    | {
+        readonly core: WasmSynthCoreName
+        readonly presetParams?:
+          | Readonly<Partial<Record<WasmSynthParam, number>>>
+          | undefined
+        readonly gainOffsetDb: number
+      }
     | undefined
   /** Registered `AudioWorkletProcessor` name. Default `'tone-synth'`. */
   readonly processorName?: string | undefined
@@ -231,11 +250,14 @@ export function createWasmSynth(
   const rawContext =
     options.context ?? (toneContext.rawContext as BaseAudioContext)
   const getNow = options.now ?? (() => toneContext.currentTime)
-  const [lowNote, highNote] = profile.range
-  const maxVoices = Math.max(1, Math.min(16, Math.round(profile.voices ?? 8)))
+  let [lowNote, highNote] = profile.range
+  let maxVoices = Math.max(1, Math.min(16, Math.round(profile.voices ?? 8)))
   // Compensate lib.rs per-voice normalization: norm = 1 / max(1, maxVoices * 0.45)
-  const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
-  const output = new Tone.Volume(profile.level + voiceNormDb + gainOffsetDb)
+  const voiceNormDbFor = (voices: number) =>
+    20 * Math.log10(Math.max(1, voices * 0.45))
+  const output = new Tone.Volume(
+    profile.level + voiceNormDbFor(maxVoices) + gainOffsetDb
+  )
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
 
   let disposed = false
@@ -310,6 +332,38 @@ export function createWasmSynth(
 
   return {
     output,
+
+    reconfigure(nextProfile, nextProfileName) {
+      if (disposed || options.resolveReconfigure === undefined) return false
+      const resolved = options.resolveReconfigure(nextProfileName)
+      if (resolved === undefined) return false
+      for (const timer of pendingTimers) {
+        clearTimeout(timer)
+      }
+      pendingTimers.clear()
+      ;[lowNote, highNote] = nextProfile.range
+      maxVoices = Math.max(1, Math.min(16, Math.round(nextProfile.voices ?? 8)))
+      output.volume.value =
+        nextProfile.level + voiceNormDbFor(maxVoices) + resolved.gainOffsetDb
+      post({
+        type: 'reconfigure',
+        core: resolved.core,
+        maxVoices,
+        sampleRate: rawContext.sampleRate,
+      })
+      if (resolved.presetParams !== undefined) {
+        for (const [param, value] of Object.entries(resolved.presetParams)) {
+          if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+            post({
+              type: 'setParam',
+              param: param as WasmSynthParam,
+              value: Math.max(0, Math.min(1, value)),
+            })
+          }
+        }
+      }
+      return true
+    },
 
     play(midi) {
       if (disposed || midi.note < lowNote || midi.note > highNote) return
@@ -402,10 +456,39 @@ function fetchWasmBytes(url: string): Promise<ArrayBuffer> {
   return pending
 }
 
+const wasmModuleCache = new Map<
+  string,
+  Promise<WebAssembly.Module | ArrayBuffer>
+>()
+
+function fetchCompiledWasm(
+  url: string
+): Promise<WebAssembly.Module | ArrayBuffer> {
+  const existing = wasmModuleCache.get(url)
+  if (existing !== undefined) return existing
+  const pending = fetchWasmBytes(url).then(async (bytes) => {
+    if (typeof WebAssembly.compile === 'function') {
+      try {
+        return await WebAssembly.compile(bytes)
+      } catch {
+        // Fallback to raw bytes if compile() is unavailable or rejected.
+        return bytes
+      }
+    }
+    return bytes
+  })
+  wasmModuleCache.set(url, pending)
+  pending.catch(() => {
+    wasmModuleCache.delete(url)
+  })
+  return pending
+}
+
 /**
  * Load the app's `tone-synth` `AudioWorklet` module once per `AudioContext`,
- * fetch `tone_synth.wasm` once, and return a reusable `WasmSynthFactory` ready
- * to pass into `<Soundtrack synthFactory={...} />`.
+ * fetch & compile `tone_synth.wasm` once into a reusable `WebAssembly.Module`,
+ * and return a reusable `WasmSynthFactory` ready to pass into
+ * `<Soundtrack synthFactory={...} />`.
  *
  * Returns `undefined` when `AudioWorklet` is unavailable (e.g. offline/SSR).
  */
@@ -436,10 +519,10 @@ export async function prepareWasmSynthEngine(
     loaded.add(workletHref)
   }
 
-  const wasmBytes = await fetchWasmBytes(wasmHref)
+  const compiledWasm = await fetchCompiledWasm(wasmHref)
   const processorName = options.processorName ?? DEFAULT_PROCESSOR_NAME
 
-  return (profile, profileName) => {
+  const resolveForProfile = (profileName: string) => {
     const core = selectWasmCore(profileName, options.coreMap)
     if (core === undefined) return undefined
     const preset = Object.hasOwn(WASM_PROFILE_PRESETS, profileName)
@@ -449,14 +532,29 @@ export async function prepareWasmSynthEngine(
     const baseOffset =
       options.gainOffsetsDb?.[core] ?? WASM_CORE_GAIN_OFFSET_DB[core]
     const gainOffsetDb = baseOffset + (presetCoreMatch?.gainTrimDb ?? 0)
+    return {
+      core,
+      presetParams: presetCoreMatch?.params,
+      gainOffsetDb,
+    }
+  }
+
+  return (profile, profileName) => {
+    const resolved = resolveForProfile(profileName)
+    if (resolved === undefined) return undefined
+    const wasmPayload =
+      compiledWasm instanceof WebAssembly.Module
+        ? compiledWasm
+        : compiledWasm.slice(0)
     try {
       return createWasmSynth({
-        wasmBytes: wasmBytes.slice(0),
-        core,
+        wasmBytes: wasmPayload,
+        core: resolved.core,
         profile,
         processorName,
-        presetParams: presetCoreMatch?.params,
-        gainOffsetDb,
+        presetParams: resolved.presetParams,
+        gainOffsetDb: resolved.gainOffsetDb,
+        resolveReconfigure: resolveForProfile,
         ...(options.context !== undefined && { context: options.context }),
       })
     } catch (err) {

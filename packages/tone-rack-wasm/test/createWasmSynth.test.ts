@@ -163,6 +163,49 @@ describe('createWasmSynth', () => {
     ])
   })
 
+  it('reconfigures in-place without recreating the worklet node and returns false for Web Audio profiles', () => {
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'va-supersaw',
+      profile: { range: [48, 84], level: -6, voices: 8 },
+      now: () => 1.0,
+      createWorkletNode: () => mock.node,
+      resolveReconfigure: (name) =>
+        name === 'glass-pluck'
+          ? {
+              core: 'fm-dx',
+              presetParams: { attack: 0.01, sustain: 0.14 },
+              gainOffsetDb: -7,
+            }
+          : undefined,
+    })
+
+    expect(
+      synth.reconfigure?.(
+        { range: [48, 96], level: -4, voices: 6 },
+        'glass-pluck'
+      )
+    ).toBe(true)
+    expect(
+      mock.messages.some(
+        (m) =>
+          m.type === 'reconfigure' && m.core === 'fm-dx' && m.maxVoices === 6
+      )
+    ).toBe(true)
+    expect(
+      mock.messages.some(
+        (m) =>
+          m.type === 'setParam' && m.param === 'sustain' && m.value === 0.14
+      )
+    ).toBe(true)
+    expect(
+      synth.reconfigure?.({ range: [28, 72], level: -3 }, 'moog-bass')
+    ).toBe(false)
+
+    synth.dispose()
+  })
+
   it('builds dist/worklet.js with zero tone import for AudioWorkletGlobalScope safety', async () => {
     const workletPath = fileURLToPath(
       new URL('../dist/worklet.js', import.meta.url)

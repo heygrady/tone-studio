@@ -71,6 +71,11 @@ export interface WasmSynthCore {
   readonly core: WasmSynthCoreName
   readonly maxVoices: number
   readonly maxBlockFrames: number
+  reconfigure: (
+    core: WasmSynthCoreName,
+    maxVoices?: number,
+    sampleRate?: number
+  ) => void
   noteOn: (midiNote: number, velocity?: number) => void
   noteOff: (midiNote: number) => void
   allNotesOff: () => void
@@ -123,9 +128,9 @@ export async function loadWasmSynth(
     throw new Error('Invalid tone_synth.wasm exports')
   }
 
-  const core: WasmSynthCoreName = options.core ?? 'va-supersaw'
-  const sampleRate = options.sampleRate ?? 44_100
-  const maxVoices = Math.max(
+  let activeCore: WasmSynthCoreName = options.core ?? 'va-supersaw'
+  let activeSampleRate = options.sampleRate ?? 44_100
+  let activeMaxVoices = Math.max(
     1,
     Math.min(16, Math.round(options.maxVoices ?? 8))
   )
@@ -133,12 +138,32 @@ export async function loadWasmSynth(
   const leftPtr = raw.left_buf_ptr()
   const rightPtr = raw.right_buf_ptr()
 
-  raw.synth_init(sampleRate, WASM_SYNTH_CORE_ID[core], maxVoices)
+  raw.synth_init(
+    activeSampleRate,
+    WASM_SYNTH_CORE_ID[activeCore],
+    activeMaxVoices
+  )
 
   return {
-    core,
-    maxVoices,
+    get core() {
+      return activeCore
+    },
+    get maxVoices() {
+      return activeMaxVoices
+    },
     maxBlockFrames,
+    reconfigure(nextCore, nextMaxVoices, nextSampleRate) {
+      activeCore = nextCore
+      if (nextSampleRate !== undefined) activeSampleRate = nextSampleRate
+      if (nextMaxVoices !== undefined) {
+        activeMaxVoices = Math.max(1, Math.min(16, Math.round(nextMaxVoices)))
+      }
+      raw.synth_init(
+        activeSampleRate,
+        WASM_SYNTH_CORE_ID[activeCore],
+        activeMaxVoices
+      )
+    },
     noteOn(midiNote, velocity = 0.85) {
       raw.synth_note_on(midiNote, velocity)
     },
@@ -174,8 +199,14 @@ export interface WorkletProcessorLike {
 export type WorkletMessage =
   | {
       readonly type: 'init'
-      readonly wasmBytes: ArrayBuffer
+      readonly wasmBytes: ArrayBuffer | WebAssembly.Module
       readonly core?: WasmSynthCoreName
+      readonly maxVoices?: number
+      readonly sampleRate?: number
+    }
+  | {
+      readonly type: 'reconfigure'
+      readonly core: WasmSynthCoreName
       readonly maxVoices?: number
       readonly sampleRate?: number
     }
@@ -216,8 +247,12 @@ export function createToneSynthWorkletClass(
     private dispatch(msg: WorkletMessage): void {
       const synth = this.synth
       if (synth === undefined) return
-      if (msg.type === 'noteOn') synth.noteOn(msg.midiNote, msg.velocity)
-      else if (msg.type === 'noteOff') synth.noteOff(msg.midiNote)
+      if (msg.type === 'reconfigure') {
+        synth.allNotesOff()
+        synth.reconfigure(msg.core, msg.maxVoices, msg.sampleRate)
+      } else if (msg.type === 'noteOn') {
+        synth.noteOn(msg.midiNote, msg.velocity)
+      } else if (msg.type === 'noteOff') synth.noteOff(msg.midiNote)
       else if (msg.type === 'allNotesOff') synth.allNotesOff()
       else if (msg.type === 'setParam') synth.setParam(msg.param, msg.value)
     }
