@@ -15,6 +15,11 @@ export type {
   AudioMonitor,
   AudioMonitorOptions,
 } from './audio/createAudioMonitor.js'
+export {
+  createHealthLogger,
+  type HealthLogger,
+  type HealthLoggerOptions,
+} from './audio/createHealthLogger.js'
 export type {
   ParallelBlend,
   ParallelBlendOptions,

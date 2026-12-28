@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+export * from './DjSoundtrack.js'
 export * from './director.js'
 export * from './dj/index.js'
 export * from './mixEngineer.js'
