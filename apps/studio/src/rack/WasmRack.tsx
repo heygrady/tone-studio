@@ -9,6 +9,7 @@ import wasmUrl from '@heygrady/tone-rack-wasm/wasm/tone_synth.wasm?url'
 import type { JSX } from '@solidjs/web'
 import { createSignal, For, onCleanup } from 'solid-js'
 import * as Tone from 'tone'
+import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
 import './wasmRack.css'
 
 const CORE_META: ReadonlyArray<{
@@ -105,9 +106,7 @@ export function WasmRack(): JSX.Element {
         }
         if (!workletLoaded) {
           setStatus('Loading tone-synth.worklet.ts…')
-          await raw.audioWorklet.addModule(
-            new URL('../audio/tone-synth.worklet.ts', import.meta.url)
-          )
+          await raw.audioWorklet.addModule(workletUrl)
           workletLoaded = true
         }
         if (cachedWasm === undefined) {
