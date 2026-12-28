@@ -1,5 +1,10 @@
 import { type Clip, type Part, PARTS } from '@heygrady/tone-midi'
-import { DRUM_MACHINES, EFFECTS, SYNTHS } from '@heygrady/tone-rack/profiles'
+import {
+  DRUM_MACHINES,
+  EFFECTS,
+  resolveVoiceBudget,
+  SYNTHS,
+} from '@heygrady/tone-rack/profiles'
 import * as v from 'valibot'
 
 /**
@@ -233,14 +238,20 @@ export const RIG_BUDGET_WARN = 64
 function estimateProfileOscillators(profileName: string): number {
   const synth = SYNTHS[profileName as keyof typeof SYNTHS]
   if (synth !== undefined) {
-    const voices = synth.voices ?? 1
+    const resolved = resolveVoiceBudget({
+      voices: synth.voices ?? 1,
+      copies: synth.oscillator.copies,
+      ensemble: synth.ensemble,
+    })
     const perVoice =
-      synth.oscillator.copies +
+      resolved.copies +
       (synth.sub !== undefined ? 1 : 0) +
       (synth.shimmer !== undefined ? 1 : 0) +
       (synth.drift !== undefined ? 1 : 0) +
       (synth.vibrato !== undefined ? 1 : 0)
-    return voices * perVoice
+    const ensembleCost =
+      resolved.ensemble === 'solina' ? 4 : resolved.ensemble === 'juno' ? 3 : 0
+    return resolved.voices * perVoice + ensembleCost
   }
   return 2
 }

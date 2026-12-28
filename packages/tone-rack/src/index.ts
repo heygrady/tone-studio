@@ -9,6 +9,7 @@
 
 export * from './createDrumMachine.js'
 export * from './createEffects.js'
+export * from './createEnsemble.js'
 export * from './createSampler.js'
 export * from './createSynth.js'
 export * from './DrumMachine.js'

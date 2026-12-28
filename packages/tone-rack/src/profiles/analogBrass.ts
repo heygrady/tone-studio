@@ -4,7 +4,7 @@ export const analogBrass: SynthProfile = {
   kind: 'synth',
   description: 'Slow-blooming detuned cinematic analog horn swell',
   range: [36, 96],
-  level: -7,
+  level: -6.5,
   voices: 4,
   oscillator: { type: 'sawtooth', copies: 2, spread: 22 },
   sub: -16,
@@ -12,6 +12,7 @@ export const analogBrass: SynthProfile = {
   drift: { rate: 0.35, depth: 5 },
   vibrato: { rate: 5.2, depth: 10, delay: 0.24 },
   highpass: 140,
+  ensemble: 'juno',
   chorus: { frequency: 0.6, delayTime: 3.8, depth: 0.65, wet: 0.65 },
   filter: {
     closed: 420,
