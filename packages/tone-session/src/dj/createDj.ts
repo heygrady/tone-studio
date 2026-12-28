@@ -145,6 +145,57 @@ function pickTransitionStyle(
   )
 }
 
+/**
+ * Keep energetic Track #2+ transitions moving by trimming drumless/long intros
+ * on `riser-drop` and `bass-swap` handoffs (outside warmup/cooldown stages).
+ */
+function cueInSheetForTransition(
+  sheet: SongSheet,
+  transitionStyle: DjTransitionStyle,
+  arcStep: JourneyStep
+): SongSheet {
+  if (
+    (transitionStyle !== 'riser-drop' && transitionStyle !== 'bass-swap') ||
+    arcStep.id === 'warmup' ||
+    arcStep.id === 'cooldown'
+  ) {
+    return sheet
+  }
+  const first = sheet.sections[0]
+  if (first === undefined) return sheet
+  const isIntro = first.role === 'intro' || first.name === 'intro'
+  const hasDrums = first.layers.drums !== undefined
+  if (!isIntro && hasDrums) return sheet
+
+  if (!hasDrums) {
+    const grooveIdx = sheet.sections.findIndex(
+      (section) =>
+        section.layers.drums !== undefined &&
+        section.role !== 'intro' &&
+        section.name !== 'intro'
+    )
+    if (grooveIdx > 0) {
+      return { ...sheet, sections: sheet.sections.slice(grooveIdx) }
+    }
+    const anyDrumIdx = sheet.sections.findIndex(
+      (section) => section.layers.drums !== undefined
+    )
+    if (anyDrumIdx > 0) {
+      return { ...sheet, sections: sheet.sections.slice(anyDrumIdx) }
+    }
+    return sheet
+  }
+
+  // First section has drums but is a long intro — cap it to 4 bars.
+  if (first.bars > 4) {
+    return {
+      ...sheet,
+      sections: [{ ...first, bars: 4 }, ...sheet.sections.slice(1)],
+    }
+  }
+  return sheet
+}
+
 function generateTrack(
   index: number,
   baseSeed: string,
@@ -213,7 +264,7 @@ function generateTrack(
 
   const transitionStyle = pickTransitionStyle(station, arcStep, rigId, rng)
 
-  const { sheet } = assembleSongWithMotifs(
+  const { sheet: rawSheet } = assembleSongWithMotifs(
     outrunPack,
     {
       name: `dj-${index}-${style}`,
@@ -224,6 +275,11 @@ function generateTrack(
     },
     trackSeed
   )
+
+  const sheet =
+    prev !== undefined
+      ? cueInSheetForTransition(rawSheet, transitionStyle, arcStep)
+      : rawSheet
 
   return {
     index,

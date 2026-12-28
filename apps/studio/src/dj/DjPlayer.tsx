@@ -1,6 +1,7 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Midi } from '@heygrady/tone-midi'
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
+import { DJ_STATION_IDS } from '@heygrady/tone-session/dj'
 import {
   Soundtrack,
   type SoundtrackStatus,
@@ -8,10 +9,18 @@ import {
 import type { BarInspection } from '@heygrady/tone-song'
 import { library } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, onCleanup, onSettled } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+  untrack,
+} from 'solid-js'
 import './dj.css'
 import {
   createLiveDj,
+  DJ_TRACK_LENGTHS,
+  type DjRigId,
   type DjStationId,
   type DjTelemetryEvent,
   type DjTelemetryTag,
@@ -23,6 +32,92 @@ import { SignalFlow } from './SignalFlow.js'
 import { TransportBar } from './TransportBar.js'
 
 const LED_DECAY_MS = 160
+const RIG_CROSSFADE_S = 1.5
+const HMR_KEY = 'tone-studio.dj-hmr.v1'
+
+interface HmrDjState {
+  playing: boolean
+  station: DjStationId
+  seed: string
+  bars: number
+  track: number
+}
+
+function readHmrState(): HmrDjState | undefined {
+  if (typeof window === 'undefined') return undefined
+  try {
+    const raw = window.sessionStorage.getItem(HMR_KEY)
+    if (raw === null) return undefined
+    window.sessionStorage.removeItem(HMR_KEY)
+    const parsed = JSON.parse(raw) as Partial<HmrDjState>
+    if (
+      typeof parsed.playing === 'boolean' &&
+      isStationId(parsed.station ?? null) &&
+      typeof parsed.seed === 'string' &&
+      typeof parsed.bars === 'number' &&
+      typeof parsed.track === 'number'
+    ) {
+      return parsed as HmrDjState
+    }
+  } catch {
+    // Ignore storage failures.
+  }
+  return undefined
+}
+
+function isStationId(value: string | null): value is DjStationId {
+  return value !== null && (DJ_STATION_IDS as readonly string[]).includes(value)
+}
+
+function readInitialUrlParams(): HmrDjState {
+  const restored = readHmrState()
+  if (restored !== undefined) return restored
+  if (typeof window === 'undefined') {
+    return {
+      playing: false,
+      station: 'synthwave-fm',
+      seed: 'radio-1',
+      bars: 48,
+      track: 1,
+    }
+  }
+  const params = new URLSearchParams(window.location.search)
+  const rawStation = params.get('station')
+  const station = isStationId(rawStation) ? rawStation : 'synthwave-fm'
+  const seed = params.get('seed') ?? `radio-${Math.floor(Date.now() % 100_000)}`
+  const rawBars = Number(params.get('bars'))
+  const bars = (DJ_TRACK_LENGTHS as readonly number[]).includes(rawBars)
+    ? rawBars
+    : rawBars >= 16 && rawBars <= 128
+      ? Math.round(rawBars)
+      : 48
+  const rawTrack = Number(params.get('track'))
+  const track =
+    Number.isFinite(rawTrack) && rawTrack >= 1
+      ? Math.min(200, Math.round(rawTrack))
+      : 1
+  return { playing: false, station, seed, bars, track }
+}
+
+function syncUrl(
+  station: DjStationId,
+  seed: string,
+  track: number,
+  bars: number
+): void {
+  if (typeof window === 'undefined') return
+  const params = new URLSearchParams(window.location.search)
+  params.set('station', station)
+  params.set('seed', seed)
+  params.set('track', String(track))
+  params.set('bars', String(bars))
+  const next = `${window.location.pathname}?${params.toString()}`
+  try {
+    window.history.replaceState(null, '', next)
+  } catch {
+    // Ignore history API restrictions.
+  }
+}
 
 /**
  * Default infinite synthwave DJ Radio and live Signal-Flow Patchbay view,
@@ -31,11 +126,37 @@ const LED_DECAY_MS = 160
  */
 export function DjPlayer(): JSX.Element {
   const startAudio = useStartAudio()
-  const dj = createLiveDj('synthwave-fm')
+  const initial = readInitialUrlParams()
+  const dj = createLiveDj(initial.station, initial.seed, initial.bars)
+  for (let i = 1; i < initial.track; i++) {
+    dj.skipNext()
+  }
 
-  const [playing, setPlaying] = createSignal(false)
+  const initialSnap = dj.snapshot()
+  const [playing, setPlaying] = createSignal(initial.playing)
   const [volume, setVolume] = createSignal(-2)
-  const [snapshot, setSnapshot] = createSignal(dj.snapshot())
+  const [snapshot, setSnapshot] = createSignal(initialSnap)
+
+  if (import.meta.hot !== undefined) {
+    import.meta.hot.dispose(() => {
+      try {
+        const snap = dj.snapshot()
+        const state: HmrDjState = {
+          playing: untrack(playing),
+          station: snap.station.id,
+          seed: initial.seed,
+          bars: snap.barsPerTrack,
+          track: snap.current.index,
+        }
+        window.sessionStorage.setItem(HMR_KEY, JSON.stringify(state))
+      } catch {
+        // Ignore storage errors during HMR.
+      }
+    })
+  }
+  const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
+    initialSnap.current.rigId
+  )
   const [telemetry, setTelemetry] = createSignal<readonly DjTelemetryEvent[]>(
     loadTelemetryEvents()
   )
@@ -50,13 +171,44 @@ export function DjPlayer(): JSX.Element {
     undefined
   )
 
+  syncUrl(
+    initialSnap.station.id,
+    initial.seed,
+    initialSnap.current.index,
+    initialSnap.barsPerTrack
+  )
+
+  let lastStatusBar = -1
+  let lastSyncedTrack = initialSnap.current.index
+  let lastSyncedStation = initialSnap.station.id
+  let lastSyncedBars = initialSnap.barsPerTrack
+
+  const maybeSyncUrl = (snap: typeof initialSnap) => {
+    if (
+      snap.current.index === lastSyncedTrack &&
+      snap.station.id === lastSyncedStation &&
+      snap.barsPerTrack === lastSyncedBars
+    ) {
+      return
+    }
+    lastSyncedTrack = snap.current.index
+    lastSyncedStation = snap.station.id
+    lastSyncedBars = snap.barsPerTrack
+    syncUrl(
+      snap.station.id,
+      initial.seed,
+      snap.current.index,
+      snap.barsPerTrack
+    )
+  }
+
   const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
   onCleanup(() => {
     for (const timer of ledTimers.values()) clearTimeout(timer)
     ledTimers.clear()
   })
 
-  const baseRig = createMemo(() => getRig(snapshot().current.rigId))
+  const baseRig = createMemo(() => getRig(playingRigId()))
   const displayRig = createMemo(() => liveRig() ?? baseRig())
   const targetMoods = createMemo(() => {
     const snap = snapshot()
@@ -72,23 +224,46 @@ export function DjPlayer(): JSX.Element {
 
   const nextTrack = () => {
     void startAudio()
-    setSnapshot(dj.skipNext())
+    const nextSnap = dj.skipNext()
+    setSnapshot(nextSnap)
+    maybeSyncUrl(nextSnap)
   }
 
   const selectStation = (id: DjStationId) => {
     void startAudio()
-    setSnapshot(dj.setStation(id))
+    const nextSnap = dj.setStation(id)
+    setSnapshot(nextSnap)
+    maybeSyncUrl(nextSnap)
   }
 
   const selectBarsPerTrack = (bars: number) => {
-    setSnapshot(dj.setBarsPerTrack(bars))
+    const nextSnap = dj.setBarsPerTrack(bars)
+    setSnapshot(nextSnap)
+    maybeSyncUrl(nextSnap)
   }
 
   const handleStatus = (status: SoundtrackStatus) => {
-    setSnapshot(dj.onBar(status.bar))
     if (status.plan !== undefined) {
       setActivePlan(status.plan)
     }
+
+    const currentSnap = snapshot()
+    // Sync rig crossfade strictly when the new track actually enters on switchBar,
+    // never 4 bars early when Deck B is queued.
+    if (
+      status.activeSheet === currentSnap.current.sheet.name &&
+      playingRigId() !== currentSnap.current.rigId
+    ) {
+      setPlayingRigId(currentSnap.current.rigId)
+    }
+
+    // Guard against duplicate synchronous emitStatus calls from transitionTo.
+    if (status.bar <= lastStatusBar) return
+    lastStatusBar = status.bar
+
+    const nextSnap = dj.onBar(status.bar)
+    setSnapshot(nextSnap)
+    maybeSyncUrl(nextSnap)
   }
 
   const handleActivity = (midi: Midi) => {
@@ -128,7 +303,8 @@ export function DjPlayer(): JSX.Element {
     const plan = activePlan()
     const event = dj.recordTelemetry(tags, note, {
       moods: displayMoods(),
-      activeRig: snapshot().current.rigId,
+      activeRig: playingRigId(),
+      queuedRig: snapshot().current.rigId,
       ...(plan !== undefined && {
         section: plan.section,
         chord: plan.chord,
@@ -174,6 +350,7 @@ export function DjPlayer(): JSX.Element {
         volume={volume()}
         moods={targetMoods()}
         tempoBars={8}
+        fade={RIG_CROSSFADE_S}
         transitionStyle={snapshot().current.transitionStyle}
         onStatus={handleStatus}
         onActivity={handleActivity}

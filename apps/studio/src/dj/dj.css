@@ -107,7 +107,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .dj-lcd-title {
@@ -117,6 +118,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .dj-lcd-meta {
@@ -124,6 +126,9 @@
   color: var(--hand);
   letter-spacing: 0.04em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .dj-progress-track {
@@ -265,14 +270,8 @@
 /* --- Journey Arc Strip --- */
 .dj-arc {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-}
-
-@media (max-width: 720px) {
-  .dj-arc {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .dj-arc-step {

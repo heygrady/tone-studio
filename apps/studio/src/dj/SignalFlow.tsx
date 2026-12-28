@@ -24,7 +24,17 @@ const PATTERN_PARTS = [
 ] as const
 
 const formatDb = (db: number): string =>
-  db > 0 ? `+${db.toFixed(1)} dB` : `${db.toFixed(1)} dB`
+  !Number.isFinite(db)
+    ? 'off'
+    : db > 0
+      ? `+${db.toFixed(1)} dB`
+      : `${db.toFixed(1)} dB`
+
+const formatSend = (db: number | undefined): string =>
+  db === undefined || !Number.isFinite(db) ? 'off' : `${db.toFixed(1)} dB`
+
+const formatDuck = (db: number): string =>
+  !Number.isFinite(db) || db <= 0 ? 'off' : `-${db.toFixed(0)} dB`
 
 export function SignalFlow(props: SignalFlowProps): JSX.Element {
   const currentSection = createMemo(() => {
@@ -289,9 +299,9 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   </div>
                   <div class="dj-strip-meta dj-mono">
                     <span>Pan {mod.channel.pan.toFixed(2)}</span>
-                    <span>Duck {Math.round(mod.channel.duck * 100)}%</span>
-                    <span>Rev {mod.channel.sends.reverb ?? -Infinity} dB</span>
-                    <span>Dly {mod.channel.sends.delay ?? -Infinity} dB</span>
+                    <span>Duck {formatDuck(mod.channel.duck)}</span>
+                    <span>Rev {formatSend(mod.channel.sends.reverb)}</span>
+                    <span>Dly {formatSend(mod.channel.sends.delay)}</span>
                   </div>
                 </div>
               )}

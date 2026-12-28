@@ -351,6 +351,17 @@ export function saveTelemetryEvent(
     } catch {
       // Storage full or unavailable; keep in-memory state working.
     }
+    try {
+      void fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(event.payload),
+      }).catch(() => {
+        // Ignore when running outside Vite dev server (e.g. static build).
+      })
+    } catch {
+      // Ignore fetch errors in non-browser/restricted environments.
+    }
   }
   return updated
 }

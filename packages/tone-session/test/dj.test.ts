@@ -98,6 +98,18 @@ describe('createDj', () => {
       expect(current.rigId).not.toBe(prev.rigId)
       expect(current.form).not.toBe(prev.form)
       expect(current.camelot).toMatch(/^(?:[1-9]|1[0-2])[AB]$/)
+      if (
+        (current.transitionStyle === 'riser-drop' ||
+          current.transitionStyle === 'bass-swap') &&
+        current.arcStep.id !== 'warmup' &&
+        current.arcStep.id !== 'cooldown'
+      ) {
+        const opening = current.sheet.sections[0]
+        expect(opening?.layers.drums).toBeDefined()
+        if (opening?.role === 'intro' || opening?.name === 'intro') {
+          expect(opening.bars).toBeLessThanOrEqual(4)
+        }
+      }
       prev = current
     }
 
