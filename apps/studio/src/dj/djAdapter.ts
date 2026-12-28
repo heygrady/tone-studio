@@ -64,6 +64,8 @@ const SHORT_LABELS: Readonly<Record<DjStationId, string>> = {
   'tron-grid': 'Tron Grid',
   'outrun-arcade': 'Outrun',
   'deep-space': 'Deep Space',
+  'solar-flare': 'Solar Flare',
+  'forge-dark': 'Forge Dark',
 }
 
 function toUiStation(station: EngineStation): DjStation {

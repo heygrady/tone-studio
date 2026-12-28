@@ -6,6 +6,8 @@ export const DJ_STATION_IDS = [
   'tron-grid',
   'outrun-arcade',
   'deep-space',
+  'solar-flare',
+  'forge-dark',
 ] as const
 
 export type DjStationId = (typeof DJ_STATION_IDS)[number]
@@ -185,6 +187,40 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     ],
     baseTempo: 92,
     tempoRange: [78, 102],
+    maxTempoStep: 8,
+    arc: DEFAULT_ARC,
+  },
+  'solar-flare': {
+    id: 'solar-flare',
+    name: 'Solar Flare',
+    description:
+      'Radiant starlight synthwave with shimmering arps, soaring leads, and bright Lydian harmonies.',
+    styles: ['starlight', 'dreamwave', 'outrun'],
+    rigs: ['dreamwave', 'outrun'],
+    keys: [
+      'C major',
+      'F lydian',
+      'G major',
+      'D major',
+      'A minor',
+      'E minor',
+      'D dorian',
+    ],
+    baseTempo: 112,
+    tempoRange: [100, 124],
+    maxTempoStep: 8,
+    arc: DEFAULT_ARC,
+  },
+  'forge-dark': {
+    id: 'forge-dark',
+    name: 'Forge Dark',
+    description:
+      'Driving darksynth and heavy industrial grids with brooding minor keys and relentless bass.',
+    styles: ['darksynth', 'grid', 'outrun'],
+    rigs: ['grid', 'tron'],
+    keys: ['C minor', 'D minor', 'F minor', 'G minor', 'E minor', 'A minor'],
+    baseTempo: 114,
+    tempoRange: [102, 126],
     maxTempoStep: 8,
     arc: DEFAULT_ARC,
   },
