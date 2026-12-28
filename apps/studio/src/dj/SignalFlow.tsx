@@ -2,6 +2,7 @@ import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For } from 'solid-js'
+import { formatDb } from '../shared/format.js'
 import { type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
 
 export interface SignalFlowProps {
@@ -21,13 +22,6 @@ const PATTERN_PARTS = [
   'lead',
   'fill',
 ] as const
-
-const formatDb = (db: number): string =>
-  !Number.isFinite(db)
-    ? 'off'
-    : db > 0
-      ? `+${db.toFixed(1)} dB`
-      : `${db.toFixed(1)} dB`
 
 /**
  * Clean 2-column Deck Overview sitting directly under the transport bar:
