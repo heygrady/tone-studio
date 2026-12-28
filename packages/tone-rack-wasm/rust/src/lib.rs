@@ -22,6 +22,10 @@ const PARAM_DECAY: u32 = 1;
 const PARAM_COLOR: u32 = 2;
 const PARAM_SPACE: u32 = 3;
 const PARAM_RESONANCE: u32 = 4;
+const PARAM_ATTACK: u32 = 5;
+const PARAM_SUSTAIN: u32 = 6;
+const PARAM_FILTER_ENV: u32 = 7;
+const PARAM_GLIDE: u32 = 8;
 
 const SUPERSAW_DETUNE: [f32; SUPERSAW_OSCS] = [
     -0.11002313,
@@ -165,6 +169,7 @@ struct Voice {
     note: u32,
     velocity: f32,
     freq: f32,
+    current_freq: f32,
     env: f32,
     mod_env1: f32,
     mod_env2: f32,
@@ -183,6 +188,7 @@ impl Voice {
             note: 0,
             velocity: 0.0,
             freq: 220.0,
+            current_freq: 220.0,
             env: 0.0,
             mod_env1: 0.0,
             mod_env2: 0.0,
@@ -207,6 +213,10 @@ struct SynthState {
     color: f32,
     space: f32,
     resonance: f32,
+    attack: f32,
+    sustain: f32,
+    filter_env: f32,
+    glide: f32,
     voices: [Voice; MAX_VOICES],
 }
 
@@ -223,6 +233,10 @@ impl SynthState {
             color: 0.55,
             space: 0.7,
             resonance: 0.25,
+            attack: 0.15,
+            sustain: 0.62,
+            filter_env: 0.45,
+            glide: 0.0,
             voices: [Voice::new(); MAX_VOICES],
         }
     }
@@ -296,22 +310,29 @@ impl SynthState {
         let vel = clamp(velocity, 0.01, 1.0);
         let idx = self.alloc_voice();
         self.seq = self.seq.wrapping_add(1);
+        let use_glide = self.glide > 0.0;
         let v = &mut self.voices[idx];
+        let was_active = v.stage != STAGE_IDLE;
         v.stage = STAGE_ATTACK;
         v.note = midi_note.min(127);
         v.velocity = vel;
         v.freq = midi_to_hz(v.note);
+        if !use_glide || !was_active {
+            v.current_freq = v.freq;
+        }
         v.mod_env1 = 1.0;
         v.mod_env2 = 1.0;
         v.trigger_seq = self.seq;
         // Scatter initial oscillator phases deterministically to avoid sharp DC clicks.
-        let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
-        for osc in 0..SUPERSAW_OSCS {
-            v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
+        if !use_glide || !was_active {
+            let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
+            for osc in 0..SUPERSAW_OSCS {
+                v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
+            }
+            v.fm_feedback = 0.0;
+            v.lp_l = [0.0; 4];
+            v.lp_r = [0.0; 4];
         }
-        v.fm_feedback = 0.0;
-        v.lp_l = [0.0; 4];
-        v.lp_r = [0.0; 4];
     }
 
     fn note_off(&mut self, midi_note: u32) {
@@ -340,6 +361,10 @@ impl SynthState {
             PARAM_COLOR => self.color = v,
             PARAM_SPACE => self.space = v,
             PARAM_RESONANCE => self.resonance = v,
+            PARAM_ATTACK => self.attack = v,
+            PARAM_SUSTAIN => self.sustain = v,
+            PARAM_FILTER_ENV => self.filter_env = v,
+            PARAM_GLIDE => self.glide = v,
             _ => {}
         }
     }
@@ -373,13 +398,19 @@ impl SynthState {
         let inv_sr = self.inv_sample_rate;
         let core_id = self.core_id;
 
-        // Envelope rates derived from decay param.
-        let attack_inc = inv_sr / 0.008;
+        // Envelope rates derived from attack, decay, and sustain params.
+        // Attack maps exponentially from 2ms (0.0) to ~750ms (1.0).
+        let attack_sec = 0.002 * fast_pow2(self.attack * 8.55);
+        let attack_inc = inv_sr / attack_sec;
         let decay_sec = 0.08 + self.decay * 1.4;
         let release_sec = 0.06 + self.decay * 1.2;
         let decay_coeff = 1.0 - (inv_sr / decay_sec).min(0.5);
         let release_inc = inv_sr / release_sec;
-        let sustain_level = if core_id == CORE_FM_DX { 0.35 } else { 0.62 };
+        let sustain_level = self.sustain;
+        let filter_env_depth = self.filter_env * 1.8;
+        let use_glide = self.glide > 0.0;
+        let glide_sec = 0.005 + self.glide * 0.175;
+        let glide_coeff = (inv_sr / glide_sec).min(1.0);
 
         // Cutoff frequency (160 Hz -> 14 kHz exponential feel).
         let cutoff_hz = 160.0 * fast_pow2(self.tone * 6.45);
@@ -402,10 +433,16 @@ impl SynthState {
             if v.stage == STAGE_IDLE {
                 continue;
             }
-            let base_freq = v.freq;
+            let target_freq = v.freq;
             let vel = v.velocity;
 
             for i in 0..n {
+                let base_freq = if use_glide {
+                    v.current_freq += (target_freq - v.current_freq) * glide_coeff;
+                    v.current_freq
+                } else {
+                    target_freq
+                };
                 // Advance ADSR.
                 match v.stage {
                     STAGE_ATTACK => {
@@ -453,7 +490,7 @@ impl SynthState {
                             sum_l += sig * gl;
                             sum_r += sig * gr;
                         }
-                        let g = clamp(g_base * (0.6 + 0.9 * v.env), 0.005, 0.48);
+                        let g = clamp(g_base * (0.55 + filter_env_depth * v.env), 0.005, 0.48);
                         (
                             Self::ladder_filter(&mut v.lp_l, sum_l * 0.48, g, k),
                             Self::ladder_filter(&mut v.lp_r, sum_r * 0.48, g, k),
@@ -491,7 +528,7 @@ impl SynthState {
                         let morph = clamp(color * 0.75 + v.mod_env1 * 0.35, 0.0, 1.0);
                         let wt_l = wavetable_sample(v.phases[0], dt_l, morph);
                         let wt_r = wavetable_sample(v.phases[1], dt_r, morph);
-                        let g = clamp(g_base * (0.65 + 0.85 * v.env), 0.005, 0.48);
+                        let g = clamp(g_base * (0.55 + filter_env_depth * v.env), 0.005, 0.48);
                         (
                             Self::ladder_filter(&mut v.lp_l, wt_l * 0.72, g, k * 0.85),
                             Self::ladder_filter(&mut v.lp_r, wt_r * 0.72, g, k * 0.85),

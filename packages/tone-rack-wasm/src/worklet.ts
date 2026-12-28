@@ -21,6 +21,10 @@ export const WASM_SYNTH_PARAMS = [
   'color',
   'space',
   'resonance',
+  'attack',
+  'sustain',
+  'filterEnv',
+  'glide',
 ] as const
 export type WasmSynthParam = (typeof WASM_SYNTH_PARAMS)[number]
 
@@ -30,6 +34,10 @@ export const WASM_SYNTH_PARAM_ID: Readonly<Record<WasmSynthParam, number>> = {
   color: 2,
   space: 3,
   resonance: 4,
+  attack: 5,
+  sustain: 6,
+  filterEnv: 7,
+  glide: 8,
 }
 
 export interface WasmSynthExports {

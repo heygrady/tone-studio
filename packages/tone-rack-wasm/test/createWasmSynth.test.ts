@@ -52,6 +52,8 @@ describe('createWasmSynth', () => {
     expect(selectWasmCore('warm-pad')).toBe('va-supersaw')
     expect(selectWasmCore('neon-lead')).toBe('va-supersaw')
     expect(selectWasmCore('glass-pluck')).toBe('fm-dx')
+    expect(selectWasmCore('modular-arp')).toBe('wavetable')
+    expect(selectWasmCore('dream-bell')).toBe('wavetable')
     expect(selectWasmCore('fm-bass')).toBeUndefined()
     expect(selectWasmCore('moog-bass')).toBeUndefined()
     expect(selectWasmCore('gated-80s')).toBeUndefined()
