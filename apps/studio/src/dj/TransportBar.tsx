@@ -118,31 +118,196 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
   }
 
   return (
-    <header class="dj-transport">
-      <div class="dj-transport-left">
-        <button
-          type="button"
-          class="dj-play-btn"
-          aria-label={props.playing ? 'Pause' : 'Play'}
-          onClick={() => props.onTogglePlay()}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d={props.playing ? 'M8 6v12M16 6v12' : 'M9 6l9 6-9 6z'}
-              stroke-width={props.playing ? 2.2 : 1.8}
+    <header class="dj-transport dj-transport-2row">
+      <div class="dj-transport-row1">
+        <div class="dj-transport-left">
+          <button
+            type="button"
+            class="dj-play-btn"
+            aria-label={props.playing ? 'Pause' : 'Play'}
+            onClick={() => props.onTogglePlay()}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d={props.playing ? 'M8 6v12M16 6v12' : 'M9 6l9 6-9 6z'}
+                stroke-width={props.playing ? 2.2 : 1.8}
+              />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="dj-next-btn"
+            onClick={() => props.onNextTrack()}
+          >
+            Next Track ⏭
+          </button>
+        </div>
+
+        <div class="dj-lcd" aria-live="polite">
+          <div class="dj-lcd-top">
+            <span class="dj-lcd-title">
+              Track #{props.snapshot.current.index} ·{' '}
+              {props.snapshot.station.label}
+            </span>
+            <span class="dj-lcd-meta dj-mono">
+              {props.snapshot.current.style} · {props.snapshot.current.form} ·{' '}
+              {props.snapshot.current.key} · {props.snapshot.current.tempo} BPM
+            </span>
+          </div>
+
+          <div class="dj-progress-track">
+            <For each={props.snapshot.current.sections}>
+              {(span) => (
+                <div
+                  class={{
+                    'dj-progress-seg': true,
+                    peak: span.role === 'peak',
+                    build: span.role === 'build',
+                  }}
+                  style={{
+                    width: `${(span.bars / totalSectionBars()) * 100}%`,
+                  }}
+                  title={`${span.name} (${span.bars} bars)`}
+                />
+              )}
+            </For>
+            <div
+              class="dj-progress-transition"
+              title={`Transition zone: ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
             />
-          </svg>
-        </button>
+            <div
+              class="dj-progress-fill"
+              style={{ width: `${progressPct()}%` }}
+            />
+          </div>
 
-        <button
-          type="button"
-          class="dj-next-btn"
-          onClick={() => props.onNextTrack()}
-        >
-          Next Track ⏭
-        </button>
+          <div class="dj-progress-labels dj-mono">
+            <span>
+              Bar {props.snapshot.barInTrack + 1} /{' '}
+              {props.snapshot.barsPerTrack}
+            </span>
+            <span
+              class={{
+                'transition-alert': props.snapshot.inTransitionZone,
+              }}
+            >
+              {props.snapshot.inTransitionZone
+                ? `Mixing ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]} → Track #${props.snapshot.next.index}`
+                : `Next in ${props.snapshot.barsToTransition}b · ${props.snapshot.next.keyRelation}`}
+            </span>
+          </div>
+        </div>
 
-        <div class="dj-station-row" role="group" aria-label="Radio station">
+        <div class="dj-transport-right">
+          <div class="glide-control" role="group" aria-label="Synth engine">
+            <span>Engine</span>
+            <div class="pill-row">
+              <button
+                type="button"
+                class={{
+                  pill: true,
+                  compact: true,
+                  active: props.engineMode === 'wasm',
+                }}
+                title={
+                  props.wasmStatus === 'ready'
+                    ? '8.6 KB Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable)'
+                    : props.wasmStatus === 'loading'
+                      ? 'Loading tone_synth.wasm AudioWorklet…'
+                      : props.wasmStatus === 'unavailable'
+                        ? 'AudioWorklet unavailable — falling back to Web Audio'
+                        : 'Will boot 8.6 KB Rust/WASM AudioWorklet on play'
+                }
+                onClick={() => props.onSelectEngineMode('wasm')}
+              >
+                WASM 8KB
+              </button>
+              <button
+                type="button"
+                class={{
+                  pill: true,
+                  compact: true,
+                  active: props.engineMode === 'webaudio',
+                }}
+                onClick={() => props.onSelectEngineMode('webaudio')}
+              >
+                Web Audio
+              </button>
+            </div>
+          </div>
+
+          <div class="glide-control">
+            <span>Length</span>
+            <div class="pill-row">
+              <For each={DJ_TRACK_LENGTHS}>
+                {(bars) => (
+                  <button
+                    type="button"
+                    class={{
+                      pill: true,
+                      compact: true,
+                      active: props.snapshot.barsPerTrack === bars,
+                    }}
+                    onClick={() => props.onSelectBarsPerTrack(bars)}
+                  >
+                    {bars}b
+                  </button>
+                )}
+              </For>
+            </div>
+          </div>
+
+          <label class="range-control">
+            <span>
+              Vol{' '}
+              <strong>
+                {props.volume > 0 ? `+${props.volume}` : props.volume} dB
+              </strong>
+            </span>
+            <input
+              type="range"
+              min={-24}
+              max={2}
+              step={1}
+              value={props.volume}
+              onInput={(event) =>
+                props.onVolumeChange(Number(event.currentTarget.value))
+              }
+            />
+          </label>
+
+          <span
+            class={{
+              'dj-health-badge': true,
+              'dj-mono': true,
+              ok: (props.healthSnapshot?.state ?? 'ok') === 'ok',
+              warn: props.healthSnapshot?.state === 'warn',
+              dropout: props.healthSnapshot?.state === 'dropout',
+            }}
+            title={
+              props.healthSnapshot === undefined
+                ? 'Audio health monitor standby'
+                : `Peak: ${Number.isFinite(props.healthSnapshot.peakDb) ? `${props.healthSnapshot.peakDb.toFixed(1)} dB` : '-∞ dB'} · Nodes: ${props.healthSnapshot.activeNodes} · Context: ${props.healthSnapshot.contextState}`
+            }
+          >
+            <span class="dj-health-dot" aria-hidden="true" />
+            {(props.healthSnapshot?.state ?? 'ok').toUpperCase()}
+          </span>
+
+          <button
+            type="button"
+            class="dj-bad-btn"
+            aria-expanded={popoverOpen() ? 'true' : 'false'}
+            onClick={() => setPopoverOpen((open) => !open)}
+          >
+            Sounds Bad ({props.telemetryCount})
+          </button>
+        </div>
+      </div>
+
+      <div class="dj-transport-row2" role="group" aria-label="Radio stations">
+        <div class="dj-station-row">
           <For each={DJ_STATIONS}>
             {(station) => (
               <button
@@ -150,173 +315,19 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 class={{
                   pill: true,
                   compact: true,
+                  'dj-station-pill': true,
                   active: props.snapshot.station.id === station.id,
                 }}
+                title={station.tagline}
                 onClick={() => props.onSelectStation(station.id)}
               >
-                {station.shortLabel}
+                <span>{station.shortLabel}</span>
+                <span class="dj-station-bpm dj-mono">{station.baseTempo}</span>
               </button>
             )}
           </For>
         </div>
-      </div>
-
-      <div class="dj-lcd" aria-live="polite">
-        <div class="dj-lcd-top">
-          <span class="dj-lcd-title">
-            Track #{props.snapshot.current.index} ·{' '}
-            {props.snapshot.station.label}
-          </span>
-          <span class="dj-lcd-meta dj-mono">
-            {props.snapshot.current.style} · {props.snapshot.current.form} ·{' '}
-            {props.snapshot.current.key} · {props.snapshot.current.tempo} BPM
-          </span>
-        </div>
-
-        <div class="dj-progress-track">
-          <For each={props.snapshot.current.sections}>
-            {(span) => (
-              <div
-                class={{
-                  'dj-progress-seg': true,
-                  peak: span.role === 'peak',
-                  build: span.role === 'build',
-                }}
-                style={{ width: `${(span.bars / totalSectionBars()) * 100}%` }}
-                title={`${span.name} (${span.bars} bars)`}
-              />
-            )}
-          </For>
-          <div
-            class="dj-progress-transition"
-            title={`Transition zone: ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
-          />
-          <div
-            class="dj-progress-fill"
-            style={{ width: `${progressPct()}%` }}
-          />
-        </div>
-
-        <div class="dj-progress-labels dj-mono">
-          <span>
-            Bar {props.snapshot.barInTrack + 1} / {props.snapshot.barsPerTrack}
-          </span>
-          <span
-            class={{
-              'transition-alert': props.snapshot.inTransitionZone,
-            }}
-          >
-            {props.snapshot.inTransitionZone
-              ? `Mixing ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]} → Track #${props.snapshot.next.index}`
-              : `Next in ${props.snapshot.barsToTransition}b · ${props.snapshot.next.keyRelation}`}
-          </span>
-        </div>
-      </div>
-
-      <div class="dj-transport-right">
-        <div class="glide-control" role="group" aria-label="Synth engine">
-          <span>Engine</span>
-          <div class="pill-row">
-            <button
-              type="button"
-              class={{
-                pill: true,
-                compact: true,
-                active: props.engineMode === 'wasm',
-              }}
-              title={
-                props.wasmStatus === 'ready'
-                  ? '8.2 KB Rust/WASM AudioWorklet active (va-supersaw / fm-dx)'
-                  : props.wasmStatus === 'loading'
-                    ? 'Loading tone_synth.wasm AudioWorklet…'
-                    : props.wasmStatus === 'unavailable'
-                      ? 'AudioWorklet unavailable — falling back to Web Audio'
-                      : 'Will boot 8.2 KB Rust/WASM AudioWorklet on play'
-              }
-              onClick={() => props.onSelectEngineMode('wasm')}
-            >
-              WASM 8KB
-            </button>
-            <button
-              type="button"
-              class={{
-                pill: true,
-                compact: true,
-                active: props.engineMode === 'webaudio',
-              }}
-              onClick={() => props.onSelectEngineMode('webaudio')}
-            >
-              Web Audio
-            </button>
-          </div>
-        </div>
-
-        <div class="glide-control">
-          <span>Length</span>
-          <div class="pill-row">
-            <For each={DJ_TRACK_LENGTHS}>
-              {(bars) => (
-                <button
-                  type="button"
-                  class={{
-                    pill: true,
-                    compact: true,
-                    active: props.snapshot.barsPerTrack === bars,
-                  }}
-                  onClick={() => props.onSelectBarsPerTrack(bars)}
-                >
-                  {bars}b
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
-
-        <label class="range-control">
-          <span>
-            Vol{' '}
-            <strong>
-              {props.volume > 0 ? `+${props.volume}` : props.volume} dB
-            </strong>
-          </span>
-          <input
-            type="range"
-            min={-24}
-            max={2}
-            step={1}
-            value={props.volume}
-            onInput={(event) =>
-              props.onVolumeChange(Number(event.currentTarget.value))
-            }
-          />
-        </label>
-
-        <span
-          class={{
-            'dj-health-badge': true,
-            'dj-mono': true,
-            ok: (props.healthSnapshot?.state ?? 'ok') === 'ok',
-            warn: props.healthSnapshot?.state === 'warn',
-            dropout: props.healthSnapshot?.state === 'dropout',
-          }}
-          title={
-            props.healthSnapshot === undefined
-              ? 'Audio health monitor standby'
-              : `Peak: ${Number.isFinite(props.healthSnapshot.peakDb) ? `${props.healthSnapshot.peakDb.toFixed(1)} dB` : '-∞ dB'} · Nodes: ${props.healthSnapshot.activeNodes} · Context: ${props.healthSnapshot.contextState}`
-          }
-        >
-          <span class="dj-health-dot" aria-hidden="true" />
-          {(props.healthSnapshot?.state ?? 'ok').toUpperCase()}
-        </span>
-
-        <button
-          type="button"
-          class="dj-bad-btn"
-          aria-expanded={popoverOpen() ? 'true' : 'false'}
-          onClick={() => setPopoverOpen((open) => !open)}
-        >
-          Sounds Bad ({props.telemetryCount})
-        </button>
+        <span class="dj-station-tagline">{props.snapshot.station.tagline}</span>
       </div>
 
       <Show when={popoverOpen()}>
