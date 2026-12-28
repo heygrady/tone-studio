@@ -168,6 +168,65 @@ it('lets nothing past the ceiling', async () => {
   expect(loudest).toBeGreaterThan(-1.5)
 })
 
+it('clamps hot signals below 1.0 with zero NaN, supports ceiling={false} bypass, and limiter opt-in', async () => {
+  const hot = await listen(
+    () => (
+      <Master level={12}>
+        <Channel name="lead">
+          <Synth
+            id="hot"
+            volume={0}
+            oscillator={{ type: 'sine' }}
+            envelope={STEADY}
+          />
+        </Channel>
+      </Master>
+    ),
+    [[0, start('hot')]]
+  )
+  for (let i = 0; i < hot.left.length; i++) {
+    expect(Number.isFinite(hot.left[i])).toBe(true)
+    expect(Number.isFinite(hot.right[i])).toBe(true)
+  }
+  expect(peak(hot.left, 0, 1)).toBeLessThanOrEqual(1)
+  expect(dB(peak(hot.left, 0.2, 1))).toBeLessThan(-0.99)
+
+  const bypassed = await listen(
+    () => (
+      <Master level={12} ceiling={false}>
+        <Channel name="lead">
+          <Synth
+            id="hot"
+            volume={0}
+            oscillator={{ type: 'sine' }}
+            envelope={STEADY}
+          />
+        </Channel>
+      </Master>
+    ),
+    [[0, start('hot')]]
+  )
+  expect(peak(bypassed.left, 0.2, 1)).toBeGreaterThan(2)
+
+  const limited = await listen(
+    () => (
+      <Master level={12} limiter>
+        <Channel name="lead">
+          <Synth
+            id="hot"
+            volume={0}
+            oscillator={{ type: 'sine' }}
+            envelope={STEADY}
+          />
+        </Channel>
+      </Master>
+    ),
+    [[0, start('hot')]]
+  )
+  expect(peak(limited.left, 0, 1)).toBeLessThanOrEqual(1)
+  expect(dB(peak(limited.left, 0.2, 1))).toBeLessThan(-0.99)
+})
+
 it('pushes a sound down when something else asks for it', async () => {
   const [depth, setDepth] = createSignal(12)
   /** Goes to 1 at 0.3 and 0.7 seconds, for as long as a kick would. */
