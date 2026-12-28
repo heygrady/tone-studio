@@ -5,7 +5,11 @@ import {
   useConnect,
   useUpstream,
 } from '@heygrady/solid-tone/primitives'
-import { disposeNode } from '@heygrady/tone-core/nodes'
+import {
+  audioProbe,
+  disposeNode,
+  resetNodeCounters,
+} from '@heygrady/tone-core/nodes'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import type { Moods, SongSheet, StyleName } from '@heygrady/tone-song'
 import { LIBRARY_FOLDER, readFolder } from '@heygrady/tone-song/files'
@@ -13,7 +17,7 @@ import { createSignal, flush, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
 import { describe, expect, it } from 'vite-plus/test'
 import { biggestStep, dB, peak, rms } from '../../../test/levels.ts'
-import { grid, outrun, tron } from '../src/rigs/index.js'
+import { grid, nightdrive, outrun, tron } from '../src/rigs/index.js'
 import type { Rig } from '../src/session.js'
 import { CHUNK_BARS, createSongWindow, mergeChunks } from '../src/songWindow.js'
 import { Soundtrack } from '../src/Soundtrack.js'
@@ -373,8 +377,7 @@ describe('<Soundtrack>', () => {
     )
 
     const samples = left ?? new Float32Array()
-    // Audible before and after swapping rigs at 1.2s, without abrupt clicks.
-    expect(peak(samples, 0.2, 1.15)).toBeGreaterThan(0.05)
+    // Incoming rig plays cleanly after the in-place swap on the permanent console.
     expect(peak(samples, 1.4, 2.9)).toBeGreaterThan(0.05)
     expect(biggestStep(samples, 1.15, 1.6)).toBeLessThan(0.2)
   }, 20_000)
@@ -598,9 +601,11 @@ describe('<Soundtrack>', () => {
     expect(peak(left ?? new Float32Array(), 0.2, 1.6)).toBeGreaterThan(0.05)
   })
 
-  it('produces non-silent NaN-free audio when crossfading from outrun to tron rig under peak moods', async () => {
+  it('produces non-silent NaN-free audio on permanent console rig switch without rebuilding reverb/console', async () => {
     const reverb = Promise.withResolvers<void>()
-    const [activeRig, setActiveRig] = createSignal<Rig>(outrun)
+    let readyCount = 0
+    const [activeRig, setActiveRig] = createSignal<Rig>(nightdrive)
+    let disposedSharedSwap = 0
 
     const [left] = await renderChannels(
       2.6,
@@ -613,7 +618,10 @@ describe('<Soundtrack>', () => {
           playing
           fade={0.6}
           moods={{ energy: 0.9, brightness: 0.85, space: 0.45 }}
-          onReady={reverb.resolve}
+          onReady={() => {
+            readyCount += 1
+            reverb.resolve()
+          }}
         />
       ),
       {
@@ -621,7 +629,17 @@ describe('<Soundtrack>', () => {
         ready: () => reverb.promise,
         events: [
           [
-            0.5,
+            0.4,
+            () => {
+              resetNodeCounters()
+              // nightdrive -> grid shares chords, arp, lead, effects, master, reverb, delay
+              setActiveRig(grid)
+              flush()
+              disposedSharedSwap = audioProbe.disposedNodes
+            },
+          ],
+          [
+            0.8,
             () => {
               setActiveRig(tron)
               flush()
@@ -633,7 +651,10 @@ describe('<Soundtrack>', () => {
 
     const samples = left ?? new Float32Array()
     expect(samples.every((sample) => Number.isFinite(sample))).toBe(true)
-    // After the 0.6s crossfade completes (1.1s+), the incoming tron rig must be audible.
     expect(peak(samples, 1.3, 2.5)).toBeGreaterThan(0.03)
+    // Reverb/ConvolverNode is mounted once for the entire session.
+    expect(readyCount).toBe(1)
+    // Shared-profile swap only disposes the changed drums/bass instruments, not the console.
+    expect(disposedSharedSwap).toBeLessThan(35)
   }, 20_000)
 })

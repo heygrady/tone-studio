@@ -46,6 +46,9 @@ const TAPE_WARMTH_HZ = 14_500
 /** 16 steps at the slowest tempo, in seconds. */
 const LONGEST_DELAY = 6
 
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i])
+
 function InsertNode(props: {
   insert: ChannelInsert
   children: JSX.Element
@@ -165,14 +168,24 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       return known === group
     })
 
-  const Strips = (own: { group?: string }): JSX.Element => (
-    <>
-      <For each={partsIn(own.group)}>{(part) => <Strip part={part} />}</For>
-      <For each={layersIn(own.group)}>
-        {(name) => <LayerStrip name={name} />}
-      </For>
-    </>
-  )
+  const groupNames = createMemo(() => Object.keys(props.rig.groups), {
+    equals: sameList,
+  })
+
+  const Strips = (own: { group?: string }): JSX.Element => {
+    const parts = createMemo(() => partsIn(own.group), {
+      equals: sameList,
+    })
+    const layers = createMemo(() => layersIn(own.group), {
+      equals: sameList,
+    })
+    return (
+      <>
+        <For each={parts()}>{(part) => <Strip part={part} />}</For>
+        <For each={layers()}>{(name) => <LayerStrip name={name} />}</For>
+      </>
+    )
+  }
 
   const wrapTranspose = (instrument: Playable, semitones: number): Playable => {
     if (semitones === 0) return instrument
@@ -337,18 +350,15 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       <Master level={props.rig.master.level}>
         <Compressor threshold={-14} ratio={2.5} attack={0.02} release={0.18}>
           <Filter type="lowpass" frequency={TAPE_WARMTH_HZ} Q={0.5}>
-            <Show when={props.rig.returns.reverb.decay} keyed>
-              {(decay) => (
-                <Reverb decay={decay} wet={1} onReady={() => props.onReady?.()}>
-                  <Filter type="highpass" frequency={REVERB_FROM}>
-                    <Return
-                      name="reverb"
-                      level={props.rig.returns.reverb.level}
-                    />
-                  </Filter>
-                </Reverb>
-              )}
-            </Show>
+            <Reverb
+              decay={untrack(() => props.rig.returns.reverb.decay)}
+              wet={1}
+              onReady={() => props.onReady?.()}
+            >
+              <Filter type="highpass" frequency={REVERB_FROM}>
+                <Return name="reverb" level={props.rig.returns.reverb.level} />
+              </Filter>
+            </Reverb>
             <Channel
               name="delay"
               level={props.rig.returns.delay.level}
@@ -363,7 +373,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                 <Return name="delay" />
               </PingPongDelay>
             </Channel>
-            <For each={Object.keys(props.rig.groups)}>
+            <For each={groupNames()}>
               {(name) => (
                 <Group name={name} level={props.rig.groups[name]?.level}>
                   <Strips group={name} />

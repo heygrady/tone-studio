@@ -29,14 +29,7 @@ import {
   type StyleProfile,
 } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
-import {
-  createMemo,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-  untrack,
-} from 'solid-js'
+import { createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import * as Tone from 'tone'
 import { cueMoods, type MusicCue } from './director.js'
 import {
@@ -256,78 +249,6 @@ function OutputFader(props: {
   return <Provider>{props.children}</Provider>
 }
 
-const EQUAL_POWER_POINTS = 16
-
-function equalPowerCurve(from: number, to: number): number[] {
-  const curve: number[] = []
-  for (let i = 0; i < EQUAL_POWER_POINTS; i++) {
-    const t = i / (EQUAL_POWER_POINTS - 1)
-    if (to >= from) {
-      curve.push(from + (to - from) * Math.sin(t * Math.PI * 0.5))
-    } else {
-      curve.push(to + (from - to) * Math.cos(t * Math.PI * 0.5))
-    }
-  }
-  return curve
-}
-
-function SlotFader(props: {
-  initialGain: number
-  gain: number
-  fade: number
-  children?: JSX.Element
-}): JSX.Element {
-  let current = untrack(() => props.initialGain)
-  const { Provider } = createAudioNode(props, {
-    factory: () => new Tone.Gain(untrack(() => props.initialGain)),
-    sync: (node, { gain, fade }) => {
-      if (gain === current) return
-      const from = current
-      current = gain
-      if (fade <= 0) {
-        safeRamp(node.gain, gain, 0)
-        return
-      }
-      const startTime = Tone.now()
-      try {
-        node.gain.cancelAndHoldAtTime(startTime)
-        node.gain.setValueCurveAtTime(
-          equalPowerCurve(from, gain),
-          startTime,
-          fade
-        )
-      } catch {
-        safeRamp(node.gain, gain, fade, startTime)
-      }
-    },
-  })
-  return <Provider>{props.children}</Provider>
-}
-
-interface RigSlot {
-  readonly id: number
-  readonly rig: Rig
-  readonly patchBay: PatchBay
-  readonly initialGain: number
-  readonly gain: () => number
-  readonly setGain: (value: number) => void
-  readonly fade: () => number
-  readonly setFade: (value: number) => void
-}
-
-function makeRigSlot(
-  id: number,
-  rig: Rig,
-  patchBay: PatchBay,
-  initialGain: number,
-  targetGain: number,
-  initialFade: number
-): RigSlot {
-  const [gain, setGain] = createSignal(targetGain)
-  const [fade, setFade] = createSignal(initialFade)
-  return { id, rig, patchBay, initialGain, gain, setGain, fade, setFade }
-}
-
 function SoundtrackRoom(props: {
   rig: Rig
   sheets: readonly SongSheet[]
@@ -339,7 +260,6 @@ function SoundtrackRoom(props: {
   moods?: Partial<Moods> | undefined
   dnaStrength: number
   mixEngineer: MixEngineer
-  fade: number
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -351,21 +271,9 @@ function SoundtrackRoom(props: {
   const clock = useClock()
   const step = useStep()
 
-  let nextSlotId = 1
-  const initialSlot = makeRigSlot(
-    nextSlotId,
-    untrack(() => props.rig),
-    createPatchBay(),
-    1,
-    1,
-    0
-  )
-  const [slots, setSlots] = createSignal<readonly RigSlot[]>([initialSlot])
-  const [activeSlotId, setActiveSlotId] = createSignal(initialSlot.id)
-  let activeRig: Rig = initialSlot.rig
-  let activePatchBay: PatchBay = initialSlot.patchBay
-  const outgoingBays = new Set<PatchBay>()
-  const cleanupTimers = new Map<number, number>()
+  // Permanent PatchBay & Console: rigs swap reactively in-place without
+  // tearing down Master, Compressor, Reverb, Delay, or unchanged channels.
+  const patchBay = createPatchBay()
 
   let activityListener = untrack(() => props.onActivity)
   createAudioEffect(
@@ -375,19 +283,9 @@ function SoundtrackRoom(props: {
     }
   )
 
-  const clearSlotTimers = () => {
-    const ctx = Tone.getContext()
-    for (const timer of cleanupTimers.values()) ctx.clearTimeout(timer)
-    cleanupTimers.clear()
-  }
-  onCleanup(clearSlotTimers)
-
   const router = {
     play(midi: Parameters<PatchBay['play']>[0]) {
-      activePatchBay.play(midi)
-      if (midi.kind === 'off') {
-        for (const bay of outgoingBays) bay.play(midi)
-      }
+      patchBay.play(midi)
       if (activityListener !== undefined) {
         try {
           activityListener(midi)
@@ -400,54 +298,6 @@ function SoundtrackRoom(props: {
 
   const sequencer = createSequencer(router, clock)
   onCleanup(() => sequencer.dispose())
-
-  // Equal-power A/B rig crossfade when props.rig changes identity.
-  createAudioEffect(
-    () => props.rig,
-    (nextRig) => {
-      if (nextRig === activeRig) return
-      activeRig = nextRig
-      const fade = untrack(() => props.fade)
-      const incomingBay = createPatchBay()
-      const incomingId = ++nextSlotId
-
-      if (fade <= 0) {
-        clearSlotTimers()
-        outgoingBays.clear()
-        activePatchBay = incomingBay
-        setActiveSlotId(incomingId)
-        setSlots([makeRigSlot(incomingId, nextRig, incomingBay, 1, 1, 0)])
-        return
-      }
-
-      const previous = untrack(slots)
-      for (const slot of previous) {
-        outgoingBays.add(slot.patchBay)
-        slot.setFade(fade)
-        slot.setGain(0)
-      }
-      activePatchBay = incomingBay
-      setActiveSlotId(incomingId)
-
-      const incoming = makeRigSlot(incomingId, nextRig, incomingBay, 0, 1, fade)
-      setSlots([...previous, incoming])
-
-      if (!Tone.getContext().isOffline) {
-        for (const old of previous) {
-          const existingTimer = cleanupTimers.get(old.id)
-          if (existingTimer !== undefined) {
-            Tone.getContext().clearTimeout(existingTimer)
-          }
-          const timer = Tone.getContext().setTimeout(() => {
-            cleanupTimers.delete(old.id)
-            outgoingBays.delete(old.patchBay)
-            setSlots((current) => current.filter((item) => item.id !== old.id))
-          }, fade + 0.05)
-          cleanupTimers.set(old.id, timer)
-        }
-      }
-    }
-  )
 
   // Smooth exponential slewing for semantic `cue` changes across beat ticks
   // so cruise -> build -> peak never jumps instantaneously.
@@ -656,56 +506,42 @@ function SoundtrackRoom(props: {
     props.onReady?.()
   }
 
+  // Apply per-song Timbral DNA in-place from the actually playing sheet
+  // so switching songs or rigs glides knobs smoothly on the permanent console.
+  const dnaRig = createMemo(() =>
+    props.dnaStrength > 0
+      ? mutateRig(
+          props.rig,
+          `${activeSheetName()}:${props.seed}`,
+          props.dnaStrength
+        )
+      : props.rig
+  )
+  const mixedRig = createMemo(() =>
+    props.mixEngineer(dnaRig(), {
+      moods: effectiveMoods(),
+      phrasePhase: phrasePhaseAt(mixStep()),
+    })
+  )
+  createAudioEffect(
+    () => ({
+      rig: mixedRig(),
+      moods: effectiveMoods(),
+      notify: props.onLiveRig,
+    }),
+    (entry) => {
+      if (entry.notify === undefined) return
+      entry.notify(entry.rig, entry.moods)
+    }
+  )
+
   return (
-    <For each={slots()}>
-      {(slot) => {
-        // Apply per-song Timbral DNA in-place from the actually playing sheet
-        // so switching songs glides knobs smoothly without rebuilding RigConsole.
-        const dnaRig = createMemo(() =>
-          props.dnaStrength > 0
-            ? mutateRig(
-                slot.rig,
-                `${activeSheetName()}:${props.seed}`,
-                props.dnaStrength
-              )
-            : slot.rig
-        )
-        const mixedRig = createMemo(() =>
-          props.mixEngineer(dnaRig(), {
-            moods: effectiveMoods(),
-            phrasePhase: phrasePhaseAt(mixStep()),
-          })
-        )
-        createAudioEffect(
-          () =>
-            slot.id === activeSlotId()
-              ? {
-                  rig: mixedRig(),
-                  moods: effectiveMoods(),
-                  notify: props.onLiveRig,
-                }
-              : undefined,
-          (entry) => {
-            if (entry?.notify === undefined) return
-            entry.notify(entry.rig, entry.moods)
-          }
-        )
-        return (
-          <SlotFader
-            initialGain={slot.initialGain}
-            gain={slot.gain()}
-            fade={slot.fade()}
-          >
-            <RigConsole
-              rig={mixedRig()}
-              tempo={delayTempo()}
-              patchBay={slot.patchBay}
-              onReady={handleReady}
-            />
-          </SlotFader>
-        )
-      }}
-    </For>
+    <RigConsole
+      rig={mixedRig()}
+      tempo={delayTempo()}
+      patchBay={patchBay}
+      onReady={handleReady}
+    />
   )
 }
 
@@ -851,7 +687,6 @@ function SoundtrackPlayer(props: {
           moods={props.moods}
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
-          fade={props.fade}
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
