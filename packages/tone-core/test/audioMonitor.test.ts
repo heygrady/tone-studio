@@ -9,11 +9,16 @@ import {
 
 function makeFakeContext(initialState: AudioContextState = 'running') {
   let state: AudioContextState = initialState
+  let currentTime = 1
+  let autoAdvance = true
   const listeners = new Set<() => void>()
   let samples: Float32Array = new Float32Array(256).fill(0.25)
   const resume = vi.fn(async () => {
     state = 'running'
     for (const cb of listeners) cb()
+  })
+  const suspend = vi.fn(async () => {
+    state = 'suspended'
   })
 
   const analyser = {
@@ -27,11 +32,19 @@ function makeFakeContext(initialState: AudioContextState = 'running') {
   const destination = {
     connect: vi.fn(),
     disconnect: vi.fn(),
+    mute: false,
+    volume: { value: -2 },
   }
 
   const context = {
     get state() {
       return state
+    },
+    get currentTime() {
+      if (autoAdvance && state === 'running') {
+        currentTime += 0.5
+      }
+      return currentTime
     },
     createAnalyser: vi.fn(() => analyser),
     addEventListener: vi.fn((event: string, cb: () => void) => {
@@ -41,6 +54,7 @@ function makeFakeContext(initialState: AudioContextState = 'running') {
       if (event === 'statechange') listeners.delete(cb)
     }),
     resume,
+    suspend,
   } as unknown as AudioContext
 
   return {
@@ -48,12 +62,16 @@ function makeFakeContext(initialState: AudioContextState = 'running') {
     destination,
     analyser,
     resume,
+    suspend,
     setSamples(next: Float32Array) {
       samples = next
     },
     setState(next: AudioContextState) {
       state = next
       for (const cb of listeners) cb()
+    },
+    setFrozen(frozen: boolean) {
+      autoAdvance = !frozen
     },
   }
 }
@@ -169,6 +187,42 @@ describe('createAudioMonitor', () => {
     expect(events.at(-1)?.kind).toBe('audio-error')
     expect(events.at(-1)?.source).toBe('Soundtrack')
     expect(events.at(-1)?.error).toBe('boom')
+
+    monitor.dispose()
+  })
+
+  it('detects clock-frozen after 2 stalled polls, kicks CoreAudio, and exposes destination fields', async () => {
+    const fake = makeFakeContext('running')
+    fake.destination.mute = true
+    fake.destination.volume.value = -6
+    const events: AudioHealthEvent[] = []
+    const monitor = createAudioMonitor({
+      context: fake.context,
+      destination: fake.destination,
+      pollMs: 500,
+      autoResume: true,
+      expectingAudio: true,
+      attachGlobal: false,
+    })
+    monitor.onEvent((e) => events.push(e))
+
+    const first = monitor.poll()
+    expect(first.contextTimeAdvancing).toBe(true)
+    expect(first.destinationMuted).toBe(true)
+    expect(first.destinationVolumeDb).toBe(-6)
+
+    fake.setFrozen(true)
+    expect(monitor.poll().state).toBe('ok') // 1 stalled poll
+    const stalled = monitor.poll() // 2 consecutive stalled polls -> clock-frozen
+    expect(stalled.state).toBe('dropout')
+    expect(stalled.contextTimeAdvancing).toBe(false)
+    expect(events.at(-1)?.kind).toBe('clock-frozen')
+    expect(events.at(-1)?.destinationMuted).toBe(true)
+    expect(events.at(-1)?.destinationVolumeDb).toBe(-6)
+
+    await Promise.resolve()
+    expect(fake.suspend).toHaveBeenCalledTimes(1)
+    expect(fake.resume).toHaveBeenCalledTimes(1)
 
     monitor.dispose()
   })

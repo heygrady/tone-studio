@@ -7,6 +7,7 @@ export type AudioHealthState = 'ok' | 'warn' | 'dropout'
 /** Specific audio health anomaly or recovery event emitted by `createAudioMonitor`. */
 export type AudioHealthEventKind =
   | 'nan-poison'
+  | 'clock-frozen'
   | 'silent-dropout'
   | 'context-suspended'
   | 'context-interrupted'
@@ -22,6 +23,10 @@ export interface AudioHealthEvent {
   readonly peakDb: number
   readonly activeNodes: number
   readonly contextState: string
+  readonly contextTime: number
+  readonly contextTimeAdvancing: boolean
+  readonly destinationMuted: boolean
+  readonly destinationVolumeDb: number
   readonly source?: string | undefined
   readonly error?: string | undefined
 }
@@ -31,6 +36,10 @@ export interface AudioHealthSnapshot {
   readonly running: boolean
   readonly expectingAudio: boolean
   readonly contextState: string
+  readonly contextTime: number
+  readonly contextTimeAdvancing: boolean
+  readonly destinationMuted: boolean
+  readonly destinationVolumeDb: number
   readonly peak: number
   readonly peakDb: number
   readonly hasNan: boolean
@@ -57,6 +66,8 @@ export interface AudioMonitorOptions {
     | {
         connect: (target: AudioNode) => unknown
         disconnect?: (target?: AudioNode) => unknown
+        mute?: boolean | undefined
+        volume?: { value: number } | undefined
       }
     | undefined
   /** Optional custom Web Audio context (defaults to `Tone.getContext().rawContext`). */
@@ -89,6 +100,8 @@ const DEFAULT_SILENT_DROPOUT_MS = 3000
 const DEFAULT_MAX_ACTIVE_NODES = 500
 const SILENCE_THRESHOLD = 1e-5
 const RESUME_COOLDOWN_MS = 2000
+const CLOCK_KICK_COOLDOWN_MS = 10_000
+const FROZEN_POLL_THRESHOLD = 2
 
 function peakToDb(peak: number): number {
   if (!Number.isFinite(peak) || peak <= 0) return -Infinity
@@ -146,9 +159,16 @@ export function createAudioMonitor(
   let peakDb = -Infinity
   let hasNan = false
   let silentMs = 0
+  let contextTime = 0
+  let contextTimeAdvancing = true
+  let lastContextTime: number | undefined
+  let frozenPolls = 0
+  let destinationMuted = false
+  let destinationVolumeDb = 0
   let lastEvent: AudioHealthEvent | undefined
   let lastAlertKind: AudioHealthEventKind | undefined
   let lastResumeAttemptAt = 0
+  let lastClockKickAt = 0
 
   const resolveContext = (): BaseAudioContext | undefined => {
     if (options.context !== undefined) return options.context
@@ -156,6 +176,22 @@ export function createAudioMonitor(
       return Tone.getContext().rawContext as BaseAudioContext
     } catch {
       return undefined
+    }
+  }
+
+  const readDestinationState = () => {
+    try {
+      const dest =
+        options.destination ??
+        (Tone.getDestination() as unknown as {
+          mute?: boolean | undefined
+          volume?: { value: number } | undefined
+        })
+      destinationMuted = Boolean(dest.mute)
+      const vol = dest.volume?.value
+      destinationVolumeDb = typeof vol === 'number' ? vol : 0
+    } catch {
+      // Ignore headless/uninitialized destination reads.
     }
   }
 
@@ -176,6 +212,10 @@ export function createAudioMonitor(
       peakDb,
       activeNodes: audioProbe.activeNodes,
       contextState: getContextState(),
+      contextTime,
+      contextTimeAdvancing,
+      destinationMuted,
+      destinationVolumeDb,
       ...(extra?.source !== undefined && { source: extra.source }),
       ...(extra?.error !== undefined && { error: extra.error }),
     }
@@ -188,6 +228,32 @@ export function createAudioMonitor(
       }
     }
     return event
+  }
+
+  const maybeKickFrozenClock = (ctx: BaseAudioContext | undefined) => {
+    if (!autoResume || ctx === undefined) return
+    if (
+      !('suspend' in ctx) ||
+      typeof ctx.suspend !== 'function' ||
+      !('resume' in ctx) ||
+      typeof ctx.resume !== 'function'
+    ) {
+      return
+    }
+    const now = Date.now()
+    if (now - lastClockKickAt < CLOCK_KICK_COOLDOWN_MS) return
+    lastClockKickAt = now
+    try {
+      const audioCtx = ctx as AudioContext
+      void audioCtx
+        .suspend()
+        .then(() => audioCtx.resume())
+        .catch(() => {
+          // Ignore browser kick errors.
+        })
+    } catch {
+      // Ignore synchronous kick errors.
+    }
   }
 
   const maybeAutoResume = (ctx: BaseAudioContext | undefined) => {
@@ -271,6 +337,10 @@ export function createAudioMonitor(
     running,
     expectingAudio,
     contextState: getContextState(),
+    contextTime,
+    contextTimeAdvancing,
+    destinationMuted,
+    destinationVolumeDb,
     peak,
     peakDb,
     hasNan,
@@ -284,9 +354,24 @@ export function createAudioMonitor(
   const poll = (): AudioHealthSnapshot => {
     if (disposed) return buildSnapshot()
     ensureAnalyser()
+    readDestinationState()
 
     const ctx = resolveContext()
     const ctxState = ctx?.state ?? 'unknown'
+    const ct =
+      ctx !== undefined && typeof ctx.currentTime === 'number'
+        ? ctx.currentTime
+        : 0
+    contextTime = ct
+    contextTimeAdvancing =
+      lastContextTime !== undefined ? ct > lastContextTime : true
+    lastContextTime = ct
+
+    if (ctxState === 'running' && !contextTimeAdvancing) {
+      frozenPolls += 1
+    } else {
+      frozenPolls = 0
+    }
 
     if (analyser !== undefined && buffer !== undefined) {
       analyser.getFloatTimeDomainData(buffer)
@@ -321,6 +406,19 @@ export function createAudioMonitor(
     if (ctxState === 'suspended' || (ctxState as string) === 'interrupted') {
       silentMs = 0
       handleStateChange()
+      return buildSnapshot()
+    }
+
+    if (ctxState === 'running' && frozenPolls >= FROZEN_POLL_THRESHOLD) {
+      if (lastAlertKind !== 'clock-frozen') {
+        lastAlertKind = 'clock-frozen'
+        emit(
+          'clock-frozen',
+          'dropout',
+          `AudioContext.currentTime stalled at ${ct.toFixed(2)}s for ${frozenPolls * pollMs}ms`
+        )
+      }
+      maybeKickFrozenClock(ctx)
       return buildSnapshot()
     }
 
