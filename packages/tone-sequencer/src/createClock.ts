@@ -94,7 +94,12 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
       }
       const late = at < now
       const step = { index, at: late ? now : at, length, late }
-      recent = [...recent.filter((old) => old.at + old.length > now), step]
+      while (recent.length > 0) {
+        const head = recent[0]
+        if (head !== undefined && head.at + head.length <= now) recent.shift()
+        else break
+      }
+      recent.push(step)
       for (const { onStep } of listeners) onStep?.(step)
     }
   }

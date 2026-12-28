@@ -28,6 +28,7 @@ import {
 import type { PatchBay, Playable } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
@@ -37,7 +38,12 @@ import {
   untrack,
 } from 'solid-js'
 import type { ToneAudioNode } from 'tone'
-import type { ChannelInsert, Rig } from './session.js'
+import {
+  type ChannelInsert,
+  estimateRigNodes,
+  type Rig,
+  RIG_BUDGET_WARN,
+} from './session.js'
 
 /** Nothing lower than this goes into the reverb, in Hz. It would only be mud. */
 const REVERB_FROM = 250
@@ -48,6 +54,29 @@ const LONGEST_DELAY = 6
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i])
+
+function sameInsert(a: ChannelInsert, b: ChannelInsert): boolean {
+  if (a.type !== b.type) return false
+  const keysA = Object.keys(a) as (keyof ChannelInsert)[]
+  const keysB = Object.keys(b) as (keyof ChannelInsert)[]
+  if (keysA.length !== keysB.length) return false
+  return keysA.every((key) => a[key] === b[key])
+}
+
+function sameInserts(
+  a: readonly ChannelInsert[] | undefined,
+  b: readonly ChannelInsert[] | undefined
+): boolean {
+  if (a === b) return true
+  if (a === undefined || b === undefined) return false
+  return (
+    a.length === b.length &&
+    a.every((item, i) => {
+      const other = b[i]
+      return other !== undefined && sameInsert(item, other)
+    })
+  )
+}
 
 function InsertNode(props: {
   insert: ChannelInsert
@@ -149,6 +178,18 @@ export interface RigConsoleProps {
  */
 export function RigConsole(props: RigConsoleProps): JSX.Element {
   const [kick, setKick] = createSignal<ToneAudioNode>()
+
+  let warnedBudget = false
+  createEffect(
+    () => estimateRigNodes(props.rig),
+    (nodes) => {
+      if (warnedBudget || nodes <= RIG_BUDGET_WARN) return
+      warnedBudget = true
+      console.warn(
+        `[tone-session] Rig estimated ${nodes} concurrent audio nodes (budget ${RIG_BUDGET_WARN}); consider fewer polyphonic voices or layers.`
+      )
+    }
+  )
 
   const stepsToSeconds = (count: number) => (count * 60) / props.tempo / 4
 
@@ -273,6 +314,9 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             ...(delay !== undefined && { delay }),
           }
         })
+        const inserts = createMemo(() => part().channel.inserts, {
+          equals: sameInserts,
+        })
         return (
           <Channel
             name={own.part}
@@ -282,7 +326,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <InsertChain inserts={part().channel.inserts}>
+              <InsertChain inserts={inserts()}>
                 <Show when={part().profile} keyed>
                   {(profile) => (
                     <Player
@@ -317,6 +361,9 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             ...(delay !== undefined && { delay }),
           }
         })
+        const inserts = createMemo(() => layer().channel.inserts, {
+          equals: sameInserts,
+        })
         return (
           <Channel
             name={own.name}
@@ -326,7 +373,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <InsertChain inserts={layer().channel.inserts}>
+              <InsertChain inserts={inserts()}>
                 <Show when={layer().profile} keyed>
                   {(profile) => (
                     <Player

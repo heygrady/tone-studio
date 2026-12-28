@@ -8,6 +8,18 @@ const REACH = [-12, 15] as const
 const USUAL_LEVEL = 0.25
 /** What the shaper can take. More than its input would be cut off. */
 const HEADROOM = 16
+const CURVE_SAMPLES = 8193
+
+/** Precomputed immutable tanh curve shared across all `createColor()` instances. */
+const SHARED_TANH_CURVE = (() => {
+  const curve = new Float32Array(CURVE_SAMPLES)
+  const half = (CURVE_SAMPLES - 1) / 2
+  for (let i = 0; i < CURVE_SAMPLES; i++) {
+    const x = (i - half) / half
+    curve[i] = Math.tanh(x * HEADROOM)
+  }
+  return curve
+})()
 
 export interface Color {
   input: Tone.ToneAudioNode
@@ -20,7 +32,7 @@ export interface Color {
 /** The knob `color`: pushes a sound until it gets rough, but not louder. */
 export function createColor(): Color {
   const push = new Tone.Gain(1)
-  const shaper = new Tone.WaveShaper((x) => Math.tanh(x * HEADROOM), 8193)
+  const shaper = new Tone.WaveShaper(SHARED_TANH_CURVE)
   const pull = new Tone.Gain(1)
   push.chain(shaper, pull)
 
