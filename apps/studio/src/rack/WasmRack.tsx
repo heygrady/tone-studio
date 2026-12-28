@@ -120,6 +120,8 @@ export function WasmRack(): JSX.Element {
         }
 
         if (workletNode !== undefined) {
+          workletNode.port.postMessage({ type: 'allNotesOff' })
+          workletNode.port.postMessage({ type: 'dispose' })
           workletNode.disconnect()
           workletNode = undefined
         }
@@ -301,6 +303,7 @@ export function WasmRack(): JSX.Element {
   onCleanup(() => {
     stopArp()
     workletNode?.port.postMessage({ type: 'allNotesOff' })
+    workletNode?.port.postMessage({ type: 'dispose' })
     workletNode?.disconnect()
     gainNode?.dispose()
     workletNode = undefined

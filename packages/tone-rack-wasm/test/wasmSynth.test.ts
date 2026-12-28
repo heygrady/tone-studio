@@ -211,9 +211,14 @@ describe('tone-rack-wasm', () => {
 
     const outL = new Float32Array(128)
     const outR = new Float32Array(128)
-    proc.process([], [[outL, outR]])
+    expect(proc.process([], [[outL, outR]])).toBe(true)
     const { peak } = measureBlocks(outL, outR)
     expect(peak).toBeGreaterThan(0.01)
+
+    // Dispose stops the AudioWorkletProcessor immediately and clears its handler.
+    proc.port.onmessage?.({ data: { type: 'dispose' } })
+    expect(proc.port.onmessage).toBeNull()
+    expect(proc.process([], [[outL, outR]])).toBe(false)
   })
 
   it('shapes onset, sustain, filterEnv, and glide via params 5..8', async () => {
