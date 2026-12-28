@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import * as Tone from 'tone'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
@@ -84,24 +86,32 @@ describe('createWasmSynth', () => {
     synth.play({ kind: 'on', at: 1.0, note: 36, loudness: 100 })
     expect(mock.messages).toHaveLength(1)
 
-    // In-range note within 4ms fires immediately.
-    synth.play({ kind: 'on', at: 1.002, note: 60, loudness: 127 })
+    // Normalized 0..1 loudness (as emitted by @heygrady/tone-midi) passes through directly.
+    synth.play({ kind: 'on', at: 1.002, note: 60, loudness: 0.8 })
     expect(mock.messages[1]).toEqual({
       type: 'noteOn',
       midiNote: 60,
+      velocity: 0.8,
+    })
+
+    // Raw 0..127 MIDI velocity is still normalized cleanly.
+    synth.play({ kind: 'on', at: 1.002, note: 64, loudness: 127 })
+    expect(mock.messages[2]).toEqual({
+      type: 'noteOn',
+      midiNote: 64,
       velocity: 1,
     })
 
     // Note off fires immediately too.
     synth.play({ kind: 'off', at: 1.003, note: 60 })
-    expect(mock.messages[2]).toEqual({ type: 'noteOff', midiNote: 60 })
+    expect(mock.messages[3]).toEqual({ type: 'noteOff', midiNote: 60 })
 
     // Knobs clamp to [0, 1] and map to setParam.
     synth.turn('tone', 1.5)
     synth.turn('space', -0.2)
     synth.turn('decay', 0.4)
     synth.turn('color', 0.7)
-    expect(mock.messages.slice(3)).toEqual([
+    expect(mock.messages.slice(4)).toEqual([
       { type: 'setParam', param: 'tone', value: 1 },
       { type: 'setParam', param: 'space', value: 0 },
       { type: 'setParam', param: 'decay', value: 0.4 },
@@ -141,5 +151,14 @@ describe('createWasmSynth', () => {
       mock.messages.some((msg) => msg.type === 'noteOn' && msg.midiNote === 67)
     ).toBe(false)
     expect(mock.messages.at(-1)).toEqual({ type: 'allNotesOff' })
+  })
+
+  it('builds dist/worklet.js with zero tone import for AudioWorkletGlobalScope safety', async () => {
+    const workletPath = fileURLToPath(
+      new URL('../dist/worklet.js', import.meta.url)
+    )
+    const source = await readFile(workletPath, 'utf8')
+    expect(source).not.toMatch(/from\s+['"]tone['"]/)
+    expect(source).not.toMatch(/import\s+['"]tone['"]/)
   })
 })

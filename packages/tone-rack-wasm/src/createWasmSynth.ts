@@ -4,7 +4,7 @@ import {
   type WasmSynthCoreName,
   type WasmSynthParam,
   type WorkletMessage,
-} from './index.js'
+} from './worklet.js'
 
 /** Structural MIDI event matching `@heygrady/tone-midi`'s `Midi` union. */
 export type WasmMidiEvent =
@@ -169,17 +169,18 @@ export function createWasmSynth(
   }
 
   if (workletNode !== undefined) {
-    // Bridge native AudioWorkletNode into Tone.Volume input when backed by real AudioNode.
-    const dest = output.input as unknown
-    if (
-      dest !== null &&
-      typeof dest === 'object' &&
-      ('context' in dest || options.createWorkletNode !== undefined)
-    ) {
+    if (options.createWorkletNode !== undefined) {
+      workletNode.connect(output.input as unknown as AudioNode)
+    } else {
       try {
-        workletNode.connect(dest as AudioNode)
-      } catch {
-        // Ignore bridge mismatch in partial mock environments.
+        // Tone.Volume.input is a Tone.Gain wrapper, not a native AudioNode;
+        // Tone.connect unwraps the ToneAudioNode destination cleanly.
+        Tone.connect(workletNode as unknown as AudioNode, output)
+      } catch (err) {
+        console.error(
+          '[tone-rack-wasm] Failed to connect AudioWorkletNode to output:',
+          err
+        )
       }
     }
 
@@ -212,7 +213,10 @@ export function createWasmSynth(
     play(midi) {
       if (disposed || midi.note < lowNote || midi.note > highNote) return
       if (midi.kind === 'on') {
-        const velocity = Math.max(0, Math.min(1, midi.loudness / 127))
+        const velocity =
+          midi.loudness > 1
+            ? Math.min(1, midi.loudness / 127)
+            : Math.max(0, midi.loudness)
         schedule(midi.at, () => {
           post({ type: 'noteOn', midiNote: midi.note, velocity })
         })
