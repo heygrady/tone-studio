@@ -9,7 +9,13 @@ import {
 import type { BarInspection } from '@heygrady/tone-song'
 import { library } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, onCleanup, onSettled } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+  untrack,
+} from 'solid-js'
 import './dj.css'
 import {
   createLiveDj,
@@ -27,19 +33,53 @@ import { TransportBar } from './TransportBar.js'
 
 const LED_DECAY_MS = 160
 const RIG_CROSSFADE_S = 1.5
+const HMR_KEY = 'tone-studio.dj-hmr.v1'
+
+interface HmrDjState {
+  playing: boolean
+  station: DjStationId
+  seed: string
+  bars: number
+  track: number
+}
+
+function readHmrState(): HmrDjState | undefined {
+  if (typeof window === 'undefined') return undefined
+  try {
+    const raw = window.sessionStorage.getItem(HMR_KEY)
+    if (raw === null) return undefined
+    window.sessionStorage.removeItem(HMR_KEY)
+    const parsed = JSON.parse(raw) as Partial<HmrDjState>
+    if (
+      typeof parsed.playing === 'boolean' &&
+      isStationId(parsed.station ?? null) &&
+      typeof parsed.seed === 'string' &&
+      typeof parsed.bars === 'number' &&
+      typeof parsed.track === 'number'
+    ) {
+      return parsed as HmrDjState
+    }
+  } catch {
+    // Ignore storage failures.
+  }
+  return undefined
+}
 
 function isStationId(value: string | null): value is DjStationId {
   return value !== null && (DJ_STATION_IDS as readonly string[]).includes(value)
 }
 
-function readInitialUrlParams(): {
-  station: DjStationId
-  seed: string
-  bars: number
-  track: number
-} {
+function readInitialUrlParams(): HmrDjState {
+  const restored = readHmrState()
+  if (restored !== undefined) return restored
   if (typeof window === 'undefined') {
-    return { station: 'synthwave-fm', seed: 'radio-1', bars: 48, track: 1 }
+    return {
+      playing: false,
+      station: 'synthwave-fm',
+      seed: 'radio-1',
+      bars: 48,
+      track: 1,
+    }
   }
   const params = new URLSearchParams(window.location.search)
   const rawStation = params.get('station')
@@ -56,7 +96,7 @@ function readInitialUrlParams(): {
     Number.isFinite(rawTrack) && rawTrack >= 1
       ? Math.min(200, Math.round(rawTrack))
       : 1
-  return { station, seed, bars, track }
+  return { playing: false, station, seed, bars, track }
 }
 
 function syncUrl(
@@ -93,9 +133,27 @@ export function DjPlayer(): JSX.Element {
   }
 
   const initialSnap = dj.snapshot()
-  const [playing, setPlaying] = createSignal(false)
+  const [playing, setPlaying] = createSignal(initial.playing)
   const [volume, setVolume] = createSignal(-2)
   const [snapshot, setSnapshot] = createSignal(initialSnap)
+
+  if (import.meta.hot !== undefined) {
+    import.meta.hot.dispose(() => {
+      try {
+        const snap = dj.snapshot()
+        const state: HmrDjState = {
+          playing: untrack(playing),
+          station: snap.station.id,
+          seed: initial.seed,
+          bars: snap.barsPerTrack,
+          track: snap.current.index,
+        }
+        window.sessionStorage.setItem(HMR_KEY, JSON.stringify(state))
+      } catch {
+        // Ignore storage errors during HMR.
+      }
+    })
+  }
   const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
     initialSnap.current.rigId
   )

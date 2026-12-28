@@ -598,7 +598,7 @@ describe('<Soundtrack>', () => {
     expect(peak(left ?? new Float32Array(), 0.2, 1.6)).toBeGreaterThan(0.05)
   })
 
-  it('produces non-silent audio when crossfading from outrun to tron rig with layers', async () => {
+  it('produces non-silent NaN-free audio when crossfading from outrun to tron rig under peak moods', async () => {
     const reverb = Promise.withResolvers<void>()
     const [activeRig, setActiveRig] = createSignal<Rig>(outrun)
 
@@ -612,6 +612,7 @@ describe('<Soundtrack>', () => {
           seed={7}
           playing
           fade={0.6}
+          moods={{ energy: 0.9, brightness: 0.85, space: 0.45 }}
           onReady={reverb.resolve}
         />
       ),
@@ -630,7 +631,9 @@ describe('<Soundtrack>', () => {
       }
     )
 
+    const samples = left ?? new Float32Array()
+    expect(samples.every((sample) => Number.isFinite(sample))).toBe(true)
     // After the 0.6s crossfade completes (1.1s+), the incoming tron rig must be audible.
-    expect(peak(left ?? new Float32Array(), 1.3, 2.5)).toBeGreaterThan(0.03)
+    expect(peak(samples, 1.3, 2.5)).toBeGreaterThan(0.03)
   })
 })
