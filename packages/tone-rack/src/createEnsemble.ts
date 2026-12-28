@@ -19,14 +19,14 @@ export const ENSEMBLE_PRESETS: Readonly<Record<EnsembleMode, EnsembleParams>> =
   {
     juno: {
       rateHz: 0.55,
-      centerSec: 0.005,
+      centerSec: 0.006,
       depthSec: 0.0025,
       cutoffHz: 7200,
       pans: [-0.85, 0, 0.85],
     },
     solina: {
       rateHz: 0.6,
-      centerSec: 0.006,
+      centerSec: 0.0065,
       depthSec: 0.003,
       cutoffHz: 6500,
       pans: [-1, 0, 1],
@@ -37,6 +37,7 @@ export const ENSEMBLE_PRESETS: Readonly<Record<EnsembleMode, EnsembleParams>> =
 
 const MAX_DELAY_SEC = 0.05
 const TAP_PHASES = [0, 120, 240] as const
+const TAP_NORM_GAIN = 1 / 3
 
 export interface Ensemble {
   readonly input: Tone.ToneAudioNode
@@ -47,33 +48,43 @@ export interface Ensemble {
   readonly dispose: () => void
 }
 
-function clampDelayBounds(centerSec: number, depthSec: number) {
+function clampDelayBounds(
+  centerSec: number,
+  depthSec: number,
+  vibratoDepthSec = 0
+) {
+  const safeVibrato = Number.isFinite(vibratoDepthSec)
+    ? Math.min(0.001, Math.max(0, vibratoDepthSec))
+    : 0
   const safeCenter = Number.isFinite(centerSec)
-    ? Math.min(MAX_DELAY_SEC - 0.002, Math.max(0.002, centerSec))
-    : 0.005
-  const maxSafeDepth = Math.max(0, safeCenter - 0.0005)
+    ? Math.min(MAX_DELAY_SEC - 0.004, Math.max(0.006, centerSec))
+    : 0.006
+  // Keep `center - depth - vibrato >= 0.002s` so bipolar LFO modulation never
+  // hits zero or negative delay times.
+  const maxSafeDepth = Math.max(0, safeCenter - safeVibrato - 0.002)
   const safeDepth = Number.isFinite(depthSec)
     ? Math.min(maxSafeDepth, Math.max(0, depthSec))
     : 0.002
-  return {
-    min: Math.max(0.0005, safeCenter - safeDepth),
-    max: Math.min(MAX_DELAY_SEC, safeCenter + safeDepth),
-  }
+  return { center: safeCenter, depth: safeDepth, vibrato: safeVibrato }
 }
 
 /**
  * Fixed O(1) 3-tap stereo modulated BBD ensemble (`'juno'` / `'solina'`).
  *
- * Uses three 120°-phase-offset LFOs modulating short delay lines panned L/C/R
- * through a warm BBD lowpass filter so lush stereo width costs the same whether
- * playing 1 note or 16.
+ * Uses three 120°-phase-offset bipolar LFOs modulating short delay lines
+ * panned L/C/R through a warm BBD lowpass filter and normalized `1/3` wet bus
+ * so lush stereo width stays at unity headroom regardless of polyphony.
  */
 export function createEnsemble(
   mode: EnsembleMode = 'juno',
   initialWet = 1
 ): Ensemble {
   const preset = ENSEMBLE_PRESETS[mode]
-  const bounds = clampDelayBounds(preset.centerSec, preset.depthSec)
+  const bounds = clampDelayBounds(
+    preset.centerSec,
+    preset.depthSec,
+    preset.vibratoDepthSec
+  )
 
   const input = new Tone.Gain(1)
   const toneCut = new Tone.Filter({
@@ -81,7 +92,8 @@ export function createEnsemble(
     frequency: preset.cutoffHz,
     Q: 0.5,
   })
-  const wetBus = new Tone.Gain(1)
+  // Normalize the 3 summed delay taps to unity headroom (prevents +9.5 dB overload).
+  const wetBus = new Tone.Gain(TAP_NORM_GAIN)
   const dryGain = new Tone.Gain(1)
   const wetGain = new Tone.Gain(0)
   const output = new Tone.Gain(1)
@@ -98,16 +110,17 @@ export function createEnsemble(
 
   for (let i = 0; i < 3; i++) {
     const delay = new Tone.Delay({
-      delayTime: preset.centerSec,
+      delayTime: bounds.center,
       maxDelay: MAX_DELAY_SEC,
     })
     const pan = new Tone.Panner(preset.pans[i] ?? 0)
+    // Bipolar LFO summed onto `delay.delayTime` (no double-offset jump!).
     const lfo = new Tone.LFO({
       type: 'sine',
       frequency: preset.rateHz,
       phase: TAP_PHASES[i] ?? 0,
-      min: bounds.min,
-      max: bounds.max,
+      min: -bounds.depth,
+      max: bounds.depth,
     }).start()
 
     lfo.connect(delay.delayTime)
@@ -119,17 +132,12 @@ export function createEnsemble(
 
   // Optional Solina tri-phase vibrato shimmer LFO summed onto the delay lines.
   let shimmerLfo: Tone.LFO | undefined
-  if (
-    preset.vibratoHz !== undefined &&
-    preset.vibratoDepthSec !== undefined &&
-    preset.vibratoDepthSec > 0
-  ) {
-    const safeDepth = Math.min(0.001, Math.max(0, preset.vibratoDepthSec))
+  if (preset.vibratoHz !== undefined && bounds.vibrato > 0) {
     shimmerLfo = new Tone.LFO({
       type: 'sine',
       frequency: preset.vibratoHz,
-      min: -safeDepth,
-      max: safeDepth,
+      min: -bounds.vibrato,
+      max: bounds.vibrato,
     }).start()
     for (const delay of taps) {
       shimmerLfo.connect(delay.delayTime)
@@ -143,7 +151,7 @@ export function createEnsemble(
     safeRamp(dryGain.gain, Math.cos(angle), over, now)
     safeRamp(wetGain.gain, Math.sin(angle), over, now)
   }
-  applyWet(initialWet, 0)
+  applyWet(initialWet, initialWet > 0 ? 0.05 : 0)
 
   return {
     input,

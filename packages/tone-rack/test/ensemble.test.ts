@@ -91,4 +91,29 @@ describe('createEnsemble', () => {
       expect(rms(diff, 0.05, 0.35)).toBeGreaterThan(0.01)
     }
   })
+
+  it('maintains unity headroom without 3-tap overload on a 0.5 amplitude sine', async () => {
+    for (const mode of ['juno', 'solina'] as const) {
+      const [left, right] = await renderChannels(0.5, (speakers) => {
+        const ens = createEnsemble(mode, 1)
+        const osc = new Tone.Oscillator({
+          type: 'sine',
+          frequency: 440,
+          volume: 20 * Math.log10(0.5),
+        })
+        osc.connect(ens.input)
+        ens.output.connect(speakers)
+        osc.start(0)
+        return () => {
+          osc.dispose()
+          ens.dispose()
+        }
+      })
+
+      const l = left ?? new Float32Array()
+      const r = right ?? new Float32Array()
+      expect(peak(l, 0.08, 0.45)).toBeLessThanOrEqual(0.65)
+      expect(peak(r, 0.08, 0.45)).toBeLessThanOrEqual(0.65)
+    }
+  })
 })
