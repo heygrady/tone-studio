@@ -15,9 +15,9 @@ export type DjStationId = (typeof DJ_STATION_IDS)[number]
 /** Valid rig IDs scheduled by DJ stations. */
 export type DjRigId = 'nightdrive' | 'tron' | 'grid' | 'dreamwave' | 'outrun'
 
-/** One stage in a DJ station's repeating 6-step Journey Arc. */
+/** One stage in a DJ station's repeating Journey Arc. */
 export interface JourneyStep {
-  readonly id: 'warmup' | 'cruise' | 'lift' | 'peak' | 'cooldown' | 'hypnotic'
+  readonly id: string
   readonly label: string
   /** Target mood profile for this stage of the set. */
   readonly moods: Readonly<Partial<Moods>>
@@ -37,45 +37,6 @@ export interface DjStation {
   readonly maxTempoStep: number
   readonly arc: readonly JourneyStep[]
 }
-
-const DEFAULT_ARC: readonly JourneyStep[] = [
-  {
-    id: 'warmup',
-    label: 'Warmup',
-    moods: { energy: 0.42, brightness: 0.46, space: 0.72 },
-    tempoOffset: -4,
-  },
-  {
-    id: 'cruise',
-    label: 'Cruise',
-    moods: { energy: 0.58, brightness: 0.56, space: 0.62 },
-    tempoOffset: 0,
-  },
-  {
-    id: 'lift',
-    label: 'Lift',
-    moods: { energy: 0.74, brightness: 0.66, space: 0.52 },
-    tempoOffset: 4,
-  },
-  {
-    id: 'peak',
-    label: 'Peak',
-    moods: { energy: 0.9, brightness: 0.78, space: 0.42 },
-    tempoOffset: 8,
-  },
-  {
-    id: 'cooldown',
-    label: 'Cooldown',
-    moods: { energy: 0.48, brightness: 0.5, space: 0.74 },
-    tempoOffset: -2,
-  },
-  {
-    id: 'hypnotic',
-    label: 'Hypnotic',
-    moods: { energy: 0.62, brightness: 0.48, space: 0.7 },
-    tempoOffset: -4,
-  },
-]
 
 export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
   'synthwave-fm': {
@@ -100,7 +61,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 108,
     tempoRange: [94, 122],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'warmup',
+        label: 'Sunset Warmup',
+        moods: { energy: 0.44, brightness: 0.5, space: 0.72 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'cruise',
+        label: 'Neon Cruise',
+        moods: { energy: 0.6, brightness: 0.56, space: 0.62 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'lift',
+        label: 'Highway Lift',
+        moods: { energy: 0.74, brightness: 0.66, space: 0.52 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'peak',
+        label: 'Midnight Peak',
+        moods: { energy: 0.9, brightness: 0.76, space: 0.42 },
+        tempoOffset: 8,
+      },
+      {
+        id: 'cooldown',
+        label: 'Velvet Cooldown',
+        moods: { energy: 0.48, brightness: 0.5, space: 0.74 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'afterhours',
+        label: 'Afterhours',
+        moods: { energy: 0.58, brightness: 0.46, space: 0.72 },
+        tempoOffset: -4,
+      },
+    ],
   },
   'nightdrive-radio': {
     id: 'nightdrive-radio',
@@ -122,7 +120,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 104,
     tempoRange: [92, 114],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'midnight',
+        label: 'Midnight',
+        moods: { energy: 0.42, brightness: 0.44, space: 0.78 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'highway',
+        label: 'Open Highway',
+        moods: { energy: 0.56, brightness: 0.52, space: 0.7 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'neon-rain',
+        label: 'Neon Rain',
+        moods: { energy: 0.66, brightness: 0.58, space: 0.74 },
+        tempoOffset: 2,
+      },
+      {
+        id: 'overpass',
+        label: 'Overpass',
+        moods: { energy: 0.76, brightness: 0.64, space: 0.6 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'tunnel-echo',
+        label: 'Tunnel Echo',
+        moods: { energy: 0.52, brightness: 0.46, space: 0.82 },
+        tempoOffset: -2,
+      },
+      {
+        id: '3am',
+        label: '3 AM',
+        moods: { energy: 0.46, brightness: 0.4, space: 0.8 },
+        tempoOffset: -4,
+      },
+    ],
   },
   'tron-grid': {
     id: 'tron-grid',
@@ -144,7 +179,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 110,
     tempoRange: [92, 124],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'boot',
+        label: 'Boot Sequence',
+        moods: { energy: 0.36, brightness: 0.42, space: 0.82 },
+        tempoOffset: -8,
+      },
+      {
+        id: 'the-grid',
+        label: 'The Grid',
+        moods: { energy: 0.58, brightness: 0.52, space: 0.68 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'lightcycle',
+        label: 'Lightcycle',
+        moods: { energy: 0.78, brightness: 0.64, space: 0.54 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'arena-clash',
+        label: 'Arena Clash',
+        moods: { energy: 0.92, brightness: 0.72, space: 0.44 },
+        tempoOffset: 8,
+      },
+      {
+        id: 'derezzed',
+        label: 'Derezzed',
+        moods: { energy: 0.68, brightness: 0.48, space: 0.64 },
+        tempoOffset: 2,
+      },
+      {
+        id: 'legacy',
+        label: 'Legacy',
+        moods: { energy: 0.44, brightness: 0.46, space: 0.84 },
+        tempoOffset: -6,
+      },
+    ],
   },
   'outrun-arcade': {
     id: 'outrun-arcade',
@@ -166,7 +238,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 118,
     tempoRange: [108, 130],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'ignition',
+        label: 'Ignition',
+        moods: { energy: 0.66, brightness: 0.68, space: 0.54 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'coastline',
+        label: 'Coastline',
+        moods: { energy: 0.74, brightness: 0.72, space: 0.5 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'turbo',
+        label: 'Turbo',
+        moods: { energy: 0.84, brightness: 0.78, space: 0.44 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'overdrive',
+        label: 'Overdrive',
+        moods: { energy: 0.94, brightness: 0.84, space: 0.36 },
+        tempoOffset: 8,
+      },
+      {
+        id: 'final-lap',
+        label: 'Final Lap',
+        moods: { energy: 0.88, brightness: 0.8, space: 0.4 },
+        tempoOffset: 6,
+      },
+      {
+        id: 'sunset',
+        label: 'Sunset',
+        moods: { energy: 0.68, brightness: 0.66, space: 0.6 },
+        tempoOffset: -2,
+      },
+    ],
   },
   'deep-space': {
     id: 'deep-space',
@@ -185,10 +294,47 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       'C minor',
       'Eb major',
     ],
-    baseTempo: 92,
-    tempoRange: [78, 102],
-    maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    baseTempo: 90,
+    tempoRange: [78, 98],
+    maxTempoStep: 4,
+    arc: [
+      {
+        id: 'orbit',
+        label: 'Orbit',
+        moods: { energy: 0.24, brightness: 0.36, space: 0.86 },
+        tempoOffset: -3,
+      },
+      {
+        id: 'nebula',
+        label: 'Nebula',
+        moods: { energy: 0.32, brightness: 0.42, space: 0.9 },
+        tempoOffset: -1,
+      },
+      {
+        id: 'event-horizon',
+        label: 'Event Horizon',
+        moods: { energy: 0.42, brightness: 0.48, space: 0.84 },
+        tempoOffset: 2,
+      },
+      {
+        id: 'deep-drift',
+        label: 'Deep Drift',
+        moods: { energy: 0.36, brightness: 0.44, space: 0.92 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'starlight',
+        label: 'Starlight',
+        moods: { energy: 0.46, brightness: 0.56, space: 0.82 },
+        tempoOffset: 3,
+      },
+      {
+        id: 'stillness',
+        label: 'Stillness',
+        moods: { energy: 0.22, brightness: 0.32, space: 0.9 },
+        tempoOffset: -3,
+      },
+    ],
   },
   'solar-flare': {
     id: 'solar-flare',
@@ -209,7 +355,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 112,
     tempoRange: [100, 124],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'dawn',
+        label: 'Dawn',
+        moods: { energy: 0.46, brightness: 0.64, space: 0.72 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'corona',
+        label: 'Corona',
+        moods: { energy: 0.62, brightness: 0.72, space: 0.64 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'solar-wind',
+        label: 'Solar Wind',
+        moods: { energy: 0.74, brightness: 0.8, space: 0.58 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'flare',
+        label: 'Flare',
+        moods: { energy: 0.86, brightness: 0.86, space: 0.48 },
+        tempoOffset: 6,
+      },
+      {
+        id: 'supernova',
+        label: 'Supernova',
+        moods: { energy: 0.92, brightness: 0.9, space: 0.44 },
+        tempoOffset: 8,
+      },
+      {
+        id: 'afterglow',
+        label: 'Afterglow',
+        moods: { energy: 0.5, brightness: 0.62, space: 0.78 },
+        tempoOffset: -4,
+      },
+    ],
   },
   'forge-dark': {
     id: 'forge-dark',
@@ -222,7 +405,44 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     baseTempo: 114,
     tempoRange: [102, 126],
     maxTempoStep: 8,
-    arc: DEFAULT_ARC,
+    arc: [
+      {
+        id: 'smolder',
+        label: 'Smolder',
+        moods: { energy: 0.56, brightness: 0.36, space: 0.62 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'iron-grind',
+        label: 'Iron Grind',
+        moods: { energy: 0.74, brightness: 0.44, space: 0.48 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'furnace',
+        label: 'Furnace',
+        moods: { energy: 0.86, brightness: 0.54, space: 0.4 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'meltdown',
+        label: 'Meltdown',
+        moods: { energy: 0.96, brightness: 0.64, space: 0.32 },
+        tempoOffset: 8,
+      },
+      {
+        id: 'sub-bass',
+        label: 'Sub Bass',
+        moods: { energy: 0.68, brightness: 0.32, space: 0.58 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'ash',
+        label: 'Ash',
+        moods: { energy: 0.48, brightness: 0.3, space: 0.72 },
+        tempoOffset: -6,
+      },
+    ],
   },
 }
 

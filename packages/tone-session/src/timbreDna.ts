@@ -5,21 +5,38 @@ import type { Rig } from './session.js'
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value))
 
-/** Interchangeable synthwave bass voices rotated deterministically at high DNA strength. */
-const INTERCHANGEABLE_BASS = ['fm-bass', 'moog-bass', 'sh101-bass'] as const
-type InterchangeableBass = (typeof INTERCHANGEABLE_BASS)[number]
+/** Compatible synth cast pools rotated deterministically per song seed. */
+const CAST_POOLS = {
+  bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
+  chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
+  arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
+  lead: ['analog-brass', 'neon-lead', 'dream-bell'],
+} as const
 
-const isInterchangeableBass = (
-  profile: string
-): profile is InterchangeableBass =>
-  (INTERCHANGEABLE_BASS as readonly string[]).includes(profile)
+type CastPart = keyof typeof CAST_POOLS
+
+function maybeRotateProfile<
+  T extends NonNullable<Rig['parts'][keyof Rig['parts']]>,
+>(part: CastPart, own: T | undefined, rng: Rng, scale: number): T | undefined {
+  if (own === undefined) return undefined
+  const pool: readonly string[] = CAST_POOLS[part]
+  if (scale < 0.65 || !pool.includes(own.profile)) return own
+  // ~50% of seeds deterministically cast a sibling voice for variety while
+  // keeping channel level, inserts, and panning strictly intact.
+  const rotateRoll = rng.next()
+  const pickRoll = rng.next()
+  if (rotateRoll < 0.5) return own
+  const siblings = pool.filter((name) => name !== own.profile)
+  const chosen = siblings[Math.floor(pickRoll * siblings.length)]
+  if (chosen === undefined) return own
+  return { ...own, profile: chosen } as T
+}
 
 /**
- * Produces a deterministic, strictly bounded per-song timbral fingerprint from
- * a base `Rig` and `Seed`. Keeps `master.level`, `drums` & `bass` channel
- * levels, and `drums` & `bass` center panning (`0`) untouched so LUFS and
- * low-end mono focus remain rock-solid while every track on an album sounds
- * subtly distinct.
+ * Produces a deterministic, strictly bounded per-song timbral fingerprint and
+ * compatible Instrument Cast rotation from a base `Rig` and `Seed`. Keeps
+ * `master.level`, `drums` & `bass` channel levels, and `drums` & `bass` center
+ * panning (`0`) untouched so LUFS and low-end mono focus remain rock-solid.
  *
  * @param rig - Base studio rig
  * @param seed - Song seed or `${sheetName}:${seed}` key
@@ -70,27 +87,13 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   }
 
   const { drums, bass, chords, arp, lead, effects } = rig.parts
+  const mutatedDrums = mutatePart('drums', drums)
   const mutatedBass = mutatePart('bass', bass)
-  let finalBass = mutatedBass
-  if (
-    scale >= 0.7 &&
-    mutatedBass !== undefined &&
-    isInterchangeableBass(mutatedBass.profile)
-  ) {
-    // ~50% of seeds deterministically rotate to a sibling bass synth voice
-    // so consecutive generated songs vary in bass timbre as well as pattern.
-    const rotateRoll = rng.next()
-    const pickRoll = rng.next()
-    if (rotateRoll >= 0.5) {
-      const siblings = INTERCHANGEABLE_BASS.filter(
-        (name) => name !== mutatedBass.profile
-      )
-      const chosen = siblings[Math.floor(pickRoll * siblings.length)]
-      if (chosen !== undefined) {
-        finalBass = { ...mutatedBass, profile: chosen }
-      }
-    }
-  }
+  const mutatedChords = mutatePart('chords', chords)
+  const mutatedArp = mutatePart('arp', arp)
+  const mutatedLead = mutatePart('lead', lead)
+  const mutatedEffects = mutatePart('effects', effects)
+  const castRng = new Rng(`timbre-cast:${seed}`)
   const nextLayers =
     rig.layers === undefined
       ? undefined
@@ -105,19 +108,18 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   return {
     ...rig,
     parts: {
-      drums: mutatePart('drums', drums),
-      bass: finalBass,
-      chords: mutatePart('chords', chords),
-      arp: mutatePart('arp', arp),
-      lead: mutatePart('lead', lead),
-      effects: mutatePart('effects', effects),
+      drums: mutatedDrums,
+      bass: maybeRotateProfile('bass', mutatedBass, castRng, scale),
+      chords: maybeRotateProfile('chords', mutatedChords, castRng, scale),
+      arp: maybeRotateProfile('arp', mutatedArp, castRng, scale),
+      lead: maybeRotateProfile('lead', mutatedLead, castRng, scale),
+      effects: mutatedEffects,
     },
     ...(nextLayers !== undefined && { layers: nextLayers }),
     returns: {
-      reverb: {
-        ...rig.returns.reverb,
-        decay: clamp(rig.returns.reverb.decay + jitter(0.45), 1.6, 4.2),
-      },
+      // Permanent Console mounts <Reverb> once, so keep decay stable here;
+      // room-size feel varies per song via per-part reverb send trim above.
+      reverb: rig.returns.reverb,
       delay: {
         ...rig.returns.delay,
         feedback: clamp(rig.returns.delay.feedback + jitter(0.05), 0.2, 0.42),
