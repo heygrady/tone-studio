@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-rack-wasm",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Zero-dependency Rust/WASM polyphonic synth cores (va-supersaw, fm-dx, wavetable) for AudioWorklet and Node",
   "type": "module",
   "sideEffects": false,

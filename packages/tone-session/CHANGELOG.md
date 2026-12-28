@@ -1,5 +1,11 @@
 # @heygrady/tone-session
 
+## 1.3.0
+
+### Minor Changes
+
+- 571accc: Add `'solar-flare'` and `'forge-dark'` DJ stations to `@heygrady/tone-session/dj`.
+
 ## 1.2.0
 
 ### Minor Changes
