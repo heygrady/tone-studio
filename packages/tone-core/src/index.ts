@@ -15,6 +15,13 @@ export type {
   AudioMonitor,
   AudioMonitorOptions,
 } from './audio/createAudioMonitor.js'
+export type {
+  ParallelBlend,
+  ParallelBlendOptions,
+  SummingBus,
+  SummingBusOptions,
+  SummingLaw,
+} from './nodes/summingBus.js'
 export {
   AudioSession,
   type AudioSessionOptions,

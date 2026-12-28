@@ -1,7 +1,10 @@
-import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
+import {
+  createParallelBlend,
+  createSummingBus,
+  disposeNode,
+} from '@heygrady/tone-core/nodes'
 import * as Tone from 'tone'
 import type { EnsembleMode } from './engineBudget.js'
-import { rightNow } from './rightNow.js'
 
 export interface EnsembleParams {
   readonly rateHz: number
@@ -37,7 +40,6 @@ export const ENSEMBLE_PRESETS: Readonly<Record<EnsembleMode, EnsembleParams>> =
 
 const MAX_DELAY_SEC = 0.05
 const TAP_PHASES = [0, 120, 240] as const
-const TAP_NORM_GAIN = 1 / 3
 
 export interface Ensemble {
   readonly input: Tone.ToneAudioNode
@@ -72,8 +74,9 @@ function clampDelayBounds(
  * Fixed O(1) 3-tap stereo modulated BBD ensemble (`'juno'` / `'solina'`).
  *
  * Uses three 120°-phase-offset bipolar LFOs modulating short delay lines
- * panned L/C/R through a warm BBD lowpass filter and normalized `1/3` wet bus
- * so lush stereo width stays at unity headroom regardless of polyphony.
+ * panned L/C/R through a warm BBD lowpass filter, gain-staged via
+ * `createSummingBus({ taps: 3, law: 'coherent' })` and blended with
+ * `createParallelBlend`.
  */
 export function createEnsemble(
   mode: EnsembleMode = 'juno',
@@ -86,23 +89,16 @@ export function createEnsemble(
     preset.vibratoDepthSec
   )
 
-  const input = new Tone.Gain(1)
+  const blend = createParallelBlend({ initialWet, rampSec: 0.05 })
+  const wetBus = createSummingBus({ taps: 3, law: 'coherent' })
   const toneCut = new Tone.Filter({
     type: 'lowpass',
     frequency: preset.cutoffHz,
     Q: 0.5,
   })
-  // Normalize the 3 summed delay taps to unity headroom (prevents +9.5 dB overload).
-  const wetBus = new Tone.Gain(TAP_NORM_GAIN)
-  const dryGain = new Tone.Gain(1)
-  const wetGain = new Tone.Gain(0)
-  const output = new Tone.Gain(1)
 
-  input.connect(dryGain)
-  dryGain.connect(output)
-  input.connect(toneCut)
-  wetBus.connect(wetGain)
-  wetGain.connect(output)
+  blend.wetSend.connect(toneCut)
+  wetBus.output.connect(blend.wetReturn)
 
   const taps: Tone.Delay[] = []
   const panners: Tone.Panner[] = []
@@ -124,7 +120,7 @@ export function createEnsemble(
     }).start()
 
     lfo.connect(delay.delayTime)
-    toneCut.chain(delay, pan, wetBus)
+    toneCut.chain(delay, pan, wetBus.input)
     taps.push(delay)
     panners.push(pan)
     lfos.push(lfo)
@@ -144,30 +140,21 @@ export function createEnsemble(
     }
   }
 
-  const applyWet = (rawWet: number, over: number) => {
-    const wet = Number.isFinite(rawWet) ? Math.min(1, Math.max(0, rawWet)) : 0
-    const angle = wet * Math.PI * 0.5
-    const now = rightNow()
-    safeRamp(dryGain.gain, Math.cos(angle), over, now)
-    safeRamp(wetGain.gain, Math.sin(angle), over, now)
-  }
-  applyWet(initialWet, initialWet > 0 ? 0.05 : 0)
-
   return {
-    input,
-    output,
+    input: blend.input,
+    output: blend.output,
     mode,
     setWet(wet, over = 0.05) {
-      applyWet(wet, over)
+      blend.setWet(wet, over)
     },
     dispose() {
       for (const lfo of lfos) disposeNode(lfo)
       if (shimmerLfo !== undefined) disposeNode(shimmerLfo)
       for (const delay of taps) disposeNode(delay)
       for (const pan of panners) disposeNode(pan)
-      for (const node of [input, toneCut, wetBus, dryGain, wetGain, output]) {
-        disposeNode(node)
-      }
+      disposeNode(toneCut)
+      wetBus.dispose()
+      blend.dispose()
     },
   }
 }
