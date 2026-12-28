@@ -324,8 +324,8 @@ export function DawRack(props: DawRackProps): JSX.Element {
                   when={part === 'drums'}
                   fallback={
                     <MiniKeyboard
-                      low={part === 'bass' ? 36 : 48}
-                      high={part === 'bass' ? 67 : 79}
+                      low={part === 'bass' ? 24 : 48}
+                      high={part === 'bass' ? 55 : 79}
                       activeNotes={props.activeNotes[part]}
                       playing={props.playing}
                     />

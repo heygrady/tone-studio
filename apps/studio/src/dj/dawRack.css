@@ -561,7 +561,7 @@
 .console-send-row,
 .console-pan-row {
   display: grid;
-  grid-template-columns: 26px 1fr 44px;
+  grid-template-columns: 26px 1fr 52px;
   align-items: center;
   gap: 0.35rem;
   font-size: 0.62rem;
@@ -573,6 +573,7 @@
   text-align: right;
   font-size: 0.62rem;
   color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
 }
 
 .console-mini-bar {
@@ -587,6 +588,10 @@
   display: block;
   height: 100%;
   background: linear-gradient(90deg, #5be7ff, #9f7aea);
+}
+
+.console-mini-bar.plt span {
+  background: linear-gradient(90deg, #2df0c8, #5be7ff);
 }
 
 .console-mini-bar.dly span {
@@ -647,6 +652,7 @@
 .console-master-readout strong {
   font-size: 0.74rem;
   color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
 }
 
 .console-vu-pair {
