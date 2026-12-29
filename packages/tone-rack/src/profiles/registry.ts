@@ -6,15 +6,22 @@ import { chipPulse } from './chipPulse.js'
 import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
 import { cs80Sweep } from './cs80Sweep.js'
+import { discoOrgan } from './discoOrgan.js'
 import { dreamBell } from './dreamBell.js'
 import { dx7Ep } from './dx7Ep.js'
+import { electricSitar } from './electricSitar.js'
+import { farfisaProg } from './farfisaProg.js'
 import { fmBass } from './fmBass.js'
 import { fmGlassLead } from './fmGlassLead.js'
 import { fmMarimba } from './fmMarimba.js'
 import { formantVox } from './formantVox.js'
+import { funkClav } from './funkClav.js'
+import { funkStrat } from './funkStrat.js'
 import { gated80s } from './gated80s.js'
+import { gilmourLead } from './gilmourLead.js'
 import { glassPad } from './glassPad.js'
 import { glassPluck } from './glassPluck.js'
+import { hammondB3 } from './hammondB3.js'
 import { hybridStrings } from './hybridStrings.js'
 import { industrialForge } from './industrialForge.js'
 import { junoPoly } from './junoPoly.js'
@@ -22,9 +29,12 @@ import { linndrum } from './linndrum.js'
 import { modularArp } from './modularArp.js'
 import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
+import { nylonPluck } from './nylonPluck.js'
+import { pinkArpGuitar } from './pinkArpGuitar.js'
 import { prophetBrass } from './prophetBrass.js'
 import { pwmFlute } from './pwmFlute.js'
 import { reeseDark } from './reeseDark.js'
+import { rhodesSuitcase } from './rhodesSuitcase.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { sh101Bass } from './sh101Bass.js'
@@ -74,6 +84,16 @@ export const SYNTHS = {
   'reese-dark': reeseDark,
   'slap-bass': slapBass,
   'dream-bell': dreamBell,
+  'funk-strat': funkStrat,
+  'gilmour-lead': gilmourLead,
+  'pink-arp-guitar': pinkArpGuitar,
+  'funk-clav': funkClav,
+  'electric-sitar': electricSitar,
+  'nylon-pluck': nylonPluck,
+  'hammond-b3': hammondB3,
+  'farfisa-prog': farfisaProg,
+  'disco-organ': discoOrgan,
+  'rhodes-suitcase': rhodesSuitcase,
 } as const satisfies Record<string, SynthProfile>
 
 /** Every drum machine by its name. */

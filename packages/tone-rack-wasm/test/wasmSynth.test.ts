@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { PROFILES } from '@heygrady/tone-rack/profiles'
 import { describe, expect, it } from 'vite-plus/test'
 import {
   computeWasmVoiceNormDb,
@@ -355,8 +356,18 @@ describe('tone-rack-wasm', () => {
     async (name, preset) => {
       const isBass = preset.core === 'mono-bass' || name.includes('bass')
       const isMono = preset.core === 'mono-lead' || preset.core === 'mono-bass'
-      const maxVoices = isMono ? 1 : 8
-      const notes = isMono ? [isBass ? 33 : 69] : isBass ? [33] : [57, 60, 64]
+      const profile = PROFILES[name as keyof typeof PROFILES]
+      const profileVoices =
+        profile !== undefined && 'voices' in profile
+          ? profile.voices
+          : undefined
+      const maxVoices = resolveWasmMaxVoices(preset.core, profileVoices ?? 8)
+      const notes =
+        isMono || maxVoices === 1
+          ? [isBass ? 33 : 69]
+          : isBass
+            ? [33]
+            : [57, 60, 64]
       const synth = await loadWasmSynth(wasmBytes, {
         sampleRate: 44_100,
         core: preset.core,
@@ -386,9 +397,7 @@ describe('tone-rack-wasm', () => {
         }
       }
       const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
-      const voiceNormDb = isMono
-        ? 0
-        : 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const voiceNormDb = computeWasmVoiceNormDb(preset.core, maxVoices)
       const calibratedDb =
         rawRmsDb +
         voiceNormDb +
@@ -646,5 +655,195 @@ describe('tone-rack-wasm', () => {
     expect(a6Bright.peak).toBeLessThanOrEqual(0.95)
     expect(a6Bright.rms).toBeGreaterThan(0.01)
     expect(a6Warm.hfRatio).toBeLessThan(a6Bright.hfRatio)
+  })
+
+  it('tracks pitch accurately across E2..E5 and stays safe at A6 for plucked-string', async () => {
+    const sampleRate = 44_100
+    // Measure fundamental period via autocorrelation on the steady waveguide ring.
+    const measurePitchHz = async (midiNote: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'plucked-string',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', 0.45)
+      synth.setParam('decay', 0.72)
+      synth.setParam('color', 0.35)
+      synth.setParam('sustain', 0.65)
+      synth.setParam('attack', 0.01)
+      synth.setParam('vibrato', 0)
+      synth.setParam('drift', 0)
+      synth.setParam('pitchEnv', 0)
+      synth.noteOn(midiNote, 0.85)
+
+      const buf: number[] = []
+      for (let b = 0; b < 45; b++) {
+        const { left } = synth.render(128)
+        if (b >= 15) {
+          for (let i = 0; i < left.length; i++) buf.push(left[i] ?? 0)
+        }
+      }
+      const targetHz = 440 * 2 ** ((midiNote - 69) / 12)
+      const expectedLag = sampleRate / targetHz
+      const minLag = Math.max(12, Math.floor(expectedLag * 0.75))
+      const maxLag = Math.min(buf.length - 64, Math.ceil(expectedLag * 1.25))
+      let bestLag = minLag
+      let bestCorr = -Infinity
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0
+        for (let i = 0; i < buf.length - lag; i++) {
+          corr += (buf[i] ?? 0) * (buf[i + lag] ?? 0)
+        }
+        if (corr > bestCorr) {
+          bestCorr = corr
+          bestLag = lag
+        }
+      }
+      return sampleRate / bestLag
+    }
+
+    for (const midiNote of [40, 57, 69, 76]) {
+      const expected = 440 * 2 ** ((midiNote - 69) / 12)
+      const measured = await measurePitchHz(midiNote)
+      const cents = Math.abs(1200 * Math.log2(measured / expected))
+      expect(
+        cents,
+        `MIDI ${midiNote}: measured ${measured.toFixed(2)} Hz vs ${expected.toFixed(2)} Hz`
+      ).toBeLessThan(35)
+    }
+
+    // High-register A6 (MIDI 93) must be finite, non-silent, and bounded.
+    const hi = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'plucked-string',
+      maxVoices: 6,
+    })
+    hi.setParam('tone', 0.7)
+    hi.setParam('decay', 0.55)
+    hi.setParam('color', 0.5)
+    hi.noteOn(93, 0.85)
+    let sumSq = 0
+    let peak = 0
+    for (let b = 0; b < 30; b++) {
+      const { left, right } = hi.render(128)
+      for (let i = 0; i < left.length; i++) {
+        const l = left[i] ?? 0
+        const r = right[i] ?? 0
+        expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+        peak = Math.max(peak, Math.abs(l), Math.abs(r))
+        sumSq += l * l + r * r
+      }
+    }
+    expect(peak).toBeLessThanOrEqual(1.0)
+    expect(Math.sqrt(sumSq / (30 * 128 * 2))).toBeGreaterThan(0.005)
+  })
+
+  it('supports legato sustain and pitch-compensated decay ordering in plucked-string', async () => {
+    const sampleRate = 44_100
+    const renderTailRms = async (decay: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'plucked-string',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', 0.6)
+      synth.setParam('decay', decay)
+      synth.setParam('sustain', 0.5)
+      synth.setParam('attack', 0.01)
+      synth.noteOn(64, 0.85)
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 140; b++) {
+        const { left } = synth.render(128)
+        if (b >= 90) {
+          for (let i = 0; i < left.length; i++) {
+            const s = left[i] ?? 0
+            sumSq += s * s
+            count += 1
+          }
+        }
+      }
+      return Math.sqrt(sumSq / Math.max(1, count))
+    }
+
+    const shortTail = await renderTailRms(0.12)
+    const longTail = await renderTailRms(0.88)
+    expect(longTail).toBeGreaterThan(shortTail * 2)
+
+    // Legato hammer-on keeps voice active and ringing smoothly.
+    const lead = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'plucked-string',
+      maxVoices: 6,
+    })
+    lead.setParam('tone', 0.64)
+    lead.setParam('decay', 0.82)
+    lead.setParam('sustain', 0.88)
+    lead.setParam('glide', 0.14)
+    lead.setParam('attack', 0.02)
+    lead.noteOn(64, 0.85)
+    for (let b = 0; b < 30; b++) lead.render(128)
+    lead.noteOn(67, 0.85)
+    let legatoSq = 0
+    for (let b = 0; b < 30; b++) {
+      const { left } = lead.render(128)
+      for (let i = 0; i < left.length; i++) {
+        const s = left[i] ?? 0
+        legatoSq += s * s
+      }
+    }
+    expect(lead.activeVoices()).toBe(1)
+    expect(Math.sqrt(legatoSq / (30 * 128))).toBeGreaterThan(0.01)
+  })
+
+  it('folds back top-octave harmonics safely at MIDI 93 and morphs drawbars via color in drawbar-organ', async () => {
+    const sampleRate = 44_100
+    const renderOrgan = async (midiNote: number, color: number) => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'drawbar-organ',
+        maxVoices: 8,
+      })
+      synth.setParam('tone', 0.72)
+      synth.setParam('color', color)
+      synth.setParam('space', 0.5)
+      synth.setParam('sustain', 0.95)
+      synth.setParam('attack', 0.008)
+      synth.setParam('filterEnv', 0.35)
+      synth.noteOn(midiNote, 0.85)
+
+      let sumSq = 0
+      let sumDiff = 0
+      let peak = 0
+      let prev = 0
+      let count = 0
+      for (let b = 0; b < 50; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 4) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          sumSq += l * l
+          sumDiff += (l - prev) * (l - prev)
+          prev = l
+          count += 1
+        }
+      }
+      return {
+        peak,
+        rms: Math.sqrt(sumSq / Math.max(1, count)),
+        hfRatio: Math.sqrt(sumDiff / Math.max(1e-9, sumSq)),
+      }
+    }
+
+    const warmJazz = await renderOrgan(60, 0.0)
+    const brightFarfisa = await renderOrgan(60, 1.0)
+    expect(brightFarfisa.hfRatio).toBeGreaterThan(warmJazz.hfRatio * 1.4)
+
+    const topOctave = await renderOrgan(93, 1.0)
+    expect(topOctave.peak).toBeLessThanOrEqual(1.0)
+    expect(topOctave.rms).toBeGreaterThan(0.01)
   })
 })

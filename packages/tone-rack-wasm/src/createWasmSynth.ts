@@ -89,6 +89,16 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
   'reese-dark': 'mono-bass',
   'fm-bass': 'fm-dx',
   'slap-bass': 'fm-dx',
+  'funk-strat': 'plucked-string',
+  'gilmour-lead': 'plucked-string',
+  'pink-arp-guitar': 'plucked-string',
+  'funk-clav': 'plucked-string',
+  'electric-sitar': 'plucked-string',
+  'nylon-pluck': 'plucked-string',
+  'hammond-b3': 'drawbar-organ',
+  'farfisa-prog': 'drawbar-organ',
+  'disco-organ': 'drawbar-organ',
+  'rhodes-suitcase': 'fm-dx',
 }
 
 /** Per-profile WASM synth preset shaping envelope, filter sweep, and glide. */
@@ -598,6 +608,171 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
       },
       gainTrimDb: -2.4,
     },
+    'funk-strat': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.76,
+        decay: 0.22,
+        color: 0.62,
+        space: 0.45,
+        attack: 0.01,
+        sustain: 0.18,
+        resonance: 0.52,
+        filterEnv: 0.65,
+        velocityFilter: 0.75,
+        drift: 0.12,
+      },
+      gainTrimDb: -0.8,
+    },
+    'gilmour-lead': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.64,
+        decay: 0.82,
+        color: 0.34,
+        space: 0.55,
+        attack: 0.015,
+        sustain: 0.88,
+        resonance: 0.48,
+        filterEnv: 0.45,
+        glide: 0.12,
+        vibrato: 0.45,
+        vibratoDelay: 0.32,
+        velocityFilter: 0.55,
+        pitchEnv: 0.08,
+        drift: 0.22,
+      },
+      gainTrimDb: 6.7,
+    },
+    'pink-arp-guitar': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.68,
+        decay: 0.64,
+        color: 0.42,
+        space: 0.72,
+        attack: 0.012,
+        sustain: 0.52,
+        resonance: 0.35,
+        filterEnv: 0.4,
+        velocityFilter: 0.58,
+        drift: 0.18,
+      },
+      gainTrimDb: 2.0,
+    },
+    'funk-clav': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.84,
+        decay: 0.26,
+        color: 0.86,
+        space: 0.38,
+        attack: 0.005,
+        sustain: 0.22,
+        resonance: 0.68,
+        filterEnv: 0.75,
+        velocityFilter: 0.85,
+        drift: 0.08,
+      },
+      gainTrimDb: -2.0,
+    },
+    'electric-sitar': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.78,
+        decay: 0.72,
+        color: 0.92,
+        space: 0.52,
+        attack: 0.01,
+        sustain: 0.88,
+        resonance: 0.82,
+        filterEnv: 0.6,
+        glide: 0.18,
+        velocityFilter: 0.62,
+        drift: 0.25,
+      },
+      gainTrimDb: 8.9,
+    },
+    'nylon-pluck': {
+      core: 'plucked-string',
+      params: {
+        tone: 0.38,
+        decay: 0.52,
+        color: 0.14,
+        space: 0.48,
+        attack: 0.015,
+        sustain: 0.3,
+        resonance: 0.28,
+        filterEnv: 0.3,
+        velocityFilter: 0.45,
+        drift: 0.14,
+      },
+      gainTrimDb: -0.5,
+    },
+    'hammond-b3': {
+      core: 'drawbar-organ',
+      params: {
+        tone: 0.62,
+        decay: 0.35,
+        color: 0.48,
+        space: 0.55,
+        attack: 0.01,
+        sustain: 0.96,
+        filterEnv: 0.35,
+        resonance: 0.72,
+        velocityFilter: 0.3,
+        drift: 0.12,
+      },
+      gainTrimDb: 0.5,
+    },
+    'farfisa-prog': {
+      core: 'drawbar-organ',
+      params: {
+        tone: 0.78,
+        decay: 0.28,
+        color: 0.96,
+        space: 0.42,
+        attack: 0.008,
+        sustain: 0.95,
+        filterEnv: 0.15,
+        resonance: 0.3,
+        vibrato: 0.55,
+        vibratoDelay: 0.18,
+        velocityFilter: 0.22,
+        drift: 0.18,
+      },
+      gainTrimDb: 0.5,
+    },
+    'disco-organ': {
+      core: 'drawbar-organ',
+      params: {
+        tone: 0.72,
+        decay: 0.24,
+        color: 0.76,
+        space: 0.48,
+        attack: 0.006,
+        sustain: 0.88,
+        filterEnv: 0.55,
+        resonance: 0.35,
+        velocityFilter: 0.38,
+        drift: 0.1,
+      },
+      gainTrimDb: 1.0,
+    },
+    'rhodes-suitcase': {
+      core: 'fm-dx',
+      params: {
+        tone: 0.48,
+        decay: 0.72,
+        color: 0.42,
+        space: 0.62,
+        attack: 0.008,
+        sustain: 0.45,
+        velocityFilter: 0.72,
+        drift: 0.16,
+      },
+      gainTrimDb: 1.0,
+    },
   }
 
 /**
@@ -614,6 +789,8 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   wavetable: 1,
   'mono-bass': 0,
   'mono-lead': 6.3,
+  'plucked-string': 10,
+  'drawbar-organ': 0,
 }
 
 /** Return whether a WASM synth core renders as a single monophonic voice. */
@@ -621,13 +798,14 @@ export function isMonoWasmCore(core: WasmSynthCoreName): boolean {
   return core === 'mono-lead' || core === 'mono-bass'
 }
 
-/** Resolve the voice count sent to `lib.rs` (`1` for mono cores). */
+/** Resolve the voice count sent to `lib.rs` (`1` for mono cores, capped at `6` for `plucked-string`). */
 export function resolveWasmMaxVoices(
   core: WasmSynthCoreName,
   voices?: number
 ): number {
   if (isMonoWasmCore(core)) return 1
-  return Math.max(1, Math.min(16, Math.round(voices ?? 8)))
+  const cap = core === 'plucked-string' ? 6 : 16
+  return Math.max(1, Math.min(cap, Math.round(voices ?? 8)))
 }
 
 /**
@@ -677,9 +855,9 @@ const KNOB_RAMP_SLICE_MS = 16
 /** Minimum `over` duration in seconds before interpolating knob ramps. */
 const KNOB_RAMP_MIN_SEC = 0.02
 /** Canonical compiled `wasm/tone_synth.wasm` size in bytes. */
-export const WASM_SYNTH_BUNDLE_BYTES = 15_275
+export const WASM_SYNTH_BUNDLE_BYTES = 20_346
 /** Canonical UI display badge for the compiled WASM synth binary. */
-export const WASM_SYNTH_BUNDLE_LABEL = '15.3 KB (5.0 KB gz)'
+export const WASM_SYNTH_BUNDLE_LABEL = '20.3 KB (6.8 KB gz)'
 
 /**
  * Return the recommended Rust/WASM synth core for a studio synth profile name,
