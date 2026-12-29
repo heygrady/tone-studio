@@ -40,7 +40,7 @@ export function shouldPocketDrop(
     typeof rawEnergy === 'number'
       ? rawEnergy
       : rawEnergy !== undefined
-        ? rawEnergy.from
+        ? Math.max(rawEnergy.from, rawEnergy.to)
         : 0
   if (dropEnergy < MIN_DROP_ENERGY) return false
   return !fillCoversPocket(fill)

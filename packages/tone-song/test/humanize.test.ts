@@ -17,7 +17,7 @@ describe('groove humanization', () => {
     expect(zero).toEqual(plain)
   })
 
-  it('keeps kick and bass dead-tight while humanizing hats and melodic parts', () => {
+  it('keeps downbeat kick and bass locked while swinging odd-16ths across the whole band', () => {
     const plain = compose(sampleSheet, outrun, 'h', { from: 8, to: 24 })
     const human = compose(
       sampleSheet,
@@ -27,6 +27,8 @@ describe('groove humanization', () => {
       { humanize: { timing: 0.03, velocity: 6, swing: 0.12 } }
     )
 
+    const evenSteps = (steps: readonly number[] | undefined) =>
+      (steps ?? []).filter((step) => Math.round(step) % 2 === 0)
     const kickSteps = (clips: typeof plain) =>
       clips
         .find((c) => c.part === 'drums')
@@ -40,8 +42,9 @@ describe('groove humanization', () => {
         ?.notes.filter((n) => n.note === DRUM_NOTES.hat)
         .map((n) => n.step)
 
-    expect(kickSteps(human)).toEqual(kickSteps(plain))
-    expect(bassSteps(human)).toEqual(bassSteps(plain))
+    // Even-16th downbeat kicks and bass stay dead-locked (zero micro-jitter).
+    expect(evenSteps(kickSteps(human))).toEqual(evenSteps(kickSteps(plain)))
+    expect(evenSteps(bassSteps(human))).toEqual(evenSteps(bassSteps(plain)))
     expect(hatSteps(human)).not.toEqual(hatSteps(plain))
 
     for (const clip of human) {

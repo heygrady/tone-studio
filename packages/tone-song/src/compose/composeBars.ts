@@ -110,19 +110,20 @@ function composePart(
   const notes = playLayer()
   if (part !== 'drums') return notes
   const fill = usePattern('fill', plan, library)
-  const withFill =
-    fill && bar >= phrase.to - fill.bars.length
-      ? addFill(notes, fill, phrase, section)
-      : notes
-  // For `build` sections with no fill covering the final bar, add a rising snare/tom roll.
+  // For `build` sections on their final bar, fire a rising pre-drop snare/tom roll
+  // whenever no fill covers the bar or `drumBreathBars` muted the groove.
   if (
     effects &&
     section.role === 'build' &&
     bar === section.bars - 1 &&
-    !fill
+    (!fill || notes.length === 0)
   ) {
     return buildPreDropRoll(bar)
   }
+  const withFill =
+    fill && bar >= phrase.to - fill.bars.length
+      ? addFill(notes, fill, phrase, section)
+      : notes
   return withFill
 }
 
@@ -231,30 +232,54 @@ export function composeBars(
         planner.nextSection(plan.place),
         fill
       )
-    const leadInBar = needLeadEarly
-      ? composePart(
-          'lead',
-          inSection,
-          plan,
-          planner,
-          library,
-          varies,
-          effects
-        ).filter(
-          ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
-        )
+    const leadAll = needLeadEarly
+      ? composePart('lead', inSection, plan, planner, library, varies, effects)
+      : []
+    const leadInBar = leadAll.filter(
+      ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+    )
+    // Cross-bar lead context includes ties overlapping from the previous bar
+    // (including across phrase boundaries) so interlock & breathe see pickups.
+    const leadContext = needLeadEarly
+      ? (() => {
+          const ctx = leadAll.filter(
+            ({ step, length }) =>
+              step + length > barStart && step < barStart + STEPS_PER_BAR
+          )
+          if (bar > 0) {
+            const prevPlan = planner.findPlan(bar - 1, from, moods)
+            if (prevPlan && prevPlan !== plan) {
+              const prevInSection = bar - 1 - prevPlan.place.start
+              const prevBarEnd = (prevInSection + 1) * STEPS_PER_BAR
+              const prevLead = composePart(
+                'lead',
+                prevInSection,
+                prevPlan,
+                planner,
+                library,
+                varies,
+                effects
+              )
+              for (const n of prevLead) {
+                if (n.step + n.length > prevBarEnd) {
+                  ctx.push({
+                    ...n,
+                    step: barStart - (prevBarEnd - n.step),
+                  })
+                }
+              }
+            }
+          }
+          return ctx
+        })()
+      : []
+
+    const drumsAll = interlock
+      ? composePart('drums', inSection, plan, planner, library, varies, effects)
       : []
     const drumsInBar = interlock
       ? (() => {
-          const d = composePart(
-            'drums',
-            inSection,
-            plan,
-            planner,
-            library,
-            varies,
-            effects
-          ).filter(
+          const d = drumsAll.filter(
             ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
           )
           if (landing) {
@@ -264,6 +289,41 @@ export function composeBars(
             d.splice(same === -1 ? 0 : same, same === -1 ? 0 : 1, landing)
           }
           return d
+        })()
+      : []
+    // Cross-bar drums context includes next-bar beat-1 kicks so `lockBassToKick`
+    // trims held bass tails and approach notes cleanly before the downbeat kick.
+    const drumsContext = interlock
+      ? (() => {
+          const nextBarStart = barStart + STEPS_PER_BAR
+          const ctx = [...drumsInBar]
+          const nextInSame = drumsAll.filter(
+            (n) => n.note === KICK_NOTE && n.step === nextBarStart
+          )
+          if (nextInSame.length > 0) {
+            ctx.push(...nextInSame)
+          } else {
+            const nextPlan = planner.findPlan(bar + 1, from, moods)
+            if (nextPlan) {
+              const nextInSection = bar + 1 - nextPlan.place.start
+              const nextSecBarStart = nextInSection * STEPS_PER_BAR
+              const nextDrums = composePart(
+                'drums',
+                nextInSection,
+                nextPlan,
+                planner,
+                library,
+                varies,
+                effects
+              )
+              for (const n of nextDrums) {
+                if (n.note === KICK_NOTE && n.step === nextSecBarStart) {
+                  ctx.push({ ...n, step: nextBarStart })
+                }
+              }
+            }
+          }
+          return ctx
         })()
       : []
 
@@ -286,14 +346,13 @@ export function composeBars(
                   step >= barStart && step < barStart + STEPS_PER_BAR
               )
       if (interlock && part === 'chords') {
-        inBar = interlockChordsUnderLead(inBar, leadInBar)
+        inBar = interlockChordsUnderLead(inBar, leadContext)
       }
       if (interlock && part === 'arp') {
-        inBar = hocketArpAroundLead(inBar, leadInBar)
+        inBar = hocketArpAroundLead(inBar, leadContext)
       }
-      if (interlock && part === 'bass') {
-        inBar = lockBassToKick(inBar, drumsInBar)
-      }
+      // Run bass approach pickup BEFORE kick-locking so approach notes never
+      // bleed into next-bar beat-1 kicks.
       if (effects && part === 'bass' && !pocketDrop) {
         const spans = planner.voice(plan)
         const currSpan = spans.find(
@@ -317,8 +376,11 @@ export function composeBars(
           )
         }
       }
+      if (interlock && part === 'bass') {
+        inBar = lockBassToKick(inBar, drumsContext)
+      }
       if (breathe && part === 'arp') {
-        inBar = duckArpUnderLead(inBar, leadInBar)
+        inBar = duckArpUnderLead(inBar, leadContext)
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)

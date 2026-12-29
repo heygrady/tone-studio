@@ -72,6 +72,8 @@ export interface ReinterpretOptions {
   seed?: string
   /** Keep drums and fills even if the style normally drops them. */
   keepDrums?: boolean
+  /** Keep curated section patterns intact (only shape moods, key, and tempo). */
+  preservePatterns?: boolean
 }
 
 export const STYLE_NAMES = [
@@ -620,6 +622,10 @@ export function reinterpretSheet(
     for (const part of PATTERN_PARTS) {
       const layer = section.layers[part]
       if (!layer || dropped.has(part)) continue
+      if (options?.preservePatterns) {
+        layers[part] = layer
+        continue
+      }
       if (dropCalmDrums && (part === 'drums' || part === 'fill')) continue
       const library = options?.library
       if (restrainDrums && part === 'drums' && library) {

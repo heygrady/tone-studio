@@ -169,7 +169,7 @@ describe('assembleSong', () => {
     const cruise = nd.sections.find((s) => s.name === 'cruise')
     const breakdown = nd.sections.find((s) => s.name === 'breakdown')
     expect(build?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
-    expect(cruise?.layers.drums?.bars).toEqual({ from: 0, to: 14 })
+    expect(cruise?.layers.drums?.bars).toBeUndefined()
     expect(breakdown?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
 
     const ambient = assembleSong(outrun.library, { style: 'ambient' }, 'calm')

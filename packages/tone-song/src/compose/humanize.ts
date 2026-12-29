@@ -48,14 +48,14 @@ export function humanizeClips(
 
     const shifted = clip.notes.map((note) => {
       const isKick = clip.part === 'drums' && note.note === KICK_NOTE
-      const lockTiming = isLockedPart || isKick
+      const lockJitter = isLockedPart || isKick
       const absStep = fromBar * 16 + note.step
       const rng = new Rng(
         `humanize/${String(seed)}/${clip.part}/${absStep}/${note.note}`
       )
-      const jitter = lockTiming ? 0 : (rng.next() * 2 - 1) * timing
+      const jitter = lockJitter ? 0 : (rng.next() * 2 - 1) * timing
       const isOffSixteenth = Math.round(absStep) % 2 === 1
-      const swingShift = !lockTiming && isOffSixteenth ? swing : 0
+      const swingShift = clip.part !== 'effects' && isOffSixteenth ? swing : 0
       const velShift =
         clip.part === 'effects' ? 0 : (rng.next() * 2 - 1) * velocity
       return {

@@ -83,6 +83,16 @@ export const SECTION_ROLES = [
 
 export type SectionRole = (typeof SECTION_ROLES)[number]
 
+/** Declarative producer moments scheduled inside a section. */
+export const SECTION_MOMENTS = [
+  'bass-solo',
+  'drum-break',
+  'stop-time',
+  'final-chorus-lift',
+] as const
+
+export type SectionMoment = (typeof SECTION_MOMENTS)[number]
+
 export interface Progression {
   kind: 'progression'
   name: string
@@ -105,6 +115,8 @@ export interface Section {
   bars: number
   /** Semantic structural role driving risers, impacts, and pocket drops. */
   role?: SectionRole
+  /** Optional declarative producer moment (`bass-solo`, `drum-break`, etc.). */
+  moment?: SectionMoment
   /** Anticipate bar-2 and bar-4 downbeat chord changes by 2 steps (`& of 4`). */
   harmonicPush?: boolean
   /** The name of a progression, or the chords themselves */

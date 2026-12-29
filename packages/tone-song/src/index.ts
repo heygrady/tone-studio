@@ -99,6 +99,8 @@ export {
   type ProgressionRole,
   type Ramp,
   type Section,
+  SECTION_MOMENTS,
+  type SectionMoment,
   SECTION_ROLES,
   type SectionRole,
   type SectionMoods,

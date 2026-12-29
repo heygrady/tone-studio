@@ -1003,17 +1003,25 @@ export function assembleSongWithMotifs(
           nextLayers.lead = { patterns: [chosen] }
         }
       }
-      if (ARP_ECHO_SECTIONS.has(section.name) && nextLayers.arp) {
+      const wantsArpEcho =
+        section.moment !== 'drum-break' &&
+        (ARP_ECHO_SECTIONS.has(section.name) ||
+          section.role === 'intro' ||
+          section.role === 'breakdown' ||
+          section.role === 'outro')
+      if (wantsArpEcho && nextLayers.arp) {
         nextLayers.arp = {
           ...nextLayers.arp,
           patterns: [arpEcho.name],
         }
       }
-      if (
-        useBassAnchor &&
-        BASS_ANCHOR_SECTIONS.has(section.name) &&
-        nextLayers.bass
-      ) {
+      const wantsBassAnchor =
+        section.moment !== 'bass-solo' &&
+        section.moment !== 'drum-break' &&
+        (BASS_ANCHOR_SECTIONS.has(section.name) ||
+          section.role === 'verse' ||
+          section.role === 'build')
+      if (useBassAnchor && wantsBassAnchor && nextLayers.bass) {
         const existing = nextLayers.bass.patterns
         if (!existing.includes(bassAnchor.name)) {
           nextLayers.bass = {

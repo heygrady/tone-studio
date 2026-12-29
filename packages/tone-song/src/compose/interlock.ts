@@ -35,7 +35,12 @@ export function interlockChordsUnderLead(
     ) {
       pitch -= 12
     }
-    return pitch === chord.note ? chord : { ...chord, note: pitch }
+    const stillCrowded = pitch >= lowestLead - MELODY_CHORD_CLEARANCE
+    const loudness = stillCrowded
+      ? Math.max(1, Math.round(chord.loudness * 0.72))
+      : chord.loudness
+    if (pitch === chord.note && loudness === chord.loudness) return chord
+    return { ...chord, note: pitch, loudness }
   })
 }
 

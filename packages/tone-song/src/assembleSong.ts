@@ -595,9 +595,19 @@ export function assembleSong(
       variation: spec.moods.variation,
     }
 
+    const isBassSolo = spec.moment === 'bass-solo'
+    const isDrumBreak = spec.moment === 'drum-break'
+    const bassSoloPatterns = [
+      'bass-solo-octave-1',
+      'bass-solo-acid-1',
+      'bass-solo-funk-1',
+      'bass-solo-dark-1',
+    ].filter((patternName) => library.patterns[patternName]?.part === 'bass')
+
     return {
       name: spec.name,
       role: spec.role,
+      ...(spec.moment !== undefined ? { moment: spec.moment } : {}),
       ...(harmonicPush ? { harmonicPush: true } : {}),
       bars: spec.bars,
       harmony,
@@ -609,36 +619,45 @@ export function assembleSong(
             : undefined
         ),
         fill: layerOf(fillPool),
-        bass: layerOf(
-          spec.bass === 'chorus'
-            ? chorusBass
-            : spec.bass === 'verse'
-              ? verseBass
-              : spec.bass === 'core'
-                ? coreBass
-                : introBass,
-          bassRange
-        ),
-        chords: layerOf(
-          spec.chords === 'chorus'
-            ? chorusChords
-            : spec.chords === 'verse'
-              ? verseChords
-              : spec.chords === 'core'
-                ? coreChords
-                : introChords
-        ),
-        arp: layerOf(
-          spec.arp === 'chorus'
-            ? chorusArp
-            : spec.arp === 'verse'
-              ? verseArp
-              : spec.arp === 'core'
-                ? coreArp
-                : introArp,
-          arpRange
-        ),
-        lead: layerOf(leadPatterns),
+        bass: isDrumBreak
+          ? undefined
+          : layerOf(
+              isBassSolo && bassSoloPatterns.length > 0
+                ? bassSoloPatterns
+                : spec.bass === 'chorus'
+                  ? chorusBass
+                  : spec.bass === 'verse'
+                    ? verseBass
+                    : spec.bass === 'core'
+                      ? coreBass
+                      : introBass,
+              bassRange
+            ),
+        chords:
+          isBassSolo || isDrumBreak
+            ? undefined
+            : layerOf(
+                spec.chords === 'chorus'
+                  ? chorusChords
+                  : spec.chords === 'verse'
+                    ? verseChords
+                    : spec.chords === 'core'
+                      ? coreChords
+                      : introChords
+              ),
+        arp: isDrumBreak
+          ? undefined
+          : layerOf(
+              spec.arp === 'chorus'
+                ? chorusArp
+                : spec.arp === 'verse'
+                  ? verseArp
+                  : spec.arp === 'core'
+                    ? coreArp
+                    : introArp,
+              arpRange
+            ),
+        lead: isBassSolo || isDrumBreak ? undefined : layerOf(leadPatterns),
       }),
       moods,
     }
@@ -657,12 +676,14 @@ export function assembleSong(
     sections,
   }
 
-  // Apply style mood/envelope shaping without overwriting chosen key/tempo.
+  // Apply style mood/envelope shaping without overwriting chosen key/tempo or
+  // clobbering curated verse/chorus tier picks and producer moments.
   const shaped = reinterpretSheet(assembled, style, {
     library,
     name,
     transpose: 0,
     seed: seedText,
+    preservePatterns: true,
   })
   return { ...shaped, tempo }
 }
