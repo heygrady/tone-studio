@@ -1,12 +1,5 @@
-import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Rig } from '@heygrady/tone-session'
-import {
-  dreamwave,
-  grid,
-  nightdrive,
-  outrun,
-  tron,
-} from '@heygrady/tone-session/rigs'
+import { getRigById } from '@heygrady/tone-session/rigs'
 import {
   Soundtrack,
   type SoundtrackStatus,
@@ -40,6 +33,7 @@ import {
   onSettled,
   Show,
 } from 'solid-js'
+import { useAudioUnlock } from '../shared/useAudioUnlock.js'
 import {
   formatUrlState,
   parseUrlState,
@@ -197,7 +191,6 @@ const findSheet = (name: string): SongSheet | undefined =>
 
 /** Dedicated audition console for live endless `<Soundtrack>` music. */
 export function SoundtrackPlayer(): JSX.Element {
-  const startAudio = useStartAudio()
   const initialUrl = parseUrlState(
     typeof window === 'undefined' ? '' : window.location.search
   )
@@ -214,6 +207,9 @@ export function SoundtrackPlayer(): JSX.Element {
     : undefined
 
   const [playing, setPlaying] = createSignal(false)
+  const startAudio = useAudioUnlock({
+    onToggleSpace: () => setPlaying((on) => !on),
+  })
   const [seed, setSeed] = createSignal(initialUrl.seed)
   const [volume, setVolume] = createSignal(initialUrl.vol)
   const [tempoBars, setTempoBars] = createSignal<number>(initialUrl.glide)
@@ -275,14 +271,7 @@ export function SoundtrackPlayer(): JSX.Element {
     const current = activeSheet()
     return current === undefined ? [] : [current]
   })
-  const baseRig = createMemo(() => {
-    const id = rigId()
-    if (id === 'outrun') return outrun
-    if (id === 'nightdrive') return nightdrive
-    if (id === 'tron') return tron
-    if (id === 'dreamwave') return dreamwave
-    return grid
-  })
+  const baseRig = createMemo(() => getRigById(rigId()))
   const activeRig = createMemo<Rig>(() => {
     const rig = baseRig()
     const m = muted()
@@ -576,26 +565,8 @@ export function SoundtrackPlayer(): JSX.Element {
       })
       .catch(() => {})
 
-    const ask = () => void startAudio()
-    const onKeyDown = (event: KeyboardEvent) => {
-      ask()
-      if (event.code !== 'Space' || event.repeat) return
-      const target = event.target
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLButtonElement
-      ) {
-        return
-      }
-      event.preventDefault()
-      setPlaying((on) => !on)
-    }
-    window.addEventListener('pointerdown', ask)
-    window.addEventListener('keydown', onKeyDown)
     return () => {
       if (toastTimer !== undefined) clearTimeout(toastTimer)
-      window.removeEventListener('pointerdown', ask)
-      window.removeEventListener('keydown', onKeyDown)
     }
   })
 
@@ -625,6 +596,8 @@ export function SoundtrackPlayer(): JSX.Element {
         musicalKey={activeKey()}
         trigger={stingerTrigger()}
         volume={volume()}
+        beatQuantize={true}
+        tempo={activeSheet()?.tempo ?? 120}
       />
 
       <header class="transport">

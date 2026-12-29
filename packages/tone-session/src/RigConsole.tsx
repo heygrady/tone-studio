@@ -220,6 +220,10 @@ export interface RigConsoleProps {
   rootMidi?: number | undefined
   /** Where each instrument plugs in to receive MIDI. */
   patchBay: PatchBay
+  /** Optional set of muted musical roles (`drums`, `bass`, `chords`, `arp`, `lead`, `effects`). */
+  mutedParts?: ReadonlySet<string> | undefined
+  /** Optional soloed musical role (wired natively to `<Channel solo>` across parts & layers). */
+  soloPart?: string | null | undefined
   /**
    * Optional factory to swap in custom synth `Instrument` implementations (e.g.
    * Rust/WASM `AudioWorklet` synths) without coupling `tone-session` to them.
@@ -498,7 +502,20 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
         // Memoize primitives so unchanged channels never re-trigger safeRamp.
         const level = createMemo(() => part().channel.level)
         const pan = createMemo(() => part().channel.pan)
-        const mute = createMemo(() => part().channel.mute)
+        const mute = createMemo(
+          () =>
+            part().channel.mute || (props.mutedParts?.has(own.part) ?? false)
+        )
+        const solo = createMemo(
+          () => props.soloPart !== null && props.soloPart === own.part
+        )
+        const subMute = createMemo(
+          () =>
+            mute() ||
+            (props.soloPart !== undefined &&
+              props.soloPart !== null &&
+              props.soloPart !== own.part)
+        )
         const duck = createMemo(() => part().channel.duck)
         const reverbSend = createMemo(() => part().channel.sends.reverb)
         const delaySend = createMemo(() => part().channel.sends.delay)
@@ -527,7 +544,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                   profile={profile()}
                   knobs={part().knobs}
                   level={level()}
-                  mute={mute()}
+                  mute={subMute()}
                 />
               )}
             </Show>
@@ -539,6 +556,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             level={level()}
             pan={pan()}
             mute={mute()}
+            solo={solo()}
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
@@ -561,7 +579,21 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       {(layer) => {
         const level = createMemo(() => layer().channel.level)
         const pan = createMemo(() => layer().channel.pan)
-        const mute = createMemo(() => layer().channel.mute)
+        const mute = createMemo(
+          () =>
+            layer().channel.mute ||
+            (props.mutedParts?.has(layer().role) ?? false)
+        )
+        const solo = createMemo(
+          () => props.soloPart !== null && props.soloPart === layer().role
+        )
+        const subMute = createMemo(
+          () =>
+            mute() ||
+            (props.soloPart !== undefined &&
+              props.soloPart !== null &&
+              props.soloPart !== layer().role)
+        )
         const duck = createMemo(() => layer().channel.duck)
         const reverbSend = createMemo(() => layer().channel.sends.reverb)
         const delaySend = createMemo(() => layer().channel.sends.delay)
@@ -590,7 +622,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                   profile={profile()}
                   knobs={layer().knobs}
                   level={level()}
-                  mute={mute()}
+                  mute={subMute()}
                   transpose={layer().transpose}
                 />
               )}
@@ -603,6 +635,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             level={level()}
             pan={pan()}
             mute={mute()}
+            solo={solo()}
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>

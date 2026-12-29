@@ -1,4 +1,3 @@
-import { useStartAudio } from '@heygrady/solid-tone/components'
 import type { Part } from '@heygrady/tone-midi'
 import {
   type Knob as KnobName,
@@ -8,14 +7,8 @@ import {
 import { createKeyboard, useComputerKeys } from '@heygrady/tone-sequencer'
 import { type Session, Studio, usePatchBay } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
-import {
-  createSignal,
-  createStore,
-  For,
-  onSettled,
-  Show,
-  untrack,
-} from 'solid-js'
+import { createSignal, createStore, For, Show, untrack } from 'solid-js'
+import { useAudioUnlock } from '../shared/useAudioUnlock.js'
 import { Keys } from './Keys.js'
 import { Knob } from './Knob.js'
 import { Meter } from './Meter.js'
@@ -36,24 +29,10 @@ export function Rack(props: RackProps): JSX.Element {
     untrack(() => structuredClone(props.session))
   )
   const [playing, setPlaying] = createSignal(false)
-  const startAudio = useStartAudio()
 
-  onSettled(() => {
-    // The browser allows sound only after a click or a key, and may take it
-    // back later. So every one of them asks again.
-    const ask = () => void startAudio()
-    const onKeyDown = (event: KeyboardEvent) => {
-      ask()
-      if (event.code !== 'Space' || event.repeat) return
-      event.preventDefault()
-      setPlaying((on) => !on)
-    }
-    window.addEventListener('pointerdown', ask)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('pointerdown', ask)
-      window.removeEventListener('keydown', onKeyDown)
-    }
+  useAudioUnlock({
+    ignoreInteractiveTargets: false,
+    onToggleSpace: () => setPlaying((on) => !on),
   })
 
   return (

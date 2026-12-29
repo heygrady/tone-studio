@@ -1,3 +1,4 @@
+import { createMeter, type Meter } from '@heygrady/tone-mixer'
 import type { MixSpotlight, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
@@ -33,9 +34,20 @@ function sendToPct(db: number | undefined): number {
   return dbToPct(db, -36, 0)
 }
 
-function linearToDb(amp: number): number {
-  if (amp <= 0.00001) return -Infinity
-  return 20 * Math.log10(amp)
+function formatEqSummary(
+  eq: NonNullable<NonNullable<Rig['parts']['bass']>['channel']['eq']>
+): string {
+  const parts: string[] = []
+  if (eq.lowDb !== undefined && eq.lowDb !== 0) {
+    parts.push(`L${eq.lowDb > 0 ? '+' : ''}${eq.lowDb.toFixed(1)}`)
+  }
+  if (eq.midDb !== undefined && eq.midDb !== 0) {
+    parts.push(`M${eq.midDb > 0 ? '+' : ''}${eq.midDb.toFixed(1)}`)
+  }
+  if (eq.highDb !== undefined && eq.highDb !== 0) {
+    parts.push(`H${eq.highDb > 0 ? '+' : ''}${eq.highDb.toFixed(1)}`)
+  }
+  return parts.length > 0 ? `EQ ${parts.join('/')}` : 'EQ'
 }
 
 function avgBandPct(
@@ -97,12 +109,14 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
 
       let rafId = 0
       let disposed = false
+      let meter: Meter | undefined
       let splitter: ChannelSplitterNode | undefined
       let analyserL: AnalyserNode | undefined
       let analyserR: AnalyserNode | undefined
       let destNative: AudioNode | undefined
 
       try {
+        meter = createMeter(Tone.getDestination())
         const rawCtx = Tone.getContext().rawContext as AudioContext
         destNative = Tone.getDestination().output as unknown as AudioNode
         if (
@@ -126,30 +140,25 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         const sr = rawCtx.sampleRate || 48_000
 
         const tick = (now: number) => {
-          if (disposed || !analyserL || !analyserR) return
+          if (disposed || !analyserL || !analyserR || !meter) return
+          const reading = meter.read()
           analyserL.getFloatTimeDomainData(bufL)
           analyserR.getFloatTimeDomainData(bufR)
           analyserL.getByteFrequencyData(freqBuf)
 
-          let maxL = 0
-          let maxR = 0
           let dot = 0
           let sqL = 0
           let sqR = 0
           for (let i = 0; i < bufL.length; i++) {
             const l = bufL[i] ?? 0
             const r = bufR[i] ?? 0
-            const al = Math.abs(l)
-            const ar = Math.abs(r)
-            if (al > maxL) maxL = al
-            if (ar > maxR) maxR = ar
             dot += l * r
             sqL += l * l
             sqR += r * r
           }
 
-          const dbL = linearToDb(maxL)
-          const dbR = linearToDb(maxR)
+          const dbL = reading.left
+          const dbR = reading.right
           const pctL = dbToPct(dbL, MASTER_MIN_DB, MASTER_MAX_DB)
           const pctR = dbToPct(dbR, MASTER_MIN_DB, MASTER_MAX_DB)
 
@@ -190,6 +199,7 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         disposed = true
         if (rafId !== 0) cancelAnimationFrame(rafId)
         try {
+          meter?.dispose()
           if (destNative && splitter) destNative.disconnect(splitter)
           splitter?.disconnect()
           analyserL?.disconnect()
@@ -201,12 +211,22 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
     }
   )
 
-  const channels = () =>
-    PART_ORDER.flatMap((part) => {
+  const channels = () => {
+    const primary = PART_ORDER.flatMap((part) => {
       const strip = props.rig.parts[part]
       if (strip === undefined) return []
-      return [{ part, strip }]
+      return [{ label: part, role: part as string, strip }]
     })
+    const layers = Object.entries(props.rig.layers ?? {}).map(
+      ([name, layer]) => ({
+        label: name,
+        role: layer.role as string,
+        strip: layer,
+      })
+    )
+    return [...primary, ...layers]
+  }
+  const hasPlateReturn = () => props.rig.returns.plate !== undefined
 
   const hasMuteSolo = () =>
     (props.soloPart ?? null) !== null || (props.mutedParts?.size ?? 0) > 0
@@ -247,24 +267,26 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
 
       <div class="console-strip-grid">
         <For each={channels()}>
-          {({ part, strip }) => {
+          {({ label, role, strip }) => {
             const isMuted = () => {
               const solo = props.soloPart ?? null
               return solo !== null
-                ? part !== solo
-                : (props.mutedParts?.has(part) ?? false)
+                ? role !== solo
+                : (props.mutedParts?.has(role) ?? false)
             }
-            const isSolo = () => props.soloPart === part
+            const isSolo = () => props.soloPart === role
             const isLit = () =>
-              props.playing && !isMuted() && props.activeParts.has(part)
+              props.playing && !isMuted() && props.activeParts.has(role)
             const panPct = () => ((strip.channel.pan + 1) / 2) * 100
             const insertCount = () => strip.channel.inserts?.length ?? 0
             const revDb = () => strip.channel.sends?.['reverb']
             const pltDb = () => strip.channel.sends?.['plate']
             const dlyDb = () => strip.channel.sends?.['delay']
-            const hasGrit = () => (strip.channel.grit ?? 0) > 0.05
-            const hasCrush = () => (strip.channel.crush ?? 0) > 0.05
-            const hasEq = () => strip.channel.eq !== undefined
+            const gritVal = () => strip.channel.grit ?? 0
+            const crushVal = () => strip.channel.crush ?? 0
+            const hasGrit = () => gritVal() > 0.05
+            const hasCrush = () => crushVal() > 0.05
+            const eq = () => strip.channel.eq
 
             return (
               <div
@@ -276,17 +298,17 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
               >
                 <div class="console-ch-top">
                   <span class={{ 'daw-led': true, lit: isLit() }} />
-                  <span class="console-ch-name">{part}</span>
+                  <span class="console-ch-name">{label}</span>
                   <div class="console-ms-group">
                     <button
                       type="button"
                       class={{
                         'console-ms-btn': true,
                         mute: true,
-                        active: props.mutedParts?.has(part) ?? false,
+                        active: props.mutedParts?.has(role) ?? false,
                       }}
-                      title={`Mute ${part}`}
-                      onClick={() => props.onToggleMute?.(part)}
+                      title={`Mute ${role}`}
+                      onClick={() => props.onToggleMute?.(role)}
                     >
                       M
                     </button>
@@ -297,8 +319,8 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                         solo: true,
                         active: isSolo(),
                       }}
-                      title={`Solo ${part}`}
-                      onClick={() => props.onToggleSolo?.(part)}
+                      title={`Solo ${role}`}
+                      onClick={() => props.onToggleSolo?.(role)}
                     >
                       S
                     </button>
@@ -313,13 +335,15 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                     </div>
                     <strong class="dj-mono">{formatSend(revDb())}</strong>
                   </div>
-                  <div class="console-send-row">
-                    <span>PLT</span>
-                    <div class="console-mini-bar plt">
-                      <span style={{ width: `${sendToPct(pltDb())}%` }} />
+                  <Show when={hasPlateReturn()}>
+                    <div class="console-send-row">
+                      <span>PLT</span>
+                      <div class="console-mini-bar plt">
+                        <span style={{ width: `${sendToPct(pltDb())}%` }} />
+                      </div>
+                      <strong class="dj-mono">{formatSend(pltDb())}</strong>
                     </div>
-                    <strong class="dj-mono">{formatSend(pltDb())}</strong>
-                  </div>
+                  </Show>
                   <div class="console-send-row">
                     <span>DLY</span>
                     <div class="console-mini-bar dly">
@@ -364,14 +388,22 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                 </div>
 
                 <div class="console-fx-badges dj-mono">
-                  <Show when={hasEq()}>
-                    <span class="console-fx-badge eq">EQ</span>
+                  <Show when={eq()}>
+                    {(settings) => (
+                      <span class="console-fx-badge eq">
+                        {formatEqSummary(settings())}
+                      </span>
+                    )}
                   </Show>
                   <Show when={hasGrit()}>
-                    <span class="console-fx-badge grit">GRIT</span>
+                    <span class="console-fx-badge grit">
+                      GRIT {Math.round(gritVal() * 100)}%
+                    </span>
                   </Show>
                   <Show when={hasCrush()}>
-                    <span class="console-fx-badge crush">CRUSH</span>
+                    <span class="console-fx-badge crush">
+                      CRUSH {Math.round(crushVal() * 100)}%
+                    </span>
                   </Show>
                 </div>
 

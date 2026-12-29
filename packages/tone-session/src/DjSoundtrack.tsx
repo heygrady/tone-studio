@@ -1,15 +1,22 @@
-import type { AudioHealthEvent } from '@heygrady/tone-core'
+import type { AudioHealthEvent, AudioHealthSnapshot } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
-import type { DjTransitionStyle, Moods, Seed } from '@heygrady/tone-song'
+import type {
+  DjTransitionStyle,
+  GenrePack,
+  Moods,
+  Seed,
+} from '@heygrady/tone-song'
 import { outrunPack } from '@heygrady/tone-song/packs'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { MusicCue } from './director.js'
 import {
   createDj,
+  createTelemetryEvent,
   type DjRigId,
   type DjSnapshot,
   type DjStationId,
+  type DjTelemetryEvent,
 } from './dj/index.js'
 import type { MixEngineer } from './mixEngineer.js'
 import type { ProductionMode } from './production.js'
@@ -18,11 +25,36 @@ import { getRigById } from './rigs/index.js'
 import type { Rig, SoundMoods } from './session.js'
 import { Soundtrack, type SoundtrackStatus } from './Soundtrack.js'
 
+/** Imperative controller handle exposed by `<DjSoundtrack onController={...} />`. */
+export interface DjController {
+  readonly snapshot: () => DjSnapshot
+  readonly targetMoods: () => Partial<Moods>
+  readonly skipNext: () => DjSnapshot
+  readonly setStation: (id: DjStationId) => DjSnapshot
+  readonly setAutoRotate: (enabled: boolean, everyTracks?: number) => DjSnapshot
+  readonly setBarsPerTrack: (bars: number) => DjSnapshot
+  readonly recordTelemetry: (
+    options: Parameters<typeof createTelemetryEvent>[1]
+  ) => DjTelemetryEvent
+}
+
 export interface DjSoundtrackProps {
   /** Active DJ radio station. Switching triggers a smooth phrase-boundary handoff. */
   readonly station: DjStationId
   /** Base deterministic seed for the infinite track sequence. */
   readonly seed?: Seed | undefined
+  /** Initial 1-based track index to advance to on mount (for URL/HMR restore). Default `1`. */
+  readonly initialTrack?: number | undefined
+  /** Optional auto-rotate station policy. */
+  readonly autoRotate?:
+    | boolean
+    | {
+        readonly enabled: boolean
+        readonly everyTracks?: number | undefined
+      }
+    | undefined
+  /** Optional genre pack supplying pattern library. Defaults to `outrunPack`. */
+  readonly pack?: GenrePack | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   readonly barsPerTrack?: number | undefined
   /** Whether music is playing. Default `true`. */
@@ -43,8 +75,14 @@ export interface DjSoundtrackProps {
   readonly production?: ProductionMode | undefined
   /** Optional pluggable mix engineer. */
   readonly mixEngineer?: MixEngineer | undefined
+  /** Optional set of muted musical roles (`drums`, `bass`, `chords`, `arp`, `lead`, `effects`). */
+  readonly mutedParts?: ReadonlySet<string> | undefined
+  /** Optional soloed musical role (wired natively via `<Channel solo>` across parts & layers). */
+  readonly soloPart?: string | null | undefined
   /** Optional custom synth factory (e.g. WASM `AudioWorklet`). */
   readonly synthFactory?: SynthInstrumentFactory | undefined
+  /** Optional imperative controller handle for studio/app transport UIs. */
+  readonly onController?: ((controller: DjController) => void) | undefined
   /** Called whenever the DJ snapshot advances or switches stations. */
   readonly onSnapshot?: ((snapshot: DjSnapshot) => void) | undefined
   /** Called on every `SoundtrackStatus` tick after DJ bar handling. */
@@ -57,38 +95,79 @@ export interface DjSoundtrackProps {
   readonly onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
   /** Called when the audio health watchdog emits an event. */
   readonly onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  /** Called periodically and on health events with the latest `AudioHealthSnapshot`. */
+  readonly onHealthSnapshot?:
+    | ((snapshot: AudioHealthSnapshot) => void)
+    | undefined
 }
 
 /**
  * High-level infinite DJ radio component wrapping `<Soundtrack>`.
- * Owns `createDj`, `playingRigId` synced strictly on `switchBar`,
- * `lastHandledBar` dedupe, and `getRigById` so any game or studio page
- * gets endless harmonically mixed music in ~10 lines.
+ * Owns `createDj`, atomic `ActiveDeck` handoff (`playingRigId`, `playingSeed`,
+ * `playingTransitionStyle`) synced strictly on `switchBar`, `lastHandledBar`
+ * dedupe, and `getRigById` so any game or studio page gets endless harmonically
+ * mixed music in ~10 lines.
  */
 export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const initialStation = untrack(() => props.station)
   const initialSeed = untrack(() => props.seed ?? 'dj-session')
   const initialBars = untrack(() => props.barsPerTrack ?? 48)
+  const initialTrack = untrack(() => Math.max(1, props.initialTrack ?? 1))
+  const initialAutoRotate = untrack(() => {
+    const raw = props.autoRotate
+    if (raw === undefined) return undefined
+    return typeof raw === 'boolean' ? { enabled: raw } : raw
+  })
 
   const dj = createDj({
     station: initialStation,
     seed: initialSeed,
     barsPerTrack: initialBars,
+    ...(initialAutoRotate !== undefined && { autoRotate: initialAutoRotate }),
   })
-  const [snap, setSnap] = createSignal<DjSnapshot>(dj.snapshot())
+  for (let i = 1; i < initialTrack; i++) {
+    dj.skipNext()
+  }
+
+  const initialSnap = dj.snapshot()
+  const [snap, setSnap] = createSignal<DjSnapshot>(initialSnap)
   const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
-    dj.snapshot().current.rigId
+    initialSnap.current.rigId
   )
   const [playingSeed, setPlayingSeed] = createSignal<Seed>(
-    dj.snapshot().current.seed
+    initialSnap.current.seed
   )
+  const [playingTransitionStyle, setPlayingTransitionStyle] =
+    createSignal<DjTransitionStyle>(initialSnap.current.transitionStyle)
+
   let activeStation: DjStationId = initialStation
   let lastHandledBar = -1
 
-  const emitSnap = (next: DjSnapshot) => {
+  const emitSnap = (next: DjSnapshot): DjSnapshot => {
     setSnap(next)
     props.onSnapshot?.(next)
+    return next
   }
+
+  const controller: DjController = {
+    snapshot: () => dj.snapshot(),
+    targetMoods: () => dj.targetMoods(),
+    skipNext: () => emitSnap(dj.skipNext()),
+    setStation: (id) => {
+      activeStation = id
+      dj.setStation(id)
+      return emitSnap(dj.skipNext())
+    },
+    setAutoRotate: (enabled, everyTracks) =>
+      emitSnap(dj.setAutoRotate(enabled, everyTracks)),
+    setBarsPerTrack: (bars) => emitSnap(dj.setBarsPerTrack(bars)),
+    recordTelemetry: (options) => createTelemetryEvent(dj.snapshot(), options),
+  }
+
+  untrack(() => {
+    props.onController?.(controller)
+    props.onSnapshot?.(initialSnap)
+  })
 
   createEffect(
     () => props.station,
@@ -103,7 +182,7 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   createEffect(
     () => props.barsPerTrack,
     (bars) => {
-      if (bars === undefined) return
+      if (bars === undefined || bars === untrack(snap).barsPerTrack) return
       emitSnap(dj.setBarsPerTrack(bars))
     }
   )
@@ -125,8 +204,13 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       setPlayingSeed((prev) =>
         prev === current.current.seed ? prev : current.current.seed
       )
+      setPlayingTransitionStyle((prev) =>
+        prev === current.current.transitionStyle
+          ? prev
+          : current.current.transitionStyle
+      )
     }
-    if (status.bar !== lastHandledBar) {
+    if (status.bar > lastHandledBar) {
       lastHandledBar = status.bar
       if (dj.onBar(status.bar)) {
         emitSnap(dj.snapshot())
@@ -138,10 +222,10 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   return (
     <Soundtrack
       rig={activeRig()}
-      pack={outrunPack}
+      pack={props.pack ?? outrunPack}
       sheets={playlist()}
       targetSheet={snap().current.sheet}
-      transitionStyle={props.transitionStyle ?? snap().current.transitionStyle}
+      transitionStyle={props.transitionStyle ?? playingTransitionStyle()}
       seed={playingSeed()}
       playing={props.playing}
       volume={props.volume}
@@ -152,12 +236,15 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       moods={props.moods}
       production={props.production}
       mixEngineer={props.mixEngineer}
+      mutedParts={props.mutedParts}
+      soloPart={props.soloPart}
       synthFactory={props.synthFactory}
       onStatus={handleStatus}
       onKeyChange={props.onKeyChange}
       onActivity={props.onActivity}
       onLiveRig={props.onLiveRig}
       onHealthEvent={props.onHealthEvent}
+      onHealthSnapshot={props.onHealthSnapshot}
     />
   )
 }

@@ -1,3 +1,4 @@
+import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   compose,
   type ComposeOptions,
@@ -6,10 +7,15 @@ import {
   type Library,
   type Seed,
   type SongSheet,
+  startSong,
 } from '@heygrady/tone-song'
 import { cueMoods, type MusicCue } from './director.js'
-import type { MixEngineer } from './mixEngineer.js'
-import { type ProductionMode, resolveProduction } from './production.js'
+import { type MixEngineer, resolveBarMixState } from './mixEngineer.js'
+import {
+  grooveForStyle,
+  type ProductionMode,
+  resolveProduction,
+} from './production.js'
 import type { Rig, Session } from './session.js'
 import { mutateRig } from './timbreDna.js'
 
@@ -43,13 +49,17 @@ export function songSession(
   }: SongOptions = {}
 ): Session {
   const prod = resolveProduction(production)
+  const resolvedHumanize =
+    production === undefined || production === 'studio'
+      ? grooveForStyle(sheet.style)
+      : prod.humanize
   const composeOptions: ComposeOptions | undefined =
-    prod.humanize !== undefined ||
+    resolvedHumanize !== undefined ||
     prod.effects ||
     prod.breathe ||
     prod.interlock
       ? {
-          ...(prod.humanize !== undefined && { humanize: prod.humanize }),
+          ...(resolvedHumanize !== undefined && { humanize: resolvedHumanize }),
           ...(prod.effects && { effects: true }),
           ...(prod.breathe && { breathe: true }),
           ...(prod.interlock && { interlock: true }),
@@ -75,9 +85,24 @@ export function songSession(
     ]
   })
 
+  const sampleBar = Math.min(
+    Math.floor(bars / 2),
+    Math.max(0, moods.length - 1)
+  )
+  const sampleMoods = moods[sampleBar] ?? moods[0]
+  const song =
+    mixEngineer !== undefined && sampleMoods !== undefined
+      ? startSong([sheet], library, seed, composeOptions)
+      : undefined
   const effectiveRig =
-    mixEngineer !== undefined && moods[0] !== undefined
-      ? mixEngineer(baseRig, { moods: moods[0] })
+    mixEngineer !== undefined && sampleMoods !== undefined && song !== undefined
+      ? resolveBarMixState(baseRig, {
+          moods: sampleMoods,
+          step: sampleBar * STEPS_PER_BAR,
+          plan: song.findPlan(sampleBar),
+          tonicRoot: song.findKey(sampleBar).root,
+          mixEngineer,
+        }).rig
       : baseRig
 
   return {
