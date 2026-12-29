@@ -4,7 +4,7 @@ export const pwmFlute: SynthProfile = {
   kind: 'synth',
   description: 'Airy modulated PWM and hollow flute lead for calm skies',
   range: [48, 108],
-  level: 2,
+  level: -6,
   oscillator: { type: 'sawtooth', copies: 2, spread: 8 },
   glide: 0.04,
   velocityFilter: 0.45,

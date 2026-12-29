@@ -4,7 +4,7 @@ export const chipPulse: SynthProfile = {
   kind: 'synth',
   description: 'Crisp retro-arcade square pulse arp for fast 16th sequences',
   range: [36, 108],
-  level: -5,
+  level: -2.5,
   voices: 4,
   oscillator: { type: 'square', copies: 2, spread: 8 },
   velocityFilter: 0.45,

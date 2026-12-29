@@ -27,10 +27,10 @@ export const MASTER = {
 
 const TAPE_CURVE_LEN = 512
 
-/** Build a fixed 512-sample soft-clipping tape saturation curve. */
+/** Build a fixed 512-sample unity-gain soft-clipping tape saturation curve. */
 const TAPE_CURVE = Float32Array.from({ length: TAPE_CURVE_LEN }, (_, i) => {
   const x = (i / (TAPE_CURVE_LEN - 1)) * 2 - 1
-  return Math.tanh(x * 1.45) / Math.tanh(1.45)
+  return Math.tanh(x * 1.45) / 1.45
 })
 
 export interface MasterProps extends StripProps {

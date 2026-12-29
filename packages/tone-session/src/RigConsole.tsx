@@ -16,9 +16,13 @@ import { type Part, PARTS } from '@heygrady/tone-midi'
 import {
   Channel,
   Console,
+  ConsoleEq,
+  type ConsoleEqSettings,
   Ducker,
   Group,
   Master,
+  ParallelCrush,
+  ParallelGrit,
   Return,
 } from '@heygrady/tone-mixer'
 import {
@@ -113,6 +117,7 @@ function PreDelay(props: { seconds: number; children: JSX.Element }) {
  */
 function ChannelFxRack(props: {
   inserts: readonly ChannelInsert[] | undefined
+  eq?: ConsoleEqSettings | undefined
   allowChorus?: boolean | undefined
   children: JSX.Element
 }): JSX.Element {
@@ -130,28 +135,30 @@ function ChannelFxRack(props: {
   )
 
   return (
-    <Filter
-      type="highpass"
-      frequency={hpf()?.frequency ?? 20}
-      Q={hpf()?.Q ?? 0.7}
-    >
+    <ConsoleEq eq={props.eq}>
       <Filter
-        type="lowpass"
-        frequency={lpf()?.frequency ?? 20_000}
-        Q={lpf()?.Q ?? 0.7}
+        type="highpass"
+        frequency={hpf()?.frequency ?? 20}
+        Q={hpf()?.Q ?? 0.7}
       >
-        <Show when={hasChorus} fallback={props.children}>
-          <Chorus
-            frequency={chorus()?.frequency ?? 1.2}
-            delayTime={chorus()?.delayTime ?? 3.5}
-            depth={chorus()?.depth ?? 0.5}
-            wet={chorus()?.wet ?? 0}
-          >
-            {props.children}
-          </Chorus>
-        </Show>
+        <Filter
+          type="lowpass"
+          frequency={lpf()?.frequency ?? 20_000}
+          Q={lpf()?.Q ?? 0.7}
+        >
+          <Show when={hasChorus} fallback={props.children}>
+            <Chorus
+              frequency={chorus()?.frequency ?? 1.2}
+              delayTime={chorus()?.delayTime ?? 3.5}
+              depth={chorus()?.depth ?? 0.5}
+              wet={chorus()?.wet ?? 0}
+            >
+              {props.children}
+            </Chorus>
+          </Show>
+        </Filter>
       </Filter>
-    </Filter>
+    </ConsoleEq>
   )
 }
 
@@ -397,9 +404,29 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           plate: plateSend() ?? -Infinity,
           delay: delaySend() ?? -Infinity,
         }))
+        const eq = createMemo(() => part().channel.eq)
+        const grit = createMemo(() => part().channel.grit ?? 0)
+        const crush = createMemo(() => part().channel.crush ?? 0)
         const inserts = createMemo(() => part().channel.inserts, {
           equals: sameInserts,
         })
+        const renderRack = () => (
+          <ChannelFxRack
+            inserts={inserts()}
+            eq={eq()}
+            allowChorus={own.part === 'chords'}
+          >
+            <Show when={part().profile}>
+              {(profile) => (
+                <Player
+                  part={own.part}
+                  profile={profile()}
+                  knobs={part().knobs}
+                />
+              )}
+            </Show>
+          </ChannelFxRack>
+        )
         return (
           <Channel
             name={own.part}
@@ -409,20 +436,13 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <ChannelFxRack
-                inserts={inserts()}
-                allowChorus={own.part === 'chords'}
-              >
-                <Show when={part().profile}>
-                  {(profile) => (
-                    <Player
-                      part={own.part}
-                      profile={profile()}
-                      knobs={part().knobs}
-                    />
-                  )}
-                </Show>
-              </ChannelFxRack>
+              {own.part === 'bass' ? (
+                <ParallelGrit grit={grit()}>{renderRack()}</ParallelGrit>
+              ) : own.part === 'drums' ? (
+                <ParallelCrush crush={crush()}>{renderRack()}</ParallelCrush>
+              ) : (
+                renderRack()
+              )}
             </Ducker>
           </Channel>
         )
@@ -445,6 +465,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           plate: plateSend() ?? -Infinity,
           delay: delaySend() ?? -Infinity,
         }))
+        const eq = createMemo(() => layer().channel.eq)
         const inserts = createMemo(() => layer().channel.inserts, {
           equals: sameInserts,
         })
@@ -459,6 +480,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             <Ducker depth={duck()} by={kick()}>
               <ChannelFxRack
                 inserts={inserts()}
+                eq={eq()}
                 allowChorus={layer().role === 'chords'}
               >
                 <Show when={layer().profile}>
@@ -481,7 +503,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   return (
     <Console>
-      <Master level={props.rig.master.level}>
+      <Master level={props.rig.master.level} tapeDrive={0.22}>
         <Compressor threshold={-14} ratio={2.5} attack={0.02} release={0.18}>
           <Filter type="lowpass" frequency={TAPE_WARMTH_HZ} Q={0.5}>
             <Reverb

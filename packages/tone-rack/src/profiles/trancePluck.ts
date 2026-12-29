@@ -5,7 +5,7 @@ export const trancePluck: SynthProfile = {
   description:
     'Crisp detuned supersaw trance pluck with snappy filter decay for driving arps',
   range: [36, 108],
-  level: -3,
+  level: -0.5,
   voices: 5,
   oscillator: { type: 'sawtooth', copies: 3, spread: 18 },
   velocityFilter: 0.55,

@@ -5,7 +5,7 @@ export const glassPad: SynthProfile = {
   description:
     'Ethereal shimmering air and glass pad with gentle delayed vibrato',
   range: [36, 96],
-  level: -4,
+  level: -6,
   voices: 5,
   oscillator: { type: 'sawtooth', copies: 1, spread: 0 },
   shimmer: -16,

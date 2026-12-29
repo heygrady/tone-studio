@@ -4,7 +4,7 @@ export const formantVox: SynthProfile = {
   kind: 'synth',
   description: 'Resonant vocal-formant wavetable lead with singing vibrato',
   range: [48, 108],
-  level: -7,
+  level: -9.5,
   voices: 4,
   oscillator: { type: 'sawtooth', copies: 2, spread: 16 },
   velocityFilter: 0.55,

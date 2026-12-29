@@ -5,7 +5,7 @@ export const fmGlassLead: SynthProfile = {
   description:
     'Biting velocity-sensitive DX7 glass lead with sustained shimmer',
   range: [48, 108],
-  level: -6,
+  level: -8,
   voices: 4,
   oscillator: { type: 'sine', copies: 1, spread: 0 },
   fm: { harmonicity: 2.0, modulationIndex: 4.2 },

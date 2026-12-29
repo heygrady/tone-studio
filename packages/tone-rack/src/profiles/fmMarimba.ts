@@ -4,7 +4,7 @@ export const fmMarimba: SynthProfile = {
   kind: 'synth',
   description: 'Woody warm 80s FM mallet and kalimba pluck for hypnotic arps',
   range: [36, 108],
-  level: 0,
+  level: 1,
   voices: 6,
   oscillator: { type: 'sine', copies: 1, spread: 0 },
   fm: { harmonicity: 3.0, modulationIndex: 2.2 },

@@ -1,9 +1,11 @@
 import {
+  AudioContext,
   createAudioEffect,
   createAudioNode,
 } from '@heygrady/solid-tone/primitives'
-import { safeRamp } from '@heygrady/tone-core/nodes'
+import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
+import { onCleanup } from 'solid-js'
 import * as Tone from 'tone'
 
 /** Settings for the fixed 3-band console channel EQ. */
@@ -47,20 +49,20 @@ export function ConsoleEq(props: ConsoleEqProps): JSX.Element {
         new Tone.Filter({ type: 'highshelf', frequency: 10_000, gain: 0 }),
     }
   )
-  const { instance: mid, Provider: MidProvider } = createAudioNode(
-    {},
-    {
-      factory: () =>
-        new Tone.Filter({ type: 'peaking', frequency: 1000, Q: 1.0, gain: 0 }),
-    }
-  )
-  const { instance: low, Provider: LowProvider } = createAudioNode(
-    {},
-    {
-      factory: () =>
-        new Tone.Filter({ type: 'lowshelf', frequency: 80, gain: 0 }),
-    }
-  )
+  const mid = new Tone.Filter({
+    type: 'peaking',
+    frequency: 1000,
+    Q: 1.0,
+    gain: 0,
+  })
+  const low = new Tone.Filter({ type: 'lowshelf', frequency: 80, gain: 0 })
+
+  low.chain(mid, high)
+
+  onCleanup(() => {
+    disposeNode(mid)
+    disposeNode(low)
+  })
 
   createAudioEffect(
     () => clampDb(props.eq?.lowDb),
@@ -83,9 +85,7 @@ export function ConsoleEq(props: ConsoleEqProps): JSX.Element {
 
   return (
     <HighProvider>
-      <MidProvider>
-        <LowProvider>{props.children}</LowProvider>
-      </MidProvider>
+      <AudioContext value={low}>{props.children}</AudioContext>
     </HighProvider>
   )
 }
