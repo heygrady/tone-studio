@@ -1,5 +1,25 @@
 # @heygrady/tone-mixer
 
+## 1.2.0
+
+### Minor Changes
+
+- f5b3446: Add permanent zero-churn 3D mixing hardware components: `ConsoleEq` (3-band `lowshelf @ 80 Hz`, `peaking @ midHz`, `highshelf @ 10 kHz`), `ParallelGrit` (bone-dry mono sub `LPF 120 Hz` + parallel `HPF 180 Hz` `tanh` saturation), `ParallelCrush` (drum bus parallel NY compression), and optional `tapeDrive` soft-clipping harmonic tape warmth on `Master`.
+- bd7540d: Calibrate full-band 5-stem mix across all 9 stations (`drumsCurve`, rebalanced rigs), tighten kick sidechain `PUSH` release (`0.18s`), add `AutoWah` `bandpass`/`lowpass` mode & `-22 dBFS` envelope scaling, and switch `RigConsole` `ChannelFxRack` to zero-churn one-way reactive pedal latches.
+- 4d6438a: Round 2 DSP/engine hygiene: split `tone-rack/profiles` barrel into `registry.ts` + `catalog.ts`, lazy-allocate `Tone.Chorus` in `createEffects`, add Web Audio `pitchEnv` and WASM `turn(..., over)` ramping + `WASM_SYNTH_BUNDLE_*` metadata, promote `PreDelay` to `tone-mixer`, fix `safeMute` via `safeRamp`, and retire unused duplicate `tone-mixer` `devices`/`presets` subpaths.
+- 2493eba: Add classic 6-pedal zero-churn stompbox pedalboard (`Overdrive`, `Phaser`, `Rotary`, `AutoWah`, `Tremolo`, `TapeDelay`) in `packages/tone-mixer/src/pedals/` with unity `createParallelBlend` compensation and bounded feedback/Q safety.
+- dc22ad8: Add Pioneer/Rekordbox-inspired dual-deck DJ mixer primitives (`<DeckIsolator>`, `<DeckMixer>`, `computeDeckTransition`, `crossfaderToDeckGains`) with 4th-order Linkwitz-Riley 3-band kill EQ, bipolar Color FX filter, and 5 transition choreography tricks.
+- 40bf91a: Add `PauseMuffle`, `GameMixBus`, and deterministic adaptive DSP control primitives (`createStemRider`, `computeDuganGains`, `iso226ContourDb`).
+
+### Patch Changes
+
+- 615c950: Keep mounted `<Send>` nodes key-stable in `Channel` (ramping absent sends to `-Infinity` dB instead of tearing down `Tone.Gain`), add a permanent Dual-Aux `plate` return (`1.1s`) alongside the permanent `reverb` hall return in `RigConsole`, and crossfade `reverb`/`plate` send balance per song seed in `mutateRig` with zero `ConvolverNode` rebuilds.
+- Updated dependencies [4d6438a]
+- Updated dependencies [3e11456]
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-core@1.5.0
+  - @heygrady/tone-math@0.4.0
+
 ## 1.1.0
 
 ### Minor Changes

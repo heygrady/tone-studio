@@ -1,5 +1,14 @@
 # @heygrady/tone-harmony
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [4be1d9c]
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-midi@0.3.0
+  - @heygrady/tone-math@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

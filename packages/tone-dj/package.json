@@ -1,6 +1,6 @@
 {
   "name": "@heygrady/tone-dj",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-Tone, zero-UI generative DJ radio engine: Camelot harmonic mixing, station arcs, transitions, and telemetry",
   "type": "module",
   "sideEffects": false,

@@ -1,5 +1,23 @@
 # @heygrady/tone-rack-wasm
 
+## 0.4.0
+
+### Minor Changes
+
+- 4fbe44d: Add 4 new zero-chirp cross-engine arp archetypes (`trance-pluck` on `va-supersaw`, `fm-marimba` on `fm-dx`, `chip-pulse` and `analog-harp` on `wavetable`) with matching Web Audio profiles, keeping `pitchEnv <= 0.04` and `resonance <= 0.45`, calibrated single-note `[69]` through the `nightdrive` Chorus arp fader.
+- 186ac9b: Upgrade `CORE_MONO_BASS` to true mono last-note-priority fingered legato glide (zero envelope retrigger on overlap, single active voice, raised `k.min(3.3)` ladder resonance cap for `acid-303`). Map all 8 bass archetypes to WASM (`moog-bass`, `sh101-bass`, `acid-303`, `sub-drone`, `rolling-saw`, `reese-dark`, `fm-bass`, `slap-bass`), fix single-note bass RMS calibration (`[33]` A1, `maxVoices: 1`), and add matching Web Audio profiles `acid-303` and `reese-dark`.
+- 0ab30d3: Add 4 new cross-engine chord/keys archetypes (`juno-poly` & `prophet-brass` on `va-supersaw`, `dx7-ep` on `fm-dx`, and `glass-pad` on `wavetable`) with matching Web Audio profiles, add `vibrato` parity on `hybrid-strings`, and calibrate 3-note chord RMS against `cinema-strings` through the `nightdrive` Chorus fader.
+- 3365b16: Add the 5th zero-dependency Rust/WASM core (`mono-lead` with true last-note-priority fingered legato glide, PWM/saw/hard-sync oscillator modes, and ladder filter), shared control-rate expressive DSP (`vibrato`, `vibratoDelay`, `velocityFilter`, `pitchEnv`, `drift`), fix `dream-bell` → `fm-dx`, and ship matching Web Audio + WASM presets for all 8 lead archetypes (`neon-lead`, `sync-scream`, `analog-brass`, `cs80-sweep`, `dream-bell`, `fm-glass-lead`, `pwm-flute`, `formant-vox`).
+- 54d469d: - `@heygrady/tone-dj`: Replace fixed modulo chapter cycling with a deterministic constrained Markov chapter walk (never repeating back-to-back chapters) and energy-delta driven transition selection (`riser-drop` on big lifts, `ambient-bridge`/`filter-wash` on big drops, `bass-swap`/`filter-wash` on steady grooves).
+  - `@heygrady/tone-rack-wasm`: Add 4th `#![no_std]` Rust/WASM synth core `mono-bass` (`core_id = 3`: dual detuned PolyBLEP saws, tight mono sub-octave, snappy filter envelope, 24dB ZDF ladder filter) and map `moog-bass` & `sh101-bass` onto it.
+- a560fa1: Add permanent `AudioWorkletNode` hot-swap (`reconfigure`) and once-per-session `WebAssembly.compile()` caching in `@heygrady/tone-rack-wasm`, and wire in-place `reconfigure()` into `<RigConsole>` in `@heygrady/tone-session` so cast rotations across WASM synth profiles reuse the same worklet node in `<0.01ms` with zero teardown or WASM recompilation.
+- 4d6438a: Round 2 DSP/engine hygiene: split `tone-rack/profiles` barrel into `registry.ts` + `catalog.ts`, lazy-allocate `Tone.Chorus` in `createEffects`, add Web Audio `pitchEnv` and WASM `turn(..., over)` ramping + `WASM_SYNTH_BUNDLE_*` metadata, promote `PreDelay` to `tone-mixer`, fix `safeMute` via `safeRamp`, and retire unused duplicate `tone-mixer` `devices`/`presets` subpaths.
+- 542ec40: Add `#![no_std]` Rust/WASM `plucked-string` (extended Karplus-Strong waveguide) and `drawbar-organ` (9-drawbar Hammond B3 / Farfisa additive bank) cores plus 10 calibrated pure-synth guitar, clavinet, organ, and Rhodes profiles with Web Audio fallback parity.
+
+### Patch Changes
+
+- b0b2e86: Soft-clip the `plucked-string` voice output so pick transients no longer spike far above the RMS level, and retrim the plucked presets to keep loudness parity.
+
 ## 0.3.1
 
 ### Patch Changes

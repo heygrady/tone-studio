@@ -1,5 +1,37 @@
 # @heygrady/tone-song
 
+## 1.2.0
+
+### Minor Changes
+
+- 9d3a955: Author 8 new signature arp patterns (`poly-three-1`, `poly-three-2`, `poly-five-1`, `poly-five-2`, `cascade-wide-1`, `cascade-wide-2`, `broken-pluck-1`, `broken-pluck-2`, bringing `arp` to 42 patterns), wire into `STYLE_BLUEPRINTS` (boosting `outrun.introArp` to 6), expand `FormSectionSpec.arp` with `'verse'` and `'chorus'` tiers via a dedicated RNG, and add `arp` `staccato`/`accent` articulation and subtle polymetric velocity lift under `effects`.
+- 877afc4: Upgrade bass composition in `forms.ts`, `assembleSong.ts`, `composeTune.ts`, and `composeBars.ts`: add `'verse'` and `'chorus'` bass section tiers, extend `legato: true` tagging to connected stepwise/octave bass slides, emit `'staccato'`/`'accent'` bass articulations when `effects` is enabled, and add `addBassApproachNote()` weak-beat 5th approach pickups before chord-root changes (preserving default `compose()` golden snapshot `1877554231`).
+- 82556a5: - `@heygrady/tone-analyst`: Add 4-band spectral balance (`spectral4Of`: `sub`/`lowMid`/`presence`/`air`), sub-120 Hz mono correlation (`subMonoCorrOf`), and crest factor (`crestDbOf`).
+  - `@heygrady/tone-song`: Add 24 deluxe patterns across all 5 players (bringing `library/outrun` to 228 patterns + 62 progressions): +8 leads (`zenith-anthem-1`, `neon-crown-1`, `comet-run-1`, `aurora-soar-1`, `lydian-call-1`, `dorian-sigh-1`, `forge-bite-1`, `iron-hook-1`), +4 four-bar evolving arps, +6 drums (`halftime-*`, `disco-tom-lift-1`, `chorus-ride-drive-1`, `breakbeat-*`), +4 four-bar bass solo riffs, and +2 rhythmic comping chords (`ballad-ep-1`, `neosoul-juno-1`).
+- ddaff34: Expand the Outrun pattern library with 12 new chord patterns (4-bar ambient pads, half-time darksynth stabs, radiant starlight swells, and cinematic grid string/brass ostinatos) and 12 new arp patterns (including 9 melodic `in: key` patterns covering Lydian `#4` shimmers, Phrygian/minor dark ostinatos, wide ambient bells, and 16th string ostinatos). Wire all new patterns into `STYLE_BLUEPRINTS`, expand `starlight.keys`, and add more `darksynth.introArp` options.
+- dc5cc55: Upgrade chords composition in `forms.ts`, `assembleSong.ts`, `composeChords.ts`, and `composeBars.ts`: expand `FormSectionSpec.chords` with `'verse'` (sparser/sustained pads) and `'chorus'` (rhythmic comping/stabs) tiers using a dedicated RNG, and apply voice-weighted chord dynamics (`+5` top voice, `-5` inner voices) under `effects` while keeping default `compose()` golden snapshot `1877554231` unchanged.
+- 1b7ffa2: Deepen Genre #2 (`french-disco` / `discoLibrary`) and Genre #3 (`space-prog` / `spaceProgLibrary`) with expanded drums, fills, basslines, chord voicings, guitar/clavinet arps, expressive leads, and modal progressions (Dorian, Mixolydian, Lydian, Major 7th/9th, Aeolian), plus full catalog validation tests.
+- 7d5facb: Upgrade drum composition in `forms.ts`, `assembleSong.ts`, `composeDrums.ts`, and `composeBars.ts`: expand `FormSectionSpec.drums` with `'verse'`, `'build'`, and `'chorus'` tiers, increase the per-song fill pool from 3 to 6 (with 1-bar turnaround fills for break sections), add `buildPreDropRoll()` crescendo builds, guarantee bar-1 `crash`/`ride` landings on `peak`/`chorus` entries, and apply natural hi-hat/percussion velocity contour.
+- 4ae40b2: Add 20 curated harmonic-rhythm progressions (`6+2`, `1-1-½-½`, `3+1`, `2-1-½-½`, and 8-bar asymmetric periods across `minor`, `major`, `dorian`, and `lydian`, bringing the library to 62 progressions) and add `harmonicPush?: boolean` on `Section` to anticipate bar-2 and bar-4 chord changes by 2 sixteenth steps (`& of 4`).
+- c187ab4: Upgrade lead composition in `motif.ts` and `composeTune.ts`: replace the hardcoded ambient/dreamwave rhythm with a 5-template spacious pool, add chord-tone targeting (`chordDegreesAtStep`) on strong beats, add 5 melodic macro-structures (`period`, `sentence`, `call-rest-soar`, `a-a-b-cadence`, `hook-and-answer`) with `truncate`/`augment` transforms, generate distinct mid-register Verse vs lifted Chorus lead motifs, and softly thin ornamental lead notes at low section density.
+- 4b80540: Round 1 band context & style descriptors: coordinate lead-arp hocket/breathe in a single pass with post-duck articulation, apply chord top-voice weighting after lead interlock, preserve `legato: true` under swing humanization, allow bass pocket-drops on `buildPreDropRoll`, preserve hat contour in `addFill`, export exhaustive `STYLE_DESCRIPTORS`, and wire all `outrun` library patterns (0 orphaned).
+- ece24b8: Round 2 rollout polish: fix `handoffTriggered` lifecycle, style-aware form picking, dynamic packs, cross-rig transitions, and `baseSeed` in `tone-dj`; implement `final-chorus-lift` and `stop-time` moments plus `.txt` round-trip for `moment`/`harmonicPush` in `tone-song`; wire `rig.layers`, offline `effects` stem, `relStems` reference checks, and `checkDnaSpread` in `tone-analyst`.
+- dab28d0: Backfill `role` metadata on all 32 progressions (with parser/writer support) and add 10 new Dorian, Lydian, and minor progressions; add 4 new macro song forms (`pre-chorus-drop`, `halftime-bridge`, `cinematic-build`, `minimal-hypnotic`); expand `motif.ts` from 4 to 12 `PHRASE_TEMPLATES`; add style-aware `V7sus4`/`bVII` modal turnarounds in `voiceSection.ts`.
+- 76b2f2d: Song & Transition Phase 1 (Lane A): split `createDj` handoff into cue (`pendingHandoff`) vs. commit (`commitHandoff` / `switchBar`) so Deck A stays active through its lead-out bars, and tighten `startSong` default tempo glide (`DEFAULT_TEMPO_BARS = 2`) with optional `preGlide` finishing at `switchBar`.
+- 2bcd3d4: Fix `verse-chorus` form (`chorus-a: 16`, `outro: 4`, still 64 bars) so 8-bar harmony progressions fit cleanly. Eliminate the throwaway `assembleSong()` double-build in `assembleSongWithMotifs` via exported `resolveSongForm()`. Harden `voiceSection.ts` `pickInversion` with `Math.floor()` for shifted `harmonicPush` boundaries, and expand `PACK_NAMES`/`PACKS` to all 7 styles/stations (`dreamwave`, `darksynth`, `starlight`).
+- e7e053b: Add variable-length `buildArrangement` + `ArrangementCueSheet`, smooth built-in form mood cliffs, respect `drumBreathBars` silence unless `preDropRoll` is set, add phrase-native 4/8-bar section-harmonized motifs, and ship Genre Pack v2 contracts (`@heygrady/tone-song/genre`) with `SYNTHWAVE_MANIFEST` and genre registry.
+- aa96664: Add Genre #2 Sophisticated Disco / French House (`disco` / `discoPack` / `DISCO_MANIFEST`) and Genre #3 80s Pink Floyd / Space-Prog (`space-prog` / `spaceProgPack` / `SPACE_PROG_MANIFEST`) pattern libraries, progressions, style descriptors, blueprints, and pre-registered Genre Pack v2 manifests.
+- 4c1a3d5: Wave 2 band interaction & producer moments: unified band swing across bass/off-16th kicks, cross-bar interlock & bass-kick ordering, fixed pocket drops & pre-drop rolls, 8-form motif support without `reinterpretSheet` pattern clobber, and declarative `SectionMoment` (`bass-solo`, `drum-break`, `final-chorus-lift`).
+
+### Patch Changes
+
+- Updated dependencies [4be1d9c]
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-midi@0.3.0
+  - @heygrady/tone-math@0.4.0
+  - @heygrady/tone-rhythm@0.3.0
+  - @heygrady/tone-harmony@0.3.1
+
 ## 1.1.2
 
 ### Patch Changes

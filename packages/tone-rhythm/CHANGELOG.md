@@ -1,5 +1,16 @@
 # @heygrady/tone-rhythm
 
+## 0.3.0
+
+### Minor Changes
+
+- d73d0c1: Add `MeterSpec` (4/4, 3/4, 6/8, 5/4, 7/8), open `RoleId`, MIDI 2.0 per-note `ClipNote` attributes, meter-aware BBS and unified swing math, and meter-aware `createClock`/`createSequencer`.
+
+### Patch Changes
+
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-math@0.4.0
+
 ## 0.2.0
 
 ### Minor Changes
