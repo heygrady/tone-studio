@@ -104,6 +104,13 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
 
   const rng = new Rng(`timbre-dna:${seed}`)
   const jitter = (reach: number) => (rng.next() * 2 - 1) * reach * scale
+  const stageRng = new Rng(`stereo-stage:${seed}`)
+  const rawLeadPan = rig.parts.lead?.channel.pan ?? 0
+  const leadStagePan = clamp(
+    rawLeadPan * (1 - scale) + (stageRng.next() * 2 - 1) * 0.28 * scale,
+    -0.28,
+    0.28
+  )
 
   type PartConfig = Pick<
     NonNullable<Rig['parts'][keyof Rig['parts']]>,
@@ -118,15 +125,20 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
     const { knobs, channel } = own
     const { reverb, plate, delay } = channel.sends
 
-    // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28)
-    // instead of keeping it permanently parked right of center. Gently counter-stage
-    // chords (±0.08) so beds never sit dead-center every song.
+    // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28),
+    // counter-pan arp onto the opposite side (0.46..0.64), and gently counter-stage
+    // chords (±0.08) so melodic voices never crowd the same speaker.
     let nextPan = channel.pan
     if (name === 'arp') {
-      nextPan = clamp(channel.pan + jitter(0.12), -1, 1)
+      const arpSide = leadStagePan < 0 ? 1 : -1
+      const arpMag = clamp(
+        Math.abs(channel.pan || 0.55) + jitter(0.12),
+        0.46,
+        0.64
+      )
+      nextPan = arpSide * arpMag
     } else if (name === 'lead') {
-      const stagePan = (rng.next() * 2 - 1) * 0.28
-      nextPan = clamp(channel.pan * (1 - scale) + stagePan * scale, -0.28, 0.28)
+      nextPan = leadStagePan
     } else if (name === 'chords') {
       nextPan = clamp(channel.pan + jitter(0.08), -0.12, 0.12)
     }

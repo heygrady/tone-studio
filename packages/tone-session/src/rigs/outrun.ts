@@ -61,7 +61,7 @@ export const outrun: Rig = {
         mute: false,
         duck: 3,
         inserts: [{ type: 'highpass', frequency: 260, Q: 0.7 }],
-        sends: { reverb: -10, delay: -7 },
+        sends: { reverb: -11, delay: -7 },
       },
     },
     lead: {

@@ -168,6 +168,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const isMidBreath = phase !== undefined && phase >= 0.4375 && phase < 0.5
     const throwSend = isPhraseEnd ? phraseEndThrowDb : 0
     const leadDelayThrow = isPhraseEnd ? 3.5 : isMidBreath ? 2.5 : 0
+    const arpDelayThrow = isPhraseEnd ? 1.5 : 0
 
     const isChorusEnergy = moods !== undefined && moods.energy >= 0.68
     const pocketActive = leadActive === true
@@ -199,7 +200,9 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         ? 0
         : part === 'lead'
           ? space + leadDelayThrow
-          : partReverbSend
+          : part === 'arp'
+            ? space + arpDelayThrow
+            : partReverbSend
 
       // Clarity pocket: yield chords/arp subtly while lead is active.
       if (pocketActive) {
@@ -218,6 +221,9 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         if (toneReach > 0) partTone += 0.06
       }
       if (part === 'chords' && isChorusEnergy) {
+        if (toneReach > 0) partTone += 0.05
+      }
+      if (part === 'arp' && isChorusEnergy) {
         if (toneReach > 0) partTone += 0.05
       }
       if (part === 'drums' && isChorusEnergy) {
