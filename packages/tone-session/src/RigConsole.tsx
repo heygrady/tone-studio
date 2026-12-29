@@ -108,11 +108,24 @@ function sameInserts(
 }
 
 /**
+ * One-way reactive latch: stays `false` while unused (0 extra DSP nodes for
+ * synthwave-only sessions), then latches permanently to `true` the first time
+ * a drifted/switched rig requests a stompbox (zero teardown churn).
+ */
+function createOneWayLatch(active: () => boolean): () => boolean {
+  const [latched, setLatched] = createSignal(untrack(active))
+  createEffect(active, (isActive) => {
+    if (isActive) setLatched(true)
+  })
+  return latched
+}
+
+/**
  * Permanent fixed-slot channel pedalboard:
  * `Instrument → AutoWah → Overdrive → Phaser → Chorus → Rotary → Tremolo → TapeDelay → LPF → HPF → ConsoleEq`.
- * Heavy stompbox slots only mount when present on the initial rig so standard
- * synthwave strips pay zero extra DSP cost, while pedal-equipped strips keep
- * permanent zero-churn nodes across parameter updates.
+ * Heavy stompbox slots latch permanently on first use so standard synthwave
+ * strips pay zero extra DSP cost while drifting to `french-disco` or
+ * `space-prog` mounts required pedals once with zero teardown churn.
  */
 function ChannelFxRack(props: {
   inserts: readonly ChannelInsert[] | undefined
@@ -151,19 +164,20 @@ function ChannelFxRack(props: {
     props.inserts?.find((ins) => ins.type === 'tapedelay')
   )
 
-  const hasChorus = untrack(
+  const hasChorus = createOneWayLatch(
     () => (props.allowChorus ?? false) || chorus() !== undefined
   )
-  const hasOverdrive = untrack(() => overdrive() !== undefined)
-  const hasPhaser = untrack(() => phaser() !== undefined)
-  const hasRotary = untrack(() => rotary() !== undefined)
-  const hasAutoWah = untrack(() => autowah() !== undefined)
-  const hasTremolo = untrack(() => tremolo() !== undefined)
-  const hasTapeDelay = untrack(() => tapedelay() !== undefined)
+  const hasOverdrive = createOneWayLatch(() => overdrive() !== undefined)
+  const hasPhaser = createOneWayLatch(() => phaser() !== undefined)
+  const hasRotary = createOneWayLatch(() => rotary() !== undefined)
+  const hasAutoWah = createOneWayLatch(() => autowah() !== undefined)
+  const hasTremolo = createOneWayLatch(() => tremolo() !== undefined)
+  const hasTapeDelay = createOneWayLatch(() => tapedelay() !== undefined)
 
   const withAutoWah = () => (
-    <Show when={hasAutoWah} fallback={props.children}>
+    <Show when={hasAutoWah()} fallback={props.children}>
       <AutoWah
+        mode={autowah()?.mode}
         sensitivity={autowah()?.sensitivity ?? 0.65}
         baseFrequency={autowah()?.baseFrequency ?? 260}
         q={autowah()?.Q ?? 3.2}
@@ -175,7 +189,7 @@ function ChannelFxRack(props: {
   )
 
   const withOverdrive = () => (
-    <Show when={hasOverdrive} fallback={withAutoWah()}>
+    <Show when={hasOverdrive()} fallback={withAutoWah()}>
       <Overdrive
         mode={overdrive()?.mode ?? 'ts'}
         drive={
@@ -194,7 +208,7 @@ function ChannelFxRack(props: {
   )
 
   const withPhaser = () => (
-    <Show when={hasPhaser} fallback={withOverdrive()}>
+    <Show when={hasPhaser()} fallback={withOverdrive()}>
       <Phaser
         rate={phaser()?.frequency ?? 0.4}
         depth={Math.min(1, (phaser()?.octaves ?? 3) / 4)}
@@ -208,7 +222,7 @@ function ChannelFxRack(props: {
   )
 
   const withChorus = () => (
-    <Show when={hasChorus} fallback={withPhaser()}>
+    <Show when={hasChorus()} fallback={withPhaser()}>
       <Chorus
         frequency={chorus()?.frequency ?? 1.2}
         delayTime={chorus()?.delayTime ?? 3.5}
@@ -221,7 +235,7 @@ function ChannelFxRack(props: {
   )
 
   const withRotary = () => (
-    <Show when={hasRotary} fallback={withChorus()}>
+    <Show when={hasRotary()} fallback={withChorus()}>
       <Rotary
         speed={rotary()?.speed === 'fast' ? 'fast' : 'slow'}
         depth={rotary()?.depth ?? 0.75}
@@ -233,7 +247,7 @@ function ChannelFxRack(props: {
   )
 
   const withTremolo = () => (
-    <Show when={hasTremolo} fallback={withRotary()}>
+    <Show when={hasTremolo()} fallback={withRotary()}>
       <Tremolo
         rate={tremolo()?.frequency ?? 4.5}
         depth={tremolo()?.depth ?? 0.55}
@@ -246,7 +260,7 @@ function ChannelFxRack(props: {
   )
 
   const withTapeDelay = () => (
-    <Show when={hasTapeDelay} fallback={withTremolo()}>
+    <Show when={hasTapeDelay()} fallback={withTremolo()}>
       <TapeDelay
         tempo={props.tempo ?? 120}
         subdivision={tapedelay()?.subdivision ?? '8n.'}

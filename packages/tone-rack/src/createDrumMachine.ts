@@ -22,7 +22,7 @@ const DECAY_REACH = 2.5
 /** Seconds that a drum takes to stop when another one cuts it off. */
 const CHOKE = 0.01
 /** Seconds that the kick holds other sounds down. */
-const PUSH = { attack: 0.012, decay: 0.45 }
+const PUSH = { attack: 0.008, decay: 0.18 }
 /** Deterministic round-robin pitch/timbre nuance for percussion hits (±3%). */
 const RR_RATE = [1, 1.03, 0.97, 1.015] as const
 /** Deterministic round-robin gain nuance for percussion hits (±4%). */
