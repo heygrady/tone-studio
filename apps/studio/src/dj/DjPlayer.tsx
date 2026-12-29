@@ -60,6 +60,7 @@ const LED_DECAY_MS = 160
 const SYNTH_NOTE_DECAY_MS = 4000
 const DRUM_NOTE_DECAY_MS = 160
 const RIG_CROSSFADE_S = 1.5
+const CLOCK_RUN_UP_S = 0.05
 const SOUNDTRACK_LOOKAHEAD_S = 0.3
 
 /**
@@ -353,15 +354,50 @@ export function DjPlayer(): JSX.Element {
     )
   }
 
-  const barAnchors: Array<{ readonly bar: number; readonly at: number }> = []
+  const barAnchors: Array<{
+    readonly bar: number
+    readonly reportedAt: number
+    readonly audibleAt: number
+  }> = []
   let lastStatusBar = -1
+  let planEpoch = 0
+  let latestStatus: SoundtrackStatus | undefined
+
+  const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const noteTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const pendingPlanTimers = new Set<ReturnType<typeof setTimeout>>()
+  const pendingActivityTimers = new Set<ReturnType<typeof setTimeout>>()
+
+  const clearPendingPlanTimers = () => {
+    for (const timer of pendingPlanTimers) clearTimeout(timer)
+    pendingPlanTimers.clear()
+  }
+
+  const clearVisualActivity = () => {
+    clearPendingPlanTimers()
+    for (const timer of pendingActivityTimers) clearTimeout(timer)
+    pendingActivityTimers.clear()
+    for (const timer of ledTimers.values()) clearTimeout(timer)
+    ledTimers.clear()
+    for (const timer of noteTimers.values()) clearTimeout(timer)
+    noteTimers.clear()
+    setActiveParts((prev) => (prev.size === 0 ? prev : new Set<string>()))
+    for (const entry of partNoteSignals.values()) {
+      entry.set((prev) => (prev.size === 0 ? prev : new Set<number>()))
+    }
+  }
+
+  onCleanup(clearVisualActivity)
 
   createEffect(
     () => soundtrackPlaying(),
     (isPlaying) => {
       if (!isPlaying) {
+        clearVisualActivity()
         barAnchors.length = 0
         lastStatusBar = -1
+        latestStatus = undefined
+        planEpoch += 1
         setActiveStep(-1)
         return
       }
@@ -371,28 +407,30 @@ export function DjPlayer(): JSX.Element {
         const tempo = snap?.current.tempo ?? 110
         const barDurationSec = (60 / Math.max(40, tempo)) * 4
         const nowAudio = Tone.getContext().currentTime
-        const syncOffset =
-          untrack(visualSync) === 'audio' ? SOUNDTRACK_LOOKAHEAD_S : 0
-        // Pick the latest bar whose audible start time has already arrived so
+        const useAudioSync = untrack(visualSync) === 'audio'
+        // Pick the latest bar whose target start time has arrived so
         // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N.
         let activeAnchor = barAnchors[0]
         for (let i = barAnchors.length - 1; i >= 0; i--) {
           const candidate = barAnchors[i]
-          if (
-            candidate !== undefined &&
-            candidate.at + syncOffset <= nowAudio
-          ) {
+          if (candidate === undefined) continue
+          const startAt = useAudioSync
+            ? candidate.audibleAt
+            : candidate.reportedAt
+          if (startAt <= nowAudio) {
             activeAnchor = candidate
             break
           }
         }
         if (activeAnchor === undefined || barDurationSec <= 0) return
-        const elapsed = nowAudio - (activeAnchor.at + syncOffset)
+        const anchorStart = useAudioSync
+          ? activeAnchor.audibleAt
+          : activeAnchor.reportedAt
+        const elapsed = nowAudio - anchorStart
         if (elapsed >= 0) {
-          const step = Math.min(
-            15,
-            Math.floor(((elapsed % barDurationSec) / barDurationSec) * 16)
-          )
+          // Clamp rather than modulo-wrap so a slight tempo glide or late tick
+          // holds step 15 until the next bar anchor arrives instead of flashing 0.
+          const step = Math.min(15, Math.floor((elapsed / barDurationSec) * 16))
           setActiveStep((prev) => (prev === step ? prev : step))
         }
       }
@@ -402,23 +440,29 @@ export function DjPlayer(): JSX.Element {
     }
   )
 
+  const applyStatusPlan = (status: SoundtrackStatus) => {
+    if (status.plan !== undefined) {
+      setActivePlan(status.plan)
+    }
+    setSpotlight(status.spotlight)
+  }
+
+  createEffect(
+    () => visualSync(),
+    (mode) => {
+      clearPendingPlanTimers()
+      planEpoch += 1
+      if (mode === 'lookahead' && latestStatus !== undefined) {
+        applyStatusPlan(latestStatus)
+      }
+    }
+  )
+
   const handleEngineSnapshot = (engineSnap: EngineSnapshot) => {
     const uiSnap = toUiSnapshot(engineSnap)
     setSnapshot(uiSnap)
     maybeSyncUrl(uiSnap)
   }
-
-  const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
-  const noteTimers = new Map<string, ReturnType<typeof setTimeout>>()
-  const pendingVisualTimers = new Set<ReturnType<typeof setTimeout>>()
-  onCleanup(() => {
-    for (const timer of pendingVisualTimers) clearTimeout(timer)
-    pendingVisualTimers.clear()
-    for (const timer of ledTimers.values()) clearTimeout(timer)
-    ledTimers.clear()
-    for (const timer of noteTimers.values()) clearTimeout(timer)
-    noteTimers.clear()
-  })
 
   const toggleMute = (part: string) => {
     setMutedParts((prev) => {
@@ -483,8 +527,12 @@ export function DjPlayer(): JSX.Element {
   }
 
   const handleStatus = (status: SoundtrackStatus) => {
+    latestStatus = status
     const isNewBar = status.bar !== lastStatusBar
+    let barLeadSec = SOUNDTRACK_LOOKAHEAD_S
     if (isNewBar) {
+      const isFirstBar = barAnchors.length === 0
+      barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
       lastStatusBar = status.bar
       let nowAudio = 0
       try {
@@ -492,28 +540,30 @@ export function DjPlayer(): JSX.Element {
       } catch {
         nowAudio = 0
       }
-      barAnchors.push({ bar: status.bar, at: nowAudio })
+      barAnchors.push({
+        bar: status.bar,
+        reportedAt: nowAudio,
+        audibleAt: nowAudio + barLeadSec,
+      })
       if (barAnchors.length > 4) barAnchors.shift()
-    }
-    const applyPlan = () => {
-      if (status.plan !== undefined) {
-        setActivePlan(status.plan)
-      }
-      setSpotlight(status.spotlight)
     }
     if (
       !isNewBar ||
       untrack(visualSync) === 'lookahead' ||
       untrack(activePlan) === undefined
     ) {
-      applyPlan()
+      clearPendingPlanTimers()
+      planEpoch += 1
+      applyStatusPlan(status)
       return
     }
+    const scheduledEpoch = ++planEpoch
     const timer = setTimeout(() => {
-      pendingVisualTimers.delete(timer)
-      applyPlan()
-    }, SOUNDTRACK_LOOKAHEAD_S * 1000)
-    pendingVisualTimers.add(timer)
+      pendingPlanTimers.delete(timer)
+      if (scheduledEpoch !== planEpoch) return
+      applyStatusPlan(status)
+    }, barLeadSec * 1000)
+    pendingPlanTimers.add(timer)
   }
 
   const releaseNote = (part: string, note: number) => {
@@ -591,10 +641,10 @@ export function DjPlayer(): JSX.Element {
       return
     }
     const timer = setTimeout(() => {
-      pendingVisualTimers.delete(timer)
+      pendingActivityTimers.delete(timer)
       applyActivity(midi)
     }, delayMs)
-    pendingVisualTimers.add(timer)
+    pendingActivityTimers.add(timer)
   }
 
   const handleLiveRig = (rig: Rig, moods: SoundMoods) => {
