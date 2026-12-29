@@ -13,11 +13,17 @@ import {
   type WasmSynthCoreName,
   type WasmSynthParam,
 } from '@heygrady/tone-rack-wasm/worklet'
-import { SYNTHS, type SynthName } from '@heygrady/tone-rack/profiles'
+import {
+  DRUM_MACHINES,
+  type DrumMachineName,
+  SYNTHS,
+  type SynthName,
+} from '@heygrady/tone-rack/profiles'
 import { mutateRig, type Sound, turnKnobs } from '@heygrady/tone-session'
 import { getRigById, nightdrive } from '@heygrady/tone-session/rigs'
 import { compose } from '@heygrady/tone-song'
 import { outrunPack } from '@heygrady/tone-song/packs'
+import { renderDrumStem } from './drumsOffline.js'
 import {
   crestDbOf,
   measure,
@@ -31,6 +37,14 @@ import {
 export const CALIBRATION_SAMPLE_RATE = 44100
 export const CALIBRATION_PARTS = ['bass', 'chords', 'arp', 'lead'] as const
 export type CalibrationPart = (typeof CALIBRATION_PARTS)[number]
+export const ALL_TRACK_PARTS = [
+  'drums',
+  'bass',
+  'chords',
+  'arp',
+  'lead',
+] as const
+export type TrackStemPart = (typeof ALL_TRACK_PARTS)[number]
 
 /** Preset roster audited by `yarn calibrate` (8 leads, 8 basses, 7 chords, 7 arps). */
 export const CALIBRATION_PRESETS: Readonly<
@@ -414,9 +428,9 @@ export async function measurePresetInMix(
 }
 
 export interface TrackStemReport {
-  readonly part: CalibrationPart
+  readonly part: TrackStemPart
   readonly profile: string
-  readonly core: WasmSynthCoreName
+  readonly core: WasmSynthCoreName | 'drums'
   readonly faderDb: number
   readonly pan: number
   readonly rmsDb: number
@@ -439,6 +453,7 @@ export interface TrackWindowReport {
   readonly bars: number
   readonly loudness: number
   readonly truePeak: number
+  readonly width: number
   readonly spectral4: Spectral4
   readonly subMonoCorr: number
   readonly crestDb: number
@@ -463,13 +478,160 @@ export interface RenderTrackWindowResult {
   readonly sampleRate: number
   readonly stems?:
     | Readonly<
-        Record<
-          CalibrationPart,
-          { readonly left: Float32Array; readonly right: Float32Array }
+        Partial<
+          Record<
+            TrackStemPart,
+            { readonly left: Float32Array; readonly right: Float32Array }
+          >
         >
       >
     | undefined
   readonly report: TrackWindowReport
+}
+
+const MASTER_TAPE_DRIVE = 0.22
+const MASTER_CEILING_LINEAR = 10 ** (-1 / 20) // -1 dBFS = 0.89125
+
+/**
+ * Lightweight Schroeder stereo plate/hall reverb return:
+ * 24 ms pre-delay → 250 Hz HPF → 4 stereo-detuned damped comb filters → 2 series allpass diffusers.
+ */
+function renderStereoReverbSend(
+  inL: Float32Array,
+  inR: Float32Array,
+  sampleRate: number
+): { readonly left: Float32Array; readonly right: Float32Array } {
+  const len = inL.length
+  const workL = new Float32Array(inL)
+  const workR = new Float32Array(inR)
+  applyBiquadInPlace(workL, 'highpass', 250, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workR, 'highpass', 250, Math.SQRT1_2, sampleRate)
+
+  const preDelay = Math.max(1, Math.round(0.024 * sampleRate))
+  const combMsL = [29.7, 37.1, 41.1, 43.7] as const
+  const combMsR = [30.4, 37.8, 41.8, 44.4] as const
+  const feedback = 0.78
+  const damp = 0.35
+
+  const processChannel = (
+    input: Float32Array,
+    combMs: readonly number[]
+  ): Float32Array => {
+    const sum = new Float32Array(len)
+    for (const ms of combMs) {
+      const delay = Math.max(1, Math.round((ms / 1000) * sampleRate))
+      const buf = new Float32Array(delay)
+      let idx = 0
+      let lp = 0
+      for (let i = 0; i < len; i++) {
+        const x = i >= preDelay ? (input[i - preDelay] ?? 0) : 0
+        const y = buf[idx] ?? 0
+        lp = y * (1 - damp) + lp * damp
+        buf[idx] = x + lp * feedback
+        idx = (idx + 1) % delay
+        sum[i] = (sum[i] ?? 0) + y * 0.25
+      }
+    }
+    // Two series Schroeder allpass diffusers (5.0 ms and 1.7 ms)
+    for (const ms of [5.0, 1.7] as const) {
+      const delay = Math.max(1, Math.round((ms / 1000) * sampleRate))
+      const buf = new Float32Array(delay)
+      let idx = 0
+      const g = 0.5
+      for (let i = 0; i < len; i++) {
+        const x = sum[i] ?? 0
+        const bufOut = buf[idx] ?? 0
+        const y = -g * x + bufOut
+        buf[idx] = x + g * bufOut
+        idx = (idx + 1) % delay
+        sum[i] = y
+      }
+    }
+    return sum
+  }
+
+  return {
+    left: processChannel(workL, combMsL),
+    right: processChannel(workR, combMsR),
+  }
+}
+
+function applyChannelFiltersInPlace(
+  stemL: Float32Array,
+  stemR: Float32Array,
+  inserts:
+    | readonly (
+        | {
+            readonly type: 'highpass' | 'lowpass'
+            readonly frequency: number
+            readonly Q?: number | undefined
+          }
+        | { readonly type: string }
+      )[]
+    | undefined,
+  eq:
+    | {
+        readonly lowDb?: number | undefined
+        readonly midDb?: number | undefined
+        readonly midHz?: number | undefined
+        readonly highDb?: number | undefined
+      }
+    | undefined,
+  sampleRate: number
+): void {
+  for (const insert of inserts ?? []) {
+    if (
+      (insert.type === 'highpass' || insert.type === 'lowpass') &&
+      'frequency' in insert
+    ) {
+      const q = insert.Q ?? Math.SQRT1_2
+      applyBiquadInPlace(stemL, insert.type, insert.frequency, q, sampleRate)
+      applyBiquadInPlace(stemR, insert.type, insert.frequency, q, sampleRate)
+    }
+  }
+  if (eq !== undefined) {
+    if (eq.lowDb !== undefined) {
+      applyEqBandInPlace(stemL, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
+      applyEqBandInPlace(stemR, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
+    }
+    if (eq.midDb !== undefined) {
+      const midHz = eq.midHz ?? 1000
+      applyEqBandInPlace(stemL, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
+      applyEqBandInPlace(stemR, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
+    }
+    if (eq.highDb !== undefined) {
+      applyEqBandInPlace(
+        stemL,
+        'highshelf',
+        10000,
+        eq.highDb,
+        0.707,
+        sampleRate
+      )
+      applyEqBandInPlace(
+        stemR,
+        'highshelf',
+        10000,
+        eq.highDb,
+        0.707,
+        sampleRate
+      )
+    }
+  }
+}
+
+function reverbSendGain(
+  sends: Readonly<Record<string, number | undefined>> | undefined
+): number {
+  if (sends === undefined) return 0
+  let total = 0
+  if (sends.reverb !== undefined && sends.reverb > -60) {
+    total += dbToGain(sends.reverb)
+  }
+  if (sends.plate !== undefined && sends.plate > -60) {
+    total += dbToGain(sends.plate)
+  }
+  return total
 }
 
 /**
@@ -521,16 +683,86 @@ export async function renderTrackWindow(
   )
   const mixL = new Float32Array(totalFrames)
   const mixR = new Float32Array(totalFrames)
+  const reverbInL = new Float32Array(totalFrames)
+  const reverbInR = new Float32Array(totalFrames)
   const masterGain = dbToGain(rig.master.level)
   const wasmBytes = options.wasmBytes ?? readWasmSynthBytes()
 
   const stemReports: TrackStemReport[] = []
   const stemAudio: Partial<
     Record<
-      CalibrationPart,
+      TrackStemPart,
       { readonly left: Float32Array; readonly right: Float32Array }
     >
   > = {}
+
+  // 1. Render pure-JS drum stem (`makeDrum` model) first so all 5 band stems are measured.
+  const drumRig = rig.parts.drums
+  if (drumRig !== undefined && drumRig.profile in DRUM_MACHINES) {
+    const drumProfile = DRUM_MACHINES[drumRig.profile as DrumMachineName]
+    const drumNotes = clips
+      .filter((clip) => clip.part === 'drums')
+      .flatMap((clip) => clip.notes)
+    const rendered = renderDrumStem({
+      profile: drumProfile,
+      notes: drumNotes,
+      secondsPerStep,
+      totalSteps,
+      totalFrames,
+      sampleRate,
+      decayKnob: drumRig.knobs.decay,
+      spaceKnob: drumRig.knobs.space,
+      channelLevelDb: drumRig.channel.level,
+    })
+    const toneDb = (drumRig.knobs.tone * 2 - 1) * 12
+    applyEqBandInPlace(
+      rendered.left,
+      'highshelf',
+      2500,
+      toneDb,
+      0.707,
+      sampleRate
+    )
+    applyEqBandInPlace(
+      rendered.right,
+      'highshelf',
+      2500,
+      toneDb,
+      0.707,
+      sampleRate
+    )
+    applyChannelFiltersInPlace(
+      rendered.left,
+      rendered.right,
+      drumRig.channel.inserts,
+      drumRig.channel.eq,
+      sampleRate
+    )
+    const sendGain = reverbSendGain(drumRig.channel.sends)
+    for (let i = 0; i < totalFrames; i++) {
+      const l = rendered.left[i] ?? 0
+      const r = rendered.right[i] ?? 0
+      mixL[i] = (mixL[i] ?? 0) + l
+      mixR[i] = (mixR[i] ?? 0) + r
+      if (sendGain > 0) {
+        reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
+        reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
+    }
+    stemReports.push({
+      part: 'drums',
+      profile: drumRig.profile,
+      core: 'drums',
+      faderDb: Math.round(drumRig.channel.level * 100) / 100,
+      pan: Math.round(drumRig.channel.pan * 100) / 100,
+      rmsDb: rmsDbOf(rendered.left, rendered.right),
+      peakDb: peakDbOf(rendered.left, rendered.right),
+      noteCount: rendered.noteCount,
+    })
+    if (includeStems) {
+      stemAudio.drums = { left: rendered.left, right: rendered.right }
+    }
+  }
 
   for (const part of CALIBRATION_PARTS) {
     const partRig = rig.parts[part]
@@ -620,48 +852,24 @@ export async function renderTrackWindow(
       }
     }
 
-    for (const insert of partRig.channel.inserts ?? []) {
-      if (insert.type === 'highpass' || insert.type === 'lowpass') {
-        const q = insert.Q ?? Math.SQRT1_2
-        applyBiquadInPlace(stemL, insert.type, insert.frequency, q, sampleRate)
-        applyBiquadInPlace(stemR, insert.type, insert.frequency, q, sampleRate)
-      }
-    }
+    applyChannelFiltersInPlace(
+      stemL,
+      stemR,
+      partRig.channel.inserts,
+      partRig.channel.eq,
+      sampleRate
+    )
 
-    const eq = partRig.channel.eq
-    if (eq !== undefined) {
-      if (eq.lowDb !== undefined) {
-        applyEqBandInPlace(stemL, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
-        applyEqBandInPlace(stemR, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
-      }
-      if (eq.midDb !== undefined) {
-        const midHz = eq.midHz ?? 1000
-        applyEqBandInPlace(stemL, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
-        applyEqBandInPlace(stemR, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
-      }
-      if (eq.highDb !== undefined) {
-        applyEqBandInPlace(
-          stemL,
-          'highshelf',
-          10000,
-          eq.highDb,
-          0.707,
-          sampleRate
-        )
-        applyEqBandInPlace(
-          stemR,
-          'highshelf',
-          10000,
-          eq.highDb,
-          0.707,
-          sampleRate
-        )
-      }
-    }
-
+    const sendGain = part === 'bass' ? 0 : reverbSendGain(partRig.channel.sends)
     for (let i = 0; i < totalFrames; i++) {
-      mixL[i] = (mixL[i] ?? 0) + (stemL[i] ?? 0) * masterGain
-      mixR[i] = (mixR[i] ?? 0) + (stemR[i] ?? 0) * masterGain
+      const l = stemL[i] ?? 0
+      const r = stemR[i] ?? 0
+      mixL[i] = (mixL[i] ?? 0) + l
+      mixR[i] = (mixR[i] ?? 0) + r
+      if (sendGain > 0) {
+        reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
+        reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
     }
 
     stemReports.push({
@@ -678,6 +886,32 @@ export async function renderTrackWindow(
     if (includeStems) {
       stemAudio[part] = { left: stemL, right: stemR }
     }
+  }
+
+  // Sum stereo studio reverb return into the mix bus.
+  const reverb = renderStereoReverbSend(reverbInL, reverbInR, sampleRate)
+  for (let i = 0; i < totalFrames; i++) {
+    mixL[i] = (mixL[i] ?? 0) + (reverb.left[i] ?? 0)
+    mixR[i] = (mixR[i] ?? 0) + (reverb.right[i] ?? 0)
+  }
+
+  // Master stage: master.level + unity-slope tape soft-clip (drive=0.22) + -1 dBFS ceiling.
+  const dryTape = 1 - MASTER_TAPE_DRIVE
+  for (let i = 0; i < totalFrames; i++) {
+    const rawL = (mixL[i] ?? 0) * masterGain
+    const rawR = (mixR[i] ?? 0) * masterGain
+    const tapeL =
+      dryTape * rawL + MASTER_TAPE_DRIVE * (Math.tanh(rawL * 1.45) / 1.45)
+    const tapeR =
+      dryTape * rawR + MASTER_TAPE_DRIVE * (Math.tanh(rawR * 1.45) / 1.45)
+    mixL[i] = Math.max(
+      -MASTER_CEILING_LINEAR,
+      Math.min(MASTER_CEILING_LINEAR, tapeL)
+    )
+    mixR[i] = Math.max(
+      -MASTER_CEILING_LINEAR,
+      Math.min(MASTER_CEILING_LINEAR, tapeR)
+    )
   }
 
   const mixSound: Sound = { left: mixL, right: mixR }
@@ -697,6 +931,7 @@ export async function renderTrackWindow(
     bars,
     loudness: measured.loudness,
     truePeak: Math.round(truePeakOf(mixSound) * 10) / 10,
+    width: measured.width,
     spectral4: spectral4Of(mixSound, sampleRate),
     subMonoCorr: subMonoCorrOf(mixSound, sampleRate),
     crestDb: crestDbOf(mixSound, sampleRate),
@@ -709,10 +944,7 @@ export async function renderTrackWindow(
     mixR,
     sampleRate,
     ...(includeStems && {
-      stems: stemAudio as Record<
-        CalibrationPart,
-        { readonly left: Float32Array; readonly right: Float32Array }
-      >,
+      stems: stemAudio,
     }),
     report,
   }
@@ -872,7 +1104,7 @@ async function runReplay(args: readonly string[]): Promise<number> {
 
   const writtenFiles = [mixPath]
   if (includeStems && result.stems !== undefined) {
-    for (const part of CALIBRATION_PARTS) {
+    for (const part of ALL_TRACK_PARTS) {
       const stem = result.stems[part]
       if (stem === undefined) continue
       const stemPath = join(outDir, `${baseName}-${part}.wav`)
@@ -900,12 +1132,59 @@ async function runReplay(args: readonly string[]): Promise<number> {
   return 0
 }
 
-/** Run the calibration audit or exact track replay CLI and set `process.exitCode`. */
+async function runStations(args: readonly string[]): Promise<number> {
+  const seed = flagValue(args, '--seed') ?? 'calibrate-stations'
+  const bar = Number.parseInt(flagValue(args, '--bar') ?? '16', 10)
+  const bars = Number.parseInt(flagValue(args, '--bars') ?? '8', 10)
+  const outDir = flagValue(args, '--out') ?? '.local/calibration/stations'
+  mkdirSync(outDir, { recursive: true })
+
+  console.log('# Full-Band 5-Piece Station Mastering Report\n')
+  console.log(
+    '| Station | Sheet | Key | BPM | LUFS | Peak | Width | Crest | Sub Corr | Sub/LM/PRS/AIR | Stems (D / B / C / A / L dBFS) |'
+  )
+  console.log(
+    '| ------- | ----- | --- | --: | ---: | ---: | ----: | ----: | -------: | -------------- | ------------------------------ |'
+  )
+
+  for (const station of DJ_STATION_IDS) {
+    const result = await renderTrackWindow({
+      station,
+      seed,
+      track: 0,
+      bar,
+      bars,
+    })
+    const { report } = result
+    const wavPath = join(outDir, `${station}.wav`)
+    writeFileSync(
+      wavPath,
+      encodeStereoWav(result.mixL, result.mixR, result.sampleRate)
+    )
+    const stemDb = (part: TrackStemPart) => {
+      const found = report.stems.find((s) => s.part === part)
+      return found === undefined ? '—' : found.rmsDb.toFixed(1)
+    }
+    const s4 = `${report.spectral4.sub}/${report.spectral4.lowMid}/${report.spectral4.presence}/${report.spectral4.air}`
+    const stemsCol = `${stemDb('drums')} / ${stemDb('bass')} / ${stemDb('chords')} / ${stemDb('arp')} / ${stemDb('lead')}`
+    console.log(
+      `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${report.width.toFixed(1)}% | ${report.crestDb.toFixed(1)} | ${report.subMonoCorr.toFixed(3)} | ${s4} | ${stemsCol} |`
+    )
+  }
+  console.log(`\nWrote 7 full-band station WAVs to ${outDir}/`)
+  return 0
+}
+
+/** Run the calibration audit, station mastering export, or exact track replay CLI. */
 export async function runCalibrationCli(
   args: readonly string[] = process.argv.slice(2)
 ): Promise<number> {
   const code =
-    args[0] === 'replay' ? await runReplay(args.slice(1)) : await runAudit()
+    args[0] === 'stations' || args.includes('--all-stations')
+      ? await runStations(args.slice(1))
+      : args[0] === 'replay'
+        ? await runReplay(args.slice(1))
+        : await runAudit()
   process.exitCode = code
   return code
 }

@@ -48,4 +48,25 @@ describe('calibration & replay bench', () => {
     expect(report.stems.length).toBeGreaterThan(0)
     expect(result.stems?.bass).toBeDefined()
   }, 15000)
+
+  it('renders a complete 5-piece band including non-silent drums and realistic air on outrun-arcade', async () => {
+    const result = await renderTrackWindow({
+      station: 'outrun-arcade',
+      seed: 'fullband-test',
+      track: 0,
+      bar: 16,
+      bars: 2,
+      stems: true,
+    })
+    const { report } = result
+    const drums = report.stems.find((s) => s.part === 'drums')
+    expect(drums).toBeDefined()
+    expect(drums?.noteCount).toBeGreaterThan(0)
+    expect(drums?.rmsDb ?? -120).toBeGreaterThan(-45)
+    expect(result.stems?.drums).toBeDefined()
+    expect(report.hasNaN).toBe(false)
+    expect(Number.isFinite(report.width)).toBe(true)
+    expect(report.spectral4.air).toBeGreaterThan(-40)
+    expect(report.truePeak).toBeLessThanOrEqual(-0.5)
+  }, 15000)
 })
