@@ -38,7 +38,7 @@ export interface DjStation {
   readonly id: DjStationId
   readonly name: string
   readonly description: string
-  readonly styles: readonly (StyleName | (string & {}))[]
+  readonly styles: readonly StyleName[]
   readonly rigs: readonly DjRigId[]
   readonly keys: readonly string[]
   readonly baseTempo: number
@@ -458,7 +458,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'French Disco',
     description:
       'Chic, Daft Punk, Parcels, and Todd Terje: crisp LinnDrum grooves, slap bass, auto-pan Rhodes, and AutoWah funk Strat.',
-    styles: ['disco', 'nightdrive'],
+    styles: ['disco'],
     rigs: ['french-disco'],
     keys: [
       'A minor',
@@ -517,7 +517,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'Space Prog',
     description:
       '80s Pink Floyd-inspired space-prog synth-rock: slow Leslie Hammond B3, phaser Strat arpeggios, and soaring Gilmour lead through Muff and tape delay.',
-    styles: ['space-prog', 'ambient'],
+    styles: ['space-prog'],
     rigs: ['space-prog'],
     keys: [
       'G minor',

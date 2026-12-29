@@ -718,14 +718,22 @@ export function assembleSong(
     seed: seedText,
     preservePatterns: true,
   })
-  // Attach any genre-specific patterns/progressions not present in `rawLibrary`
-  // so the returned sheet is self-contained even when played against `outrunPack`.
+  // Attach any genre-specific patterns/progressions (from disco/space-prog or
+  // missing from `rawLibrary`) so the returned sheet is always self-contained
+  // across multi-genre DJ playlists played against any pack.
+  const genreExtra =
+    style === 'disco'
+      ? discoLibrary
+      : style === 'space-prog'
+        ? spaceProgLibrary
+        : undefined
   const extraPatterns: Record<string, (typeof library.patterns)[string]> = {}
   const extraProgs: Record<string, Progression> = {}
   for (const section of shaped.sections) {
     if (
       typeof section.harmony === 'string' &&
-      !rawLibrary.progressions[section.harmony] &&
+      (!rawLibrary.progressions[section.harmony] ||
+        genreExtra?.progressions[section.harmony]) &&
       library.progressions[section.harmony]
     ) {
       const prog = library.progressions[section.harmony]
@@ -733,7 +741,10 @@ export function assembleSong(
     }
     for (const layer of Object.values(section.layers)) {
       for (const pName of layer?.patterns ?? []) {
-        if (!rawLibrary.patterns[pName] && library.patterns[pName]) {
+        if (
+          (!rawLibrary.patterns[pName] || genreExtra?.patterns[pName]) &&
+          library.patterns[pName]
+        ) {
           const pat = library.patterns[pName]
           if (pat) extraPatterns[pName] = pat
         }

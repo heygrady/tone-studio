@@ -8,7 +8,6 @@ import {
   type Moods,
   pickFormForStyle,
   type SongSheet,
-  STYLE_NAMES,
   type StyleName,
 } from '@heygrady/tone-song'
 import { outrunPack, PACKS, type PackName } from '@heygrady/tone-song/packs'
@@ -311,15 +310,10 @@ function generateTrack(
     prev !== undefined && station.styles.length > 1
       ? station.styles.filter((s) => s !== prev.style)
       : station.styles
-  const rawStyle =
+  const style: StyleName =
     styleChoices[Math.floor(rng.next() * styleChoices.length)] ??
     station.styles[0] ??
     'nightdrive'
-  const fallbackStyle: StyleName =
-    rawStyle === 'space-prog' ? 'ambient' : 'nightdrive'
-  const style: StyleName = (STYLE_NAMES as readonly string[]).includes(rawStyle)
-    ? (rawStyle as StyleName)
-    : fallbackStyle
 
   const rigChoices =
     prev !== undefined && station.rigs.length > 1

@@ -139,7 +139,9 @@ export const frenchDisco: Rig = {
     plate: { level: -4, decay: 1.0 },
     delay: { level: -1, steps: 3, feedback: 0.34, reverb: -12 },
   },
-  master: { level: -2.0 },
+  // -3.5 dB keeps the brightest station (open 18.5 kHz top, light tape) in the
+  // same -16 LUFS band as the synthwave stations with real true-peak headroom.
+  master: { level: -3.5 },
   masterProfile: {
     tapeDrive: 0.08,
     warmthLowpassHz: 18_500,

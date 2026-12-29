@@ -1114,10 +1114,11 @@ export function assembleSongWithMotifs(
 
   const extraPatterns: Record<string, Pattern> = {}
   const extraProgs: Record<string, (typeof library.progressions)[string]> = {}
+  const embedAll = style === 'disco' || style === 'space-prog'
   for (const section of sections) {
     if (
       typeof section.harmony === 'string' &&
-      !baseLibrary.progressions[section.harmony] &&
+      (embedAll || !baseLibrary.progressions[section.harmony]) &&
       library.progressions[section.harmony]
     ) {
       const prog = library.progressions[section.harmony]
@@ -1127,7 +1128,7 @@ export function assembleSongWithMotifs(
       for (const pName of layer?.patterns ?? []) {
         if (
           !localPatterns[pName] &&
-          !baseLibrary.patterns[pName] &&
+          (embedAll || !baseLibrary.patterns[pName]) &&
           library.patterns[pName]
         ) {
           const pat = library.patterns[pName]
