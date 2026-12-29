@@ -2,7 +2,9 @@ export { type AssembleOptions, assembleSong } from './assembleSong.js'
 export { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 export { compose, type ComposeOptions } from './compose/compose.js'
 export { addBassApproachNote } from './compose/composeBars.js'
+export { applyChordVoiceWeighting } from './compose/composeChords.js'
 export { buildPreDropRoll } from './compose/composeDrums.js'
+export { applyArpArticulation } from './compose/composeTune.js'
 export {
   DJ_TRANSITION_STYLES,
   type DjTransitionStyle,
@@ -21,6 +23,7 @@ export {
   type TransitionOptions,
 } from './compose/startSong.js'
 export {
+  coordinateArpWithLead,
   hocketArpAroundLead,
   interlockChordsUnderLead,
   KICK_BASS_BOOST,
@@ -80,6 +83,7 @@ export {
   type StyleProfile,
   STYLES,
 } from './reinterpretSheet.js'
+export { STYLE_DESCRIPTORS, type StyleDescriptor } from './styleDescriptors.js'
 export { type PitchedPart, RANGES } from './ranges.js'
 export {
   type BarRange,

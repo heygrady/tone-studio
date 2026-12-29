@@ -1,5 +1,6 @@
 import { type ClipNote, DRUM_NOTES } from '@heygrady/tone-midi'
 import { RANGES } from '../ranges.js'
+import { duckArpUnderLead } from './breathe.js'
 
 const KICK_NOTE: number = DRUM_NOTES.kick
 /** Keep interlocked chord tones strictly above the active bass ceiling (`G3` = 55). */
@@ -69,6 +70,51 @@ export function hocketArpAroundLead(
     if (minOnsetDist <= 2) continue
     if (minActiveDist <= 7) {
       const loudness = Math.max(36, Math.round(arp.loudness * 0.72))
+      out.push(loudness === arp.loudness ? arp : { ...arp, loudness })
+    } else {
+      out.push(arp)
+    }
+  }
+  return out
+}
+
+/**
+ * Single coordinated lead-arp pass preventing double-ducking when both
+ * `interlock` and `breathe` are enabled:
+ * - When `interlock` is on: drops `<= 2` st simultaneous onset rubs, ducks
+ *   `<= 7` st proximity by `* 0.72` (floored at `36`), and if `breathe` is
+ *   also on, gently softens only far (`> 7` st) covered notes by `-8` without
+ *   stacking a second cut or deleting already-ducked off-16ths.
+ * - When only `breathe` is on: delegates to `duckArpUnderLead`.
+ */
+export function coordinateArpWithLead(
+  arpNotes: readonly ClipNote[],
+  leadNotes: readonly ClipNote[],
+  options: { readonly interlock: boolean; readonly breathe: boolean }
+): ClipNote[] {
+  if (leadNotes.length === 0 || arpNotes.length === 0) return [...arpNotes]
+  if (!options.interlock) {
+    return options.breathe
+      ? duckArpUnderLead(arpNotes, leadNotes)
+      : [...arpNotes]
+  }
+  const out: ClipNote[] = []
+  for (const arp of arpNotes) {
+    let minOnsetDist = Infinity
+    let minActiveDist = Infinity
+    for (const lead of leadNotes) {
+      if (arp.step >= lead.step && arp.step < lead.step + lead.length) {
+        const dist = Math.abs(arp.note - lead.note)
+        if (dist < minActiveDist) minActiveDist = dist
+        if (arp.step === lead.step && dist < minOnsetDist) minOnsetDist = dist
+      }
+    }
+    if (minOnsetDist <= 2) continue
+    if (minActiveDist <= 7) {
+      const loudness = Math.max(36, Math.round(arp.loudness * 0.72))
+      out.push(loudness === arp.loudness ? arp : { ...arp, loudness })
+    } else if (options.breathe && minActiveDist < Infinity) {
+      const loudness = Math.max(36, arp.loudness - 8)
       out.push(loudness === arp.loudness ? arp : { ...arp, loudness })
     } else {
       out.push(arp)

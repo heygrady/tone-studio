@@ -16,22 +16,18 @@ import type {
   Pattern,
   PatternPart,
 } from '../types.js'
-import {
-  applyPocketDrop,
-  duckArpUnderLead,
-  shouldPocketDrop,
-} from './breathe.js'
-import { composeChords } from './composeChords.js'
+import { applyPocketDrop, shouldPocketDrop } from './breathe.js'
+import { applyChordVoiceWeighting, composeChords } from './composeChords.js'
 import {
   addFill,
   buildPreDropRoll,
   composeDrums,
   land,
 } from './composeDrums.js'
-import { composeTune } from './composeTune.js'
+import { applyArpArticulation, composeTune } from './composeTune.js'
 import { composeEffects } from './effects.js'
 import {
-  hocketArpAroundLead,
+  coordinateArpWithLead,
   interlockChordsUnderLead,
   lockBassToKick,
 } from './interlock.js'
@@ -63,7 +59,8 @@ function composePart(
   planner: Planner,
   library: Library,
   varies: boolean,
-  effects: boolean
+  effects: boolean,
+  deferChordWeighting = false
 ): ClipNote[] {
   const { place, bars: phrase, picks } = plan
   if (part === 'effects') {
@@ -93,7 +90,15 @@ function composePart(
     if (part === 'drums')
       return composeDrums(pattern, pass, section, change, effects)
     return part === 'chords'
-      ? composeChords(pattern, pass, section, heard, spans, change, effects)
+      ? composeChords(
+          pattern,
+          pass,
+          section,
+          heard,
+          spans,
+          change,
+          effects && !deferChordWeighting
+        )
       : composeTune(
           part,
           pattern,
@@ -122,7 +127,7 @@ function composePart(
   }
   const withFill =
     fill && bar >= phrase.to - fill.bars.length
-      ? addFill(notes, fill, phrase, section)
+      ? addFill(notes, fill, phrase, section, effects)
       : notes
   return withFill
 }
@@ -224,13 +229,27 @@ export function composeBars(
     const isPreSwitch =
       tx.barsToNext !== undefined && tx.barsToNext >= 1 && tx.barsToNext <= 2
     const landing = findLanding(bar, plan, planner, library, effects)
-    const fill = breathe ? usePattern('fill', plan, library) : undefined
+    const fill =
+      breathe || effects ? usePattern('fill', plan, library) : undefined
+    const drumsLayer = plan.place.section.layers.drums
+    const drumsHeard = drumsLayer
+      ? barsOf(plan.place.section, drumsLayer)
+      : undefined
+    const preDropRollActive =
+      effects &&
+      plan.place.section.role === 'build' &&
+      inSection === plan.place.section.bars - 1 &&
+      (!fill ||
+        drumsHeard === undefined ||
+        inSection < drumsHeard.from ||
+        inSection >= drumsHeard.to)
     const pocketDrop =
       breathe &&
       shouldPocketDrop(
         { ...plan.place, bar: inSection },
         planner.nextSection(plan.place),
-        fill
+        fill,
+        preDropRollActive
       )
     const leadAll = needLeadEarly
       ? composePart('lead', inSection, plan, planner, library, varies, effects)
@@ -340,16 +359,26 @@ export function composeBars(
                 planner,
                 library,
                 varies,
-                effects
+                effects,
+                interlock
               ).filter(
                 ({ step }) =>
                   step >= barStart && step < barStart + STEPS_PER_BAR
               )
       if (interlock && part === 'chords') {
         inBar = interlockChordsUnderLead(inBar, leadContext)
+        if (effects) {
+          inBar = applyChordVoiceWeighting(inBar)
+        }
       }
-      if (interlock && part === 'arp') {
-        inBar = hocketArpAroundLead(inBar, leadContext)
+      if ((interlock || breathe) && part === 'arp') {
+        inBar = coordinateArpWithLead(inBar, leadContext, {
+          interlock,
+          breathe,
+        })
+        if (effects) {
+          inBar = applyArpArticulation(inBar)
+        }
       }
       // Run bass approach pickup BEFORE kick-locking so approach notes never
       // bleed into next-bar beat-1 kicks.
@@ -378,9 +407,6 @@ export function composeBars(
       }
       if (interlock && part === 'bass') {
         inBar = lockBassToKick(inBar, drumsContext)
-      }
-      if (breathe && part === 'arp') {
-        inBar = duckArpUnderLead(inBar, leadContext)
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
