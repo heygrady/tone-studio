@@ -62,7 +62,7 @@ export const grid: Rig = {
         mute: false,
         duck: 3,
         inserts: [{ type: 'highpass', frequency: 260, Q: 0.7 }],
-        sends: { reverb: -9, delay: -7 },
+        sends: { reverb: -11, delay: -7 },
       },
     },
     lead: {

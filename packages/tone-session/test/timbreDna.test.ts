@@ -81,11 +81,16 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
           expect(next.channel.level).toBe(base.channel.level)
         }
 
-        // Pan bounds for arp and lead.
+        // Pan bounds for arp (counter-panned opposite lead) and lead.
         if (rig.parts.arp && mutated.parts.arp) {
-          expect(
-            Math.abs(mutated.parts.arp.channel.pan - rig.parts.arp.channel.pan)
-          ).toBeLessThanOrEqual(0.1201)
+          const arpMag = Math.abs(mutated.parts.arp.channel.pan)
+          expect(arpMag).toBeGreaterThanOrEqual(0.4599)
+          expect(arpMag).toBeLessThanOrEqual(0.6401)
+          if (mutated.parts.lead && mutated.parts.lead.channel.pan !== 0) {
+            expect(
+              mutated.parts.arp.channel.pan * mutated.parts.lead.channel.pan
+            ).toBeLessThan(0)
+          }
         }
         if (rig.parts.lead && mutated.parts.lead) {
           expect(Math.abs(mutated.parts.lead.channel.pan)).toBeLessThanOrEqual(
