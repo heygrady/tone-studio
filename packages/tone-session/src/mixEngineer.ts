@@ -89,6 +89,14 @@ export interface MixTransitionState {
   readonly progress: number
 }
 
+/** Arrangement spotlight state derived from the current bar's active parts. */
+export interface MixSpotlight {
+  readonly leadActive: boolean
+  readonly bassSolo: boolean
+  readonly drumBreak: boolean
+  readonly sectionKind?: string | undefined
+}
+
 /** Context passed to a `MixEngineer` on every step. */
 export interface MixContext {
   readonly moods?: SoundMoods | undefined
@@ -96,6 +104,8 @@ export interface MixContext {
   readonly transition?: MixTransitionState | undefined
   /** True while the lead voice is active so chords/arp yield a clarity pocket. */
   readonly leadActive?: boolean | undefined
+  /** Live arrangement spotlight context for solo/break/section automation. */
+  readonly spotlight?: MixSpotlight | undefined
 }
 
 /**
@@ -138,12 +148,13 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
   const stemOffset = config.stemOffset ?? stemOffsetDb
   const masterCompensation = config.masterCompensation ?? masterCompensationDb
 
-  return (rig, { moods, phrasePhase, transition, leadActive }) => {
+  return (rig, { moods, phrasePhase, transition, leadActive, spotlight }) => {
     if (
       moods === undefined &&
       phrasePhase === undefined &&
       transition === undefined &&
-      leadActive === undefined
+      leadActive === undefined &&
+      spotlight === undefined
     ) {
       return rig
     }
@@ -171,7 +182,13 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const arpDelayThrow = isPhraseEnd ? 1.5 : 0
 
     const isChorusEnergy = moods !== undefined && moods.energy >= 0.68
-    const pocketActive = leadActive === true
+    const pocketActive = leadActive === true || spotlight?.leadActive === true
+    const bassSoloActive = spotlight?.bassSolo === true
+    const drumBreakActive = spotlight?.drumBreak === true
+    const sectionKind = spotlight?.sectionKind
+    const isTensionSection =
+      sectionKind === 'pre-chorus' || sectionKind === 'build'
+    const isBloomSection = sectionKind === 'chorus' || sectionKind === 'peak'
 
     const tProg =
       transition === undefined ? 0 : between0And1(transition.progress)
@@ -209,6 +226,20 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         if (part === 'chords') levelDelta -= 1.5
         if (part === 'arp') levelDelta -= 1.8
       }
+      // Spotlight automation: lean into bass solos and dry/punch drum breaks.
+      let nextColor = color
+      let nextGrit = channel.grit
+      let nextCrush = channel.crush
+      if (isBass && bassSoloActive) {
+        levelDelta += 1.5
+        partTone += 0.1
+        nextColor += 0.15
+        nextGrit = 0.75
+      }
+      if (part === 'drums' && drumBreakActive) {
+        partReverbSend -= 3
+        nextCrush = 0.45
+      }
       // Verse restraint -> Chorus hero lead presence, bass bite & drum punch lift.
       if (part === 'lead' && isChorusEnergy) {
         levelDelta += 0.4
@@ -232,6 +263,41 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       }
 
       let nextInserts = channel.inserts
+      let nextEq = channel.eq
+      if (isTensionSection) {
+        if (part === 'chords' && nextInserts !== undefined) {
+          nextInserts = nextInserts.map((ins) =>
+            ins.type === 'chorus'
+              ? { ...ins, wet: clamp(ins.wet - 0.08, 0, 1) }
+              : ins
+          )
+        }
+        if (isBass) {
+          nextEq = {
+            ...nextEq,
+            lowDb: clamp((nextEq?.lowDb ?? 0) - 1.5, -12, 12),
+          }
+        }
+      } else if (isBloomSection) {
+        if (part === 'chords' && nextInserts !== undefined) {
+          nextInserts = nextInserts.map((ins) =>
+            ins.type === 'chorus'
+              ? { ...ins, wet: clamp(ins.wet + 0.06, 0, 1) }
+              : ins
+          )
+        }
+        if (part === 'drums' || part === 'lead') {
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) + 1.5, -12, 12),
+          }
+        } else if (part === 'chords' || part === 'arp') {
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) + 1, -12, 12),
+          }
+        }
+      }
       if (tStyle !== undefined && tProg > 0) {
         if (tStyle === 'bass-swap') {
           const rawSwap = Math.max(0, (tProg - 0.5) * 2)
@@ -291,10 +357,13 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         knobs: {
           ...knobs,
           tone: between0And1(knobs.tone + partTone),
-          color: between0And1(knobs.color + color),
+          color: between0And1(knobs.color + nextColor),
         },
         channel: {
           ...channel,
+          ...(nextEq !== undefined && { eq: nextEq }),
+          ...(nextGrit !== undefined && { grit: nextGrit }),
+          ...(nextCrush !== undefined && { crush: nextCrush }),
           ...(nextInserts !== undefined && { inserts: nextInserts }),
           level:
             levelDelta === 0

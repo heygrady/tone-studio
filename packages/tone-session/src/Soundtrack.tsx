@@ -554,10 +554,31 @@ function SoundtrackRoom(props: {
             ),
           }
         : undefined
+    const barIndex = Math.floor(bar)
+    const plan = props.window.findPlan(barIndex)
+    const spotlight =
+      plan === undefined
+        ? undefined
+        : (() => {
+            const leadActive = plan.patterns.lead !== undefined
+            const bassActive = plan.patterns.bass !== undefined
+            const chordsActive = plan.patterns.chords !== undefined
+            const drumsActive = plan.patterns.drums !== undefined
+            return {
+              leadActive,
+              bassSolo: bassActive && !leadActive && !chordsActive,
+              drumBreak:
+                drumsActive && !bassActive && !leadActive && !chordsActive,
+              ...(plan.sectionRole !== undefined && {
+                sectionKind: plan.sectionRole,
+              }),
+            }
+          })()
     return props.mixEngineer(dnaRig(), {
       moods: effectiveMoods(),
       phrasePhase: phrasePhaseAt(mixStep()),
       ...(transition !== undefined && { transition }),
+      ...(spotlight !== undefined && { spotlight }),
     })
   })
   createAudioEffect(

@@ -7,9 +7,11 @@ import {
 } from '@heygrady/solid-tone/components'
 import {
   createAudioEffect,
+  createAudioNode,
   useConnect,
   useUpstream,
 } from '@heygrady/solid-tone/primitives'
+import { safeRamp } from '@heygrady/tone-core/nodes'
 import { type Part, PARTS } from '@heygrady/tone-midi'
 import {
   Channel,
@@ -50,6 +52,7 @@ import {
   Switch,
   untrack,
 } from 'solid-js'
+import * as Tone from 'tone'
 import type { ToneAudioNode } from 'tone'
 import {
   type ChannelInsert,
@@ -89,6 +92,17 @@ function sameInserts(
       return other !== undefined && sameInsert(item, other)
     })
   )
+}
+
+/** Fixed-time pre-delay placed before Hall/Plate reverbs so dry transients punch forward. */
+function PreDelay(props: { seconds: number; children: JSX.Element }) {
+  const { Provider } = createAudioNode(props, {
+    factory: () => new Tone.Delay({ delayTime: props.seconds, maxDelay: 0.1 }),
+    sync: (node, { seconds }) => {
+      safeRamp(node.delayTime, seconds, 0.05)
+    },
+  })
+  return <Provider>{props.children}</Provider>
 }
 
 /**
@@ -476,7 +490,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               onReady={() => props.onReady?.()}
             >
               <Filter type="highpass" frequency={REVERB_FROM}>
-                <Return name="reverb" level={props.rig.returns.reverb.level} />
+                <PreDelay seconds={0.032}>
+                  <Return
+                    name="reverb"
+                    level={props.rig.returns.reverb.level}
+                  />
+                </PreDelay>
               </Filter>
             </Reverb>
             <Reverb
@@ -484,10 +503,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               wet={1}
             >
               <Filter type="highpass" frequency={REVERB_FROM}>
-                <Return
-                  name="plate"
-                  level={props.rig.returns.plate?.level ?? -6}
-                />
+                <PreDelay seconds={0.02}>
+                  <Return
+                    name="plate"
+                    level={props.rig.returns.plate?.level ?? -6}
+                  />
+                </PreDelay>
               </Filter>
             </Reverb>
             <Channel
@@ -495,14 +516,18 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               level={props.rig.returns.delay.level}
               sends={{ reverb: props.rig.returns.delay.reverb }}
             >
-              <PingPongDelay
-                delayTime={stepsToSeconds(props.rig.returns.delay.steps)}
-                maxDelay={LONGEST_DELAY}
-                feedback={props.rig.returns.delay.feedback}
-                wet={1}
-              >
-                <Return name="delay" />
-              </PingPongDelay>
+              <Filter type="lowpass" frequency={5000} Q={0.7}>
+                <Filter type="highpass" frequency={400} Q={0.7}>
+                  <PingPongDelay
+                    delayTime={stepsToSeconds(props.rig.returns.delay.steps)}
+                    maxDelay={LONGEST_DELAY}
+                    feedback={props.rig.returns.delay.feedback}
+                    wet={1}
+                  >
+                    <Return name="delay" />
+                  </PingPongDelay>
+                </Filter>
+              </Filter>
             </Channel>
             <For each={groupNames()}>
               {(name) => (
