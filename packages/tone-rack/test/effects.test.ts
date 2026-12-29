@@ -1,6 +1,7 @@
 import { renderChannels } from '@heygrady/tone-core/nodes'
+import * as Tone from 'tone'
 import { getContext } from 'tone'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { dB, peak, rms } from '../../../test/levels.ts'
 import {
   canPlay,
@@ -158,6 +159,30 @@ describe('riser-fx', () => {
         expect(Number.isFinite(left[i])).toBe(true)
         expect(Number.isFinite(right[i])).toBe(true)
       }
+    }
+  })
+
+  it('lazy-allocates Tone.Chorus only when space > 0', () => {
+    Tone.setContext(new Tone.OfflineContext(2, 0.2, 44_100))
+    const startSpy = vi.spyOn(Tone.Chorus.prototype, 'start')
+    try {
+      const fx = createEffects(riserFx)
+      // Default PLAIN_KNOBS.space === 0: Tone.Chorus must not be allocated or started.
+      expect(startSpy).not.toHaveBeenCalled()
+      fx.turn('space', 0, 0)
+      expect(startSpy).not.toHaveBeenCalled()
+
+      // Turning space > 0 lazily allocates and starts Tone.Chorus exactly once.
+      fx.turn('space', 0.6, 0)
+      expect(startSpy).toHaveBeenCalledTimes(1)
+
+      // Subsequent space updates reuse the existing chorus branch.
+      fx.turn('space', 0.9, 0)
+      expect(startSpy).toHaveBeenCalledTimes(1)
+
+      fx.dispose()
+    } finally {
+      startSpy.mockRestore()
     }
   })
 })

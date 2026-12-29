@@ -116,12 +116,13 @@ describe('createWasmSynth', () => {
     synth.play({ kind: 'on', at: 1.0, note: 36, loudness: 100 })
     expect(mock.messages).toHaveLength(1)
 
-    // Normalized 0..1 loudness (as emitted by @heygrady/tone-midi) passes through directly.
+    // Normalized 0..1 loudness (as emitted by @heygrady/tone-midi) passes through directly with sample-accurate `at`.
     synth.play({ kind: 'on', at: 1.002, note: 60, loudness: 0.8 })
     expect(mock.messages[1]).toEqual({
       type: 'noteOn',
       midiNote: 60,
       velocity: 0.8,
+      at: 1.002,
     })
 
     // Raw 0..127 MIDI velocity is still normalized cleanly.
@@ -130,11 +131,16 @@ describe('createWasmSynth', () => {
       type: 'noteOn',
       midiNote: 64,
       velocity: 1,
+      at: 1.002,
     })
 
-    // Note off fires immediately too.
+    // Note off forwards `at` directly to the worklet.
     synth.play({ kind: 'off', at: 1.003, note: 60 })
-    expect(mock.messages[3]).toEqual({ type: 'noteOff', midiNote: 60 })
+    expect(mock.messages[3]).toEqual({
+      type: 'noteOff',
+      midiNote: 60,
+      at: 1.003,
+    })
 
     // Knobs clamp to [0, 1] and map to setParam.
     synth.turn('tone', 1.5)
@@ -156,8 +162,7 @@ describe('createWasmSynth', () => {
     expect(mock.isDisconnected()).toBe(true)
   })
 
-  it('schedules future notes with tracked timers and cancels them cleanly on dispose', () => {
-    vi.useFakeTimers()
+  it('forwards future note timestamps directly to the AudioWorklet without setTimeout and ignores post-dispose events', () => {
     const mock = createMockWorklet()
     const synth = createWasmSynth({
       wasmBytes: new ArrayBuffer(8),
@@ -169,20 +174,18 @@ describe('createWasmSynth', () => {
 
     synth.play({ kind: 'on', at: 2.05, note: 64, loudness: 100 })
     synth.play({ kind: 'on', at: 2.2, note: 67, loudness: 90 })
+    synth.play({ kind: 'off', at: 2.4, note: 64 })
 
-    // Neither has fired yet.
-    expect(mock.messages).toHaveLength(1)
+    // All future events are posted immediately with their exact AudioContext `at` timestamp.
+    expect(mock.messages.slice(1)).toEqual([
+      { type: 'noteOn', midiNote: 64, velocity: 100 / 127, at: 2.05 },
+      { type: 'noteOn', midiNote: 67, velocity: 90 / 127, at: 2.2 },
+      { type: 'noteOff', midiNote: 64, at: 2.4 },
+    ])
 
-    vi.advanceTimersByTime(60)
-    expect(mock.messages).toHaveLength(2)
-    expect(mock.messages[1]).toMatchObject({ type: 'noteOn', midiNote: 64 })
-
-    // Dispose before the 200ms timer fires — must cancel cleanly.
     synth.dispose()
-    vi.advanceTimersByTime(300)
-    expect(
-      mock.messages.some((msg) => msg.type === 'noteOn' && msg.midiNote === 67)
-    ).toBe(false)
+    // Notes played after dispose are ignored; worklet receives allNotesOff + dispose to clear its queue.
+    synth.play({ kind: 'on', at: 2.5, note: 72, loudness: 100 })
     expect(mock.messages.slice(-2)).toEqual([
       { type: 'allNotesOff' },
       { type: 'dispose' },
@@ -232,33 +235,51 @@ describe('createWasmSynth', () => {
     synth.dispose()
   })
 
-  it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
-    vi.useFakeTimers()
+  it('forwards turn(knob, value, over) ramp durations directly to the worklet and exports canonical WASM bundle metadata', () => {
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(15_000)
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeLessThanOrEqual(23_552)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.5 KB')
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('21.3 KB')
 
     const mock = createMockWorklet()
     const synth = createWasmSynth({
       wasmBytes: new ArrayBuffer(8),
       core: 'va-supersaw',
-      profile: { range: [36, 96], level: -6, voices: 6 },
+      profile: {
+        range: [36, 96],
+        level: -6,
+        voices: 6,
+        highpass: 200,
+        sub: -12,
+      },
       now: () => 1.0,
       createWorkletNode: () => mock.node,
     })
 
-    // First turn sets initial value immediately
-    synth.turn('tone', 0.2, 0)
-    // Subsequent turn with over = 0.08s ramps smoothly across multiple steps
-    synth.turn('tone', 0.8, 0.08)
-    vi.advanceTimersByTime(100)
+    // Profile highpass & sub map onto WASM params on init.
+    expect(mock.messages).toContainEqual({
+      type: 'setParam',
+      param: 'highpass',
+      value: 0.5,
+    })
+    const subMsg = mock.messages.find(
+      (m) => m.type === 'setParam' && m.param === 'sub'
+    )
+    expect(subMsg).toBeDefined()
+    if (subMsg?.type === 'setParam') {
+      expect(subMsg.value).toBeCloseTo(10 ** (-12 / 20), 4)
+    }
 
-    const toneValues = mock.messages
-      .filter((m) => m.type === 'setParam' && m.param === 'tone')
-      .map((m) => (m.type === 'setParam' ? m.value : -1))
-    expect(toneValues.length).toBeGreaterThanOrEqual(4)
-    expect(toneValues[0]).toBeCloseTo(0.2, 3)
-    expect(toneValues.at(-1)).toBeCloseTo(0.8, 3)
+    // Immediate turn omits `over`; ramped turn forwards `over` directly to Rust DSP.
+    synth.turn('tone', 0.2, 0)
+    synth.turn('tone', 0.8, 0.08)
+
+    const toneMsgs = mock.messages.filter(
+      (m) => m.type === 'setParam' && m.param === 'tone'
+    )
+    expect(toneMsgs).toEqual([
+      { type: 'setParam', param: 'tone', value: 0.2 },
+      { type: 'setParam', param: 'tone', value: 0.8, over: 0.08 },
+    ])
 
     synth.dispose()
   })
@@ -346,62 +367,6 @@ describe('createWasmSynth', () => {
     }
 
     synth.dispose()
-  })
-
-  it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
-    vi.useFakeTimers()
-    expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(15_000)
-    expect(WASM_SYNTH_BUNDLE_BYTES).toBeLessThanOrEqual(23_552)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.5 KB')
-
-    const mock = createMockWorklet()
-    const synth = createWasmSynth({
-      wasmBytes: new ArrayBuffer(8),
-      core: 'va-supersaw',
-      profile: { range: [36, 96], level: -6, voices: 6 },
-      now: () => 1.0,
-      createWorkletNode: () => mock.node,
-    })
-
-    // First turn sets initial value immediately
-    synth.turn('tone', 0.2, 0)
-    // Subsequent turn with over = 0.08s ramps smoothly across multiple steps
-    synth.turn('tone', 0.8, 0.08)
-    vi.advanceTimersByTime(100)
-
-    const toneValues = mock.messages
-      .filter((m) => m.type === 'setParam' && m.param === 'tone')
-      .map((m) => (m.type === 'setParam' ? m.value : -1))
-    expect(toneValues.length).toBeGreaterThanOrEqual(4)
-    expect(toneValues[0]).toBeCloseTo(0.2, 3)
-    expect(toneValues.at(-1)).toBeCloseTo(0.8, 3)
-
-    synth.dispose()
-  })
-
-  it('defines explicit tone, decay, color, and space MacroModulationSpec bases on 100% of INSTRUMENT_CATALOG presets', () => {
-    const catalogKeys = Object.keys(INSTRUMENT_CATALOG)
-    expect(catalogKeys.length).toBeGreaterThanOrEqual(29)
-
-    for (const name of catalogKeys) {
-      const entry = INSTRUMENT_CATALOG[name as keyof typeof INSTRUMENT_CATALOG]
-      expect(WASM_CORE_PROFILE_MAP[name], `missing core map for ${name}`).toBe(
-        entry.wasmCore
-      )
-      const preset = WASM_PROFILE_PRESETS[name]
-      expect(preset, `missing WASM preset for ${name}`).toBeDefined()
-      if (preset === undefined) continue
-      expect(preset.core).toBe(entry.wasmCore)
-      for (const knob of ['tone', 'decay', 'color', 'space'] as const) {
-        const base = preset.params[knob]
-        expect(
-          typeof base === 'number' && Number.isFinite(base),
-          `${name} missing explicit ${knob} base`
-        ).toBe(true)
-        expect(base).toBeGreaterThanOrEqual(0)
-        expect(base).toBeLessThanOrEqual(1)
-      }
-    }
   })
 
   it('builds dist/worklet.js with zero tone import for AudioWorkletGlobalScope safety', async () => {

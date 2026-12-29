@@ -56,6 +56,9 @@ const PARAM_VIBRATO_DELAY: u32 = 10;
 const PARAM_VELOCITY_FILTER: u32 = 11;
 const PARAM_PITCH_ENV: u32 = 12;
 const PARAM_DRIFT: u32 = 13;
+const PARAM_HIGHPASS: u32 = 14;
+const PARAM_SUB: u32 = 15;
+const PARAM_COUNT: usize = 16;
 
 const MONO_STACK_CAP: usize = 8;
 
@@ -211,6 +214,7 @@ struct Voice {
     pitch_env: f32,
     trigger_seq: u32,
     phases: [f32; SUPERSAW_OSCS],
+    sub_phase: f32,
     fm_feedback: f32,
     // 2 cascaded 2-pole ZDF/TPT lowpass states per channel (24dB/oct).
     lp_l: [f32; 4],
@@ -234,6 +238,7 @@ impl Voice {
             pitch_env: 0.0,
             trigger_seq: 0,
             phases: [0.0; SUPERSAW_OSCS],
+            sub_phase: 0.0,
             fm_feedback: 0.0,
             lp_l: [0.0; 4],
             lp_r: [0.0; 4],
@@ -303,25 +308,37 @@ struct SynthState {
     max_voices: usize,
     seq: u32,
     organ_perc_arm: bool,
-    // Parameters in [0, 1]
-    tone: f32,
-    decay: f32,
-    color: f32,
-    space: f32,
-    resonance: f32,
-    attack: f32,
-    sustain: f32,
-    filter_env: f32,
-    glide: f32,
-    vibrato: f32,
-    vibrato_delay: f32,
-    velocity_filter: f32,
-    pitch_env: f32,
-    drift: f32,
+    // Parameters in [0, 1] with per-parameter linear ramp smoothing.
+    params: [f32; PARAM_COUNT],
+    param_targets: [f32; PARAM_COUNT],
+    param_steps: [f32; PARAM_COUNT],
+    param_ramp_frames: [u32; PARAM_COUNT],
+    // Cascaded 2-pole master highpass states per channel (12dB/oct, bypassed when highpass == 0).
+    hp_l: [f32; 2],
+    hp_r: [f32; 2],
     mono_stack: [u32; MONO_STACK_CAP],
     mono_stack_len: usize,
     voices: [Voice; MAX_VOICES],
 }
+
+const DEFAULT_PARAMS: [f32; PARAM_COUNT] = [
+    0.65, // PARAM_TONE
+    0.45, // PARAM_DECAY
+    0.55, // PARAM_COLOR
+    0.70, // PARAM_SPACE
+    0.25, // PARAM_RESONANCE
+    0.15, // PARAM_ATTACK
+    0.62, // PARAM_SUSTAIN
+    0.45, // PARAM_FILTER_ENV
+    0.00, // PARAM_GLIDE
+    0.00, // PARAM_VIBRATO
+    0.35, // PARAM_VIBRATO_DELAY
+    0.40, // PARAM_VELOCITY_FILTER
+    0.00, // PARAM_PITCH_ENV
+    0.00, // PARAM_DRIFT
+    0.00, // PARAM_HIGHPASS (0 = bypassed)
+    0.00, // PARAM_SUB (0 = disabled)
+];
 
 impl SynthState {
     const fn new() -> Self {
@@ -332,24 +349,21 @@ impl SynthState {
             max_voices: 8,
             seq: 0,
             organ_perc_arm: true,
-            tone: 0.65,
-            decay: 0.45,
-            color: 0.55,
-            space: 0.7,
-            resonance: 0.25,
-            attack: 0.15,
-            sustain: 0.62,
-            filter_env: 0.45,
-            glide: 0.0,
-            vibrato: 0.0,
-            vibrato_delay: 0.35,
-            velocity_filter: 0.4,
-            pitch_env: 0.0,
-            drift: 0.0,
+            params: DEFAULT_PARAMS,
+            param_targets: DEFAULT_PARAMS,
+            param_steps: [0.0; PARAM_COUNT],
+            param_ramp_frames: [0; PARAM_COUNT],
+            hp_l: [0.0; 2],
+            hp_r: [0.0; 2],
             mono_stack: [0; MONO_STACK_CAP],
             mono_stack_len: 0,
             voices: [Voice::new(); MAX_VOICES],
         }
+    }
+
+    #[inline(always)]
+    fn param(&self, id: u32) -> f32 {
+        self.params[id as usize]
     }
 
     fn init(&mut self, sample_rate: f32, core_id: u32, max_voices: u32) {
@@ -372,6 +386,11 @@ impl SynthState {
         };
         self.seq = 0;
         self.organ_perc_arm = true;
+        self.param_targets = self.params;
+        self.param_steps = [0.0; PARAM_COUNT];
+        self.param_ramp_frames = [0; PARAM_COUNT];
+        self.hp_l = [0.0; 2];
+        self.hp_r = [0.0; 2];
         self.mono_stack = [0; MONO_STACK_CAP];
         self.mono_stack_len = 0;
         for v in self.voices.iter_mut() {
@@ -462,7 +481,7 @@ impl SynthState {
 
         if self.core_id == CORE_MONO_LEAD || self.core_id == CORE_MONO_BASS {
             self.mono_stack_push(note);
-            let use_glide = self.glide > 0.0;
+            let use_glide = self.param(PARAM_GLIDE) > 0.0;
             let v = &mut self.voices[0];
             let legato_overlap = v.stage != STAGE_IDLE && v.stage != STAGE_RELEASE;
             v.note = note;
@@ -488,6 +507,7 @@ impl SynthState {
                 v.pitch_env = 1.0;
                 let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
                 v.drift_phase = seed_phase;
+                v.sub_phase = seed_phase;
                 for osc in 0..SUPERSAW_OSCS {
                     v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
                 }
@@ -502,7 +522,7 @@ impl SynthState {
             // ONLY if it has already completed its initial exciter burst (i.e. string is ringing,
             // not a simultaneous chord hit on the same tick).
             let mut legato_idx: Option<usize> = None;
-            if self.glide > 0.0 && self.sustain > 0.65 {
+            if self.param(PARAM_GLIDE) > 0.0 && self.param(PARAM_SUSTAIN) > 0.65 {
                 let mut best_seq = 0u32;
                 for i in 0..self.max_voices {
                     let stg = self.voices[i].stage;
@@ -540,8 +560,9 @@ impl SynthState {
                 v.pitch_env = 1.0;
                 let seed = self.seq.wrapping_mul(2654435761) ^ note.wrapping_mul(40503) | 1;
                 v.drift_phase = (seed as f32) * (1.0 / 4294967296.0);
+                v.sub_phase = v.drift_phase;
                 let period = clamp(self.sample_rate / v.freq.max(30.0), 12.0, (PLUCK_BUF_LEN - 6) as f32);
-                let excite_len = clamp(period * (0.45 + 0.45 * (1.0 - self.tone)), 16.0, 180.0) as usize;
+                let excite_len = clamp(period * (0.45 + 0.45 * (1.0 - self.params[PARAM_TONE as usize])), 16.0, 180.0) as usize;
                 unsafe {
                     let buf = &mut (*addr_of_mut!(PLUCK_BUFS))[idx];
                     for s in buf.iter_mut() {
@@ -575,7 +596,7 @@ impl SynthState {
         };
 
         let idx = self.alloc_voice();
-        let use_glide = self.glide > 0.0;
+        let use_glide = self.param(PARAM_GLIDE) > 0.0;
         let v = &mut self.voices[idx];
         let was_active = v.stage != STAGE_IDLE;
         v.stage = STAGE_ATTACK;
@@ -595,6 +616,7 @@ impl SynthState {
         if !use_glide || !was_active {
             let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
             v.drift_phase = wrap01(seed_phase + (idx as f32) * 0.173);
+            v.sub_phase = v.drift_phase;
             for osc in 0..SUPERSAW_OSCS {
                 v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
             }
@@ -616,10 +638,11 @@ impl SynthState {
             self.mono_stack_remove(note);
             if self.mono_stack_len > 0 {
                 let prev_note = self.mono_stack[self.mono_stack_len - 1];
+                let use_glide = self.param(PARAM_GLIDE) > 0.0;
                 let v = &mut self.voices[0];
                 v.note = prev_note;
                 v.freq = midi_to_hz(prev_note);
-                if self.glide <= 0.0 {
+                if !use_glide {
                     v.current_freq = v.freq;
                 }
             } else {
@@ -649,23 +672,66 @@ impl SynthState {
     }
 
     fn set_param(&mut self, param_id: u32, value: f32) {
+        let idx = param_id as usize;
+        if idx >= PARAM_COUNT {
+            return;
+        }
         let v = clamp(value, 0.0, 1.0);
-        match param_id {
-            PARAM_TONE => self.tone = v,
-            PARAM_DECAY => self.decay = v,
-            PARAM_COLOR => self.color = v,
-            PARAM_SPACE => self.space = v,
-            PARAM_RESONANCE => self.resonance = v,
-            PARAM_ATTACK => self.attack = v,
-            PARAM_SUSTAIN => self.sustain = v,
-            PARAM_FILTER_ENV => self.filter_env = v,
-            PARAM_GLIDE => self.glide = v,
-            PARAM_VIBRATO => self.vibrato = v,
-            PARAM_VIBRATO_DELAY => self.vibrato_delay = v,
-            PARAM_VELOCITY_FILTER => self.velocity_filter = v,
-            PARAM_PITCH_ENV => self.pitch_env = v,
-            PARAM_DRIFT => self.drift = v,
-            _ => {}
+        self.params[idx] = v;
+        self.param_targets[idx] = v;
+        self.param_steps[idx] = 0.0;
+        self.param_ramp_frames[idx] = 0;
+    }
+
+    fn set_param_ramp(&mut self, param_id: u32, value: f32, duration_sec: f32) {
+        let idx = param_id as usize;
+        if idx >= PARAM_COUNT {
+            return;
+        }
+        let target = clamp(value, 0.0, 1.0);
+        if !(duration_sec > 0.0001) {
+            self.set_param(param_id, target);
+            return;
+        }
+        let frames = (duration_sec * self.sample_rate) as u32;
+        if frames <= 1 {
+            self.set_param(param_id, target);
+            return;
+        }
+        let cur = self.params[idx];
+        self.param_targets[idx] = target;
+        self.param_steps[idx] = (target - cur) / (frames as f32);
+        self.param_ramp_frames[idx] = frames;
+    }
+
+    fn get_param(&self, param_id: u32) -> f32 {
+        let idx = param_id as usize;
+        if idx < PARAM_COUNT {
+            self.params[idx]
+        } else {
+            0.0
+        }
+    }
+
+    fn advance_param_ramps(&mut self, frames: usize) {
+        let step_u32 = frames as u32;
+        for idx in 0..PARAM_COUNT {
+            let rem = self.param_ramp_frames[idx];
+            if rem == 0 {
+                continue;
+            }
+            if step_u32 >= rem {
+                self.params[idx] = self.param_targets[idx];
+                self.param_steps[idx] = 0.0;
+                self.param_ramp_frames[idx] = 0;
+            } else {
+                self.params[idx] = clamp(
+                    self.params[idx] + self.param_steps[idx] * (step_u32 as f32),
+                    0.0,
+                    1.0,
+                );
+                self.param_ramp_frames[idx] = rem - step_u32;
+            }
         }
     }
 
@@ -695,36 +761,52 @@ impl SynthState {
 
     fn render(&mut self, frames: usize, out_l: &mut [f32; MAX_BLOCK_FRAMES], out_r: &mut [f32; MAX_BLOCK_FRAMES]) {
         let n = frames.min(MAX_BLOCK_FRAMES);
+        if n > 0 {
+            self.advance_param_ramps(n);
+        }
         let inv_sr = self.inv_sample_rate;
         let core_id = self.core_id;
 
+        let tone = self.param(PARAM_TONE);
+        let decay = self.param(PARAM_DECAY);
+        let color = self.param(PARAM_COLOR);
+        let spread = self.param(PARAM_SPACE);
+        let resonance = self.param(PARAM_RESONANCE);
+        let attack = self.param(PARAM_ATTACK);
+        let sustain_level = self.param(PARAM_SUSTAIN);
+        let filter_env = self.param(PARAM_FILTER_ENV);
+        let glide = self.param(PARAM_GLIDE);
+        let vibrato = self.param(PARAM_VIBRATO);
+        let vibrato_delay = self.param(PARAM_VIBRATO_DELAY);
+        let vel_filter_amt = self.param(PARAM_VELOCITY_FILTER);
+        let pitch_env = self.param(PARAM_PITCH_ENV);
+        let drift = self.param(PARAM_DRIFT);
+        let highpass = self.param(PARAM_HIGHPASS);
+        let sub_level = self.param(PARAM_SUB);
+
         // Envelope rates derived from attack, decay, and sustain params.
         // Attack maps exponentially from 2ms (0.0) to ~750ms (1.0).
-        let attack_sec = 0.002 * fast_pow2(self.attack * 8.55);
+        let attack_sec = 0.002 * fast_pow2(attack * 8.55);
         let attack_inc = inv_sr / attack_sec;
-        let decay_sec = 0.08 + self.decay * 1.4;
-        let release_sec = 0.06 + self.decay * 1.2;
+        let decay_sec = 0.08 + decay * 1.4;
+        let release_sec = 0.06 + decay * 1.2;
         let decay_coeff = 1.0 - (inv_sr / decay_sec).min(0.5);
         let release_inc = inv_sr / release_sec;
-        let sustain_level = self.sustain;
-        let filter_env_depth = self.filter_env * 1.8;
-        let use_glide = self.glide > 0.0;
-        let glide_sec = 0.005 + self.glide * 0.175;
+        let filter_env_depth = filter_env * 1.8;
+        let use_glide = glide > 0.0;
+        let glide_sec = 0.005 + glide * 0.175;
         let glide_coeff = (inv_sr / glide_sec).min(1.0);
 
         // Cutoff frequency (160 Hz -> 14 kHz exponential feel).
-        let cutoff_hz = 160.0 * fast_pow2(self.tone * 6.45);
+        let cutoff_hz = 160.0 * fast_pow2(tone * 6.45);
         let g_base = clamp(cutoff_hz * 3.14159265 * inv_sr, 0.005, 0.48);
-        let k = self.resonance * 2.8;
+        let k = resonance * 2.8;
 
-        let spread = self.space;
-        let detune_amt = 0.03 + self.color * 0.22;
-        let color = self.color;
-        let vib_depth = self.vibrato * 0.28; // up to ~28 cents (0.28 semitones)
-        let vib_delay_sec = 0.04 + self.vibrato_delay * 0.51; // 40ms..550ms
-        let drift_depth = self.drift * 0.08; // up to ±8 cents
-        let pitch_env_depth = self.pitch_env * 2.0; // up to +2 semitones lip-bite/zap
-        let vel_filter_amt = self.velocity_filter;
+        let detune_amt = 0.03 + color * 0.22;
+        let vib_depth = vibrato * 0.28; // up to ~28 cents (0.28 semitones)
+        let vib_delay_sec = 0.04 + vibrato_delay * 0.51; // 40ms..550ms
+        let drift_depth = drift * 0.08; // up to ±8 cents
+        let pitch_env_depth = pitch_env * 2.0; // up to +2 semitones lip-bite/zap
         let block_sec = (n as f32) * inv_sr;
         let vib_lfo_block_inc = 5.4 * block_sec;
         let drift_lfo_block_inc = 0.41 * block_sec;
@@ -910,7 +992,7 @@ impl SynthState {
                         );
 
                         // Gentle tone-controlled 1-pole warmth lowpass (1.6 kHz .. 13.0 kHz).
-                        let fm_cut_hz = 1600.0 + self.tone * 11400.0;
+                        let fm_cut_hz = 1600.0 + tone * 11400.0;
                         let fm_g = clamp(fm_cut_hz * 3.14159265 * inv_sr, 0.02, 0.65);
                         v.lp_l[0] += (op1_l * 0.72 - v.lp_l[0]) * fm_g;
                         v.lp_r[0] += (op1_r * 0.72 - v.lp_r[0]) * fm_g;
@@ -932,7 +1014,7 @@ impl SynthState {
                         let body = fast_tanh(((saw_a + saw_b) * 0.48 + sub * (0.45 + 0.35 * color)) * (1.1 + color * 0.9));
                         let env_sweep = 0.3 + filter_env_depth * (v.mod_env1 * 0.7 + v.env * 0.6);
                         let g = clamp(g_base * env_sweep * vel_filt_mult, 0.005, 0.48);
-                        let bass_k = (self.resonance * 3.5).min(3.3);
+                        let bass_k = (resonance * 3.5).min(3.3);
                         let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, bass_k);
                         // Keep sub/fundamental strictly mono (l = r); apply gentle stereo width
                         // only to high-passed detune harmonics (> ~240 Hz) with spread clamped <= 0.25.
@@ -1008,7 +1090,7 @@ impl SynthState {
                             let damp = if v.stage == STAGE_RELEASE {
                                 0.80
                             } else {
-                                clamp(0.56 - self.tone * 0.48, 0.06, 0.72)
+                                clamp(0.56 - tone * 0.48, 0.06, 0.72)
                             };
                             // 1-pole LPF phase delay at DC: d_lp = damp / (1 - damp).
                             let d_lp = damp / (1.0 - damp);
@@ -1035,13 +1117,13 @@ impl SynthState {
                             st.lp_state = y_ap + (st.lp_state - y_ap) * damp;
 
                             // Pitch-compensated T60 feedback gain (0.16s..5.96s).
-                            let t60 = 0.16 + self.decay * 5.8;
+                            let t60 = 0.16 + decay * 5.8;
                             let g_target = fast_pow2(-9.966 * (delay * inv_sr) / t60);
                             let mut g_fb = clamp(g_target, 0.72, 0.9992);
                             if v.stage == STAGE_RELEASE {
                                 g_fb *= 0.94;
-                            } else if self.sustain > 0.70 {
-                                let sing = (self.sustain - 0.70) * (1.0 / 0.30);
+                            } else if sustain_level > 0.70 {
+                                let sing = (sustain_level - 0.70) * (1.0 / 0.30);
                                 g_fb = g_fb + (0.99985 - g_fb) * sing * 0.85;
                             }
 
@@ -1060,7 +1142,7 @@ impl SynthState {
                                 let raw_n = st.next_noise();
                                 // Color & velocity shape exciter brightness (thumb/nylon -> Strat -> clav).
                                 let exc_g = clamp(
-                                    (0.18 + color * 0.62 + self.filter_env * 0.18) * vel_filt_mult,
+                                    (0.18 + color * 0.62 + filter_env * 0.18) * vel_filt_mult,
                                     0.12,
                                     0.95,
                                 );
@@ -1087,12 +1169,12 @@ impl SynthState {
 
                             // 2-pole TPT SVF magnetic pickup / body resonance EQ.
                             let f_pk = clamp(
-                                (1600.0 + self.tone * 2800.0) * vel_filt_mult,
+                                (1600.0 + tone * 2800.0) * vel_filt_mult,
                                 600.0,
                                 9000.0,
                             );
                             let g_eq = clamp(f_pk * 3.14159265 * inv_sr, 0.02, 0.55);
-                            let k_eq = 1.0 / (0.65 + self.resonance * 1.6);
+                            let k_eq = 1.0 / (0.65 + resonance * 1.6);
                             let a1 = 1.0 / (1.0 + g_eq * (g_eq + k_eq));
                             let a2 = g_eq * a1;
                             let a3 = g_eq * a2;
@@ -1102,7 +1184,7 @@ impl SynthState {
                             st.eq_ic1 = 2.0 * v1 - st.eq_ic1;
                             st.eq_ic2 = 2.0 * v2 - st.eq_ic2;
 
-                            let body = dc_out * 0.58 + v1 * (0.45 + 0.45 * self.resonance) + v2 * 0.25;
+                            let body = dc_out * 0.58 + v1 * (0.45 + 0.45 * resonance) + v2 * 0.25;
                             let pan = ((p_idx as f32) - 2.5) * 0.16 * spread;
                             let gl = 0.5 * (1.0 - pan);
                             let gr = 0.5 * (1.0 + pan);
@@ -1149,15 +1231,15 @@ impl SynthState {
                         }
 
                         // Single-trigger 2nd (4', mult 4) or 3rd (2 2/3', mult 6) harmonic percussion.
-                        if v.fm_feedback > 0.5 && self.filter_env > 0.01 && v.mod_env2 > 0.002 {
-                            let mut p_mult = if self.resonance < 0.5 { 4.0 } else { 6.0 };
+                        if v.fm_feedback > 0.5 && filter_env > 0.01 && v.mod_env2 > 0.002 {
+                            let mut p_mult = if resonance < 0.5 { 4.0 } else { 6.0 };
                             if dt_sub * p_mult > 0.38 {
                                 p_mult *= 0.5;
                             }
                             let p_fade = clamp((0.46 - dt_sub * p_mult) * (1.0 / 0.08), 0.0, 1.0);
                             let perc = fast_sin_turns(p_sub * p_mult)
                                 * v.mod_env2
-                                * self.filter_env
+                                * filter_env
                                 * 0.52
                                 * p_fade;
                             sum_l += perc;
@@ -1176,10 +1258,10 @@ impl SynthState {
                         }
 
                         // Internal tube preamp warmth + 1-pole tone lowpass (1.4 kHz .. 12.0 kHz).
-                        let drive = 1.0 + self.tone * 0.85;
+                        let drive = 1.0 + tone * 0.85;
                         let warm_l = fast_tanh((sum_l + 0.06 * sum_l * sum_l) * drive);
                         let warm_r = fast_tanh((sum_r + 0.06 * sum_r * sum_r) * drive);
-                        let org_cut_hz = 1400.0 + self.tone * 10600.0;
+                        let org_cut_hz = 1400.0 + tone * 10600.0;
                         let org_g = clamp(org_cut_hz * 3.14159265 * inv_sr, 0.02, 0.65);
                         v.lp_l[0] += (warm_l * 0.72 - v.lp_l[0]) * org_g;
                         v.lp_r[0] += (warm_r * 0.72 - v.lp_r[0]) * org_g;
@@ -1207,15 +1289,42 @@ impl SynthState {
                     }
                 };
 
+                let sub_sig = if sub_level > 0.001 {
+                    let dt_sub = clamp(base_freq * 0.5 * inv_sr, 0.00001, 0.45);
+                    v.sub_phase = wrap01(v.sub_phase + dt_sub);
+                    fast_sin_turns(v.sub_phase) * sub_level * 0.45
+                } else {
+                    0.0
+                };
+
                 let amp = v.env * vel * norm;
-                out_l[i] += raw_l * amp;
-                out_r[i] += raw_r * amp;
+                out_l[i] += (raw_l + sub_sig) * amp;
+                out_r[i] += (raw_r + sub_sig) * amp;
             }
         }
 
         // Re-arm single-trigger organ percussion once all voices have returned to idle.
         if core_id == CORE_DRAWBAR_ORGAN && !self.organ_perc_arm && self.active_voices() == 0 {
             self.organ_perc_arm = true;
+        }
+
+        // Optional cascaded 2-pole master highpass (0..400 Hz) for Web Audio `highpass` parity.
+        if highpass > 0.001 {
+            let hp_hz = highpass * 400.0;
+            let hp_g = clamp(hp_hz * 6.2831853 * inv_sr, 0.0005, 0.55);
+            for i in 0..n {
+                let xl = out_l[i];
+                self.hp_l[0] += (xl - self.hp_l[0]) * hp_g;
+                let h1l = xl - self.hp_l[0];
+                self.hp_l[1] += (h1l - self.hp_l[1]) * hp_g;
+                out_l[i] = h1l - self.hp_l[1];
+
+                let xr = out_r[i];
+                self.hp_r[0] += (xr - self.hp_r[0]) * hp_g;
+                let h1r = xr - self.hp_r[0];
+                self.hp_r[1] += (h1r - self.hp_r[1]) * hp_g;
+                out_r[i] = h1r - self.hp_r[1];
+            }
         }
 
         // Soft limiter at master output so samples always stay bounded in [-1, 1].
@@ -1278,6 +1387,18 @@ pub extern "C" fn synth_set_param(param_id: u32, value: f32) {
     unsafe {
         (*addr_of_mut!(SYNTH)).set_param(param_id, value);
     }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_set_param_ramp(param_id: u32, value: f32, duration_sec: f32) {
+    unsafe {
+        (*addr_of_mut!(SYNTH)).set_param_ramp(param_id, value, duration_sec);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn synth_get_param(param_id: u32) -> f32 {
+    unsafe { (*addr_of!(SYNTH)).get_param(param_id) }
 }
 
 #[no_mangle]
