@@ -8,7 +8,15 @@ import type { JSX } from '@solidjs/web'
 import { onCleanup } from 'solid-js'
 import * as Tone from 'tone'
 
-const CRUSH_MAX_GAIN = 0.35
+/**
+ * NY parallel compression makeup + blend:
+ * The parallel branch compresses hard (`-26 dB`, `8:1`), so it uses `+6 dB`
+ * makeup (`2.0x`) blended subtly (`0..0.12`, max `0.24x`) on top of an
+ * un-attenuated unity dry kit (`dry.gain = 1.0`). Turning `crush` up always
+ * adds warm body/density without attenuating dry drums or causing a volume jump.
+ */
+const CRUSH_MAKEUP_GAIN = 2.0
+const CRUSH_MAX_BLEND = 0.12
 
 const clamp01 = (value: number | undefined): number => {
   if (value === undefined || !Number.isFinite(value)) return 0
@@ -23,8 +31,8 @@ export interface ParallelCrushProps {
 
 /**
  * Permanent zero-churn parallel drum bus compressor ("NY Crush"):
- * blends the dry signal with a heavily compressed (`-26 dB, 8:1`) parallel copy
- * using unity-compensated gains (`dry = 1 / (1 + c*0.35)`, `wet = c*0.35 / (1 + c*0.35)`).
+ * keeps the dry kit at unity (`1.0`) and adds a heavily compressed (`-26 dB, 8:1`)
+ * parallel copy with `+6 dB` makeup gain scaled by `crush * 0.25`.
  */
 export function ParallelCrush(props: ParallelCrushProps): JSX.Element {
   const { instance: output, Provider: OutputProvider } = createAudioNode(
@@ -54,10 +62,12 @@ export function ParallelCrush(props: ParallelCrushProps): JSX.Element {
   createAudioEffect(
     () => clamp01(props.crush),
     (amount) => {
-      const ratio = amount * CRUSH_MAX_GAIN
-      const norm = 1 / (1 + ratio)
-      safeRamp(dry.gain, norm, 0.05)
-      safeRamp(crushGain.gain, ratio * norm, 0.05)
+      safeRamp(dry.gain, 1, 0.05)
+      safeRamp(
+        crushGain.gain,
+        amount * CRUSH_MAKEUP_GAIN * CRUSH_MAX_BLEND,
+        0.05
+      )
     }
   )
 

@@ -1235,6 +1235,8 @@ const MAX_PEAK_DB = -0.5
 const MAX_PRESET_DEVIATION_DB = 2.2
 const MIN_SUB_MONO_CORR = 0.85
 const MAX_DRUMS_OVER_MELODIC_DB = 2.0
+const MAX_DRUMS_UNDER_MELODIC_DB = 4.5
+const MAX_AMBIENT_DRUMS_UNDER_MELODIC_DB = 5.5
 const MAX_STEM_BURIED_UNDER_DRUMS_DB = 6.5
 const FULL_BAND_DRUM_MIN_RMS_DB = -32
 const FULL_BAND_DRUM_MIN_NOTES = 60
@@ -1263,10 +1265,10 @@ export const STATION_REFERENCE_TARGETS: Readonly<
     widthPct: [20, 36],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-2.5, 4.5],
+      bass: [-2.5, 3.5],
       chords: [-5.5, 2.5],
       arp: [-5.5, 3.0],
-      lead: [-3.0, 3.0],
+      lead: [-3.0, 3.5],
     },
   },
   'nightdrive-radio': {
@@ -1347,10 +1349,10 @@ export const STATION_REFERENCE_TARGETS: Readonly<
     widthPct: [18, 38],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-2.0, 3.0],
-      chords: [-3.0, 3.5],
-      arp: [-3.5, 5.5],
-      lead: [-2.5, 4.0],
+      bass: [-2.5, 3.0],
+      chords: [-3.5, 3.0],
+      arp: [-3.5, 4.0],
+      lead: [-2.5, 3.5],
     },
   },
   'space-prog': {
@@ -1359,10 +1361,10 @@ export const STATION_REFERENCE_TARGETS: Readonly<
     widthPct: [22, 46],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.0, 6.5],
-      chords: [-4.0, 6.5],
-      arp: [-5.5, 6.5],
-      lead: [-4.5, 6.5],
+      bass: [-3.0, 4.5],
+      chords: [-4.0, 4.5],
+      arp: [-5.5, 4.5],
+      lead: [-4.5, 4.5],
     },
   },
 }
@@ -1398,6 +1400,15 @@ export function checkFullBandStemBalance(
   if (drumLeadDb > MAX_DRUMS_OVER_MELODIC_DB) {
     issues.push(
       `drums>${MAX_DRUMS_OVER_MELODIC_DB.toFixed(1)}dB above band (+${drumLeadDb.toFixed(1)}dB)`
+    )
+  }
+  const maxUnderDb =
+    report.station === 'deep-space'
+      ? MAX_AMBIENT_DRUMS_UNDER_MELODIC_DB
+      : MAX_DRUMS_UNDER_MELODIC_DB
+  if (drumLeadDb < -maxUnderDb) {
+    issues.push(
+      `drums buried ${drumLeadDb.toFixed(1)}dB under band (limit -${maxUnderDb.toFixed(1)}dB)`
     )
   }
   for (const stem of activeMelodic) {

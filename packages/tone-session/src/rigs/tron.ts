@@ -11,7 +11,7 @@ export const tron: Rig = {
       profile: 'cinema-drums',
       knobs: { tone: 0.62, decay: 0.56, color: 0.14, space: 1 },
       channel: {
-        level: -7,
+        level: -4,
         pan: 0,
         mute: false,
         group: 'rhythm',

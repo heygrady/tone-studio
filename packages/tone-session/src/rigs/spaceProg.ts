@@ -12,7 +12,7 @@ export const spaceProg: Rig = {
       profile: 'cinema-drums',
       knobs: { tone: 0.54, decay: 0.62, color: 0.18, space: 0.85 },
       channel: {
-        level: -6.0,
+        level: -3.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
