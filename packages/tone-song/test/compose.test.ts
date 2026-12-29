@@ -169,7 +169,7 @@ describe('the same input', () => {
         }
       }
     }
-    expect(sum).toMatchInlineSnapshot(`1877554231`)
+    expect(sum).toMatchInlineSnapshot(`-1915075809`)
   })
 })
 

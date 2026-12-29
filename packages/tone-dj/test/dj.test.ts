@@ -136,6 +136,8 @@ describe('createDj', () => {
         expect(['ambient-bridge', 'filter-wash']).toContain(
           curr.transitionStyle
         )
+      } else if (curr.rigId !== prev.rigId) {
+        expect(['filter-wash', 'riser-drop']).toContain(curr.transitionStyle)
       } else {
         expect(['bass-swap', 'filter-wash']).toContain(curr.transitionStyle)
       }

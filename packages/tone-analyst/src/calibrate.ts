@@ -30,6 +30,7 @@ import {
 import { getRigById, nightdrive } from '@heygrady/tone-session/rigs'
 import { compose, startSong } from '@heygrady/tone-song'
 import { outrunPack } from '@heygrady/tone-song/packs'
+import { checkDnaSpread } from './audit.js'
 import { renderDrumStem } from './drumsOffline.js'
 import {
   crestDbOf,
@@ -50,6 +51,7 @@ export const ALL_TRACK_PARTS = [
   'chords',
   'arp',
   'lead',
+  'effects',
 ] as const
 export type TrackStemPart = (typeof ALL_TRACK_PARTS)[number]
 
@@ -415,7 +417,7 @@ export async function measurePresetInMix(
 export interface TrackStemReport {
   readonly part: TrackStemPart
   readonly profile: string
-  readonly core: WasmSynthCoreName | 'drums'
+  readonly core: WasmSynthCoreName | 'drums' | 'effects'
   readonly faderDb: number
   readonly pan: number
   readonly rmsDb: number
@@ -900,6 +902,172 @@ export async function renderTrackWindow(
     }
   }
 
+  // Render optional `rig.layers` (e.g. `tron`'s `bass-bite`) through real WASM synths.
+  for (const layer of Object.values(rig.layers ?? {})) {
+    const profileName = layer.profile
+    const preset = WASM_PROFILE_PRESETS[profileName]
+    const spec =
+      profileName in SYNTHS ? SYNTHS[profileName as SynthName] : undefined
+    if (preset === undefined || spec === undefined) continue
+
+    const { maxVoices, voiceNormDb } = wasmVoiceGainParams(
+      preset.core,
+      spec.voices
+    )
+    const gainOffsetDb =
+      WASM_CORE_GAIN_OFFSET_DB[preset.core] + (preset.gainTrimDb ?? 0)
+    const layerGain = dbToGain(
+      spec.level + voiceNormDb + gainOffsetDb + layer.channel.level
+    )
+    const pan = Math.max(-1, Math.min(1, layer.channel.pan))
+    const panAngle = ((pan + 1) * Math.PI) / 4
+    const panL = Math.cos(panAngle) * layerGain
+    const panR = Math.sin(panAngle) * layerGain
+
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: preset.core,
+      maxVoices,
+    })
+    for (const [param, value] of Object.entries(preset.params)) {
+      if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+        synth.setParam(param as WasmSynthParam, value)
+      }
+    }
+    for (const knob of ['tone', 'decay', 'color', 'space'] as const) {
+      synth.setParam(
+        knob,
+        resolveWasmKnobValue(knob, layer.knobs[knob], preset.params)
+      )
+    }
+
+    const events: {
+      readonly frame: number
+      readonly kind: 'on' | 'off'
+      readonly note: number
+      readonly velocity: number
+    }[] = []
+    for (const clip of clips) {
+      if (clip.part !== layer.role) continue
+      for (const note of clip.notes) {
+        if (note.step < 0 || note.step >= totalSteps) continue
+        const onFrame = Math.floor(note.step * secondsPerStep * sampleRate)
+        const offFrame = Math.min(
+          totalFrames - 1,
+          Math.floor((note.step + note.length) * secondsPerStep * sampleRate)
+        )
+        const velocity = Math.max(0.05, Math.min(1, note.loudness / 127))
+        events.push({ frame: onFrame, kind: 'on', note: note.note, velocity })
+        events.push({ frame: offFrame, kind: 'off', note: note.note, velocity })
+      }
+    }
+    if (events.length === 0) continue
+    events.sort((a, b) => a.frame - b.frame || (a.kind === 'off' ? -1 : 1))
+
+    const layerL = new Float32Array(totalFrames)
+    const layerR = new Float32Array(totalFrames)
+    let eventIdx = 0
+    const blockSize = synth.maxBlockFrames
+    for (let frame = 0; frame < totalFrames; frame += blockSize) {
+      const blockEnd = Math.min(totalFrames, frame + blockSize)
+      while (eventIdx < events.length) {
+        const ev = events[eventIdx]
+        if (ev === undefined || ev.frame >= blockEnd) break
+        if (ev.kind === 'on') synth.noteOn(ev.note, ev.velocity)
+        else synth.noteOff(ev.note)
+        eventIdx++
+      }
+      const count = blockEnd - frame
+      const out = synth.render(count)
+      for (let i = 0; i < count; i++) {
+        layerL[frame + i] = (out.left[i] ?? 0) * panL
+        layerR[frame + i] = (out.right[i] ?? 0) * panR
+      }
+    }
+    applyChannelFiltersInPlace(
+      layerL,
+      layerR,
+      layer.channel.inserts,
+      layer.channel.eq,
+      sampleRate
+    )
+    const sendGain =
+      layer.role === 'bass' ? 0 : reverbSendGain(layer.channel.sends)
+    for (let i = 0; i < totalFrames; i++) {
+      const l = layerL[i] ?? 0
+      const r = layerR[i] ?? 0
+      mixL[i] = (mixL[i] ?? 0) + l
+      mixR[i] = (mixR[i] ?? 0) + r
+      if (sendGain > 0) {
+        reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
+        reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
+    }
+  }
+
+  // Render lightweight offline `effects` stem (booms, risers, swells) when present.
+  const fxRig = rig.parts.effects
+  const fxNotes = clips
+    .filter((clip) => clip.part === 'effects')
+    .flatMap((clip) => clip.notes)
+  if (fxRig !== undefined && fxNotes.length > 0) {
+    const fxL = new Float32Array(totalFrames)
+    const fxR = new Float32Array(totalFrames)
+    const fxGain = dbToGain(fxRig.channel.level - 6)
+    const sendGain = reverbSendGain(fxRig.channel.sends)
+    let fxCount = 0
+    for (const note of fxNotes) {
+      if (note.step < 0 || note.step >= totalSteps) continue
+      fxCount++
+      const startFrame = Math.floor(note.step * secondsPerStep * sampleRate)
+      const durFrames = Math.min(
+        totalFrames - startFrame,
+        Math.max(1, Math.floor(note.length * secondsPerStep * sampleRate))
+      )
+      const vel = (note.loudness / 127) * fxGain
+      const isBoom = note.note <= 50
+      let phase = 0
+      let seedState = (note.step * 2654435761 + note.note) >>> 0
+      for (let i = 0; i < durFrames; i++) {
+        const t = i / sampleRate
+        const progress = i / durFrames
+        let sample = 0
+        if (isBoom) {
+          const hz = 55 + 75 * Math.exp(-t / 0.18)
+          phase += hz / sampleRate
+          sample = Math.sin(2 * Math.PI * phase) * Math.exp(-t / 0.65) * vel
+        } else {
+          seedState = (Math.imul(seedState, 1664525) + 1013904223) >>> 0
+          const white = (seedState / 4294967296) * 2 - 1
+          const env = note.note === 64 ? 1 - progress : progress * progress
+          sample = white * env * vel * 0.25
+        }
+        const f = startFrame + i
+        fxL[f] = (fxL[f] ?? 0) + sample
+        fxR[f] = (fxR[f] ?? 0) + sample
+        mixL[f] = (mixL[f] ?? 0) + sample
+        mixR[f] = (mixR[f] ?? 0) + sample
+        if (!isBoom && sendGain > 0) {
+          reverbInL[f] = (reverbInL[f] ?? 0) + sample * sendGain
+          reverbInR[f] = (reverbInR[f] ?? 0) + sample * sendGain
+        }
+      }
+    }
+    stemReports.push({
+      part: 'effects',
+      profile: fxRig.profile,
+      core: 'effects',
+      faderDb: Math.round(fxRig.channel.level * 100) / 100,
+      pan: 0,
+      rmsDb: rmsDbOf(fxL, fxR),
+      peakDb: peakDbOf(fxL, fxR),
+      noteCount: fxCount,
+    })
+    if (includeStems) {
+      stemAudio.effects = { left: fxL, right: fxR }
+    }
+  }
+
   // Sum stereo studio reverb return into the mix bus.
   const reverb = renderStereoReverbSend(reverbInL, reverbInR, sampleRate)
   for (let i = 0; i < totalFrames; i++) {
@@ -1094,6 +1262,17 @@ export function compareStationToReference(
   if (report.subMonoCorr < ref.minSubMonoCorr) {
     notes.push(`SubC<${ref.minSubMonoCorr}`)
   }
+  const drumsStem = report.stems.find((s) => s.part === 'drums')
+  if (drumsStem !== undefined && drumsStem.rmsDb > -45) {
+    for (const part of CALIBRATION_PARTS) {
+      const stem = report.stems.find((s) => s.part === part)
+      if (stem === undefined || stem.noteCount === 0) continue
+      const relDb = Math.round((stem.rmsDb - drumsStem.rmsDb) * 10) / 10
+      const [lo, hi] = ref.relStems[part]
+      if (relDb < lo) notes.push(`${part}<${lo}dB`)
+      else if (relDb > hi) notes.push(`${part}>+${hi}dB`)
+    }
+  }
   return notes
 }
 
@@ -1184,7 +1363,7 @@ async function runAudit(): Promise<number> {
     const { report } = await renderTrackWindow({
       station,
       seed: 'calibrate-sweep',
-      track: 0,
+      track: 1,
       bar: 16,
       bars: 8,
     })
@@ -1199,6 +1378,29 @@ async function runAudit(): Promise<number> {
     const s4 = `${report.spectral4.sub}/${report.spectral4.lowMid}/${report.spectral4.presence}/${report.spectral4.air}`
     console.log(
       `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${s4} | ${report.subMonoCorr.toFixed(3)} | ${report.crestDb.toFixed(1)} | ${status} |`
+    )
+  }
+
+  // DNA spread check across 3 distinct seeds on synthwave-fm.
+  const dnaLoudnesses: number[] = []
+  for (const dnaSeed of ['dna-a', 'dna-b', 'dna-c'] as const) {
+    const { report } = await renderTrackWindow({
+      station: 'synthwave-fm',
+      seed: dnaSeed,
+      track: 1,
+      bar: 16,
+      bars: 4,
+    })
+    dnaLoudnesses.push(report.loudness)
+  }
+  const dnaSpread = checkDnaSpread(dnaLoudnesses, 4.5)
+  console.log('\n# DNA Spread Check\n')
+  console.log(
+    `- synthwave-fm 3-seed spread: ${dnaSpread.spread.toFixed(1)} dB (${dnaSpread.ok ? 'OK' : 'FAIL (> 4.5 dB)'})`
+  )
+  if (!dnaSpread.ok) {
+    failures.push(
+      `dna/synthwave-fm: spread ${dnaSpread.spread.toFixed(1)} > 4.5 dB`
     )
   }
 
@@ -1221,7 +1423,7 @@ async function runReplay(args: readonly string[]): Promise<number> {
     return 1
   }
   const seed = flagValue(args, '--seed') ?? 'calibrate-replay'
-  const track = Number.parseInt(flagValue(args, '--track') ?? '0', 10)
+  const track = Number.parseInt(flagValue(args, '--track') ?? '1', 10)
   const bar = Number.parseInt(flagValue(args, '--bar') ?? '0', 10)
   const bars = Number.parseInt(flagValue(args, '--bars') ?? '8', 10)
   const outDir = flagValue(args, '--out') ?? '.local/calibration'
@@ -1294,7 +1496,7 @@ async function runStations(args: readonly string[]): Promise<number> {
     const result = await renderTrackWindow({
       station,
       seed,
-      track: 0,
+      track: 1,
       bar,
       bars,
     })

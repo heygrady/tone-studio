@@ -3,13 +3,13 @@ import {
   assembleSongWithMotifs,
   DJ_TRANSITION_STYLES,
   type DjTransitionStyle,
-  FORM_NAMES,
   type FormName,
   type Moods,
+  pickFormForStyle,
   type SongSheet,
   type StyleName,
 } from '@heygrady/tone-song'
-import { outrunPack } from '@heygrady/tone-song/packs'
+import { outrunPack, PACKS, type PackName } from '@heygrady/tone-song/packs'
 import {
   formatCamelot,
   type HarmonicRelation,
@@ -53,6 +53,7 @@ export interface DjAutoRotateSnapshot {
 
 /** Structured read-only snapshot of the live DJ state. */
 export interface DjSnapshot {
+  readonly baseSeed: string
   readonly stationId: DjStationId
   readonly station: DjStation
   readonly autoRotate: DjAutoRotateSnapshot
@@ -73,6 +74,7 @@ export interface DjTelemetryEvent {
   readonly id: string
   readonly at: string
   readonly kind: 'sounds-bad' | 'sounds-good'
+  readonly baseSeed: string
   readonly tag?: string | undefined
   readonly note?: string | undefined
   readonly url?: string | undefined
@@ -190,7 +192,8 @@ function pickTransitionStyle(
   from: DjStation,
   prevStep: JourneyStep | undefined,
   arcStep: JourneyStep,
-  _nextRig: DjRigId,
+  prevRig: DjRigId | undefined,
+  nextRig: DjRigId,
   rng: Rng
 ): DjTransitionStyle {
   if (from.id === 'deep-space') {
@@ -203,6 +206,10 @@ function pickTransitionStyle(
   }
   if (delta >= 0.2) {
     return 'riser-drop'
+  }
+  // Cross-rig jumps favor dramatic filter-wash or riser-drop over tight bass-swap.
+  if (prevRig !== undefined && prevRig !== nextRig) {
+    return rng.next() < 0.7 ? 'filter-wash' : 'riser-drop'
   }
   return rng.next() < 0.55 ? 'bass-swap' : 'filter-wash'
 }
@@ -295,14 +302,19 @@ function generateTrack(
     station.rigs[0] ??
     'nightdrive'
 
-  const formChoices =
-    prev !== undefined && FORM_NAMES.length > 1
-      ? FORM_NAMES.filter((f) => f !== prev.form)
-      : FORM_NAMES
-  const form =
-    formChoices[Math.floor(rng.next() * formChoices.length)] ?? 'progressive'
+  let form = pickFormForStyle(style, rng)
+  for (
+    let tries = 0;
+    prev !== undefined && form === prev.form && tries < 8;
+    tries++
+  ) {
+    form = pickFormForStyle(style, rng)
+  }
 
-  const startKey = station.keys[0] ?? 'A minor'
+  const startKey =
+    station.keys[Math.floor(rng.next() * station.keys.length)] ??
+    station.keys[0] ??
+    'A minor'
   const harmonic =
     prev === undefined
       ? {
@@ -335,12 +347,15 @@ function generateTrack(
     station,
     prev?.arcStep,
     arcStep,
+    prev?.rigId,
     rigId,
     rng
   )
 
+  const pack = style in PACKS ? PACKS[style as PackName] : outrunPack
+
   const { sheet: rawSheet } = assembleSongWithMotifs(
-    outrunPack,
+    pack,
     {
       name: `dj-${index}-${style}`,
       style,
@@ -457,7 +472,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY
   }
 
-  const promoteDeckB = (bar: number) => {
+  const promoteDeckB = (bar: number, triggeredByHandoff = false) => {
     pushHistory(current)
     trackIndex += 1
     current = next
@@ -471,13 +486,14 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     }
     next = generateTrack(trackIndex + 1, baseSeed, pickDeckBStation(), current)
     trackStartBar = bar
-    handoffTriggered = false
+    handoffTriggered = triggeredByHandoff
   }
 
   const buildSnapshot = (): DjSnapshot => {
     const trackBarsPlayed = Math.max(0, currentBar - trackStartBar)
     const tracksRemaining = Math.max(0, autoRotateEvery - tracksOnStation)
     return {
+      baseSeed,
       stationId,
       station,
       autoRotate: {
@@ -500,9 +516,11 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     onBar(bar) {
       currentBar = Math.max(0, bar)
       const played = currentBar - trackStartBar
+      if (handoffTriggered && played >= HANDOFF_LEAD_BARS) {
+        handoffTriggered = false
+      }
       if (!handoffTriggered && played >= barsPerTrack - HANDOFF_LEAD_BARS) {
-        handoffTriggered = true
-        promoteDeckB(currentBar)
+        promoteDeckB(currentBar, true)
         return true
       }
       return false
@@ -567,6 +585,7 @@ export function createTelemetryEvent(
     id: `${Date.now().toString(36)}-${snapshot.current.index}`,
     at: new Date().toISOString(),
     kind: input.kind,
+    baseSeed: snapshot.baseSeed,
     ...(input.tag !== undefined && { tag: input.tag }),
     ...(input.note !== undefined && { note: input.note }),
     ...(input.url !== undefined && { url: input.url }),

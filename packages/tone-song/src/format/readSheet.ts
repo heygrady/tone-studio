@@ -6,6 +6,8 @@ import {
   type Library,
   PATTERN_PARTS,
   type Section,
+  SECTION_MOMENTS,
+  type SectionMoment,
   type SongSheet,
 } from '../types.js'
 import { type Block, type Field, isField } from './lines.js'
@@ -94,7 +96,15 @@ function readSection(
   }
   const found = readFields(
     fields.filter((field) => !isMood(field.key.text)),
-    ['bars', 'harmony', ...PATTERN_PARTS, 'moods', 'note'],
+    [
+      'bars',
+      'moment',
+      'harmonicPush',
+      'harmony',
+      ...PATTERN_PARTS,
+      'moods',
+      'note',
+    ],
     report
   )
   need(found, SECTION_LINES, start, report)
@@ -168,6 +178,31 @@ function readSection(
   if (name === undefined || !bars || harmony === undefined || !moods) return
 
   const section: Section = { name, bars, harmony, layers, moods }
+  const momentField = found.get('moment')
+  if (momentField) {
+    const raw = momentField.value.text
+    if ((SECTION_MOMENTS as readonly string[]).includes(raw)) {
+      section.moment = raw as SectionMoment
+    } else {
+      report(
+        momentField.value,
+        `\`${raw}\` is not a section moment`,
+        `one of: ${SECTION_MOMENTS.join(', ')}`
+      )
+    }
+  }
+  const pushField = found.get('harmonicPush')
+  if (pushField) {
+    const raw = pushField.value.text.toLowerCase()
+    if (raw === 'true') section.harmonicPush = true
+    else if (raw !== 'false') {
+      report(
+        pushField.value,
+        `\`${pushField.value.text}\` is not a boolean`,
+        '`true` or `false`'
+      )
+    }
+  }
   const note = found.get('note')
   if (note) section.note = note.value.text
   return section

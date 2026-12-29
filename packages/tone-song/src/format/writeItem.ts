@@ -83,6 +83,8 @@ function writeSheet(sheet: SongSheet): string {
     writeFields([
       ['section', section.name],
       ['bars', section.bars],
+      ['moment', section.moment],
+      ['harmonicPush', section.harmonicPush ? 'true' : undefined],
       [
         'harmony',
         typeof section.harmony === 'string'
