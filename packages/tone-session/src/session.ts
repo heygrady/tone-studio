@@ -114,6 +114,16 @@ const ChannelInsertSchema = v.variant('type', [
 /** A data-driven insert effect placed in a channel strip. */
 export type ChannelInsert = v.InferOutput<typeof ChannelInsertSchema>
 
+const ConsoleEqSchema = v.strictObject({
+  lowDb: v.optional(between(-12, 12)),
+  midDb: v.optional(between(-12, 12)),
+  midHz: v.optional(between(300, 3000)),
+  highDb: v.optional(between(-12, 12)),
+})
+
+/** Per-channel 3-band console EQ settings. */
+export type ConsoleEq = v.InferOutput<typeof ConsoleEqSchema>
+
 const settings = {
   knobs: v.optional(
     v.strictObject({
@@ -133,6 +143,12 @@ const settings = {
       group: v.optional(v.string()),
       /** How far each kick pushes it down, in dB */
       duck: v.optional(between(0, 24), 0),
+      /** Optional 3-band console EQ */
+      eq: v.optional(ConsoleEqSchema),
+      /** Optional parallel bass upper-harmonic saturation (`0..1`). */
+      grit: v.optional(between(0, 1)),
+      /** Optional parallel drum bus NY compression blend (`0..1`). */
+      crush: v.optional(between(0, 1)),
       /** Optional insert effect chain placed before the channel fader */
       inserts: v.optional(v.array(ChannelInsertSchema)),
       /** How much goes to each return, in dB */
