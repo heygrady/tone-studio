@@ -452,7 +452,12 @@ function SoundtrackRoom(props: {
   // Advance the rolling window as the clock ticks.
   let lastReportedBar = -1
   let lastReportedKey: string | undefined
-  let pending: { sheet: string; switchBar: number } | undefined
+  let pending:
+    | { sheet: string; switchBar: number; style: DjTransitionStyle }
+    | undefined
+  let releasing:
+    | { style: DjTransitionStyle; releaseStartBar: number }
+    | undefined
 
   const emitKey = (bar: number) => {
     const { root, mode } = props.window.findKey(bar)
@@ -478,7 +483,16 @@ function SoundtrackRoom(props: {
 
   const emitStatus = (bar: number) => {
     if (pending !== undefined && bar >= pending.switchBar) {
+      if (pending.style !== 'riser-drop') {
+        releasing = {
+          style: pending.style,
+          releaseStartBar: pending.switchBar,
+        }
+      }
       pending = undefined
+    }
+    if (releasing !== undefined && bar >= releasing.releaseStartBar + 1) {
+      releasing = undefined
     }
     const activeSheet = props.window.findSheet(bar).name
     const plan = props.window.findPlan(bar)
@@ -547,7 +561,11 @@ function SoundtrackRoom(props: {
         activeTarget = target
         activeSheets = sheets
         const switchBar = props.window.transitionTo(target, options)
-        pending = { sheet: target.name, switchBar }
+        pending = {
+          sheet: target.name,
+          switchBar,
+          style: transitionStyle ?? 'riser-drop',
+        }
         emitStatus(Math.max(0, lastReportedBar))
         return
       }
@@ -557,25 +575,57 @@ function SoundtrackRoom(props: {
         const switchBar = props.window.setSheets(sheets, options)
         const nextName = sheets[0]?.name
         if (nextName !== undefined) {
-          pending = { sheet: nextName, switchBar }
+          pending = {
+            sheet: nextName,
+            switchBar,
+            style: transitionStyle ?? 'riser-drop',
+          }
           emitStatus(Math.max(0, lastReportedBar))
         }
       }
     }
   )
 
-  // Lock delay sync to the active track's target tempo and only update when
-  // the active sheet changes so PingPongDelay never chirps mid-glide.
+  // Lock delay sync to the active track's target tempo and duck delay return +
+  // feedback briefly (~120ms) before retiming so Track A's ringing tail never pitch-warps.
   const [delayTempo, setDelayTempo] = createSignal(
     untrack(() => props.window.findSheet(0).tempo)
   )
+  const [delayDuck, setDelayDuck] = createSignal(false)
   let lastDelaySheet = untrack(() => props.window.findSheet(0).name)
+  let delayRetimeTimer: number | undefined
+  let delayReleaseTimer: number | undefined
+  const clearDelayTimers = () => {
+    if (delayRetimeTimer !== undefined) {
+      Tone.getContext().clearTimeout(delayRetimeTimer)
+      delayRetimeTimer = undefined
+    }
+    if (delayReleaseTimer !== undefined) {
+      Tone.getContext().clearTimeout(delayReleaseTimer)
+      delayReleaseTimer = undefined
+    }
+  }
+  onCleanup(clearDelayTimers)
   createAudioEffect(
     () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)),
     (sheet) => {
       if (sheet.name === lastDelaySheet) return
       lastDelaySheet = sheet.name
-      setDelayTempo(sheet.tempo)
+      if (sheet.tempo === untrack(delayTempo)) return
+      clearDelayTimers()
+      if (Tone.getContext().isOffline) {
+        setDelayTempo(sheet.tempo)
+        return
+      }
+      setDelayDuck(true)
+      delayRetimeTimer = Tone.getContext().setTimeout(() => {
+        delayRetimeTimer = undefined
+        setDelayTempo(sheet.tempo)
+        delayReleaseTimer = Tone.getContext().setTimeout(() => {
+          delayReleaseTimer = undefined
+          setDelayDuck(false)
+        }, 0.04)
+      }, 0.12)
     }
   )
 
@@ -614,9 +664,11 @@ function SoundtrackRoom(props: {
     }
   })
 
-  const activeSheetName = createMemo(
-    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name
-  )
+  const activeIdentity = createMemo(() => ({
+    sheetName: props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name,
+    seed: props.seed,
+    rig: props.rig,
+  }))
 
   const activeTonic = createMemo(() =>
     tonicSubHzFromKey(
@@ -631,32 +683,43 @@ function SoundtrackRoom(props: {
     props.onReady?.()
   }
 
-  // Apply per-song Timbral DNA in-place from the actually playing sheet
-  // so switching songs or rigs glides knobs smoothly on the permanent console.
-  const dnaRig = createMemo(() =>
-    props.dnaStrength > 0
-      ? mutateRig(
-          props.rig,
-          `${activeSheetName()}:${props.seed}`,
-          props.dnaStrength
-        )
-      : props.rig
-  )
+  // Apply per-song Timbral DNA in-place from a single atomic identity tuple
+  // so switching songs/rigs/seeds glides knobs smoothly with zero mismatched frames.
+  const dnaRig = createMemo(() => {
+    const { sheetName, seed, rig } = activeIdentity()
+    return props.dnaStrength > 0
+      ? mutateRig(rig, `${sheetName}:${seed}`, props.dnaStrength)
+      : rig
+  })
   const mixedRig = createMemo(() => {
     const currentStep = mixStep()
     const bar = currentStep / STEPS_PER_BAR
     const activePending = pending
-    const style = props.transitionStyle ?? 'riser-drop'
-    const transition =
-      activePending !== undefined && bar >= activePending.switchBar - 4
-        ? {
-            style,
-            progress: Math.max(
-              0,
-              Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
-            ),
-          }
-        : undefined
+    const activeReleasing = releasing
+    const style = props.transitionStyle ?? activePending?.style ?? 'riser-drop'
+    let transition:
+      | { readonly style: DjTransitionStyle; readonly progress: number }
+      | undefined
+    if (activePending !== undefined && bar >= activePending.switchBar - 4) {
+      transition = {
+        style,
+        progress: Math.max(
+          0,
+          Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
+        ),
+      }
+    } else if (
+      activeReleasing !== undefined &&
+      bar >= activeReleasing.releaseStartBar &&
+      bar < activeReleasing.releaseStartBar + 0.25
+    ) {
+      // Smooth 1-beat release of filter-wash / ambient-bridge / bass-swap after cutover.
+      const releaseProgress = 1 - (bar - activeReleasing.releaseStartBar) / 0.25
+      transition = {
+        style: activeReleasing.style,
+        progress: Math.max(0, Math.min(1, releaseProgress)),
+      }
+    }
     const barIndex = Math.floor(bar)
     const plan = props.window.findPlan(barIndex)
     return resolveBarMixState(dnaRig(), {
@@ -684,6 +747,7 @@ function SoundtrackRoom(props: {
     <RigConsole
       rig={mixedRig()}
       tempo={delayTempo()}
+      delayDuck={delayDuck()}
       rootMidi={activeTonic().rootMidi}
       patchBay={patchBay}
       mutedParts={props.mutedParts}

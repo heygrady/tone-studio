@@ -101,13 +101,25 @@ export interface DjSoundtrackProps {
     | undefined
 }
 
-/**
- * High-level infinite DJ radio component wrapping `<Soundtrack>`.
- * Owns `createDj`, atomic `ActiveDeck` handoff (`playingRigId`, `playingSeed`,
- * `playingTransitionStyle`) synced strictly on `switchBar`, `lastHandledBar`
- * dedupe, and `getRigById` so any game or studio page gets endless harmonically
- * mixed music in ~10 lines.
- */
+interface ActiveTrackIdentity {
+  readonly sheetName: string
+  readonly rigId: DjRigId
+  readonly seed: Seed
+  readonly transitionStyle: DjTransitionStyle
+}
+
+type PendingHandoffCapable = DjSnapshot & {
+  readonly pendingHandoff?:
+    | {
+        readonly switchBar: number
+        readonly target: DjSnapshot['current']
+      }
+    | undefined
+}
+
+type CommitCapableDj = ReturnType<typeof createDj> & {
+  readonly commitHandoff?: ((bar: number) => boolean) | undefined
+}
 export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const initialStation = untrack(() => props.station)
   const initialSeed = untrack(() => props.seed ?? 'dj-session')
@@ -146,14 +158,12 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
 
   const initialSnap = dj.snapshot()
   const [snap, setSnap] = createSignal<DjSnapshot>(initialSnap)
-  const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
-    initialSnap.current.rigId
-  )
-  const [playingSeed, setPlayingSeed] = createSignal<Seed>(
-    initialSnap.current.seed
-  )
-  const [playingTransitionStyle, setPlayingTransitionStyle] =
-    createSignal<DjTransitionStyle>(initialSnap.current.transitionStyle)
+  const [activeTrack, setActiveTrack] = createSignal<ActiveTrackIdentity>({
+    sheetName: initialSnap.current.sheet.name,
+    rigId: initialSnap.current.rigId,
+    seed: initialSnap.current.seed,
+    transitionStyle: initialSnap.current.transitionStyle,
+  })
 
   let activeStation: DjStationId = initialStation
   let lastHandledBar = -1
@@ -202,8 +212,26 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     }
   )
 
-  const activeRig = createMemo<Rig>(() => getRigById(playingRigId()))
-  const playlist = createMemo(() => [snap().current.sheet, snap().next.sheet])
+  const activeRig = createMemo<Rig>(() => getRigById(activeTrack().rigId))
+  const pendingTarget = createMemo(
+    () => (snap() as PendingHandoffCapable).pendingHandoff?.target
+  )
+  const targetSheet = createMemo(
+    () => pendingTarget()?.sheet ?? snap().current.sheet
+  )
+  const effectiveTransitionStyle = createMemo<DjTransitionStyle>(
+    () =>
+      props.transitionStyle ??
+      pendingTarget()?.transitionStyle ??
+      activeTrack().transitionStyle
+  )
+  const playlist = createMemo(() => {
+    const pending = pendingTarget()
+    if (pending !== undefined) {
+      return [snap().current.sheet, pending.sheet]
+    }
+    return [snap().current.sheet, snap().next.sheet]
+  })
   const journeyMoods = createMemo<Partial<Moods>>(() => {
     // Track snapshot updates so base DJ journey moods advance with each track/arc step.
     snap()
@@ -211,19 +239,37 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   })
 
   const handleStatus = (status: SoundtrackStatus) => {
-    const current = untrack(snap)
-    if (status.activeSheet === current.current.sheet.name) {
-      setPlayingRigId((prev) =>
-        prev === current.current.rigId ? prev : current.current.rigId
-      )
-      setPlayingSeed((prev) =>
-        prev === current.current.seed ? prev : current.current.seed
-      )
-      setPlayingTransitionStyle((prev) =>
-        prev === current.current.transitionStyle
+    const currentSnap = untrack(snap) as PendingHandoffCapable
+    const pending = currentSnap.pendingHandoff
+    const matchedTrack =
+      pending !== undefined && status.activeSheet === pending.target.sheet.name
+        ? pending.target
+        : status.activeSheet === currentSnap.current.sheet.name
+          ? currentSnap.current
+          : undefined
+
+    if (matchedTrack !== undefined) {
+      setActiveTrack((prev) =>
+        prev.sheetName === matchedTrack.sheet.name &&
+        prev.rigId === matchedTrack.rigId &&
+        prev.seed === matchedTrack.seed &&
+        prev.transitionStyle === matchedTrack.transitionStyle
           ? prev
-          : current.current.transitionStyle
+          : {
+              sheetName: matchedTrack.sheet.name,
+              rigId: matchedTrack.rigId,
+              seed: matchedTrack.seed,
+              transitionStyle: matchedTrack.transitionStyle,
+            }
       )
+      if (
+        pending !== undefined &&
+        matchedTrack === pending.target &&
+        (dj as CommitCapableDj).commitHandoff !== undefined &&
+        (dj as CommitCapableDj).commitHandoff?.(status.bar)
+      ) {
+        emitSnap(dj.snapshot())
+      }
     }
     if (status.bar > lastHandledBar) {
       lastHandledBar = status.bar
@@ -239,9 +285,9 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       rig={activeRig()}
       pack={props.pack ?? outrunPack}
       sheets={playlist()}
-      targetSheet={snap().current.sheet}
-      transitionStyle={props.transitionStyle ?? playingTransitionStyle()}
-      seed={playingSeed()}
+      targetSheet={targetSheet()}
+      transitionStyle={effectiveTransitionStyle()}
+      seed={activeTrack().seed}
       playing={props.playing}
       volume={props.volume}
       fade={props.fade ?? 1.5}
