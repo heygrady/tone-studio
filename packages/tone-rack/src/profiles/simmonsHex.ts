@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Iconic Simmons SDS-V electronic hex tom with steep dramatic pitch sweep. */
 const hexTom = (hz: number, pan: number): Drum => ({
-  level: -3,
+  level: -0.5,
   pan,
   drive: 1.9,
   layers: [
@@ -39,10 +39,10 @@ export const simmonsHex: DrumProfile = {
   description:
     'Iconic pitched-sweep electronic hex toms and resonant synth snare',
   range: [36, 70],
-  level: -4.5,
+  level: -3.5,
   drums: {
     kick: {
-      level: -2,
+      level: 0,
       drive: 1.85,
       layers: [
         { source: { sine: [280, 48], fall: 0.032 }, level: 1, decay: 0.14 },
@@ -50,7 +50,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 1.55,
       layers: [
         { source: { sine: [410, 175], fall: 0.028 }, level: 0.95, decay: 0.09 },
@@ -73,7 +73,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     clap: {
-      level: -2,
+      level: -1.5,
       drive: 2.0,
       layers: [0, 0.01, 0.02, 0.029].map((wait) => ({
         source: 'noise',
@@ -85,19 +85,19 @@ export const simmonsHex: DrumProfile = {
       })),
     },
     rim: {
-      level: -11,
+      level: -2.5,
       pan: -0.2,
       layers: [
         { source: { sine: [1300, 900], fall: 0.012 }, level: 1, decay: 0.014 },
       ],
     },
-    hat: hat(0.042, -5.5, 0.18),
-    open: hat(0.2, -6.5, 0.22),
+    hat: hat(0.042, -2.5, 0.18),
+    open: hat(0.2, -2.0, 0.22),
     tomhi: hexTom(190, -0.55),
     tommid: hexTom(130, 0),
     tomlo: hexTom(86, 0.55),
     crash: {
-      level: -4,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -125,7 +125,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 1.9,
       layers: [
@@ -144,7 +144,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9,
+      level: -3.0,
       pan: -0.4,
       drive: 1.8,
       layers: [
@@ -152,7 +152,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     tamb: {
-      level: -9.5,
+      level: -2.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
@@ -166,7 +166,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -15,
+      level: -2.5,
       pan: 0.3,
       layers: [
         {

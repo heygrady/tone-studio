@@ -6,7 +6,7 @@
 
 ## 1. Nominal Operating Level (`-18 dBFS RMS = 0 dBVU`)
 
-- **Perceived loudness only:** All synths, drum voices, and procedural FX calibrate to perceived loudness (**RMS / K-weighted**), **never** single-sample peak.
+- **Perceived loudness only:** All synths, drum voices, and procedural FX calibrate to perceived loudness (**RMS / K-weighted**), **never** single-sample peak. `makeDrum` (`@heygrady/tone-rack/drums`) enforces 25ms active-window RMS normalization (`DRUM_REFERENCE_RMS_DBFS = -6.0 dBFS` + `drum.level`) for every kit automatically, and `tone-analyst` (`drumsOffline.ts`) calls `makeDrum` directly so offline calibration and live playback never diverge.
 - **Measure through the real chain:** Voice loudness and spectrum are verified **through the studio Master Tape Warmth LPF (`14.5 kHz`)**, not raw unfiltered PCM buffers.
 - **Single velocity law:** Every instrument normalizes MIDI velocity strictly by `/ 127` via `velocityToGain(loudness, curve)` in `@heygrady/tone-core`:
   - `melodic`: exponent `1.0`

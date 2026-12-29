@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Classic pure sine TR-808 tom with warm mellow ring. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -3.5,
+  level: -1.0,
   pan,
   drive: 1.0,
   layers: [
@@ -31,10 +31,10 @@ export const tr808: DrumProfile = {
   description:
     'Booming long-decay 808 sub kick, snappy short snare, metallic hats and cowbell',
   range: [36, 70],
-  level: -4.5,
+  level: -3,
   drums: {
     kick: {
-      level: -1.5,
+      level: 0,
       drive: 1.25,
       layers: [
         { source: { sine: [130, 36], fall: 0.048 }, level: 1, decay: 0.34 },
@@ -42,7 +42,7 @@ export const tr808: DrumProfile = {
       ],
     },
     snare: {
-      level: -1.5,
+      level: -1.0,
       drive: 1.15,
       layers: [
         { source: { sine: [220, 175], fall: 0.012 }, level: 0.85, decay: 0.06 },
@@ -73,19 +73,19 @@ export const tr808: DrumProfile = {
       })),
     },
     rim: {
-      level: -11,
+      level: -2.5,
       pan: -0.2,
       layers: [
         { source: { sine: [1650, 1520], fall: 0.006 }, level: 1, decay: 0.01 },
       ],
     },
-    hat: hat(0.04, -3.5, 0.18),
-    open: hat(0.22, -3, 0.22),
+    hat: hat(0.04, -2.5, 0.18),
+    open: hat(0.22, -2.0, 0.22),
     tomhi: tom(160, -0.55),
     tommid: tom(115, 0),
     tomlo: tom(80, 0.55),
     crash: {
-      level: -3.5,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -113,7 +113,7 @@ export const tr808: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 1.9,
       layers: [
@@ -132,7 +132,7 @@ export const tr808: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9,
+      level: -3.0,
       pan: -0.4,
       drive: 1.8,
       layers: [
@@ -140,7 +140,7 @@ export const tr808: DrumProfile = {
       ],
     },
     tamb: {
-      level: -9.5,
+      level: -2.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
@@ -154,7 +154,7 @@ export const tr808: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -14,
+      level: -2.0,
       pan: 0.3,
       layers: [
         {

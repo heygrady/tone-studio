@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Heavily driven industrial tom with metallic clang and tight gate. */
 const forgeTom = (hz: number, pan: number): Drum => ({
-  level: -2.5,
+  level: -0.5,
   pan,
   drive: 2.9,
   layers: [
@@ -46,10 +46,10 @@ export const industrialForge: DrumProfile = {
   description:
     'Heavily driven darksynth kick, metallic clang snare and razor-tight gates',
   range: [36, 70],
-  level: -7,
+  level: -4,
   drums: {
     kick: {
-      level: -2,
+      level: 0,
       drive: 3.2,
       layers: [
         { source: { sine: [240, 42], fall: 0.03 }, level: 1, decay: 0.14 },
@@ -57,7 +57,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 2.4,
       layers: [
         { source: { sine: [255, 160], fall: 0.016 }, level: 0.85, decay: 0.05 },
@@ -73,7 +73,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     clap: {
-      level: -2,
+      level: -1.5,
       drive: 2.1,
       layers: [0, 0.008, 0.016, 0.024].map((wait) => ({
         source: 'noise',
@@ -85,7 +85,7 @@ export const industrialForge: DrumProfile = {
       })),
     },
     rim: {
-      level: -10.5,
+      level: -2.5,
       pan: -0.22,
       drive: 1.6,
       layers: [
@@ -93,13 +93,13 @@ export const industrialForge: DrumProfile = {
         { source: 'noise', level: 0.38, decay: 0.01, above: 1000 },
       ],
     },
-    hat: hat(0.038, -6, 0.18),
-    open: hat(0.17, -7.5, 0.22),
+    hat: hat(0.038, -2.5, 0.18),
+    open: hat(0.17, -2.0, 0.22),
     tomhi: forgeTom(148, -0.55),
     tommid: forgeTom(102, 0),
     tomlo: forgeTom(68, 0.55),
     crash: {
-      level: -4.5,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -127,7 +127,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 2.0,
       layers: [
@@ -153,7 +153,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9,
+      level: -3.0,
       pan: -0.4,
       drive: 1.9,
       layers: [
@@ -161,7 +161,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     tamb: {
-      level: -10,
+      level: -2.5,
       pan: 0.4,
       drive: 1.9,
       layers: [
@@ -182,7 +182,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -14.5,
+      level: -2.5,
       pan: 0.3,
       drive: 1.6,
       layers: [

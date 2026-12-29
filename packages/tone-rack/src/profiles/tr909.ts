@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Punchy TR-909 house/arcade tom with brisk pitch drop. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -3,
+  level: -0.5,
   pan,
   drive: 1.8,
   layers: [
@@ -39,10 +39,10 @@ export const tr909: DrumProfile = {
   description:
     'High-drive punchy 909 arcade kick, cracking snare and sizzling bright hats',
   range: [36, 70],
-  level: -6,
+  level: -3.5,
   drums: {
     kick: {
-      level: -1.5,
+      level: 0,
       drive: 2.3,
       layers: [
         { source: { sine: [260, 52], fall: 0.026 }, level: 1, decay: 0.15 },
@@ -50,7 +50,7 @@ export const tr909: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 1.65,
       layers: [
         { source: { sine: [275, 190], fall: 0.014 }, level: 0.9, decay: 0.05 },
@@ -64,7 +64,7 @@ export const tr909: DrumProfile = {
       ],
     },
     clap: {
-      level: -1.5,
+      level: -1.0,
       drive: 2.0,
       layers: [0, 0.008, 0.017, 0.025].map((wait) => ({
         source: 'noise',
@@ -76,20 +76,20 @@ export const tr909: DrumProfile = {
       })),
     },
     rim: {
-      level: -11,
+      level: -2.5,
       pan: -0.2,
       layers: [
         { source: { sine: [1150, 980], fall: 0.007 }, level: 1, decay: 0.012 },
         { source: 'noise', level: 0.4, decay: 0.009, above: 900 },
       ],
     },
-    hat: hat(0.046, -6.5, 0.18),
-    open: hat(0.24, -8, 0.22),
+    hat: hat(0.046, -2.5, 0.18),
+    open: hat(0.24, -2.0, 0.22),
     tomhi: tom(185, -0.55),
     tommid: tom(132, 0),
     tomlo: tom(92, 0.55),
     crash: {
-      level: -5,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -117,7 +117,7 @@ export const tr909: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 1.9,
       layers: [
@@ -143,7 +143,7 @@ export const tr909: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9.5,
+      level: -3.0,
       pan: -0.4,
       drive: 1.8,
       layers: [
@@ -151,7 +151,7 @@ export const tr909: DrumProfile = {
       ],
     },
     tamb: {
-      level: -10,
+      level: -2.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
@@ -172,7 +172,7 @@ export const tr909: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -15,
+      level: -2.5,
       pan: 0.3,
       layers: [
         {

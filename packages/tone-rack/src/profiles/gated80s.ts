@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** A tom in a big room whose sound is cut off. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -3.5,
+  level: -0.5,
   pan,
   drive: 1.5,
   layers: [
@@ -43,7 +43,7 @@ export const gated80s: DrumProfile = {
   level: -4.5,
   drums: {
     kick: {
-      level: -2.5,
+      level: 0,
       drive: 1.7,
       layers: [
         { source: { sine: [210, 47], fall: 0.028 }, level: 1, decay: 0.13 },
@@ -51,7 +51,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 1.35,
       layers: [
         { source: { sine: [265, 180], fall: 0.018 }, level: 0.9, decay: 0.07 },
@@ -80,7 +80,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     clap: {
-      level: -2,
+      level: -1.5,
       drive: 2.0,
       layers: [0, 0.011, 0.022, 0.03].map((wait) => ({
         source: 'noise',
@@ -92,20 +92,20 @@ export const gated80s: DrumProfile = {
       })),
     },
     rim: {
-      level: -12,
+      level: -2.5,
       pan: -0.2,
       layers: [
         { source: { sine: [900, 820], fall: 0.01 }, level: 1, decay: 0.012 },
         { source: 'noise', level: 0.3, decay: 0.012, above: 500 },
       ],
     },
-    hat: hat(0.042, -5.5, 0.18),
-    open: hat(0.19, -5, 0.22),
+    hat: hat(0.042, -2.5, 0.18),
+    open: hat(0.19, -2.0, 0.22),
     tomhi: tom(165, -0.55),
     tommid: tom(120, 0),
     tomlo: tom(85, 0.55),
     crash: {
-      level: -4.5,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -133,7 +133,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 1.9,
       layers: [
@@ -159,7 +159,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9.5,
+      level: -3.0,
       pan: -0.4,
       drive: 1.8,
       layers: [
@@ -167,7 +167,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     tamb: {
-      level: -10,
+      level: -2.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
@@ -188,7 +188,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -16,
+      level: -2.5,
       pan: 0.3,
       layers: [
         {

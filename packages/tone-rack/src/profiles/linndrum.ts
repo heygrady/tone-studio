@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Crisp dry LinnDrum-style tom with punchy attack and zero gate wash. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -3.5,
+  level: -0.5,
   pan,
   drive: 1.3,
   layers: [
@@ -39,10 +39,10 @@ export const linndrum: DrumProfile = {
   description:
     'Dry punchy wooden kick, crisp un-gated snare, iconic clap and bright hats',
   range: [36, 70],
-  level: -4.5,
+  level: -2.5,
   drums: {
     kick: {
-      level: -2,
+      level: 0,
       drive: 1.6,
       layers: [
         { source: { sine: [220, 54], fall: 0.024 }, level: 1, decay: 0.11 },
@@ -50,7 +50,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 1.4,
       layers: [
         {
@@ -73,7 +73,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     clap: {
-      level: -1.5,
+      level: -1.0,
       drive: 2.0,
       layers: [0, 0.009, 0.018, 0.027].map((wait) => ({
         source: 'noise',
@@ -85,20 +85,20 @@ export const linndrum: DrumProfile = {
       })),
     },
     rim: {
-      level: -10,
+      level: -2.0,
       pan: -0.2,
       layers: [
         { source: { sine: [980, 880], fall: 0.008 }, level: 1, decay: 0.014 },
         { source: 'noise', level: 0.35, decay: 0.01, above: 700 },
       ],
     },
-    hat: hat(0.044, -6, 0.18),
-    open: hat(0.2, -7, 0.22),
+    hat: hat(0.044, -2.5, 0.18),
+    open: hat(0.2, -2.0, 0.22),
     tomhi: tom(175, -0.55),
     tommid: tom(128, 0),
     tomlo: tom(92, 0.55),
     crash: {
-      level: -4.5,
+      level: -2.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
@@ -126,7 +126,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     ride: {
-      level: -7,
+      level: -2.0,
       pan: -0.25,
       drive: 1.9,
       layers: [
@@ -152,7 +152,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     shaker: {
-      level: -9.5,
+      level: -3.0,
       pan: -0.4,
       drive: 1.8,
       layers: [
@@ -160,7 +160,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     tamb: {
-      level: -10,
+      level: -2.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
@@ -181,7 +181,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     cowbell: {
-      level: -15,
+      level: -2.5,
       pan: 0.3,
       layers: [
         {

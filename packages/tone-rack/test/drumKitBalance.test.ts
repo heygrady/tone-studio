@@ -1,21 +1,21 @@
+import { measureBufferRmsDb } from '@heygrady/tone-core'
 import { renderChannels } from '@heygrady/tone-core/nodes'
-import { DRUM_NOTES } from '@heygrady/tone-midi'
+import { DRUM_NOTES, DRUM_VOICES } from '@heygrady/tone-midi'
 import { describe, expect, it } from 'vite-plus/test'
 import { createDrumMachine } from '../src/createDrumMachine.js'
 import { makeDrum } from '../src/drums/makeDrum.js'
 import { DRUM_MACHINES } from '../src/profiles/index.js'
 
 const SAMPLE_RATE = 44100
+/** 25ms active-window RMS matching `makeDrum` studio normalization. */
+const ACTIVE_WINDOW = Math.round(SAMPLE_RATE * 0.025)
 
-/** Measure 80ms attack RMS in dBFS (the studio-calibrated loudness window for percussion). */
-function rms80msDb(samples: Float32Array, rate = SAMPLE_RATE): number {
-  const count = Math.min(samples.length, Math.floor(rate * 0.08))
-  let sum = 0
-  for (let i = 0; i < count; i++) {
-    const s = samples[i] ?? 0
-    sum += s * s
-  }
-  return 20 * Math.log10(Math.sqrt(sum / Math.max(1, count)) + 1e-12)
+/** Measure 25ms active-window RMS in dBFS. */
+function activeRmsDb(samples: Float32Array, rate = SAMPLE_RATE): number {
+  return measureBufferRmsDb(
+    samples,
+    Math.min(samples.length, Math.round(rate * 0.025))
+  )
 }
 
 /**
@@ -36,19 +36,30 @@ function zeroCrossingHz(samples: Float32Array, rate = SAMPLE_RATE): number {
   return crossings / (2 * durationSec)
 }
 
-/** Studio-calibrated 80ms-attack RMS target windows (dBFS) per percussion voice. */
+/**
+ * Studio-calibrated 25ms active-window RMS pockets (dBFS) across all 14 drum
+ * voices. Because `makeDrum` normalizes by active-window RMS (never peak),
+ * high-crest metallic/noise voices sit within 1.5–4.0 dB of kick/snare so real
+ * song MIDI velocities (`hat ~88`, `ride ~80`, `shaker ~75`) remain clearly
+ * audible in full-band mixes.
+ */
 const VOICE_WINDOWS: Readonly<
   Record<string, readonly [minDb: number, maxDb: number]>
 > = {
-  kick: [-7.0, -2.5],
-  snare: [-10.0, -4.5],
-  clap: [-14.5, -10.5],
-  crash: [-13.0, -9.5],
-  open: [-16.0, -12.5],
-  ride: [-18.0, -14.5],
-  hat: [-19.5, -16.0],
-  shaker: [-23.0, -19.0],
-  tamb: [-23.0, -19.0],
+  kick: [-7.0, -5.0],
+  snare: [-8.0, -5.5],
+  clap: [-8.5, -6.5],
+  tomhi: [-8.0, -5.5],
+  tommid: [-8.0, -5.5],
+  tomlo: [-8.0, -5.5],
+  crash: [-9.5, -7.5],
+  open: [-9.5, -7.0],
+  ride: [-9.5, -7.0],
+  hat: [-10.0, -7.5],
+  rim: [-10.0, -7.0],
+  tamb: [-10.0, -7.5],
+  cowbell: [-10.0, -7.0],
+  shaker: [-10.5, -8.0],
 }
 
 /** High-frequency percussion voices that must stay in the audible presence band. */
@@ -63,32 +74,40 @@ const CYMBAL_VOICES = [
 const MIN_CENTROID_HZ = 4000
 const MAX_CENTROID_HZ = 9200
 
-describe('drum kit per-voice acoustic balance (rms80ms + spectral presence)', () => {
+describe('drum kit per-voice acoustic balance (active RMS + spectral presence)', () => {
   for (const [kitName, kit] of Object.entries(DRUM_MACHINES)) {
-    it(`${kitName}: keeps all high-crest percussion voices inside studio rms80ms pockets`, () => {
+    it(`${kitName}: keeps all 14 voices inside studio active-RMS pockets`, () => {
       const kickSpec = kit.drums.kick
       expect(kickSpec).toBeDefined()
       if (!kickSpec) return
-      const kickRms = rms80msDb(makeDrum(kickSpec, SAMPLE_RATE))
+      const kickRms = activeRmsDb(makeDrum(kickSpec, SAMPLE_RATE))
 
-      for (const [voice, [minDb, maxDb]] of Object.entries(VOICE_WINDOWS)) {
-        const spec = kit.drums[voice as keyof typeof kit.drums]
+      for (const voice of DRUM_VOICES) {
+        const bounds = VOICE_WINDOWS[voice]
+        expect(bounds, `missing VOICE_WINDOWS entry for ${voice}`).toBeDefined()
+        if (!bounds) continue
+        const [minDb, maxDb] = bounds
+        const spec = kit.drums[voice]
         expect(spec, `${kitName}.${voice} missing`).toBeDefined()
         if (!spec) continue
         const buf = makeDrum(spec, SAMPLE_RATE)
-        const measured = rms80msDb(buf)
+        const measured = measureBufferRmsDb(
+          buf,
+          Math.min(buf.length, ACTIVE_WINDOW)
+        )
         expect(
           measured,
-          `${kitName}.${voice} rms80ms=${measured.toFixed(1)} dB outside [${minDb}, ${maxDb}]`
+          `${kitName}.${voice} activeRms=${measured.toFixed(1)} dB outside [${minDb}, ${maxDb}]`
         ).toBeGreaterThanOrEqual(minDb)
         expect(
           measured,
-          `${kitName}.${voice} rms80ms=${measured.toFixed(1)} dB outside [${minDb}, ${maxDb}]`
+          `${kitName}.${voice} activeRms=${measured.toFixed(1)} dB outside [${minDb}, ${maxDb}]`
         ).toBeLessThanOrEqual(maxDb)
         if (voice !== 'kick' && voice !== 'snare') {
-          // Never louder than kick, never buried more than 20 dB below kick.
-          expect(measured).toBeLessThan(kickRms)
-          expect(kickRms - measured).toBeLessThanOrEqual(20)
+          // Never louder than kick, never buried more than 4.5 dB below kick
+          // before MIDI velocity scaling.
+          expect(measured).toBeLessThanOrEqual(kickRms + 0.1)
+          expect(kickRms - measured).toBeLessThanOrEqual(4.5)
         }
       }
     })
@@ -135,7 +154,7 @@ describe('drum kit per-voice acoustic balance (rms80ms + spectral presence)', ()
         return () => drums.dispose()
       })
       if (!left || !right) throw new Error('missing stereo channels')
-      return (rms80msDb(left) + rms80msDb(right)) / 2
+      return (activeRmsDb(left) + activeRmsDb(right)) / 2
     }
 
     const centerDb = await measureVoice(DRUM_NOTES.snare)
