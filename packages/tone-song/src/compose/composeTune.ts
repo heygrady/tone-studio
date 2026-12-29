@@ -24,7 +24,8 @@ export function composeTune(
   heard: BarRange,
   spans: readonly ChordSpan[],
   key: Key,
-  change: Change | undefined
+  change: Change | undefined,
+  expressive = false
 ): ClipNote[] {
   const start = pass.from * STEPS_PER_BAR
   const end = pass.to * STEPS_PER_BAR
@@ -82,22 +83,32 @@ export function composeTune(
     }
     if (last && stroke.slides && begins.has(to)) last.length += SLIDE_OVERLAP
   }
-  if (part === 'lead' && notes.length > 1) {
-    // Tag connected stepwise slurs so the sequencer emits overlapping on-before-off
-    // and mono-lead performs true fingered portamento glide.
+  if ((part === 'lead' || part === 'bass') && notes.length > 1) {
+    // Tag connected stepwise slurs (plus octave slides for bass) so the sequencer
+    // emits overlapping on-before-off and mono synths perform fingered portamento.
     for (let i = 0; i < notes.length - 1; i++) {
       const current = notes[i]
       const next = notes[i + 1]
       if (current === undefined || next === undefined) continue
       const interval = Math.abs(next.note - current.note)
+      const isSlideInterval =
+        (interval >= 1 && interval <= 5) || (part === 'bass' && interval === 12)
       if (
         Math.floor(current.step / STEPS_PER_BAR) ===
           Math.floor(next.step / STEPS_PER_BAR) &&
         next.step === current.step + current.length &&
-        interval >= 1 &&
-        interval <= 5
+        isSlideInterval
       ) {
         current.legato = true
+      }
+    }
+  }
+  if (expressive && part === 'bass') {
+    for (const note of notes) {
+      if (note.length === 1 && note.step % 4 !== 0) {
+        note.articulation = 'staccato'
+      } else if (note.step % STEPS_PER_BAR === 0 && note.loudness >= 88) {
+        note.articulation = 'accent'
       }
     }
   }

@@ -1,6 +1,7 @@
 export { type AssembleOptions, assembleSong } from './assembleSong.js'
 export { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 export { compose, type ComposeOptions } from './compose/compose.js'
+export { addBassApproachNote } from './compose/composeBars.js'
 export { buildPreDropRoll } from './compose/composeDrums.js'
 export {
   DJ_TRANSITION_STYLES,

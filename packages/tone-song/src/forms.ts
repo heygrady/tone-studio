@@ -36,7 +36,7 @@ export interface FormSectionSpec {
   /** Whether fills play in this section (and optional slice size). */
   readonly fill: 'none' | 'intro' | 'break' | 'full'
   /** Bass layer style (`'intro-late'` enters halfway through the section). */
-  readonly bass: 'intro' | 'intro-late' | 'core'
+  readonly bass: 'intro' | 'intro-late' | 'verse' | 'core' | 'chorus'
   /** Chords layer style. */
   readonly chords: 'intro' | 'core'
   /** Arpeggio layer style (`'intro-outro'` trims the final 2 bars). */
@@ -315,7 +315,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         drums: 'chorus',
         drumBreathBars: 2,
         fill: 'full',
-        bass: 'core',
+        bass: 'chorus',
         chords: 'core',
         arp: 'core',
         lead: 'ab',
@@ -605,7 +605,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         harmonyRole: 'resolve',
         drums: 'verse',
         fill: 'break',
-        bass: 'core',
+        bass: 'verse',
         chords: 'intro',
         arp: 'core',
         lead: 'a',
@@ -647,7 +647,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         drums: 'chorus',
         drumBreathBars: 2,
         fill: 'full',
-        bass: 'core',
+        bass: 'chorus',
         chords: 'core',
         arp: 'core',
         lead: 'b',
@@ -688,7 +688,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         drums: 'chorus',
         drumBreathBars: 2,
         fill: 'full',
-        bass: 'core',
+        bass: 'chorus',
         chords: 'core',
         arp: 'core',
         lead: 'ab',
@@ -737,7 +737,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         harmonyRole: 'resolve',
         drums: 'verse',
         fill: 'break',
-        bass: 'core',
+        bass: 'verse',
         chords: 'core',
         arp: 'core',
         lead: 'a',
@@ -758,7 +758,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         drums: 'chorus',
         drumBreathBars: 2,
         fill: 'full',
-        bass: 'core',
+        bass: 'chorus',
         chords: 'core',
         arp: 'core',
         lead: 'b',
@@ -890,7 +890,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         drums: 'chorus',
         drumBreathBars: 2,
         fill: 'full',
-        bass: 'core',
+        bass: 'chorus',
         chords: 'core',
         arp: 'core',
         lead: 'ab',

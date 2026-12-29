@@ -8,6 +8,7 @@ import {
 } from '@heygrady/tone-midi'
 import { keyOf } from '../harmony/key.js'
 import { findPattern } from '../makeLibrary.js'
+import { RANGES } from '../ranges.js'
 import type {
   BarRange,
   Library,
@@ -101,7 +102,8 @@ function composePart(
           heard,
           spans,
           keyOf(sheet),
-          change
+          change,
+          effects
         )
   }
 
@@ -160,6 +162,44 @@ function findLanding(
  * @param moods - What the game wants, for all phrases that nobody has asked for yet
  */
 const KICK_NOTE: number = DRUM_NOTES.kick
+
+/**
+ * When the chord root changes at the next barline, insert a quiet passing/5th
+ * approach pickup at step 14 (clamped to `RANGES.bass`).
+ */
+export function addBassApproachNote(
+  notes: readonly ClipNote[],
+  barStart: number,
+  currentRootPc: number,
+  nextRootPc: number
+): ClipNote[] {
+  if (notes.length === 0 || currentRootPc === nextRootPc) return [...notes]
+  const approachStep = barStart + 14
+  const barEnd = barStart + STEPS_PER_BAR
+  if (notes.some((n) => n.step >= approachStep && n.step < barEnd)) {
+    return [...notes]
+  }
+  const anchor = notes.at(-1)
+  if (!anchor) return [...notes]
+  const fifthPc = (nextRootPc + 7) % 12
+  const baseOct = Math.floor(anchor.note / 12) * 12
+  let approachPitch = baseOct + fifthPc
+  if (approachPitch > RANGES.bass.high) approachPitch -= 12
+  if (approachPitch < RANGES.bass.low) approachPitch += 12
+  const trimmed: ClipNote[] = notes.map((n) =>
+    n.step + n.length > approachStep
+      ? { ...n, length: Math.max(1, approachStep - n.step) }
+      : n
+  )
+  trimmed.push({
+    step: approachStep,
+    length: 2,
+    note: approachPitch,
+    loudness: Math.max(36, Math.round(anchor.loudness * 0.72)),
+    legato: true,
+  })
+  return trimmed
+}
 
 export function composeBars(
   planner: Planner,
@@ -253,6 +293,29 @@ export function composeBars(
       }
       if (interlock && part === 'bass') {
         inBar = lockBassToKick(inBar, drumsInBar)
+      }
+      if (effects && part === 'bass' && !pocketDrop) {
+        const spans = planner.voice(plan)
+        const currSpan = spans.find(
+          (s) => s.from <= barStart && s.to > barStart
+        )
+        const nextSpan = spans.find(
+          (s) =>
+            s.from <= barStart + STEPS_PER_BAR &&
+            s.to > barStart + STEPS_PER_BAR
+        )
+        if (
+          currSpan &&
+          nextSpan &&
+          currSpan.chord.root !== nextSpan.chord.root
+        ) {
+          inBar = addBassApproachNote(
+            inBar,
+            barStart,
+            currSpan.chord.root,
+            nextSpan.chord.root
+          )
+        }
       }
       if (breathe && part === 'arp') {
         inBar = duckArpUnderLead(inBar, leadInBar)

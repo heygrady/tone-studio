@@ -367,6 +367,42 @@ export function assembleSong(
     preferred,
     avoided
   )
+  const allBassCandidates = availableFor(
+    library,
+    'bass',
+    blueprint.bass,
+    form.phrase
+  )
+  const isDrivingBass = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.notes ?? '').match(/[1-9]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 6
+  }
+  const drivingBassPool = allBassCandidates.filter(isDrivingBass)
+  const verseBassPool = allBassCandidates.filter((n) => !isDrivingBass(n))
+  const bassTierRng = new Rng(`assemble-bass-tiers/${style}/${seedText}`)
+  const chorusBass = pickMany(
+    bassTierRng,
+    drivingBassPool.length > 0 ? drivingBassPool : coreBass,
+    3,
+    preferred,
+    avoided
+  )
+  const verseBass = pickMany(
+    bassTierRng,
+    verseBassPool.length > 0
+      ? verseBassPool
+      : introBass.length > 0
+        ? introBass
+        : coreBass,
+    2,
+    preferred,
+    avoided
+  )
   const coreChords = pickMany(
     rng,
     availableFor(library, 'chords', blueprint.chords, form.phrase),
@@ -501,7 +537,16 @@ export function assembleSong(
             : undefined
         ),
         fill: layerOf(fillPool),
-        bass: layerOf(spec.bass === 'core' ? coreBass : introBass, bassRange),
+        bass: layerOf(
+          spec.bass === 'chorus'
+            ? chorusBass
+            : spec.bass === 'verse'
+              ? verseBass
+              : spec.bass === 'core'
+                ? coreBass
+                : introBass,
+          bassRange
+        ),
         chords: layerOf(spec.chords === 'core' ? coreChords : introChords),
         arp: layerOf(spec.arp === 'core' ? coreArp : introArp, arpRange),
         lead: layerOf(leadPatterns),
