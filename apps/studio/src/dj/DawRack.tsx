@@ -1079,45 +1079,55 @@ export function DawRack(props: DawRackProps): JSX.Element {
 
   const masterChain = createMemo<
     ReadonlyArray<{ readonly label: string; readonly highlight?: boolean }>
-  >(() => {
-    const profile = props.rig.masterProfile
-    const hasPlate = props.rig.returns.plate !== undefined
-    const returnsLabel = hasPlate
-      ? 'Reverb / Plate / Delay Returns'
-      : 'Reverb / Delay Returns'
-    const comp = profile?.compressor
-    const compLabel =
-      comp === null
-        ? undefined
-        : comp === undefined
-          ? 'Master Compressor'
-          : `Master Comp ${comp.ratio.toFixed(1)}:1`
-    const warmthHz = profile?.warmthLowpassHz
-    const warmthLabel =
-      warmthHz === null
-        ? 'Tape Warmth Open'
-        : `Tape Warmth ${((warmthHz ?? 14_500) / 1000).toFixed(1)}kHz`
-    const ceilingDb = profile?.ceilingDb ?? -1
-    const nodes: Array<{
-      readonly label: string
-      readonly highlight?: boolean
-    }> = [
-      { label: 'Instruments' },
-      { label: 'Channel Strips & Inserts' },
-      { label: 'Sidechain Ducker' },
-      { label: returnsLabel },
-    ]
-    if (compLabel !== undefined) {
-      nodes.push({ label: compLabel })
+  >(
+    () => {
+      const profile = props.rig.masterProfile
+      const hasPlate = props.rig.returns.plate !== undefined
+      const returnsLabel = hasPlate
+        ? 'Reverb / Plate / Delay Returns'
+        : 'Reverb / Delay Returns'
+      const comp = profile?.compressor
+      const compLabel =
+        comp === null
+          ? undefined
+          : comp === undefined
+            ? 'Master Compressor'
+            : `Master Comp ${comp.ratio.toFixed(1)}:1`
+      const warmthHz = profile?.warmthLowpassHz
+      const warmthLabel =
+        warmthHz === null
+          ? 'Tape Warmth Open'
+          : `Tape Warmth ${((warmthHz ?? 14_500) / 1000).toFixed(1)}kHz`
+      const ceilingDb = profile?.ceilingDb ?? -1
+      const nodes: Array<{
+        readonly label: string
+        readonly highlight?: boolean
+      }> = [
+        { label: 'Instruments' },
+        { label: 'Channel Strips & Inserts' },
+        { label: 'Sidechain Ducker' },
+        { label: returnsLabel },
+      ]
+      if (compLabel !== undefined) {
+        nodes.push({ label: compLabel })
+      }
+      nodes.push({ label: warmthLabel })
+      nodes.push({ label: `Ceiling ${ceilingDb} dBFS` })
+      if (props.snapshot?.inTransitionZone) {
+        nodes.push({ label: 'Deck Isolator', highlight: true })
+      }
+      nodes.push({ label: 'Out' })
+      return nodes
+    },
+    {
+      equals: (a, b) =>
+        a.length === b.length &&
+        a.every(
+          (node, i) =>
+            node.label === b[i]?.label && node.highlight === b[i]?.highlight
+        ),
     }
-    nodes.push({ label: warmthLabel })
-    nodes.push({ label: `Ceiling ${ceilingDb} dBFS` })
-    if (props.snapshot?.inTransitionZone) {
-      nodes.push({ label: 'Deck Isolator', highlight: true })
-    }
-    nodes.push({ label: 'Out' })
-    return nodes
-  })
+  )
 
   return (
     <section

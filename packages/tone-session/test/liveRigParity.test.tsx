@@ -1,10 +1,12 @@
 import { renderChannels } from '@heygrady/solid-tone/components'
 import { createPatchBay } from '@heygrady/tone-sequencer'
+import { outrunPack } from '@heygrady/tone-song/packs'
 import { createSignal } from 'solid-js'
 import { describe, expect, it } from 'vite-plus/test'
 import { RigConsole } from '../src/RigConsole.js'
 import { frenchDisco, nightdrive } from '../src/rigs/index.js'
 import type { Rig } from '../src/session.js'
+import { Soundtrack } from '../src/Soundtrack.js'
 
 describe('live RigConsole one-way pedalboard latches', () => {
   it('reactively mounts AutoWah and Tremolo when drifting from nightdrive to frenchDisco without error', async () => {
@@ -73,5 +75,31 @@ describe('live RigConsole one-way pedalboard latches', () => {
       }
     }
     expect(postSwitchEnergy).toBeGreaterThan(1e-4)
+  }, 30_000)
+
+  it('does not churn Soundtrack onLiveRig on every 16th-note step when sheet/seed/rig are unchanged', async () => {
+    const sheet = outrunPack.sheets[0]
+    expect(sheet).toBeDefined()
+    if (!sheet) return
+
+    let liveRigCalls = 0
+    const [left] = await renderChannels(2.0, () => (
+      <Soundtrack
+        rig={nightdrive}
+        pack={outrunPack}
+        sheets={[sheet]}
+        seed="churn-check"
+        onLiveRig={() => {
+          liveRigCalls++
+        }}
+      />
+    ))
+
+    expect(left).toBeDefined()
+    // 2.0 s at ~118-120 BPM is ~1 bar = 16 sixteenth steps = 4 beats.
+    // mixStep quantizes mix updates to beat boundaries (initial + <=4 beats),
+    // never every 16th-note step (>= 16 calls).
+    expect(liveRigCalls).toBeGreaterThan(0)
+    expect(liveRigCalls).toBeLessThanOrEqual(6)
   }, 30_000)
 })

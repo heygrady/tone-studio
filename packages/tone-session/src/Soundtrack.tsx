@@ -637,6 +637,7 @@ function SoundtrackRoom(props: {
   // Quantize mix-engineer updates to beat boundaries (every 4 sixteenth steps)
   // to cut Web Audio parameter churn 4x while keeping mood ramps & 8-bar sweeps smooth.
   const mixStep = createMemo(() => Math.floor(step() / 4) * 4)
+  const currentBar = createMemo(() => Math.floor(step() / STEPS_PER_BAR))
 
   const slewedCueMoods = createMemo<Partial<Moods> | undefined>(() => {
     mixStep()
@@ -648,37 +649,50 @@ function SoundtrackRoom(props: {
     return currentCueMoods
   })
 
-  const effectiveMoods = createMemo((): SoundMoods => {
-    const sheetMoods = props.window.findMoods(mixStep() / STEPS_PER_BAR)
-    const base = props.baseMoods
-    const fromCue = slewedCueMoods()
-    const override = props.moods
-    return {
-      energy:
-        override?.energy ??
-        fromCue?.energy ??
-        base?.energy ??
-        sheetMoods.energy,
-      brightness:
-        override?.brightness ??
-        fromCue?.brightness ??
-        base?.brightness ??
-        sheetMoods.brightness,
-      space:
-        override?.space ?? fromCue?.space ?? base?.space ?? sheetMoods.space,
+  const effectiveMoods = createMemo(
+    (): SoundMoods => {
+      const sheetMoods = props.window.findMoods(mixStep() / STEPS_PER_BAR)
+      const base = props.baseMoods
+      const fromCue = slewedCueMoods()
+      const override = props.moods
+      return {
+        energy:
+          override?.energy ??
+          fromCue?.energy ??
+          base?.energy ??
+          sheetMoods.energy,
+        brightness:
+          override?.brightness ??
+          fromCue?.brightness ??
+          base?.brightness ??
+          sheetMoods.brightness,
+        space:
+          override?.space ?? fromCue?.space ?? base?.space ?? sheetMoods.space,
+      }
+    },
+    {
+      equals: (a, b) =>
+        a.energy === b.energy &&
+        a.brightness === b.brightness &&
+        a.space === b.space,
     }
-  })
+  )
 
-  const activeIdentity = createMemo(() => ({
-    sheetName: props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name,
-    seed: props.seed,
-    rig: props.rig,
-  }))
+  const activeIdentity = createMemo(
+    () => ({
+      sheetName: props.window.findSheet(currentBar()).name,
+      seed: props.seed,
+      rig: props.rig,
+    }),
+    {
+      equals: (a, b) =>
+        a.sheetName === b.sheetName && a.seed === b.seed && a.rig === b.rig,
+    }
+  )
 
-  const activeTonic = createMemo(() =>
-    tonicSubHzFromKey(
-      props.window.findKey(Math.floor(step() / STEPS_PER_BAR)).root
-    )
+  const activeTonic = createMemo(
+    () => tonicSubHzFromKey(props.window.findKey(currentBar()).root),
+    { equals: (a, b) => a.rootMidi === b.rootMidi }
   )
 
   let readyFired = false
