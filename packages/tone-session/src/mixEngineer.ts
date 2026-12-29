@@ -199,12 +199,17 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         if (part === 'chords') levelDelta -= 1.5
         if (part === 'arp') levelDelta -= 1.8
       }
-      // Verse -> Chorus lead presence lift.
+      // Verse -> Chorus lead presence & drum punch lift.
       if (part === 'lead' && isChorusEnergy) {
         levelDelta += 1.2
         if (toneReach > 0) partTone += 0.06
       }
+      if (part === 'drums' && isChorusEnergy) {
+        partPlateSend += 1.5
+        if (toneReach > 0) partTone += 0.08
+      }
 
+      let nextInserts = channel.inserts
       if (tStyle !== undefined && tProg > 0) {
         if (tStyle === 'bass-swap') {
           const swap = Math.max(0, (tProg - 0.5) * 2)
@@ -222,6 +227,17 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         } else if (tStyle === 'riser-drop') {
           partTone += 0.12 * tProg
           partDelaySend += 2.5 * tProg
+          if (part === 'drums') {
+            // Classic DJ HPF buildup sweep using the permanent ChannelFxRack slot.
+            const sweepHz = Math.round(20 * 21 ** tProg)
+            const rest = (channel.inserts ?? []).filter(
+              (ins) => ins.type !== 'highpass'
+            )
+            nextInserts = [
+              ...rest,
+              { type: 'highpass', frequency: sweepHz, Q: 0.9 },
+            ]
+          }
         }
       }
 
@@ -234,6 +250,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         },
         channel: {
           ...channel,
+          ...(nextInserts !== undefined && { inserts: nextInserts }),
           level:
             levelDelta === 0
               ? channel.level

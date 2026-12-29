@@ -5,8 +5,9 @@ import type { Rig } from './session.js'
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value))
 
-/** Compatible synth cast pools rotated deterministically per song seed. */
+/** Compatible synth & drum kit cast pools rotated deterministically per song seed. */
 const CAST_POOLS = {
+  drums: ['gated-80s', 'cinema-drums'],
   bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
   chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
@@ -21,6 +22,24 @@ const CAST_POOLS = {
     'formant-vox',
   ],
 } as const
+
+/** Deterministic per-song drum room character presets. */
+export const DRUM_ROOM_ARCHETYPES = [
+  'dry-tight',
+  'vintage-plate',
+  'big-80s-hall',
+] as const
+export type DrumRoomArchetype = (typeof DRUM_ROOM_ARCHETYPES)[number]
+
+/** Select a deterministic drum room archetype from a song seed. */
+export function selectDrumRoom(seed: Seed): DrumRoomArchetype {
+  const rng = new Rng(`drum-room:${seed}`)
+  return (
+    DRUM_ROOM_ARCHETYPES[
+      Math.floor(rng.next() * DRUM_ROOM_ARCHETYPES.length)
+    ] ?? 'vintage-plate'
+  )
+}
 
 type CastPart = keyof typeof CAST_POOLS
 
@@ -79,10 +98,24 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
     }
 
     // Complementary Hall <-> Plate shift per song seed so room feel breathes
-    // smoothly with zero ConvolverNode rebuilds (broader range for lead).
-    const roomReach = name === 'lead' ? 3.0 : 2.0
+    // smoothly with zero ConvolverNode rebuilds (broader range for lead/drums).
+    const roomReach = name === 'drums' ? 3.5 : name === 'lead' ? 3.0 : 2.0
     const delayReach = name === 'lead' ? 2.5 : 1.5
-    const roomShift = reverb !== undefined ? jitter(roomReach) : 0
+    let reverbShift = reverb !== undefined ? jitter(roomReach) : 0
+    let plateShift = -reverbShift
+    if (name === 'drums' && reverb !== undefined) {
+      const archetype = selectDrumRoom(seed)
+      if (archetype === 'dry-tight') {
+        reverbShift = -3.5 * scale
+        plateShift = -2.5 * scale
+      } else if (archetype === 'vintage-plate') {
+        reverbShift = -2.0 * scale
+        plateShift = 3.0 * scale
+      } else {
+        reverbShift = 3.5 * scale
+        plateShift = -1.5 * scale
+      }
+    }
 
     return {
       ...own,
@@ -97,8 +130,8 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
         pan: nextPan,
         sends: {
           ...(reverb !== undefined && {
-            reverb: clamp(reverb + roomShift, -60, 12),
-            plate: clamp((plate ?? reverb - 4) - roomShift, -60, 12),
+            reverb: clamp(reverb + reverbShift, -60, 12),
+            plate: clamp((plate ?? reverb - 4) + plateShift, -60, 12),
           }),
           ...(reverb === undefined &&
             plate !== undefined && {
@@ -134,7 +167,7 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   return {
     ...rig,
     parts: {
-      drums: mutatedDrums,
+      drums: maybeRotateProfile('drums', mutatedDrums, castRng, scale),
       bass: maybeRotateProfile('bass', mutatedBass, castRng, scale),
       chords: maybeRotateProfile('chords', mutatedChords, castRng, scale),
       arp: maybeRotateProfile('arp', mutatedArp, castRng, scale),
