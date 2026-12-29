@@ -31,6 +31,14 @@ const CORE_LABELS: Readonly<
     label: 'Mono Lead',
     detail: 'Legato PWM / saw / hard-sync lead',
   },
+  'plucked-string': {
+    label: 'Plucked String',
+    detail: 'Karplus-Strong waveguide guitar, clav & harp',
+  },
+  'drawbar-organ': {
+    label: 'Drawbar Organ',
+    detail: '9-drawbar Hammond B3 / Farfisa tonewheel bank',
+  },
 }
 
 const CORE_META: ReadonlyArray<{

@@ -103,8 +103,18 @@ function formatInsert(insert: ChannelInsert): string {
       return `Chorus ${Math.round(insert.wet * 100)}%`
     case 'distortion':
       return `Drive ${Math.round(insert.distortion * 100)}%`
+    case 'overdrive':
+      return `${insert.mode === 'muff' ? 'Muff' : 'TS'} ${Math.round(insert.drive * 100)}%`
     case 'phaser':
       return `Phaser ${Math.round(insert.wet * 100)}%`
+    case 'rotary':
+      return `Rotary ${insert.speed}`
+    case 'autowah':
+      return `AutoWah ${Math.round(insert.wet * 100)}%`
+    case 'tremolo':
+      return `Trem ${insert.frequency.toFixed(1)}Hz`
+    case 'tapedelay':
+      return `Tape ${insert.subdivision}`
   }
 }
 
