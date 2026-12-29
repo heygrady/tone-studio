@@ -74,6 +74,9 @@ export function DjPlayer(): JSX.Element {
   const [volume, setVolume] = createSignal(initial.volume)
   const [stationId, setStationId] = createSignal<DjStationId>(initial.station)
   const [barsPerTrack, setBarsPerTrack] = createSignal<number>(initial.bars)
+  const [variableLength, setVariableLength] = createSignal<boolean>(
+    initial.variableLength
+  )
   const [snapshot, setSnapshot] = createSignal<DjSnapshot | undefined>(
     undefined
   )
@@ -149,6 +152,7 @@ export function DjPlayer(): JSX.Element {
       station: snap?.station.id ?? untrack(stationId),
       seed: initial.seed,
       bars: snap?.barsPerTrack ?? untrack(barsPerTrack),
+      variableLength: untrack(variableLength),
       track: snap?.current.index ?? initial.track,
       drift: snap?.autoRotate.enabled ?? initial.drift,
       volume: untrack(volume),
@@ -219,18 +223,23 @@ export function DjPlayer(): JSX.Element {
       station: snap?.station.id ?? stationId(),
       seed: initial.seed,
       bars: snap?.barsPerTrack ?? barsPerTrack(),
+      variableLength: variableLength(),
       track: snap?.current.index ?? initial.track,
       drift: snap?.autoRotate.enabled ?? initial.drift,
       volume: volume(),
       engineMode: engineMode(),
       visualSync: visualSync(),
-      mutedParts: [...mutedParts()],
+      mutedParts: [...mutedParts()].toSorted(),
       soloPart: soloPart(),
     })
   })
   createEffect(
     () => persistedSessionKey(),
     () => {
+      const snap = untrack(snapshot)
+      if (snap !== undefined) {
+        maybeSyncUrl(snap)
+      }
       persistCurrentState()
     }
   )
@@ -330,27 +339,45 @@ export function DjPlayer(): JSX.Element {
   let lastSyncedTrack = -1
   let lastSyncedStation: DjStationId | undefined
   let lastSyncedBars = -1
+  let lastSyncedVariableLength: boolean | undefined
   let lastSyncedDrift: boolean | undefined
+  let lastSyncedMute = ''
+  let lastSyncedSolo: string | null | undefined
 
   const maybeSyncUrl = (snap: DjSnapshot) => {
+    const varLen = untrack(variableLength)
+    const muted = [...untrack(mutedParts)].toSorted()
+    const muteKey = muted.join(',')
+    const solo = untrack(soloPart)
     if (
       snap.current.index === lastSyncedTrack &&
       snap.station.id === lastSyncedStation &&
       snap.barsPerTrack === lastSyncedBars &&
-      snap.autoRotate.enabled === lastSyncedDrift
+      varLen === lastSyncedVariableLength &&
+      snap.autoRotate.enabled === lastSyncedDrift &&
+      muteKey === lastSyncedMute &&
+      solo === lastSyncedSolo
     ) {
       return
     }
     lastSyncedTrack = snap.current.index
     lastSyncedStation = snap.station.id
     lastSyncedBars = snap.barsPerTrack
+    lastSyncedVariableLength = varLen
     lastSyncedDrift = snap.autoRotate.enabled
+    lastSyncedMute = muteKey
+    lastSyncedSolo = solo
     syncDjUrl(
       snap.station.id,
       initial.seed,
       snap.current.index,
       snap.barsPerTrack,
-      snap.autoRotate.enabled
+      snap.autoRotate.enabled,
+      {
+        variableLength: varLen,
+        mutedParts: muted,
+        soloPart: solo,
+      }
     )
   }
 
@@ -465,6 +492,19 @@ export function DjPlayer(): JSX.Element {
   }
 
   const toggleMute = (part: string) => {
+    const currentSolo = untrack(soloPart)
+    if (currentSolo === part) {
+      setSoloPart(null)
+      setMutedParts((prev) => {
+        const next = new Set(prev)
+        next.add(part)
+        return next
+      })
+      return
+    }
+    if (currentSolo !== null) {
+      setSoloPart(null)
+    }
     setMutedParts((prev) => {
       const next = new Set(prev)
       if (next.has(part)) next.delete(part)
@@ -473,7 +513,18 @@ export function DjPlayer(): JSX.Element {
     })
   }
   const toggleSolo = (part: string) => {
-    setSoloPart((prev) => (prev === part ? null : part))
+    const currentSolo = untrack(soloPart)
+    if (currentSolo === part) {
+      setSoloPart(null)
+      return
+    }
+    setMutedParts((prev) => {
+      if (!prev.has(part)) return prev
+      const next = new Set(prev)
+      next.delete(part)
+      return next
+    })
+    setSoloPart(part)
   }
   const resetMuteSolo = () => {
     setMutedParts(new Set<string>())
@@ -521,7 +572,14 @@ export function DjPlayer(): JSX.Element {
     }
   }
 
+  const selectAutoLength = () => {
+    setVariableLength(true)
+    setBarsPerTrack(48)
+    djController?.setBarsPerTrack(48)
+  }
+
   const selectBarsPerTrack = (bars: number) => {
+    setVariableLength(false)
     setBarsPerTrack(bars)
     djController?.setBarsPerTrack(bars)
   }
@@ -729,6 +787,7 @@ export function DjPlayer(): JSX.Element {
         initialTrack={initial.track}
         autoRotate={{ enabled: initial.drift, everyTracks: 3 }}
         barsPerTrack={barsPerTrack()}
+        variableTrackLength={variableLength()}
         playing={soundtrackPlaying()}
         volume={volume()}
         tempoBars={8}
@@ -767,6 +826,8 @@ export function DjPlayer(): JSX.Element {
               onNextTrack={nextTrack}
               onSelectStation={selectStation}
               onToggleAutoRotate={toggleAutoRotate}
+              variableLength={variableLength()}
+              onSelectAutoLength={selectAutoLength}
               onSelectBarsPerTrack={selectBarsPerTrack}
               onSelectEngineMode={selectEngineMode}
               onSelectVisualSync={setVisualSync}
@@ -781,6 +842,7 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               activeParts={activeParts()}
               plan={activePlan()}
+              spotlight={spotlight()}
             />
           </>
         )}

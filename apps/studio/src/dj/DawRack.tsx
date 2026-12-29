@@ -8,7 +8,7 @@ import {
   selectWasmCore,
   WASM_SYNTH_BUNDLE_LABEL,
 } from '@heygrady/tone-rack-wasm'
-import { PROFILES } from '@heygrady/tone-rack/profiles'
+import { EFFECT_NOTES, isEffects, PROFILES } from '@heygrady/tone-rack/profiles'
 import type {
   ChannelInsert,
   LayerTrack,
@@ -42,7 +42,14 @@ export interface DawRackProps {
   readonly activeStep?: number | undefined
 }
 
-const PART_ORDER = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
+const PART_ORDER = [
+  'drums',
+  'bass',
+  'chords',
+  'arp',
+  'lead',
+  'effects',
+] as const
 const KNOB_NAMES = ['tone', 'decay', 'color', 'space'] as const
 const BLACK_CLASSES = new Set([1, 3, 6, 8, 10])
 const NOTE_LABELS = [
@@ -77,16 +84,17 @@ const DRUM_PADS: ReadonlyArray<{
   { id: 'crash', label: 'Crash', notes: [DRUM_NOTES.crash, DRUM_NOTES.ride] },
 ]
 
-const MASTER_CHAIN = [
-  'Instruments',
-  'Channel Strips & Inserts',
-  'Sidechain Ducker',
-  'Reverb / Delay Returns',
-  'Master Compressor',
-  'Tape Warmth 14.5kHz',
-  'Ceiling -1 dBFS',
-  'Out',
-] as const
+const EFFECT_PADS: ReadonlyArray<{
+  readonly id: string
+  readonly label: string
+  readonly note: number
+}> = [
+  { id: 'boom', label: 'Boom', note: EFFECT_NOTES.boom },
+  { id: 'impact', label: 'Impact', note: EFFECT_NOTES.impact },
+  { id: 'riser', label: 'Riser', note: EFFECT_NOTES.riser },
+  { id: 'swell', label: 'Swell', note: EFFECT_NOTES.swell },
+  { id: 'downlifter', label: 'Down', note: EFFECT_NOTES.downlifter },
+]
 
 const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i])
@@ -136,7 +144,15 @@ function describeEngine(
   profile: string,
   engineMode: DjEngineMode,
   wasmStatus: DawRackProps['wasmStatus']
-): { readonly label: string; readonly kind: 'wasm' | 'bbd' | 'web' } {
+): { readonly label: string; readonly kind: 'wasm' | 'bbd' | 'fx' | 'web' } {
+  if (
+    isEffects(profile) ||
+    profile === 'riser-fx' ||
+    profile === 'disco-sweep' ||
+    profile === 'prog-wash'
+  ) {
+    return { label: 'PROC FX', kind: 'fx' }
+  }
   if (engineMode === 'wasm' && wasmStatus !== 'unavailable') {
     const core = selectWasmCore(profile)
     if (core !== undefined) {
@@ -272,6 +288,11 @@ function PartGenerationPanel(props: {
     for (const raw of sorted) {
       if (props.gen.role === 'drums') {
         const match = DRUM_PADS.find((pad) => pad.notes.includes(raw))
+        if (match !== undefined && !out.includes(match.label)) {
+          out.push(match.label)
+        }
+      } else if (props.gen.role === 'effects') {
+        const match = EFFECT_PADS.find((pad) => pad.note === raw)
         if (match !== undefined && !out.includes(match.label)) {
           out.push(match.label)
         }
@@ -793,6 +814,33 @@ function DrumPads(props: {
   )
 }
 
+/** Live 5-pad procedural transition FX matrix synced to `EFFECT_NOTES`. */
+function EffectPads(props: {
+  readonly activeNotes: ReadonlySet<number> | undefined
+  readonly playing: boolean
+}): JSX.Element {
+  const isPadLit = (note: number) =>
+    props.playing &&
+    props.activeNotes !== undefined &&
+    props.activeNotes.has(note)
+
+  return (
+    <div class="daw-pads effects" aria-label="Live procedural FX pads">
+      <For each={EFFECT_PADS}>
+        {(pad) => (
+          <div
+            class={{ 'daw-pad': true, lit: isPadLit(pad.note) }}
+            title={`${pad.label} (MIDI ${pad.note})`}
+          >
+            <span class="daw-pad-dot" />
+            <span class="daw-pad-label">{pad.label}</span>
+          </div>
+        )}
+      </For>
+    </div>
+  )
+}
+
 function keyboardRangeForProfile(
   profile: string,
   transpose = 0
@@ -897,6 +945,7 @@ function InstrumentPanel(props: {
               'dj-mono': true,
               wasm: engine().kind === 'wasm',
               bbd: engine().kind === 'bbd',
+              fx: engine().kind === 'fx',
             }}
           >
             {engine().label}
@@ -926,15 +975,22 @@ function InstrumentPanel(props: {
         <Show
           when={role() === 'drums'}
           fallback={
-            <MiniKeyboard
-              low={kbdRange().low}
-              high={kbdRange().high}
-              activeNotes={partNotes()}
-              transpose={transpose()}
-              composerRange={generation()?.composerRange}
-              harmonicGuide={generation()?.harmonicGuide}
-              playing={props.playing}
-            />
+            <Show
+              when={role() === 'effects'}
+              fallback={
+                <MiniKeyboard
+                  low={kbdRange().low}
+                  high={kbdRange().high}
+                  activeNotes={partNotes()}
+                  transpose={transpose()}
+                  composerRange={generation()?.composerRange}
+                  harmonicGuide={generation()?.harmonicGuide}
+                  playing={props.playing}
+                />
+              }
+            >
+              <EffectPads activeNotes={partNotes()} playing={props.playing} />
+            </Show>
           }
         >
           <DrumPads activeNotes={partNotes()} playing={props.playing} />
@@ -1014,6 +1070,48 @@ export function DawRack(props: DawRackProps): JSX.Element {
     { equals: sameStrings }
   )
 
+  const masterChain = createMemo<
+    ReadonlyArray<{ readonly label: string; readonly highlight?: boolean }>
+  >(() => {
+    const profile = props.rig.masterProfile
+    const hasPlate = props.rig.returns.plate !== undefined
+    const returnsLabel = hasPlate
+      ? 'Reverb / Plate / Delay Returns'
+      : 'Reverb / Delay Returns'
+    const comp = profile?.compressor
+    const compLabel =
+      comp === null
+        ? undefined
+        : comp === undefined
+          ? 'Master Compressor'
+          : `Master Comp ${comp.ratio.toFixed(1)}:1`
+    const warmthHz = profile?.warmthLowpassHz
+    const warmthLabel =
+      warmthHz === null
+        ? 'Tape Warmth Open'
+        : `Tape Warmth ${((warmthHz ?? 14_500) / 1000).toFixed(1)}kHz`
+    const ceilingDb = profile?.ceilingDb ?? -1
+    const nodes: Array<{
+      readonly label: string
+      readonly highlight?: boolean
+    }> = [
+      { label: 'Instruments' },
+      { label: 'Channel Strips & Inserts' },
+      { label: 'Sidechain Ducker' },
+      { label: returnsLabel },
+    ]
+    if (compLabel !== undefined) {
+      nodes.push({ label: compLabel })
+    }
+    nodes.push({ label: warmthLabel })
+    nodes.push({ label: `Ceiling ${ceilingDb} dBFS` })
+    if (props.snapshot?.inTransitionZone) {
+      nodes.push({ label: 'Deck Isolator', highlight: true })
+    }
+    nodes.push({ label: 'Out' })
+    return nodes
+  })
+
   return (
     <section
       class="daw-rack"
@@ -1062,11 +1160,19 @@ export function DawRack(props: DawRackProps): JSX.Element {
           </span>
         </div>
         <div class="daw-flow-chain">
-          <For each={MASTER_CHAIN}>
+          <For each={masterChain()}>
             {(node, index) => (
               <>
-                <span class="daw-flow-node dj-mono">{node}</span>
-                <Show when={index() < MASTER_CHAIN.length - 1}>
+                <span
+                  class={{
+                    'daw-flow-node': true,
+                    'dj-mono': true,
+                    highlight: node.highlight === true,
+                  }}
+                >
+                  {node.label}
+                </span>
+                <Show when={index() < masterChain().length - 1}>
                   <span class="daw-flow-arrow" aria-hidden="true">
                     →
                   </span>

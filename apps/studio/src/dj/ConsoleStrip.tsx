@@ -19,7 +19,14 @@ export interface ConsoleStripProps {
   readonly onResetMuteSolo?: (() => void) | undefined
 }
 
-const PART_ORDER = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
+const PART_ORDER = [
+  'drums',
+  'bass',
+  'chords',
+  'arp',
+  'lead',
+  'effects',
+] as const
 const MASTER_MIN_DB = -48
 const MASTER_MAX_DB = 3
 const PEAK_HOLD_MS = 1200
@@ -215,7 +222,13 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
     const primary = PART_ORDER.flatMap((part) => {
       const strip = props.rig.parts[part]
       if (strip === undefined) return []
-      return [{ label: part, role: part as string, strip }]
+      return [
+        {
+          label: part === 'effects' ? 'FX' : part,
+          role: part as string,
+          strip,
+        },
+      ]
     })
     const layers = Object.entries(props.rig.layers ?? {}).map(
       ([name, layer]) => ({
@@ -227,6 +240,26 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
     return [...primary, ...layers]
   }
   const hasPlateReturn = () => props.rig.returns.plate !== undefined
+  const returnCount = () => (hasPlateReturn() ? 3 : 2)
+
+  const masterCompLabel = () => {
+    const comp = props.rig.masterProfile?.compressor
+    if (comp === null) return undefined
+    if (comp === undefined) return 'Comp'
+    return `Comp ${comp.ratio.toFixed(1)}:1`
+  }
+
+  const masterWarmthLabel = () => {
+    const hz = props.rig.masterProfile?.warmthLowpassHz
+    if (hz === null) return 'Tape Open'
+    const effHz = hz ?? 14_500
+    return `Tape ${(effHz / 1000).toFixed(1)}k`
+  }
+
+  const masterCeilingLabel = () => {
+    const ceil = props.rig.masterProfile?.ceilingDb ?? -1
+    return `Ceil ${ceil} dB`
+  }
 
   const hasMuteSolo = () =>
     (props.soloPart ?? null) !== null || (props.mutedParts?.size ?? 0) > 0
@@ -261,11 +294,15 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
           </Show>
         </div>
         <span class="dj-mono console-strip-sub">
-          {channels().length} strips · dual returns · master stereo bus
+          {channels().length} strips · {returnCount()} returns · master stereo
+          bus
         </span>
       </div>
 
-      <div class="console-strip-grid">
+      <div
+        class="console-strip-grid"
+        style={{ '--console-cols': String(channels().length) }}
+      >
         <For each={channels()}>
           {({ label, role, strip }) => {
             const isMuted = () => {
@@ -305,7 +342,9 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                       class={{
                         'console-ms-btn': true,
                         mute: true,
-                        active: props.mutedParts?.has(role) ?? false,
+                        active:
+                          (props.soloPart ?? null) === null &&
+                          (props.mutedParts?.has(role) ?? false),
                       }}
                       title={`Mute ${role}`}
                       onClick={() => props.onToggleMute?.(role)}
@@ -500,9 +539,11 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
           </div>
 
           <div class="console-master-badges">
-            <span class="console-badge">Comp</span>
-            <span class="console-badge">Tape 14.5k</span>
-            <span class="console-badge ceiling">Ceil -1 dB</span>
+            <Show when={masterCompLabel()}>
+              {(label) => <span class="console-badge">{label()}</span>}
+            </Show>
+            <span class="console-badge">{masterWarmthLabel()}</span>
+            <span class="console-badge ceiling">{masterCeilingLabel()}</span>
           </div>
         </div>
       </div>
