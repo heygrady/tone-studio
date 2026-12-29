@@ -21,7 +21,12 @@ import {
   shouldPocketDrop,
 } from './breathe.js'
 import { composeChords } from './composeChords.js'
-import { addFill, composeDrums, land } from './composeDrums.js'
+import {
+  addFill,
+  buildPreDropRoll,
+  composeDrums,
+  land,
+} from './composeDrums.js'
 import { composeTune } from './composeTune.js'
 import { composeEffects } from './effects.js'
 import {
@@ -84,7 +89,8 @@ function composePart(
     const change = varies
       ? findChange(part, pass, section, makeDice(seed, section.name, round))
       : undefined
-    if (part === 'drums') return composeDrums(pattern, pass, section, change)
+    if (part === 'drums')
+      return composeDrums(pattern, pass, section, change, effects)
     return part === 'chords'
       ? composeChords(pattern, pass, section, heard, spans, change)
       : composeTune(
@@ -102,22 +108,48 @@ function composePart(
   const notes = playLayer()
   if (part !== 'drums') return notes
   const fill = usePattern('fill', plan, library)
-  return fill && bar >= phrase.to - fill.bars.length
-    ? addFill(notes, fill, phrase, section)
-    : notes
+  const withFill =
+    fill && bar >= phrase.to - fill.bars.length
+      ? addFill(notes, fill, phrase, section)
+      : notes
+  // For `build` sections with no fill covering the final bar, add a rising snare/tom roll.
+  if (
+    effects &&
+    section.role === 'build' &&
+    bar === section.bars - 1 &&
+    !fill
+  ) {
+    return buildPreDropRoll(bar)
+  }
+  return withFill
 }
 
-/** The hit that a fill in the bar before leads to, in steps of the section. */
+/** The hit that a fill in the bar before (or a fresh peak/chorus entry) leads to, in steps of the section. */
 function findLanding(
   bar: number,
   { place }: PhrasePlan,
   planner: Planner,
-  library: Library
+  library: Library,
+  guaranteePeakCrash = false
 ): ClipNote | undefined {
   const before = planner.findPlan(bar - 1)
-  if (!before || bar !== before.place.start + before.bars.to) return
-  const lands = usePattern('fill', before, library)?.lands
-  return lands && land(lands, place.section, bar - place.start)
+  if (before && bar === before.place.start + before.bars.to) {
+    const lands = usePattern('fill', before, library)?.lands
+    if (lands) return land(lands, place.section, bar - place.start)
+  }
+  // Guarantee a crash/ride landing on bar 1 of peak/chorus sections even out of drumless breaks.
+  if (
+    guaranteePeakCrash &&
+    bar === place.start &&
+    place.section.role === 'peak'
+  ) {
+    const voice =
+      place.sheet.style === 'dreamwave' || place.sheet.style === 'ambient'
+        ? 'ride'
+        : 'crash'
+    return land(voice, place.section, 0)
+  }
+  return undefined
 }
 
 /**
@@ -150,7 +182,7 @@ export function composeBars(
     const txStyle = tx.style ?? 'riser-drop'
     const isPreSwitch =
       tx.barsToNext !== undefined && tx.barsToNext >= 1 && tx.barsToNext <= 2
-    const landing = findLanding(bar, plan, planner, library)
+    const landing = findLanding(bar, plan, planner, library, effects)
     const fill = breathe ? usePattern('fill', plan, library) : undefined
     const pocketDrop =
       breathe &&

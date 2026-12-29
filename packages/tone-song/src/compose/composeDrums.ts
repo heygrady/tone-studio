@@ -29,19 +29,61 @@ function thin(pattern: Pattern, section: Section, from: number): Hit[] {
   })
 }
 
+const CONTOUR_VOICES = new Set<DrumVoice>(['hat', 'shaker', 'tamb'])
+
+/** Natural hi-hat / percussion velocity contour: lift downbeats, soften off-16ths. */
+function shapeVelocity(
+  voice: DrumVoice,
+  step: number,
+  loudness: number
+): number {
+  if (!CONTOUR_VOICES.has(voice)) return loudness
+  const mod4 = step % 4
+  if (mod4 === 0) return Math.min(127, loudness + 6)
+  if (step % 2 === 1) return Math.max(18, loudness - 10)
+  return loudness
+}
+
 function toNote(
   { voice, step, length, mark }: Hit,
   from: number,
   section: Section,
-  change = 0
+  change = 0,
+  contour = false
 ): ClipNote {
   const bar = from + step / STEPS_PER_BAR
+  const raw = playLoudness(mark, moodAt(section, 'energy', bar), change)
   return {
     step: from * STEPS_PER_BAR + step,
     length,
     note: DRUM_NOTES[voice],
-    loudness: playLoudness(mark, moodAt(section, 'energy', bar), change),
+    loudness: contour ? shapeVelocity(voice, step, raw) : raw,
   }
+}
+
+/**
+ * Generate an accelerating 8th -> 16th snare/tom crescendo build across a single
+ * bar (typically the final bar before a drop in a `build` / `pre-chorus` section).
+ */
+export function buildPreDropRoll(barInSection: number): ClipNote[] {
+  const barStart = barInSection * STEPS_PER_BAR
+  const steps = [0, 2, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+  return steps.map((offset, index) => {
+    const progress = index / (steps.length - 1)
+    const note =
+      offset >= 14
+        ? DRUM_NOTES.tomlo
+        : offset >= 12
+          ? DRUM_NOTES.tommid
+          : DRUM_NOTES.snare
+    const loudness = Math.round(52 + progress * 64)
+    return {
+      step: barStart + offset,
+      length: offset < 8 ? 2 : 1,
+      note,
+      loudness,
+    }
+  })
 }
 
 /** One time through a drum pattern, in steps of the section. */
@@ -49,7 +91,8 @@ export function composeDrums(
   pattern: Pattern,
   pass: Pass,
   section: Section,
-  change: Change | undefined
+  change: Change | undefined,
+  contour = false
 ): ClipNote[] {
   const end = (pass.to - pass.from) * STEPS_PER_BAR
   const hits = thin(pattern, section, pass.from).filter(
@@ -60,7 +103,7 @@ export function composeDrums(
     ? turnDrums(hits, end, density, change.roll)
     : hits
   return played.map((hit) =>
-    toNote(hit, pass.from, section, change?.loudness(hit))
+    toNote(hit, pass.from, section, change?.loudness(hit), contour)
   )
 }
 

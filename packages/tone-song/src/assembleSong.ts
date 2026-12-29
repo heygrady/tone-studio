@@ -302,15 +302,56 @@ export function assembleSong(
         avoided
       )
     : []
-  const fills = blueprint.hasDrums
+  const allDrumCandidates = availableFor(
+    library,
+    'drums',
+    blueprint.drums,
+    form.phrase
+  )
+  const isTightGroove = (name: string): boolean => {
+    const pattern = findPattern(library, name)
+    if (!pattern) return false
+    return !pattern.bars.some((b) =>
+      Object.entries(b).some(
+        ([voice, row]) =>
+          (voice === 'open' || voice === 'ride') && /[xXo]/.test(row)
+      )
+    )
+  }
+  const versePool = allDrumCandidates.filter(isTightGroove)
+  const chorusPool = allDrumCandidates.filter((name) => !isTightGroove(name))
+  const verseDrums = blueprint.hasDrums
     ? pickMany(
         rng,
-        availableFor(library, 'fill', blueprint.fills, form.phrase),
+        versePool.length > 0
+          ? versePool
+          : calmDrums.length > 0
+            ? calmDrums
+            : coreDrums,
+        2,
+        preferred,
+        avoided
+      )
+    : []
+  const chorusDrums = blueprint.hasDrums
+    ? pickMany(
+        rng,
+        chorusPool.length > 0 ? chorusPool : coreDrums,
         3,
         preferred,
         avoided
       )
     : []
+  const allFills = blueprint.hasDrums
+    ? availableFor(library, 'fill', blueprint.fills, form.phrase)
+    : []
+  const fills = blueprint.hasDrums
+    ? pickMany(rng, allFills, 6, preferred, avoided)
+    : []
+  const turnaroundFills = fills.filter((name) => {
+    const p = findPattern(library, name)
+    return p !== undefined && p.bars.length === 1
+  })
 
   const coreBass = pickMany(
     rng,
@@ -398,14 +439,24 @@ export function assembleSong(
       ? Math.max(2, spec.bars - spec.drumBreathBars)
       : undefined
     const drumPool =
-      spec.drums === 'core' ? coreDrums : spec.drums === 'calm' ? calmDrums : []
+      spec.drums === 'chorus'
+        ? chorusDrums
+        : spec.drums === 'verse'
+          ? verseDrums
+          : spec.drums === 'build' || spec.drums === 'core'
+            ? coreDrums
+            : spec.drums === 'calm'
+              ? calmDrums
+              : []
     const fillPool =
       spec.fill === 'full'
         ? fills
         : spec.fill === 'break'
-          ? fills.slice(0, 2)
+          ? turnaroundFills.length > 0
+            ? turnaroundFills.slice(0, 3)
+            : fills.slice(0, 3)
           : spec.fill === 'intro'
-            ? fills.slice(0, 1)
+            ? fills.slice(0, 2)
             : []
     const bassRange =
       spec.bass === 'intro-late'
