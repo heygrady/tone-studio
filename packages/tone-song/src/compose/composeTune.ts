@@ -114,5 +114,18 @@ export function composeTune(
       }
     }
   }
+  if (expressive && part === 'arp') {
+    const isDenseRun = notes.length >= 10
+    for (const note of notes) {
+      if (isDenseRun && note.step % 3 === 0) {
+        note.loudness = Math.min(127, note.loudness + 5)
+      }
+      if (note.length === 1 && note.loudness < 88) {
+        note.articulation = 'staccato'
+      } else if (note.loudness >= 88) {
+        note.articulation = 'accent'
+      }
+    }
+  }
   return notes
 }

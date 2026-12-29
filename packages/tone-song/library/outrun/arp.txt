@@ -425,3 +425,123 @@ bar 2   1e+a 2e+a 3e+a 4e+a
 notes   1585 1585 1685 1532
 octave  vvvv vvvv vvvv vvvv
 loud    X.o. X.o. X.o. o.o.
+
+pattern: poly-three-1
+part: arp
+in: chord
+note: Hypnotic 3-against-16 polymetric synthwave pulse phasing accents across two bars.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1351 3513 5135 1351
+octave  vvvv vvvv vvvv vvvv
+loud    X..X ..X. .X.. X..X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3513 5135 1351 3513
+octave  vvvv vvvv vvvv vvvv
+loud    ..X. .X.. X..X ..X.
+
+pattern: poly-three-2
+part: arp
+in: key
+note: Driving minor 3-against-16 ostinato with high octave accents phasing through barlines.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1581 5815 8158 1581
+octave  vv.v v.vv .vv. vv.v
+loud    X..X ..X. .X.. X..X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5815 8158 1581 5815
+octave  v.vv .vv. vv.v v.vv
+loud    ..X. .X.. X..X ..X.
+
+pattern: poly-five-1
+part: arp
+in: chord
+note: Swirling 5-against-16 polymetric arpeggio lifting every fifth sixteenth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1358 3135 8313 5831
+octave  vvv. vvvv .vvv v.vv
+loud    X... .X.. ..X. ...X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3583 1358 3135 8313
+octave  vv.v vvv. vvvv .vvv
+loud    .... X... .X.. ..X.
+
+pattern: poly-five-2
+part: arp
+in: key
+note: Tense five-step melodic ostinato cycling bright ninths across two bars.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1568 5156 8515 6851
+octave  vvv. vvvv .vvv v.vv
+loud    X... .X.. ..X. ...X
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5685 1568 5156 8515
+octave  vv.v vvv. vvvv .vvv
+loud    .... X... .X.. ..X.
+
+pattern: cascade-wide-1
+part: arp
+in: key
+note: Wide two-octave sparkling cascade rising cleanly from root through ninth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1589 5315 8985 3158
+octave  vv.^ vvvv .^.v vvv.
+loud    X..o ..o. X..o ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   9853 1589 5358 9853
+octave  ^vvv vvv^ vv.^ ^.vv
+loud    X..o ..o. X..o ..o.
+
+pattern: cascade-wide-2
+part: arp
+in: chord
+note: Luminous chorus chord cascade leaping cleanly into upper octave harmonics.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1358 5315 3585 3135
+octave  vvv. vvvv vv.v vvvv
+loud    X..o ..X. ..o. X..o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1585 3158 5315 3158
+octave  vv.v vvv. vvvv vvv.
+loud    X..o ..X. ..o. X..o
+
+pattern: broken-pluck-1
+part: arp
+in: chord
+note: Sparse syncopated broken-chord pluck leaving airy rests for verse grooves.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.3. ..5. 1... .5.3
+octave  v.v. ..v. v... .v.v
+loud    X.o. ..X. o... .o.o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.5. ..3. ..5. 3...
+octave  v.v. ..v. ..v. v...
+loud    X.o. ..o. ..X. o...
+
+pattern: broken-pluck-2
+part: arp
+in: key
+note: Tender offbeat broken-chord bell pluck with breathing room at every barline.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   ..1. 5... .6.5 ..3.
+octave  ..v. v... .v.v ..v.
+loud    ..o. X... .o.o ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ..5. 3... .1.3 ..5.
+octave  ..v. v... .v.v ..v.
+loud    ..o. X... .o.o ..X.

@@ -563,6 +563,158 @@ export const library: Library = {
       in: 'key',
       note: 'Sleek rising orchestral ostinato accelerating toward the bar-two peak.',
     },
+    'poly-three-1': {
+      kind: 'pattern',
+      name: 'poly-three-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1351351351351351',
+          octave: 'vvvvvvvvvvvvvvvv',
+          loud: 'X..X..X..X..X..X',
+        },
+        {
+          notes: '3513513513513513',
+          octave: 'vvvvvvvvvvvvvvvv',
+          loud: '..X..X..X..X..X.',
+        },
+      ],
+      in: 'chord',
+      note: 'Hypnotic 3-against-16 polymetric synthwave pulse phasing accents across two bars.',
+    },
+    'poly-three-2': {
+      kind: 'pattern',
+      name: 'poly-three-2',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1581581581581581',
+          octave: 'vv.vv.vv.vv.vv.v',
+          loud: 'X..X..X..X..X..X',
+        },
+        {
+          notes: '5815815815815815',
+          octave: 'v.vv.vv.vv.vv.vv',
+          loud: '..X..X..X..X..X.',
+        },
+      ],
+      in: 'key',
+      note: 'Driving minor 3-against-16 ostinato with high octave accents phasing through barlines.',
+    },
+    'poly-five-1': {
+      kind: 'pattern',
+      name: 'poly-five-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1358313583135831',
+          octave: 'vvv.vvvv.vvvv.vv',
+          loud: 'X....X....X....X',
+        },
+        {
+          notes: '3583135831358313',
+          octave: 'vv.vvvv.vvvv.vvv',
+          loud: '....X....X....X.',
+        },
+      ],
+      in: 'chord',
+      note: 'Swirling 5-against-16 polymetric arpeggio lifting every fifth sixteenth.',
+    },
+    'poly-five-2': {
+      kind: 'pattern',
+      name: 'poly-five-2',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1568515685156851',
+          octave: 'vvv.vvvv.vvvv.vv',
+          loud: 'X....X....X....X',
+        },
+        {
+          notes: '5685156851568515',
+          octave: 'vv.vvvv.vvvv.vvv',
+          loud: '....X....X....X.',
+        },
+      ],
+      in: 'key',
+      note: 'Tense five-step melodic ostinato cycling bright ninths across two bars.',
+    },
+    'cascade-wide-1': {
+      kind: 'pattern',
+      name: 'cascade-wide-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1589531589853158',
+          octave: 'vv.^vvvv.^.vvvv.',
+          loud: 'X..o..o.X..o..o.',
+        },
+        {
+          notes: '9853158953589853',
+          octave: '^vvvvvv^vv.^^.vv',
+          loud: 'X..o..o.X..o..o.',
+        },
+      ],
+      in: 'key',
+      note: 'Wide two-octave sparkling cascade rising cleanly from root through ninth.',
+    },
+    'cascade-wide-2': {
+      kind: 'pattern',
+      name: 'cascade-wide-2',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1358531535853135',
+          octave: 'vvv.vvvvvv.vvvvv',
+          loud: 'X..o..X...o.X..o',
+        },
+        {
+          notes: '1585315853153158',
+          octave: 'vv.vvvv.vvvvvvv.',
+          loud: 'X..o..X...o.X..o',
+        },
+      ],
+      in: 'chord',
+      note: 'Luminous chorus chord cascade leaping cleanly into upper octave harmonics.',
+    },
+    'broken-pluck-1': {
+      kind: 'pattern',
+      name: 'broken-pluck-1',
+      part: 'arp',
+      bars: [
+        {
+          notes: '1.3...5.1....5.3',
+          octave: 'v.v...v.v....v.v',
+          loud: 'X.o...X.o....o.o',
+        },
+        {
+          notes: '1.5...3...5.3...',
+          octave: 'v.v...v...v.v...',
+          loud: 'X.o...o...X.o...',
+        },
+      ],
+      in: 'chord',
+      note: 'Sparse syncopated broken-chord pluck leaving airy rests for verse grooves.',
+    },
+    'broken-pluck-2': {
+      kind: 'pattern',
+      name: 'broken-pluck-2',
+      part: 'arp',
+      bars: [
+        {
+          notes: '..1.5....6.5..3.',
+          octave: '..v.v....v.v..v.',
+          loud: '..o.X....o.o..o.',
+        },
+        {
+          notes: '..5.3....1.3..5.',
+          octave: '..v.v....v.v..v.',
+          loud: '..o.X....o.o..X.',
+        },
+      ],
+      in: 'key',
+      note: 'Tender offbeat broken-chord bell pluck with breathing room at every barline.',
+    },
     'roll-1': {
       kind: 'pattern',
       name: 'roll-1',

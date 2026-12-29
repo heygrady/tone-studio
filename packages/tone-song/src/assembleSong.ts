@@ -467,6 +467,42 @@ export function assembleSong(
     preferred,
     avoided
   )
+  const allArpCandidates = availableFor(
+    library,
+    'arp',
+    blueprint.arp,
+    form.phrase
+  )
+  const isDrivingArp = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.notes ?? '').match(/[1-9]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 10
+  }
+  const chorusArpPool = allArpCandidates.filter(isDrivingArp)
+  const verseArpPool = allArpCandidates.filter((n) => !isDrivingArp(n))
+  const arpTierRng = new Rng(`assemble-arp-tiers/${style}/${seedText}`)
+  const chorusArp = pickMany(
+    arpTierRng,
+    chorusArpPool.length > 0 ? chorusArpPool : coreArp,
+    3,
+    preferred,
+    avoided
+  )
+  const verseArp = pickMany(
+    arpTierRng,
+    verseArpPool.length > 0
+      ? verseArpPool
+      : introArp.length > 0
+        ? introArp
+        : coreArp,
+    2,
+    preferred,
+    avoided
+  )
 
   const leadPool = availableFor(library, 'lead', blueprint.leads, form.phrase)
   const motifs = pickMany(rng, leadPool, 2, preferred, avoided)
@@ -592,7 +628,16 @@ export function assembleSong(
                 ? coreChords
                 : introChords
         ),
-        arp: layerOf(spec.arp === 'core' ? coreArp : introArp, arpRange),
+        arp: layerOf(
+          spec.arp === 'chorus'
+            ? chorusArp
+            : spec.arp === 'verse'
+              ? verseArp
+              : spec.arp === 'core'
+                ? coreArp
+                : introArp,
+          arpRange
+        ),
         lead: layerOf(leadPatterns),
       }),
       moods,

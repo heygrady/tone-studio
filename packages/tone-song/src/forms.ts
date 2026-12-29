@@ -40,7 +40,7 @@ export interface FormSectionSpec {
   /** Chords layer style. */
   readonly chords: 'intro' | 'verse' | 'core' | 'chorus'
   /** Arpeggio layer style (`'intro-outro'` trims the final 2 bars). */
-  readonly arp: 'intro' | 'intro-outro' | 'core'
+  readonly arp: 'intro' | 'intro-outro' | 'verse' | 'core' | 'chorus'
   /** Which lead motifs play in this section. */
   readonly lead: 'none' | 'a' | 'b' | 'ab'
   /** Continuous mood envelopes for this section. */
@@ -317,7 +317,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'full',
         bass: 'chorus',
         chords: 'chorus',
-        arp: 'core',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
           energy: [0.48, 0.9],
@@ -607,7 +607,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'break',
         bass: 'verse',
         chords: 'verse',
-        arp: 'core',
+        arp: 'verse',
         lead: 'a',
         moods: {
           energy: [0.54, 0.62],
@@ -649,7 +649,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'full',
         bass: 'chorus',
         chords: 'chorus',
-        arp: 'core',
+        arp: 'chorus',
         lead: 'b',
         moods: {
           energy: [0.86, 0.94],
@@ -690,7 +690,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'full',
         bass: 'chorus',
         chords: 'chorus',
-        arp: 'core',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
           energy: [0.9, 0.98],
@@ -739,7 +739,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'break',
         bass: 'verse',
         chords: 'verse',
-        arp: 'core',
+        arp: 'verse',
         lead: 'a',
         moods: {
           energy: [0.64, 0.74],
@@ -760,7 +760,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'full',
         bass: 'chorus',
         chords: 'chorus',
-        arp: 'core',
+        arp: 'chorus',
         lead: 'b',
         moods: {
           energy: [0.84, 0.92],
@@ -892,7 +892,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         fill: 'full',
         bass: 'chorus',
         chords: 'chorus',
-        arp: 'core',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
           energy: [0.84, 0.96],
