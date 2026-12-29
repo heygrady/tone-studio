@@ -187,14 +187,22 @@ function RotaryKnob(props: {
   )
 }
 
-/** 16-step pattern blueprint grid showing exact degrees, resolved pitches, and density thinning. */
+/** 16-step pattern blueprint grid with fixed-height row slots so bar/fill switches never jump. */
 function PatternBlueprint(props: {
   readonly rows: readonly PatternRowView[]
   readonly activeStep: number
   readonly playing: boolean
+  readonly isDrums: boolean
 }): JSX.Element {
   return (
-    <div class="daw-pattern-grid dj-mono" aria-label="Active 16-step pattern">
+    <div
+      class={{
+        'daw-pattern-grid': true,
+        'dj-mono': true,
+        drums: props.isDrums,
+      }}
+      aria-label="Active 16-step pattern"
+    >
       <For each={props.rows}>
         {(row) => (
           <div class="daw-pattern-row">
@@ -238,7 +246,7 @@ function PatternBlueprint(props: {
   )
 }
 
-/** Per-instrument music generation & note-selection rigging inspector sitting directly above the keyboard/pads. */
+/** Per-instrument music generation & note-selection rigging inspector with fixed-height zero-CLS slots. */
 function PartGenerationPanel(props: {
   readonly gen: PartGenerationState
   readonly activeNotes: ReadonlySet<number> | undefined
@@ -264,10 +272,13 @@ function PartGenerationPanel(props: {
     return out
   })
 
+  const isDrums = () => props.gen.role === 'drums'
+
   return (
     <div
       class={{
         'daw-gen': true,
+        drums: isDrums(),
         silent: props.gen.status !== 'active',
       }}
       aria-label={`Music generation state for ${props.gen.role}`}
@@ -321,7 +332,7 @@ function PartGenerationPanel(props: {
 
           <Show
             when={
-              props.gen.role === 'drums' &&
+              isDrums() &&
               props.gen.fillName !== undefined &&
               !props.gen.fillActiveNow
             }
@@ -356,42 +367,64 @@ function PartGenerationPanel(props: {
         </div>
       </div>
 
-      <Show when={props.gen.patternNote !== undefined}>
-        <p class="daw-gen-note">{props.gen.patternNote}</p>
-      </Show>
+      <p
+        class={{
+          'daw-gen-note': true,
+          empty: props.gen.patternNote === undefined,
+        }}
+        title={props.gen.patternNote ?? ''}
+      >
+        {props.gen.patternNote ??
+          (props.gen.status === 'active'
+            ? `${props.gen.sectionName} · ${props.gen.windowLabel}`
+            : props.gen.statusLabel)}
+      </p>
 
-      <Show when={props.gen.patternPool.length > 1}>
-        <div
-          class="daw-gen-pool-row dj-mono"
-          aria-label="Section pattern pool choices"
-        >
-          <span class="daw-gen-row-tag">POOL</span>
-          <div class="daw-gen-pool-chips">
-            <For each={props.gen.patternPool}>
-              {(name) => (
-                <span
-                  class={{
-                    'daw-gen-pool-chip': true,
-                    picked: name === props.gen.patternName,
-                  }}
-                  title={
-                    name === props.gen.patternName
-                      ? `Selected by phrase planner for this phrase`
-                      : `Candidate pattern in section "${props.gen.sectionName}" pool`
+      <div
+        class={{
+          'daw-gen-pool-row': true,
+          'daw-gen-prog': props.gen.progression !== undefined,
+          'dj-mono': true,
+        }}
+        aria-label={
+          props.gen.progression !== undefined
+            ? 'Active section chord progression and pattern pool'
+            : 'Section pattern pool choices'
+        }
+      >
+        <Show
+          when={props.gen.progression !== undefined}
+          fallback={
+            <>
+              <span class="daw-gen-row-tag">POOL</span>
+              <div class="daw-gen-pool-chips">
+                <Show
+                  when={props.gen.patternPool.length > 0}
+                  fallback={
+                    <span class="daw-gen-pool-chip">none in section</span>
                   }
                 >
-                  {name}
-                </span>
-              )}
-            </For>
-          </div>
-        </div>
-      </Show>
-
-      <Show when={props.gen.progression !== undefined}>
-        <div
-          class="daw-gen-prog dj-mono"
-          aria-label="Active section chord progression"
+                  <For each={props.gen.patternPool}>
+                    {(name) => (
+                      <span
+                        class={{
+                          'daw-gen-pool-chip': true,
+                          picked: name === props.gen.patternName,
+                        }}
+                        title={
+                          name === props.gen.patternName
+                            ? 'Selected by phrase planner for this phrase'
+                            : `Candidate pattern in section "${props.gen.sectionName}" pool`
+                        }
+                      >
+                        {name}
+                      </span>
+                    )}
+                  </For>
+                </Show>
+              </div>
+            </>
+          }
         >
           <span class="daw-gen-row-tag">PROG</span>
           <div class="daw-gen-prog-bars">
@@ -408,13 +441,33 @@ function PartGenerationPanel(props: {
               )}
             </For>
           </div>
-        </div>
-      </Show>
+          <Show when={props.gen.patternPool.length > 1}>
+            <span
+              class="daw-gen-pool-count"
+              title={`Pattern pool: ${props.gen.patternPool.join(', ')}`}
+            >
+              {props.gen.patternPool.length} pats
+            </span>
+          </Show>
+        </Show>
+      </div>
 
-      <Show when={props.gen.riggingSteps.length > 0}>
-        <div
-          class="daw-gen-rigging dj-mono"
-          aria-label="Note selection rigging pipeline"
+      <div
+        class="daw-gen-rigging dj-mono"
+        aria-label="Note selection rigging pipeline"
+      >
+        <Show
+          when={props.gen.riggingSteps.length > 0}
+          fallback={
+            <span class="daw-rig-step">
+              <em>Status</em>{' '}
+              {props.gen.status === 'waiting'
+                ? `Queued (${props.gen.windowLabel}) · ${props.gen.statusLabel}`
+                : props.gen.status === 'done'
+                  ? `Completed (${props.gen.windowLabel})`
+                  : `Resting in ${props.gen.sectionName}`}
+            </span>
+          }
         >
           <For each={props.gen.riggingSteps}>
             {(step, idx) => (
@@ -439,13 +492,15 @@ function PartGenerationPanel(props: {
               </>
             )}
           </For>
-        </div>
-      </Show>
+        </Show>
+      </div>
 
       <Show
         when={props.gen.stepRows.length > 0}
         fallback={
-          <div class="daw-gen-empty dj-mono">
+          <div
+            class={{ 'daw-gen-empty': true, 'dj-mono': true, drums: isDrums() }}
+          >
             {props.gen.status === 'waiting'
               ? `Queued (${props.gen.windowLabel}) · ${props.gen.statusLabel}`
               : props.gen.status === 'done'
@@ -458,36 +513,68 @@ function PartGenerationPanel(props: {
           rows={props.gen.stepRows}
           activeStep={props.activeStep}
           playing={props.playing}
+          isDrums={isDrums()}
         />
       </Show>
 
-      <Show
-        when={props.gen.degreeMap.length > 0 || soundingLabels().length > 0}
-      >
-        <div class="daw-gen-pitch-row dj-mono">
-          <Show when={props.gen.degreeMap.length > 0}>
-            <div
-              class="daw-gen-deg-map"
-              title="How pattern degrees resolve into concrete keyboard pitches for the active chord/key"
-            >
-              <span class="daw-gen-row-tag">MAP</span>
-              <For each={props.gen.degreeMap}>
-                {(entry) => (
-                  <span class="daw-deg-pill">
-                    {entry.degree}→<strong>{entry.note}</strong>
+      <div class="daw-gen-pitch-row dj-mono">
+        <div
+          class="daw-gen-deg-map"
+          title="How pattern degrees resolve into concrete keyboard pitches for the active chord/key"
+        >
+          <Show
+            when={props.gen.degreeMap.length > 0}
+            fallback={
+              <Show
+                when={
+                  props.gen.role === 'chords' &&
+                  props.gen.harmonicGuide.chordToneNames.length > 0
+                }
+                fallback={
+                  <span class="daw-gen-moods-inline">
+                    {props.gen.role === 'drums'
+                      ? `${props.gen.notesKept}/${props.gen.notesTotal} hits active`
+                      : props.gen.status === 'active'
+                        ? props.gen.harmonicGuide.keyLabel
+                        : props.gen.statusLabel}
                   </span>
-                )}
-              </For>
-            </div>
-          </Show>
-          <Show when={soundingLabels().length > 0}>
-            <div class="daw-gen-sounding" aria-label="Currently sounding notes">
-              <span>NOW</span>
-              <strong>{soundingLabels().join(' · ')}</strong>
-            </div>
+                }
+              >
+                <span class="daw-gen-row-tag">TONES</span>
+                <For each={props.gen.harmonicGuide.chordToneNames}>
+                  {(tone) => (
+                    <span class="daw-deg-pill">
+                      <strong>{tone}</strong>
+                    </span>
+                  )}
+                </For>
+              </Show>
+            }
+          >
+            <span class="daw-gen-row-tag">MAP</span>
+            <For each={props.gen.degreeMap}>
+              {(entry) => (
+                <span class="daw-deg-pill">
+                  {entry.degree}→<strong>{entry.note}</strong>
+                </span>
+              )}
+            </For>
           </Show>
         </div>
-      </Show>
+
+        <div
+          class={{
+            'daw-gen-sounding': true,
+            idle: soundingLabels().length === 0,
+          }}
+          aria-label="Currently sounding notes"
+        >
+          <span>NOW</span>
+          <strong>
+            {soundingLabels().length > 0 ? soundingLabels().join(' · ') : '—'}
+          </strong>
+        </div>
+      </div>
 
       <div class="daw-gen-meta">
         <div class="daw-gen-moods dj-mono">
@@ -532,8 +619,11 @@ function PartGenerationPanel(props: {
           </Show>
         </div>
 
-        <Show when={props.gen.directives.length > 0}>
-          <div class="daw-gen-directives">
+        <div class="daw-gen-directives">
+          <Show
+            when={props.gen.directives.length > 0}
+            fallback={<span class="daw-gen-dir-idle dj-mono">—</span>}
+          >
             <For each={props.gen.directives}>
               {(dir) => (
                 <span
@@ -544,8 +634,8 @@ function PartGenerationPanel(props: {
                 </span>
               )}
             </For>
-          </div>
-        </Show>
+          </Show>
+        </div>
       </div>
     </div>
   )
@@ -889,15 +979,22 @@ function InstrumentPanel(props: {
                 </div>
               </div>
 
-              <Show when={inserts().length > 0}>
-                <div class="daw-inserts">
+              <div class="daw-inserts">
+                <Show
+                  when={inserts().length > 0}
+                  fallback={
+                    <span class="daw-pedal-empty dj-mono">
+                      Direct (no FX inserts)
+                    </span>
+                  }
+                >
                   <For each={inserts()}>
                     {(ins) => (
                       <span class="daw-pedal dj-mono">{formatInsert(ins)}</span>
                     )}
                   </For>
-                </div>
-              </Show>
+                </Show>
+              </div>
             </footer>
           </article>
         )

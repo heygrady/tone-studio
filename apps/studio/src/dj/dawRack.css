@@ -51,9 +51,10 @@
 }
 
 .daw-panel {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 16px 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, #110e20 0%, #0b0916 100%);
@@ -224,11 +225,12 @@
   color: color-mix(in srgb, var(--text) 62%, transparent);
 }
 
-/* --- Per-Instrument Music Generation & Pattern Inspector --- */
+/* --- Per-Instrument Music Generation & Pattern Inspector (Zero-CLS Fixed Slots) --- */
 .daw-gen {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   padding: 9px 11px;
   border-radius: 8px;
   background: #07060f;
@@ -245,25 +247,31 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  height: 22px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-pattern-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
   min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-pattern {
   font-size: 11px;
   font-weight: 600;
   color: color-mix(in srgb, var(--text) 62%, transparent);
-  padding: 2px 7px;
+  padding: 1px 7px;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .daw-gen-pattern.active {
@@ -280,11 +288,13 @@
 
 .daw-gen-chip {
   font-size: 10px;
-  padding: 2px 6px;
+  padding: 1px 6px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
   background: rgba(255, 255, 255, 0.03);
   color: color-mix(in srgb, var(--text) 78%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .daw-gen-chip.mode {
@@ -307,24 +317,36 @@
 .daw-gen-chip.fill-armed {
   color: #f5b841;
   border-color: color-mix(in srgb, #f5b841 40%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
 }
 
 .daw-gen-pos {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 10px;
   color: color-mix(in srgb, var(--text) 56%, transparent);
   text-transform: uppercase;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .daw-gen-note {
   margin: 0;
+  height: 16px;
+  line-height: 16px;
   font-size: 11px;
-  line-height: 1.35;
   color: color-mix(in srgb, var(--text) 68%, transparent);
   font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daw-gen-note.empty {
+  color: color-mix(in srgb, var(--text) 38%, transparent);
 }
 
 .daw-gen-prog,
@@ -332,6 +354,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-row-tag {
@@ -344,8 +369,11 @@
 
 .daw-gen-pool-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-pool-chip {
@@ -355,6 +383,7 @@
   color: color-mix(in srgb, var(--text) 45%, transparent);
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid color-mix(in srgb, var(--line) 32%, transparent);
+  white-space: nowrap;
 }
 
 .daw-gen-pool-chip.picked {
@@ -363,15 +392,26 @@
   background: color-mix(in srgb, #a855f7 18%, #07060f);
 }
 
+.daw-gen-pool-count {
+  margin-left: auto;
+  font-size: 9px;
+  color: #c084fc;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .daw-gen-rigging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 5px 7px;
+  align-content: center;
+  gap: 3px 4px;
+  height: 46px;
+  padding: 4px 7px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid color-mix(in srgb, var(--line) 34%, transparent);
+  overflow: hidden;
 }
 
 .daw-rig-step {
@@ -380,6 +420,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.03);
+  white-space: nowrap;
 }
 
 .daw-rig-step em {
@@ -418,8 +459,10 @@
 
 .daw-gen-prog-bars {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-prog-bar {
@@ -429,6 +472,7 @@
   color: color-mix(in srgb, var(--text) 62%, transparent);
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid color-mix(in srgb, var(--line) 38%, transparent);
+  white-space: nowrap;
 }
 
 .daw-gen-prog-bar.active {
@@ -437,16 +481,32 @@
   background: color-mix(in srgb, #f5b841 18%, #07060f);
 }
 
+/* Fixed-height pattern blueprint bay (102px for drums 5-row matrix, 30px for single-row parts) */
 .daw-gen-empty {
+  display: flex;
+  align-items: center;
+  height: 30px;
   font-size: 11px;
-  color: color-mix(in srgb, var(--text) 50%, transparent);
-  padding: 4px 2px;
+  color: color-mix(in srgb, var(--text) 48%, transparent);
+  padding: 0 4px;
+}
+
+.daw-gen-empty.drums {
+  height: 102px;
 }
 
 .daw-pattern-grid {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 3px;
+  height: 30px;
+  overflow: hidden;
+}
+
+.daw-pattern-grid.drums {
+  height: 102px;
+  justify-content: flex-start;
 }
 
 .daw-pattern-row {
@@ -558,17 +618,36 @@
 
 .daw-gen-pitch-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  height: 22px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .daw-gen-deg-map {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.daw-gen-moods-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 50%, transparent);
+  white-space: nowrap;
+}
+
+.daw-gen-moods-inline strong {
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font-weight: 600;
 }
 
 .daw-deg-pill {
@@ -578,6 +657,8 @@
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid color-mix(in srgb, var(--line) 36%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .daw-deg-pill strong {
@@ -590,12 +671,23 @@
   align-items: center;
   gap: 5px;
   margin-left: auto;
+  height: 20px;
+  max-width: 150px;
   font-size: 10px;
-  padding: 2px 7px;
+  padding: 0 7px;
   border-radius: 999px;
   color: #ff69b4;
   background: color-mix(in srgb, #ff3b9a 14%, #07060f);
   border: 1px solid color-mix(in srgb, #ff3b9a 52%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.daw-gen-sounding.idle {
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+  background: rgba(255, 255, 255, 0.025);
+  border-color: color-mix(in srgb, var(--line) 32%, transparent);
 }
 
 .daw-gen-sounding span {
@@ -607,23 +699,32 @@
 .daw-gen-sounding strong {
   color: #fff;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daw-gen-sounding.idle strong {
+  color: color-mix(in srgb, var(--text) 40%, transparent);
 }
 
 .daw-gen-meta {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding-top: 4px;
+  padding-top: 5px;
   border-top: 1px solid color-mix(in srgb, var(--line) 28%, transparent);
 }
 
 .daw-gen-moods {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  height: 15px;
   font-size: 10px;
   color: color-mix(in srgb, var(--text) 52%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .daw-gen-moods strong {
@@ -638,8 +739,16 @@
 
 .daw-gen-directives {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 5px;
+  height: 20px;
+  overflow: hidden;
+}
+
+.daw-gen-dir-idle {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 28%, transparent);
 }
 
 .daw-gen-dir {
@@ -649,6 +758,8 @@
   padding: 2px 6px;
   border-radius: 999px;
   border: 1px solid transparent;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .daw-gen-dir.mint {
@@ -911,8 +1022,11 @@
 
 .daw-inserts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
+  height: 22px;
+  overflow: hidden;
 }
 
 .daw-pedal {
@@ -922,6 +1036,14 @@
   color: #f5b841;
   background: color-mix(in srgb, #f5b841 10%, #07060f);
   border: 1px solid color-mix(in srgb, #f5b841 42%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.daw-pedal-empty {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 32%, transparent);
+  white-space: nowrap;
 }
 
 /* --- Master Bus Signal Flow Footer --- */
@@ -993,9 +1115,10 @@
 
 .console-strip-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  min-height: 26px;
 }
 
 .console-strip-head h2 {
@@ -1236,9 +1359,11 @@
 /* QC Bench: M/S buttons, spotlight pills, FX badges, correlation & 4-band scope */
 .console-spotlight-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.35rem;
+  min-height: 22px;
+  overflow: hidden;
 }
 
 .console-spotlight-pill {
@@ -1324,10 +1449,12 @@
 
 .console-fx-badges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: center;
   gap: 0.22rem;
-  min-height: 1rem;
+  height: 1.35rem;
+  overflow: hidden;
 }
 
 .console-fx-badge {

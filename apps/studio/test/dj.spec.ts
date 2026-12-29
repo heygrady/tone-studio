@@ -93,3 +93,33 @@ test('transport console header has zero text overflow or control collisions acro
     expect(overflowX).toBeLessThanOrEqual(1)
   }
 })
+
+test('instrument panels hold zero vertical layout shift during live playback', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 })
+  await page.goto('/?station=forge-dark&seed=radio-42034&track=22&bars=48')
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.locator('.daw-gen').first()).toBeVisible()
+  await page.waitForTimeout(350)
+
+  const measure = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('.daw-panel'), (el) => {
+        const rect = el.getBoundingClientRect()
+        return {
+          y: Math.round(rect.top + window.scrollY),
+          h: Math.round(rect.height),
+        }
+      })
+    )
+
+  const baseline = await measure()
+  expect(baseline.length).toBeGreaterThanOrEqual(5)
+
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(180)
+    const sample = await measure()
+    expect(sample).toEqual(baseline)
+  }
+})
