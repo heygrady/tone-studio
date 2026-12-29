@@ -43,6 +43,49 @@ function readSheetMeter(sheet: DjSnapshot['current']['sheet']): string {
  * - Left: dynamic station Journey Arc + Deck A / Deck B cards
  * - Right: Live Pattern Matrix + MixEngineer Live State
  */
+function formatRoleBadge(role: string | undefined): string {
+  switch (role) {
+    case 'pre-chorus':
+      return 'Pre-Chorus'
+    case 'overture':
+      return 'Overture'
+    case 'vamp':
+      return 'Vamp'
+    case 'bridge':
+      return 'Bridge'
+    case 'solo':
+      return 'Solo'
+    case 'reprise':
+      return 'Reprise'
+    case 'coda':
+      return 'Coda'
+    case 'intro':
+      return 'Intro'
+    case 'verse':
+      return 'Verse'
+    case 'build':
+      return 'Build'
+    case 'peak':
+      return 'Peak'
+    case 'breakdown':
+      return 'Breakdown'
+    case 'outro':
+      return 'Outro'
+    default:
+      return role ?? 'Section'
+  }
+}
+
+function formatModPill(plan: BarInspection | undefined): string | undefined {
+  if (plan === undefined) return undefined
+  const shift = plan.keyShift
+  const hasShift = shift !== undefined && shift !== 0
+  const hasMode = plan.modeShift !== undefined
+  if (!hasShift && !hasMode) return undefined
+  const shiftLabel = hasShift ? ` ${shift > 0 ? '+' : ''}${shift}` : ''
+  return `${plan.key ?? 'MOD'}${shiftLabel}`
+}
+
 export function SignalFlow(props: SignalFlowProps): JSX.Element {
   const currentSection = createMemo(() => {
     const bar = props.snapshot.barInTrack
@@ -227,12 +270,15 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   <span class="dj-badge amber dj-mono">{moment()}</span>
                 )}
               </Show>
+              <Show when={formatModPill(props.plan)}>
+                {(mod) => <span class="dj-badge mod dj-mono">{mod()}</span>}
+              </Show>
               <span class="dj-col-tag dj-mono">
                 {props.plan?.section ?? currentSection()?.name ?? 'intro'} ·{' '}
                 {props.plan?.chord ??
-                  props.plan?.sectionRole ??
-                  currentSection()?.role ??
-                  'section'}
+                  formatRoleBadge(
+                    props.plan?.sectionRole ?? currentSection()?.role
+                  )}
               </span>
             </div>
           </div>

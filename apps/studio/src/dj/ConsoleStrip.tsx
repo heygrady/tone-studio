@@ -595,7 +595,10 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
   const hasMuteSolo = () =>
     (props.soloPart ?? null) !== null || (props.mutedParts?.size ?? 0) > 0
 
-  const isChorusBloom = () => props.spotlight?.sectionKind === 'peak'
+  const isChorusBloom = () =>
+    props.spotlight?.sectionKind === 'peak' ||
+    props.spotlight?.sectionKind === 'reprise'
+  const isSoloSpotlight = () => props.spotlight?.sectionKind === 'solo'
 
   return (
     <section class="console-strip-section" aria-label="Studio mixing console">
@@ -604,6 +607,9 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         <div class="console-spotlight-row">
           <Show when={props.spotlight?.leadActive}>
             <span class="console-spotlight-pill lead">LEAD POCKET</span>
+          </Show>
+          <Show when={isSoloSpotlight()}>
+            <span class="console-spotlight-pill solo">SOLO SPOTLIGHT</span>
           </Show>
           <Show when={props.spotlight?.bassSolo}>
             <span class="console-spotlight-pill bass">BASS SOLO</span>

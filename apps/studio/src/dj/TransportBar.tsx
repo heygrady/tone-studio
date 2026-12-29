@@ -3,6 +3,7 @@ import {
   WASM_SYNTH_BUNDLE_BYTES,
   WASM_SYNTH_BUNDLE_LABEL,
 } from '@heygrady/tone-rack-wasm'
+import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
@@ -24,6 +25,7 @@ export interface TransportBarProps {
   readonly playing: boolean
   readonly volume: number
   readonly snapshot: DjSnapshot
+  readonly plan?: BarInspection | undefined
   readonly playheadBar?: number | undefined
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly engineMode: DjEngineMode
@@ -54,23 +56,52 @@ const WASM_SHORT_LABEL = `WASM ${(WASM_SYNTH_BUNDLE_BYTES / 1000).toFixed(1)}KB`
 const WASM_CORE_LIST =
   'va-supersaw / fm-dx / wavetable / mono-bass / mono-lead / plucked-string / drawbar-organ'
 
-function formatSectionLabel(role: string): string {
+function formatSectionLabel(role: string, compact = false): string {
   switch (role) {
     case 'intro':
-      return 'INTRO'
+      return compact ? 'INT' : 'INTRO'
+    case 'overture':
+      return compact ? 'OVER' : 'OVERTURE'
     case 'verse':
-      return 'VERSE'
+      return compact ? 'VRS' : 'VERSE'
+    case 'pre-chorus':
+      return 'PRE'
     case 'build':
-      return 'BUILD'
+      return compact ? 'BLD' : 'BUILD'
     case 'peak':
       return 'PEAK'
+    case 'vamp':
+      return 'VAMP'
+    case 'bridge':
+      return compact ? 'BRDG' : 'BRIDGE'
+    case 'solo':
+      return 'SOLO'
     case 'breakdown':
-      return 'BREAK'
+      return compact ? 'BRK' : 'BREAK'
+    case 'reprise':
+      return compact ? 'REPR' : 'REPRISE'
     case 'outro':
-      return 'OUTRO'
+      return compact ? 'OUT' : 'OUTRO'
+    case 'coda':
+      return 'CODA'
     default:
       return role.toUpperCase()
   }
+}
+
+function formatModulationBadge(
+  plan: BarInspection | undefined
+): string | undefined {
+  if (plan === undefined) return undefined
+  const shift = plan.keyShift
+  const hasShift = shift !== undefined && shift !== 0
+  const hasMode = plan.modeShift !== undefined
+  if (!hasShift && !hasMode) return undefined
+  if (hasShift) {
+    const sign = shift > 0 ? '+' : ''
+    return `MOD ${sign}${shift}`
+  }
+  return 'MOD'
 }
 
 export function TransportBar(props: TransportBarProps): JSX.Element {
@@ -110,13 +141,14 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
       const endBar = Math.min(maxBars, span.startBar + span.bars)
       const bars = endBar - span.startBar
       if (bars <= 0) continue
+      const widthPct = (bars / maxBars) * 100
       out.push({
         name: span.name,
         role: span.role,
         startBar: span.startBar,
         endBar,
-        widthPct: (bars / maxBars) * 100,
-        label: formatSectionLabel(span.role),
+        widthPct,
+        label: formatSectionLabel(span.role, widthPct < 12),
       })
     }
     return out
@@ -250,7 +282,12 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             </div>
 
             <div class="dj-lcd-specs dj-mono">
-              <span class="dj-lcd-key">{props.snapshot.current.key}</span>
+              <span class="dj-lcd-key">
+                {props.plan?.key ?? props.snapshot.current.key}
+                <Show when={formatModulationBadge(props.plan)}>
+                  {(mod) => <span class="dj-lcd-mod">{mod()}</span>}
+                </Show>
+              </span>
               <span class="dj-lcd-bpm">{props.snapshot.current.tempo} BPM</span>
             </div>
           </div>
@@ -261,16 +298,21 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 <div
                   class={{
                     'dj-progress-seg': true,
-                    peak: span.role === 'peak',
-                    build: span.role === 'build',
+                    peak: span.role === 'peak' || span.role === 'reprise',
+                    build: span.role === 'build' || span.role === 'pre-chorus',
                     breakdown: span.role === 'breakdown',
+                    solo: span.role === 'solo',
+                    bridge: span.role === 'bridge',
+                    vamp: span.role === 'vamp',
+                    overture: span.role === 'overture',
+                    coda: span.role === 'coda',
                   }}
                   style={{
                     width: `${span.widthPct}%`,
                   }}
-                  title={`${span.name} · bars ${span.startBar + 1}–${span.endBar}`}
+                  title={`${span.name} (${span.role}) · bars ${span.startBar + 1}–${span.endBar}`}
                 >
-                  <Show when={span.widthPct >= 9}>
+                  <Show when={span.widthPct >= 7.5}>
                     <span class="dj-progress-seg-label dj-mono">
                       {span.label}
                     </span>

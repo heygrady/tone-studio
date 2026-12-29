@@ -873,6 +873,7 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               volume={volume()}
               snapshot={snap()}
+              plan={activePlan()}
               playheadBar={playheadBar()}
               healthSnapshot={healthSnapshot()}
               engineMode={engineMode()}
