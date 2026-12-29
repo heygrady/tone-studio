@@ -47,6 +47,18 @@ export {
   useConsole,
 } from './console/index.js'
 export {
+  computeDeckTransition,
+  crossfaderToDeckGains,
+  DeckIsolator,
+  type DeckIsolatorProps,
+  DeckMixer,
+  type DeckMixerProps,
+  type DeckState,
+  DEFAULT_DECK_STATE,
+  type DjTransitionTrick,
+  type DualDeckMixState,
+} from './dj/index.js'
+export {
   AutoWah,
   type AutoWahProps,
   Overdrive,
