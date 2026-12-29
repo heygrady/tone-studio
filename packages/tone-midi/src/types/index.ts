@@ -32,6 +32,23 @@ export type {
   PitchClass,
   StepNote,
 } from './notes'
+// Meter specifications
+export type { MeterName, MeterSpec, SwingSubdivision } from './meter'
+export {
+  METER_3_4,
+  METER_4_4,
+  METER_5_4,
+  METER_6_8,
+  METER_7_8,
+  METERS,
+} from './meter'
 // What the boxes of the studio pass to each other
-export type { Clip, ClipNote, Midi, Part } from './studio'
-export { PARTS, STEPS_PER_BAR } from './studio'
+export type {
+  Clip,
+  ClipNote,
+  Midi,
+  NoteArticulation,
+  Part,
+  RoleId,
+} from './studio'
+export { PARTS, STANDARD_PARTS, STEPS_PER_BAR } from './studio'

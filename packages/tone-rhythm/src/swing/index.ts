@@ -7,5 +7,10 @@
  * @packageDocumentation
  */
 
-export * from './offset.js'
-export * from './types.js'
+export {
+  applySwing,
+  getSwingPositions,
+  type SwingMeter,
+  swingOffset,
+} from './offset.js'
+export type { SwingConfig } from './types.js'

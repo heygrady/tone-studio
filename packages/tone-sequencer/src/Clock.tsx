@@ -1,4 +1,5 @@
 import { createAudioEffect } from '@heygrady/solid-tone/primitives'
+import type { MeterSpec } from '@heygrady/tone-midi'
 import type { JSX } from '@solidjs/web'
 import {
   createContext,
@@ -19,6 +20,8 @@ export interface ClockProps {
   startAt?: number | (() => number) | undefined
   /** How many seconds ahead it plans. It keeps the one it was mounted with */
   ahead?: number | undefined
+  /** Optional meter specification. It keeps the one it was mounted with */
+  meter?: MeterSpec | undefined
   children?: JSX.Element
 }
 
@@ -38,6 +41,7 @@ export function Clock(props: ClockProps): JSX.Element {
         typeof props.tempo === 'function' ? props.tempo(bar) : props.tempo
       ),
     ahead: untrack(() => props.ahead),
+    meter: untrack(() => props.meter),
   })
   onCleanup(clock.stop)
   const running = useAudioRunning()

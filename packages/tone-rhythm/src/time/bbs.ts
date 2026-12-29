@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type { MeterGrid } from '@heygrady/tone-math'
 import type { BBSPosition } from './types.js'
 
 /** Default steps per bar (16th notes in 4/4) */
@@ -14,21 +15,35 @@ export const DEFAULT_STEPS_PER_BAR = 16
 /** Steps per beat (4 sixteenth notes per quarter note) */
 export const STEPS_PER_BEAT = 4
 
+function resolveGrid(meterOrSteps: number | MeterGrid): {
+  stepsPerBar: number
+  stepsPerBeat: number
+} {
+  if (typeof meterOrSteps === 'number') {
+    return { stepsPerBar: meterOrSteps, stepsPerBeat: STEPS_PER_BEAT }
+  }
+  return {
+    stepsPerBar: meterOrSteps.stepsPerBar,
+    stepsPerBeat: meterOrSteps.stepsPerBar / meterOrSteps.beatsPerBar,
+  }
+}
+
 /**
  * Convert a global step number to BBS position.
  *
  * @param globalStep - Global step number (0-indexed)
- * @param stepsPerBar - Steps per bar (default: 16 for 4/4 time)
+ * @param meterOrSteps - Meter spec or steps per bar (default: 16 for 4/4 time)
  * @returns BBS position (0-indexed)
  */
 export function stepToBBS(
   globalStep: number,
-  stepsPerBar: number = DEFAULT_STEPS_PER_BAR
+  meterOrSteps: number | MeterGrid = DEFAULT_STEPS_PER_BAR
 ): BBSPosition {
+  const { stepsPerBar, stepsPerBeat } = resolveGrid(meterOrSteps)
   const bar = Math.floor(globalStep / stepsPerBar)
-  const stepInBar = globalStep % stepsPerBar
-  const beat = Math.floor(stepInBar / STEPS_PER_BEAT)
-  const step = stepInBar % STEPS_PER_BEAT
+  const stepInBar = globalStep - bar * stepsPerBar
+  const beat = Math.floor(stepInBar / stepsPerBeat)
+  const step = stepInBar - beat * stepsPerBeat
 
   return { bar, beat, step }
 }
@@ -37,15 +52,16 @@ export function stepToBBS(
  * Convert a BBS position to a global step number.
  *
  * @param position - BBS position (0-indexed)
- * @param stepsPerBar - Steps per bar (default: 16 for 4/4 time)
+ * @param meterOrSteps - Meter spec or steps per bar (default: 16 for 4/4 time)
  * @returns Global step number (0-indexed)
  */
 export function bbsToStep(
   position: BBSPosition,
-  stepsPerBar: number = DEFAULT_STEPS_PER_BAR
+  meterOrSteps: number | MeterGrid = DEFAULT_STEPS_PER_BAR
 ): number {
+  const { stepsPerBar, stepsPerBeat } = resolveGrid(meterOrSteps)
   const stepsFromBars = position.bar * stepsPerBar
-  const stepsFromBeats = position.beat * STEPS_PER_BEAT
+  const stepsFromBeats = position.beat * stepsPerBeat
   return stepsFromBars + stepsFromBeats + position.step
 }
 

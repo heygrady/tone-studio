@@ -34,6 +34,7 @@ export function Sequencer(props: SequencerProps): JSX.Element {
       from: props.from,
       backbeatDelayMs: props.backbeatDelayMs,
       chordStrumMs: props.chordStrumMs,
+      meter: props.meter,
     }),
     ({ clips, ...options }) => sequencer.load(clips, options)
   )

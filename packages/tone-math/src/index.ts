@@ -66,7 +66,7 @@ export {
 export type { RNG } from './rng/index.js'
 // RNG
 export { globalRng, Rng } from './rng/index.js'
-export type { MusicalPosition, TimeSignature } from './time/index.js'
+export type { MeterGrid, MusicalPosition, TimeSignature } from './time/index.js'
 // Time
 export {
   bbsStringToStep,

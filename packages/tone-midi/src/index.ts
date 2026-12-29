@@ -19,6 +19,8 @@ export type {
   ChannelRouting,
   Clip,
   ClipNote,
+  MeterName,
+  MeterSpec,
   // Channel types
   MidiChannel,
   MidiController,
@@ -31,6 +33,7 @@ export type {
   MidiNote,
   MidiValue,
   MidiVelocity,
+  NoteArticulation,
   NoteName,
   NoteOffEvent,
   NoteOnEvent,
@@ -39,11 +42,24 @@ export type {
   PitchBendEvent,
   PitchClass,
   ProgramChangeEvent,
+  RoleId,
   StepNote,
+  SwingSubdivision,
 } from './types'
 
-// Re-export controller enum and the parts of the studio
-export { MidiCC, PARTS, STEPS_PER_BAR } from './types'
+// Re-export controller enum, meters, and the parts of the studio
+export {
+  METER_3_4,
+  METER_4_4,
+  METER_5_4,
+  METER_6_8,
+  METER_7_8,
+  METERS,
+  MidiCC,
+  PARTS,
+  STANDARD_PARTS,
+  STEPS_PER_BAR,
+} from './types'
 
 // ===== Constant Exports =====
 
