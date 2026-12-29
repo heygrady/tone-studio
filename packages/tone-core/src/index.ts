@@ -20,6 +20,15 @@ export {
   type HealthLogger,
   type HealthLoggerOptions,
 } from './audio/createHealthLogger.js'
+export {
+  measureBufferPeakDb,
+  measureBufferRmsDb,
+  NOMINAL_RMS_DBFS,
+  type NormalizeBufferToRmsOptions,
+  normalizeBufferToRms,
+  type VelocityCurve,
+  velocityToGain,
+} from './gain.js'
 export type {
   ParallelBlend,
   ParallelBlendOptions,

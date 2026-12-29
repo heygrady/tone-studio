@@ -84,6 +84,12 @@ export function Tremolo(props: TremoloProps): JSX.Element {
       safeRamp(tremolo.frequency, rate, 0.05)
       safeRamp(tremolo.depth, depth, 0.05)
       tremolo.spread = stereo ? 180 : 0
+      // Equal-power cos/sin blend boosts coherent dry+AM wet by cos+sin (up to +3 dB).
+      const angle = wet * Math.PI * 0.5
+      const coherentTrim = stereo
+        ? 1
+        : 1 / Math.max(1, Math.cos(angle) + Math.sin(angle))
+      safeRamp(output.gain, coherentTrim, 0.05)
       safeRamp(makeup.gain, tremoloMakeupGain(depth), 0.05)
     }
   )

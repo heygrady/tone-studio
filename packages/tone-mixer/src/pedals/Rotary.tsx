@@ -63,6 +63,8 @@ export function Rotary(props: RotaryProps): JSX.Element {
   // Invert horn polarity so the 2nd-order Butterworth 800 Hz crossover sums all-pass flat.
   const hornPhaseMakeup = new Tone.Gain(-1)
   const hornPan = new Tone.Panner(0)
+  // Unity compensation for coherent dry + all-pass wet equal-power blend.
+  const wetMakeup = new Tone.Gain(0.74)
 
   // Tone.LFO connected to Tone.Gain.gain overrides the gain param directly.
   const drumLfo = new Tone.LFO({
@@ -89,14 +91,8 @@ export function Rotary(props: RotaryProps): JSX.Element {
   hornLfo.connect(hornGain.gain)
   panLfo.connect(hornPan.pan)
 
-  blend.wetSend.chain(drumLpf, drumGain, blend.wetReturn)
-  blend.wetSend.chain(
-    hornHpf,
-    hornGain,
-    hornPhaseMakeup,
-    hornPan,
-    blend.wetReturn
-  )
+  blend.wetSend.chain(drumLpf, drumGain, wetMakeup, blend.wetReturn)
+  blend.wetSend.chain(hornHpf, hornGain, hornPhaseMakeup, hornPan, wetMakeup)
 
   onCleanup(() => {
     for (const node of [
@@ -109,6 +105,7 @@ export function Rotary(props: RotaryProps): JSX.Element {
       hornGain,
       hornPhaseMakeup,
       hornPan,
+      wetMakeup,
     ]) {
       disposeNode(node)
     }
