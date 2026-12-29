@@ -170,7 +170,7 @@ export {
 // SWING
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type { SwingConfig } from './swing/index.js'
+export type { SwingConfig, SwingMeter } from './swing/index.js'
 export {
   applySwing,
   getSwingPositions,

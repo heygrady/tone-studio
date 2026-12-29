@@ -1,6 +1,7 @@
 import {
   type Clip,
   type ClipNote,
+  type MeterSpec,
   type Part,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
@@ -16,6 +17,8 @@ export interface SequencerOptions {
   backbeatDelayMs?: number | undefined
   /** Optional ascending micro-strum roll between simultaneous chord tones, in ms. Default 0. */
   chordStrumMs?: number | undefined
+  /** Optional meter specification (defaults to clip meter or `METER_4_4`). */
+  meter?: MeterSpec | undefined
 }
 
 export interface SequencerControl {
@@ -41,12 +44,13 @@ interface SoundingNote {
 }
 
 /** Puts the clips of each part one after the other, and sorts them by step. */
-function lineUp(clips: readonly Clip[]) {
-  const bars = new Map<Part, number>()
+function lineUp(clips: readonly Clip[], defaultStepsPerBar = STEPS_PER_BAR) {
+  const partSteps = new Map<Part, number>()
   const steps = new Map<number, PlannedNote[]>()
-  for (const { part, bars: count, notes } of clips) {
-    const start = (bars.get(part) ?? 0) * STEPS_PER_BAR
-    bars.set(part, (bars.get(part) ?? 0) + count)
+  for (const { part, bars: count, notes, meter } of clips) {
+    const clipStepsPerBar = meter?.stepsPerBar ?? defaultStepsPerBar
+    const start = partSteps.get(part) ?? 0
+    partSteps.set(part, start + count * clipStepsPerBar)
     for (const note of notes) {
       const step = start + note.step
       const list = steps.get(Math.floor(step))
@@ -55,7 +59,7 @@ function lineUp(clips: readonly Clip[]) {
       else steps.set(Math.floor(step), [planned])
     }
   }
-  return { steps, length: Math.max(0, ...bars.values()) * STEPS_PER_BAR }
+  return { steps, length: Math.max(0, ...partSteps.values()) }
 }
 
 /**
@@ -208,11 +212,19 @@ export function createSequencer(
   return {
     load(
       clips,
-      { loop = true, from = 0, backbeatDelayMs = 0, chordStrumMs = 0 } = {}
+      {
+        loop = true,
+        from = 0,
+        backbeatDelayMs = 0,
+        chordStrumMs = 0,
+        meter,
+      } = {}
     ) {
-      ;({ steps, length } = lineUp(clips))
+      const stepsPerBar =
+        meter?.stepsPerBar ?? clips[0]?.meter?.stepsPerBar ?? STEPS_PER_BAR
+      ;({ steps, length } = lineUp(clips, stepsPerBar))
       looping = loop
-      first = from * STEPS_PER_BAR
+      first = from * stepsPerBar
       backbeatDelaySec = Math.max(0, backbeatDelayMs) / 1000
       chordStrumSec = Math.max(0, chordStrumMs) / 1000
     },

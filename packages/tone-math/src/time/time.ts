@@ -1,5 +1,11 @@
 import type { MusicalPosition, TimeSignature } from './types.js'
 
+/** Minimal structural meter grid compatible with `@heygrady/tone-midi`'s `MeterSpec`. */
+export interface MeterGrid {
+  readonly stepsPerBar: number
+  readonly beatsPerBar: number
+}
+
 /**
  * Default time signature (4/4 common time).
  */
@@ -204,8 +210,8 @@ export function noteValueToSixteenths(noteValue: string): number {
 /**
  * Convert a Tone.js BBS time string to an integer step position.
  *
- * Assumes 4/4 time (16 sixteenth-note steps per bar).
- * This is the string convenience form of `positionToSixteenths(parsePosition(bbs))`.
+ * Defaults to 4/4 time (16 sixteenth-note steps per bar, 4 steps per beat)
+ * when `meter` is omitted.
  *
  * @example
  * ```ts
@@ -214,20 +220,21 @@ export function noteValueToSixteenths(noteValue: string): number {
  * bbsStringToStep("4:2:3")  // 75
  * ```
  */
-export function bbsStringToStep(bbs: string): number {
+export function bbsStringToStep(bbs: string, meter?: MeterGrid): number {
   const parts = bbs.split(':')
   const bar = Number(parts[0])
   const beat = Number(parts[1])
   const sixteenth = Number(parts[2])
-  return bar * 16 + beat * 4 + sixteenth
+  const stepsPerBar = meter?.stepsPerBar ?? 16
+  const stepsPerBeat = meter ? meter.stepsPerBar / meter.beatsPerBar : 4
+  return bar * stepsPerBar + beat * stepsPerBeat + sixteenth
 }
 
 /**
  * Convert an integer step position to a Tone.js BBS time string.
  *
- * Assumes 4/4 time (16 sixteenth-note steps per bar).
- * Inverse of bbsStringToStep — round-trip safe.
- * This is the string convenience form of `positionToString(sixteenthsToPosition(step))`.
+ * Defaults to 4/4 time (16 sixteenth-note steps per bar, 4 steps per beat)
+ * when `meter` is omitted. Inverse of `bbsStringToStep` — round-trip safe.
  *
  * @example
  * ```ts
@@ -236,11 +243,13 @@ export function bbsStringToStep(bbs: string): number {
  * stepToBbsString(75)  // "4:2:3"
  * ```
  */
-export function stepToBbsString(step: number): string {
-  const bar = Math.floor(step / 16)
-  const remainder = step % 16
-  const beat = Math.floor(remainder / 4)
-  const sixteenth = remainder % 4
+export function stepToBbsString(step: number, meter?: MeterGrid): string {
+  const stepsPerBar = meter?.stepsPerBar ?? 16
+  const stepsPerBeat = meter ? meter.stepsPerBar / meter.beatsPerBar : 4
+  const bar = Math.floor(step / stepsPerBar)
+  const remainder = step - bar * stepsPerBar
+  const beat = Math.floor(remainder / stepsPerBeat)
+  const sixteenth = remainder - beat * stepsPerBeat
   return `${bar}:${beat}:${sixteenth}`
 }
 
