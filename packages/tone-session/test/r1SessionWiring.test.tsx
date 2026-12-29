@@ -1,6 +1,6 @@
 import { STYLE_NAMES } from '@heygrady/tone-song'
 import { outrunPack } from '@heygrady/tone-song/packs'
-import { createRoot, untrack } from 'solid-js'
+import { createRoot, createSignal, flush, untrack } from 'solid-js'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { cueMoods } from '../src/director.js'
 import { DjSoundtrack } from '../src/DjSoundtrack.js'
@@ -77,13 +77,14 @@ describe('Round 1 Lane 3 — DjSoundtrack 4-tier mood precedence & wiring', () =
   })
 
   it('preserves exact requested station when fast-forwarding initialTrack > everyTracks with autoRotate enabled', () => {
-    let mountedSnap:
+    const [mountedSnap, setMountedSnap] = createSignal<
       | {
           readonly stationId: string
           readonly trackIndex: number
           readonly autoRotateEnabled: boolean
         }
       | undefined
+    >(undefined)
     const dispose = createRoot((end) => {
       DjSoundtrack({
         station: 'outrun-arcade',
@@ -91,22 +92,24 @@ describe('Round 1 Lane 3 — DjSoundtrack 4-tier mood precedence & wiring', () =
         initialTrack: 12,
         autoRotate: { enabled: true, everyTracks: 3 },
         onSnapshot: (snap) => {
-          mountedSnap = {
+          // Writing to a parent Solid 2 signal inside onSnapshot must NOT throw
+          // REACTIVE_WRITE_IN_OWNED_SCOPE during mount.
+          setMountedSnap({
             stationId: snap.station.id,
             trackIndex: snap.current.index,
             autoRotateEnabled: snap.autoRotate.enabled,
-          }
+          })
         },
       })
       return end
     })
-    dispose()
-
-    expect(mountedSnap).toEqual({
+    flush()
+    expect(untrack(mountedSnap)).toEqual({
       stationId: 'outrun-arcade',
       trackIndex: 12,
       autoRotateEnabled: true,
     })
+    dispose()
   })
 })
 

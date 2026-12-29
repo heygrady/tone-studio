@@ -189,10 +189,16 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     recordTelemetry: (options) => createTelemetryEvent(dj.snapshot(), options),
   }
 
-  untrack(() => {
-    props.onController?.(controller)
-    props.onSnapshot?.(initialSnap)
-  })
+  createEffect(
+    () => ({
+      onController: props.onController,
+      onSnapshot: props.onSnapshot,
+    }),
+    ({ onController, onSnapshot }) => {
+      onController?.(controller)
+      onSnapshot?.(untrack(snap))
+    }
+  )
 
   createEffect(
     () => props.station,
