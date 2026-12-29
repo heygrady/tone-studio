@@ -8,6 +8,8 @@
 import { DRUM_NOTES } from '@heygrady/tone-midi'
 import { acid303 } from './acid303.js'
 import { analogBrass } from './analogBrass.js'
+import { analogHarp } from './analogHarp.js'
+import { chipPulse } from './chipPulse.js'
 import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
 import { cs80Sweep } from './cs80Sweep.js'
@@ -15,6 +17,7 @@ import { dreamBell } from './dreamBell.js'
 import { dx7Ep } from './dx7Ep.js'
 import { fmBass } from './fmBass.js'
 import { fmGlassLead } from './fmGlassLead.js'
+import { fmMarimba } from './fmMarimba.js'
 import { formantVox } from './formantVox.js'
 import { gated80s } from './gated80s.js'
 import { glassPad } from './glassPad.js'
@@ -38,6 +41,7 @@ import { subDrone } from './subDrone.js'
 import { syncScream } from './syncScream.js'
 import { tr808 } from './tr808.js'
 import { tr909 } from './tr909.js'
+import { trancePluck } from './trancePluck.js'
 import type {
   DrumProfile,
   EffectsProfile,
@@ -66,6 +70,10 @@ export const SYNTHS = {
   'pwm-flute': pwmFlute,
   'sub-drone': subDrone,
   'modular-arp': modularArp,
+  'trance-pluck': trancePluck,
+  'fm-marimba': fmMarimba,
+  'chip-pulse': chipPulse,
+  'analog-harp': analogHarp,
   'analog-brass': analogBrass,
   'cs80-sweep': cs80Sweep,
   'cinema-strings': cinemaStrings,
