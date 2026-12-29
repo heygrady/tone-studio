@@ -95,14 +95,42 @@ export function createSequencer(
     for (const note of sounding) change(note.end, (time) => end(note, time))
     const place = position % length
     const starting = late || position < 0 ? [] : (steps.get(place) ?? [])
-    for (const { part, note, loudness, step, length: held } of starting) {
+    for (const {
+      part,
+      note,
+      loudness,
+      step,
+      length: held,
+      legato,
+      articulation,
+    } of starting) {
       const when = index + (step - place)
       const roundEnd = looping ? index - place + length : Infinity
+      const gateScale =
+        articulation === 'staccato'
+          ? 0.45
+          : articulation === 'tenuto'
+            ? 0.98
+            : 1
+      const shapedLoudness =
+        articulation === 'accent'
+          ? loudness > 1
+            ? Math.min(127, Math.round(loudness + 19))
+            : Math.min(1, loudness + 0.15)
+          : loudness
+      // Fingered legato extends gate slightly past the next onset (~18ms)
+      // so mono synths glide pitch without retriggering their envelopes.
+      const legatoOverlapSteps =
+        legato === true
+          ? seconds > 0
+            ? Math.min(0.35, 0.018 / seconds)
+            : 0.15
+          : 0
       const playing = {
         part,
         note,
         at: 0,
-        end: Math.min(when + held, roundEnd),
+        end: Math.min(when + held * gateScale + legatoOverlapSteps, roundEnd),
       }
       change(when, (time) => {
         for (const stale of sounding) {
@@ -112,7 +140,14 @@ export function createSequencer(
         }
         playing.at = time
         sounding.add(playing)
-        to.play({ kind: 'on', part, at: time, note, loudness })
+        to.play({
+          kind: 'on',
+          part,
+          at: time,
+          note,
+          loudness: shapedLoudness,
+          ...(legato === true && { legato: true }),
+        })
       })
       change(playing.end, (time) => end(playing, time))
     }

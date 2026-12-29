@@ -88,11 +88,9 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
           ).toBeLessThanOrEqual(0.1201)
         }
         if (rig.parts.lead && mutated.parts.lead) {
-          expect(
-            Math.abs(
-              mutated.parts.lead.channel.pan - rig.parts.lead.channel.pan
-            )
-          ).toBeLessThanOrEqual(0.0801)
+          expect(Math.abs(mutated.parts.lead.channel.pan)).toBeLessThanOrEqual(
+            0.2801
+          )
         }
 
         // Room bounds.

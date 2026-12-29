@@ -59,13 +59,21 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
     const { knobs, channel } = own
     const { reverb, plate, delay } = channel.sends
 
-    const panReach = name === 'arp' ? 0.12 : name === 'lead' ? 0.08 : 0
-    const nextPan =
-      panReach > 0 ? clamp(channel.pan + jitter(panReach), -1, 1) : channel.pan
+    // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28)
+    // instead of keeping it permanently parked right of center.
+    let nextPan = channel.pan
+    if (name === 'arp') {
+      nextPan = clamp(channel.pan + jitter(0.12), -1, 1)
+    } else if (name === 'lead') {
+      const stagePan = (rng.next() * 2 - 1) * 0.28
+      nextPan = clamp(channel.pan * (1 - scale) + stagePan * scale, -0.28, 0.28)
+    }
 
     // Complementary Hall <-> Plate shift per song seed so room feel breathes
-    // smoothly with zero ConvolverNode rebuilds.
-    const roomShift = reverb !== undefined ? jitter(2.0) : 0
+    // smoothly with zero ConvolverNode rebuilds (broader range for lead).
+    const roomReach = name === 'lead' ? 3.0 : 2.0
+    const delayReach = name === 'lead' ? 2.5 : 1.5
+    const roomShift = reverb !== undefined ? jitter(roomReach) : 0
 
     return {
       ...own,
@@ -88,7 +96,7 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
               plate: clamp(plate + jitter(1.5), -60, 12),
             }),
           ...(delay !== undefined && {
-            delay: clamp(delay + jitter(1.5), -60, 12),
+            delay: clamp(delay + jitter(delayReach), -60, 12),
           }),
         },
       },
