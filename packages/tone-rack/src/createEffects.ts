@@ -23,23 +23,66 @@ const WIDE_FROM = 180
 const SPACE_REACH = 1.25
 /** `decay` scales effect length by this factor at extremes. */
 const DECAY_REACH = 2
-/** Default tempo used when calculating bar-aligned FX durations. */
+/** Default reference tempo (BPM) for cached bar-aligned FX buffers. */
 const DEFAULT_TEMPO = 120
+/** Default tonic MIDI note (A1 = 55 Hz). */
+const DEFAULT_ROOT_MIDI = 33
 /** Maximum effect duration, in seconds. */
 const MAX_DURATION = 12
-/** Inharmonic square ratios for metallic reverse-cymbal texture. */
+/** Inharmonic square ratios for metallic reverse-cymbal & impact textures. */
 const METAL = [1, 1.483, 1.932, 2.546, 2.63, 3.897]
 /** Hard upper bound on concurrent one-shot FX sources (strict O(1) memory). */
 const MAX_ACTIVE_FX = 8
+/** Hard upper bound on cached PCM buffers (prevents unbounded growth across keys). */
+const MAX_CACHE_ENTRIES = 24
+/** Quantize decay knob into 5% buckets so micro-tweaks never thrash buffer synthesis. */
+const DECAY_QUANT_STEPS = 20
+
+/**
+ * Fold any MIDI note / pitch class into the deep club sub-bass octave
+ * `E1..D#2` (MIDI `28..39`, ~`41.2..77.8 Hz`).
+ */
+export function tonicSubHz(rootMidi = DEFAULT_ROOT_MIDI): number {
+  const safe = Number.isFinite(rootMidi) ? rootMidi : DEFAULT_ROOT_MIDI
+  const pc = ((Math.round(safe) % 12) + 12) % 12
+  const midi = pc >= 4 ? 24 + pc : 36 + pc
+  return 440 * 2 ** ((midi - 69) / 12)
+}
+
+function pitchClassOf(rootMidi: number): number {
+  const safe = Number.isFinite(rootMidi) ? rootMidi : DEFAULT_ROOT_MIDI
+  return ((Math.round(safe) % 12) + 12) % 12
+}
+
+function quantizeDecay(value: number): number {
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0.5))
+  return Math.round(clamped * DECAY_QUANT_STEPS) / DECAY_QUANT_STEPS
+}
 
 export interface EffectsOptions {
-  /** Beats per minute for tempo-synced 2-bar risers and 1-bar swells. Default 120. */
+  /** Beats per minute for tempo-synced risers, swells, and downlifters. Default 120. */
   tempo?: number | undefined
+  /** Active song tonic MIDI note for key-locked sub-booms & tonal sweeps. Default 33 (A1). */
+  rootMidi?: number | undefined
+}
+
+export interface EffectsStats {
+  readonly cacheSize: number
+  readonly synthCount: number
+  readonly activeSources: number
 }
 
 export interface EffectsInstrument extends Instrument {
-  /** Update the active tempo (BPM) so upcoming risers/swells land on barlines. */
+  /** Update the active tempo (BPM) with zero cache flush or main-thread stalls. */
   setTempo: (bpm: number) => void
+  /** Update the active tonic MIDI note so booms and tonal sweeps lock to the song key. */
+  setKey: (rootMidi: number) => void
+  /** Bone-dry mono output carrying sub-booms and impact low-end punch. */
+  readonly subOutput: Tone.ToneAudioNode
+  /** Wide stereo output carrying risers, swells, downlifters, and impact air. */
+  readonly airOutput: Tone.ToneAudioNode
+  /** Diagnostic counters for cache reuse and bounded active-source cleanup. */
+  readonly getStats: () => EffectsStats
 }
 
 /** Normalize a buffer to peak `target` with a short tail fadeout. */
@@ -61,8 +104,12 @@ function finalize(
   return samples
 }
 
-/** Deep cinematic sub-boom drop impact (MIDI 48). */
-function makeBoom(rate: number, longer: number): Float32Array {
+/** Deep cinematic key-locked sub-boom drop impact (MIDI 48). */
+function makeBoom(
+  rate: number,
+  longer: number,
+  rootMidi = DEFAULT_ROOT_MIDI
+): Float32Array {
   const duration = Math.min(MAX_DURATION, 2.4 * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
@@ -74,6 +121,8 @@ function makeBoom(rate: number, longer: number): Float32Array {
   let low = 0
   let band = 0
 
+  const tonicHz = tonicSubHz(rootMidi)
+  const startHz = tonicHz * 2.4
   let phase = 0
   const subDecay = 0.9 * longer
   const thudDecay = 0.16 * longer
@@ -81,7 +130,7 @@ function makeBoom(rate: number, longer: number): Float32Array {
 
   for (let i = 0; i < total; i++) {
     const t = i / rate
-    const freq = 28 + (94 - 28) * Math.exp(-t / 0.22)
+    const freq = tonicHz + (startHz - tonicHz) * Math.exp(-t / 0.22)
     phase += freq / rate
     const sub = Math.sin(2 * Math.PI * phase) * Math.exp(-t / subDecay)
 
@@ -99,11 +148,75 @@ function makeBoom(rate: number, longer: number): Float32Array {
   return finalize(samples, rate, 0.03)
 }
 
-/** 2-bar filtered white-noise riser sweep (MIDI 60). */
+/** Layered cinematic impact: key-locked sub punch + metallic shimmer tail (MIDI 50). */
+function makeImpact(
+  rate: number,
+  longer: number,
+  rootMidi = DEFAULT_ROOT_MIDI
+): Float32Array {
+  const duration = Math.min(MAX_DURATION, 2.2 * longer)
+  const total = Math.ceil(duration * rate)
+  const samples = new Float32Array(total)
+  const rng = new Rng('fx-impact')
+
+  const tonicHz = tonicSubHz(rootMidi)
+  const startHz = tonicHz * 2.2
+  let phase = 0
+  const waves = METAL.map((ratio) => ({
+    step: (ratio * 520) / rate,
+    phase: rng.next(),
+  }))
+
+  // 2-pole SVF for metallic air wash
+  const cutoff = Math.min(rate * 0.42, 4200)
+  const g = Math.tan((Math.PI * cutoff) / rate)
+  const k = 1 / 1.2
+  const a1 = 1 / (1 + g * (g + k))
+  const a2 = g * a1
+  const a3 = g * a2
+  let ic1eq = 0
+  let ic2eq = 0
+
+  const subDecay = 0.55 * longer
+  const crackDecay = 0.06 * longer
+  const tailDecay = 0.85 * longer
+
+  for (let i = 0; i < total; i++) {
+    const t = i / rate
+    const freq = tonicHz + (startHz - tonicHz) * Math.exp(-t / 0.14)
+    phase += freq / rate
+    const sub = Math.sin(2 * Math.PI * phase) * Math.exp(-t / subDecay)
+
+    let metal = 0
+    for (const wave of waves) {
+      wave.phase = (wave.phase + wave.step) % 1
+      metal += wave.phase < 0.5 ? 1 : -1
+    }
+    metal /= waves.length
+
+    const white = rng.next() * 2 - 1
+    const rawAir = metal * 0.45 + white * 0.55
+    const v3 = rawAir - ic2eq
+    const v1 = a1 * ic1eq + a2 * v3
+    const v2 = ic2eq + a2 * ic1eq + a3 * v3
+    ic1eq = 2 * v1 - ic1eq
+    ic2eq = 2 * v2 - ic2eq
+    const highpass = rawAir - k * v1 - v2
+
+    const crack = white * Math.exp(-t / crackDecay) * 0.7
+    const tail = highpass * Math.exp(-t / tailDecay) * 0.42
+    const env = Math.min(1, t / 0.002)
+    samples[i] = Math.tanh((sub * 0.95 + crack + tail) * 1.35) * env
+  }
+  return finalize(samples, rate, 0.03)
+}
+
+/** 2-bar filtered white-noise riser sweep with key-locked harmonic sheen (MIDI 60). */
 function makeRiser(
   rate: number,
   longer: number,
-  tempo = DEFAULT_TEMPO
+  tempo = DEFAULT_TEMPO,
+  rootMidi = DEFAULT_ROOT_MIDI
 ): Float32Array {
   const twoBarsSeconds = (8 * 60) / Math.max(40, Math.min(240, tempo))
   const duration = Math.min(MAX_DURATION, twoBarsSeconds * longer)
@@ -112,6 +225,7 @@ function makeRiser(
   const rng = new Rng('fx-riser')
 
   const k = 1 / 2.6 // moderate resonance
+  const sheenBaseHz = tonicSubHz(rootMidi) * 2
   let ic1eq = 0
   let ic2eq = 0
   let sheenPhase = 0
@@ -135,8 +249,8 @@ function makeRiser(
     // Blend resonant bandpass and lowpass for a lush sweep
     const filtered = v1 * 0.7 + v2 * 0.45
 
-    // Subtle rising harmonic sheen
-    const sheenFreq = 110 * 8 ** progress
+    // Key-locked rising harmonic sheen (2*tonic -> 16*tonic)
+    const sheenFreq = sheenBaseHz * 8 ** progress
     sheenPhase += sheenFreq / rate
     const sheen = Math.sin(2 * Math.PI * sheenPhase) * 0.14
 
@@ -199,15 +313,69 @@ function makeSwell(
   return finalize(samples, rate, 0.02)
 }
 
+/** 2-bar falling filtered noise wash with key-locked tonal release (MIDI 64). */
+function makeDownlifter(
+  rate: number,
+  longer: number,
+  tempo = DEFAULT_TEMPO,
+  rootMidi = DEFAULT_ROOT_MIDI
+): Float32Array {
+  const twoBarsSeconds = (8 * 60) / Math.max(40, Math.min(240, tempo))
+  const duration = Math.min(MAX_DURATION, twoBarsSeconds * longer)
+  const total = Math.ceil(duration * rate)
+  const samples = new Float32Array(total)
+  const rng = new Rng('fx-downlifter')
+
+  const k = 1 / 2.2
+  const sheenTopHz = tonicSubHz(rootMidi) * 8
+  let ic1eq = 0
+  let ic2eq = 0
+  let sheenPhase = 0
+  const attack = Math.max(1, Math.round(0.015 * rate))
+
+  for (let i = 0; i < total; i++) {
+    const progress = i / total
+    // Inverse exponential sweep from 9500 Hz down to 260 Hz
+    const cutoff = Math.min(rate * 0.42, 9500 * (260 / 9500) ** progress)
+    const g = Math.tan((Math.PI * cutoff) / rate)
+    const a1 = 1 / (1 + g * (g + k))
+    const a2 = g * a1
+    const a3 = g * a2
+
+    const white = rng.next() * 2 - 1
+    const v3 = white - ic2eq
+    const v1 = a1 * ic1eq + a2 * v3
+    const v2 = ic2eq + a2 * ic1eq + a3 * v3
+    ic1eq = 2 * v1 - ic1eq
+    ic2eq = 2 * v2 - ic2eq
+
+    const filtered = v1 * 0.65 + v2 * 0.45
+
+    // Key-locked falling tonal tail (8*tonic -> 2*tonic)
+    const sheenFreq = sheenTopHz * 0.25 ** progress
+    sheenPhase += sheenFreq / rate
+    const sheen = Math.sin(2 * Math.PI * sheenPhase) * 0.12
+
+    const attackEnv = Math.min(1, i / attack)
+    const decayEnv = Math.exp(-3.4 * progress)
+    samples[i] = (filtered + sheen) * attackEnv * decayEnv
+  }
+  return finalize(samples, rate, 0.03)
+}
+
 /** Synthesize a deterministic one-shot effect buffer for a voice. */
 export function makeEffect(
   voice: EffectVoice,
   rate: number,
   longer = 1,
-  tempo = DEFAULT_TEMPO
+  tempo = DEFAULT_TEMPO,
+  rootMidi = DEFAULT_ROOT_MIDI
 ): Float32Array {
-  if (voice === 'boom') return makeBoom(rate, longer)
-  if (voice === 'riser') return makeRiser(rate, longer, tempo)
+  if (voice === 'boom') return makeBoom(rate, longer, rootMidi)
+  if (voice === 'impact') return makeImpact(rate, longer, rootMidi)
+  if (voice === 'riser') return makeRiser(rate, longer, tempo, rootMidi)
+  if (voice === 'downlifter')
+    return makeDownlifter(rate, longer, tempo, rootMidi)
   return makeSwell(rate, longer, tempo)
 }
 
@@ -216,21 +384,43 @@ function voiceForNote(
   range: readonly [number, number]
 ): EffectVoice | undefined {
   if (note < range[0] || note > range[1]) return undefined
+  if (note === EFFECT_NOTES.impact) return 'impact'
   if (note === EFFECT_NOTES.boom || note <= 54) return 'boom'
+  if (note === EFFECT_NOTES.downlifter || note >= 64) return 'downlifter'
   if (note === EFFECT_NOTES.swell || note >= 61) return 'swell'
   return 'riser'
 }
 
+const isTempoSyncedVoice = (voice: EffectVoice): boolean =>
+  voice === 'riser' || voice === 'swell' || voice === 'downlifter'
+
+const isKeyLockedVoice = (voice: EffectVoice): boolean =>
+  voice === 'boom' ||
+  voice === 'impact' ||
+  voice === 'riser' ||
+  voice === 'downlifter'
+
 /**
- * Cinematic transition FX rack: triggers deterministic pre-rendered buffers
- * for sub-boom (MIDI 48), 2-bar noise riser (MIDI 60), and 1-bar reverse
- * cymbal swell (MIDI 62).
+ * Cinematic transition FX rack: triggers deterministic key-locked buffers for
+ * sub-boom (48), layered impact (50), 2-bar noise riser (60), 1-bar reverse
+ * cymbal swell (62), and 2-bar downlifter (64).
+ *
+ * - Tempo glides adjust `playbackRate` against reference-tempo buffers with
+ *   ZERO cache flushes and ZERO main-thread buffer re-synthesis stalls.
+ * - Exposes bone-dry mono `subOutput` and wide stereo `airOutput` alongside
+ *   the backwards-compatible summed `output`.
  */
 export function createEffects(
   profile: EffectsProfile,
   options: EffectsOptions = {}
 ): EffectsInstrument {
   const color = createColor()
+  const subBus = new Tone.Gain(1)
+  const impactAirHpf = new Tone.Filter({
+    type: 'highpass',
+    frequency: 480,
+    Q: 0.707,
+  })
   const toneFilter = new Tone.Filter({
     type: 'highshelf',
     frequency: TONE_FROM,
@@ -244,20 +434,56 @@ export function createEffects(
     wet: 1,
   }).start()
   const wide = new Tone.Gain(0)
-  const output = new Tone.Volume(profile.level)
+  const subOutput = new Tone.Volume(profile.level)
+  const airOutput = new Tone.Volume(profile.level)
+  const output = new Tone.Gain(1)
 
+  // Bone-dry mono sub path
+  subBus.connect(subOutput)
+  subOutput.connect(output)
+
+  // Wide stereo air path
+  impactAirHpf.connect(toneFilter)
   toneFilter.connect(color.input)
-  color.output.connect(output)
-  color.output.chain(highs, chorus, wide, output)
+  color.output.connect(airOutput)
+  color.output.chain(highs, chorus, wide, airOutput)
+  airOutput.connect(output)
 
   const { sampleRate } = Tone.getContext()
-  let longer = 1
-  let currentTempo = options.tempo ?? DEFAULT_TEMPO
-  const cache = new Map<
-    EffectVoice,
-    { buffer: Tone.ToneAudioBuffer; longer: number; tempo: number }
-  >()
+  let decayBucket = quantizeDecay(PLAIN_KNOBS.decay)
+  let longer = DECAY_REACH ** (decayBucket * 2 - 1)
+  let currentTempo = Math.max(40, Math.min(240, options.tempo ?? DEFAULT_TEMPO))
+  let currentRootMidi = options.rootMidi ?? DEFAULT_ROOT_MIDI
+  let currentPc = pitchClassOf(currentRootMidi)
+  let synthCount = 0
+
+  const cache = new Map<string, Tone.ToneAudioBuffer>()
   const activeSources = new Set<Tone.ToneBufferSource>()
+
+  const getOrSynthesize = (voice: EffectVoice): Tone.ToneAudioBuffer => {
+    const keyPart = isKeyLockedVoice(voice) ? currentPc : 0
+    const cacheKey = `${voice}:${decayBucket}:${keyPart}`
+    const existing = cache.get(cacheKey)
+    if (existing !== undefined) {
+      // Refresh LRU insertion order
+      cache.delete(cacheKey)
+      cache.set(cacheKey, existing)
+      return existing
+    }
+    while (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = cache.keys().next().value
+      if (oldestKey === undefined) break
+      const oldestBuf = cache.get(oldestKey)
+      cache.delete(oldestKey)
+      oldestBuf?.dispose()
+    }
+    const buffer = Tone.ToneAudioBuffer.fromArray(
+      makeEffect(voice, sampleRate, longer, DEFAULT_TEMPO, currentRootMidi)
+    )
+    synthCount += 1
+    cache.set(cacheKey, buffer)
+    return buffer
+  }
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
@@ -265,7 +491,8 @@ export function createEffects(
       safeRamp(toneFilter.gain, gain, over, rightNow())
     },
     decay(value) {
-      longer = DECAY_REACH ** (value * 2 - 1)
+      decayBucket = quantizeDecay(value)
+      longer = DECAY_REACH ** (decayBucket * 2 - 1)
     },
     color: color.turn,
     space(value, over) {
@@ -281,19 +508,8 @@ export function createEffects(
       if (midi.kind === 'off') return
       const voice = voiceForNote(midi.note, profile.range)
       if (voice === undefined) return
-      let entry = cache.get(voice)
-      if (
-        entry === undefined ||
-        entry.longer !== longer ||
-        entry.tempo !== currentTempo
-      ) {
-        entry?.buffer.dispose()
-        const buffer = Tone.ToneAudioBuffer.fromArray(
-          makeEffect(voice, sampleRate, longer, currentTempo)
-        )
-        entry = { buffer, longer, tempo: currentTempo }
-        cache.set(voice, entry)
-      }
+      const buffer = getOrSynthesize(voice)
+
       while (activeSources.size >= MAX_ACTIVE_FX) {
         const oldest = activeSources.values().next().value
         if (oldest === undefined) break
@@ -306,10 +522,23 @@ export function createEffects(
         }
         disposeNode(oldest)
       }
+
+      const playbackRate = isTempoSyncedVoice(voice)
+        ? currentTempo / DEFAULT_TEMPO
+        : 1
       const source = new Tone.ToneBufferSource({
-        url: entry.buffer,
+        url: buffer,
+        playbackRate,
         fadeOut: 0.02,
-      }).connect(toneFilter)
+      })
+      if (voice === 'boom') {
+        source.connect(subBus)
+      } else if (voice === 'impact') {
+        source.connect(subBus)
+        source.connect(impactAirHpf)
+      } else {
+        source.connect(toneFilter)
+      }
       trackNodeCreated()
       activeSources.add(source)
       source.onended = () => {
@@ -319,26 +548,52 @@ export function createEffects(
       source.start(midi.at, 0, undefined, (midi.loudness / 110) ** 1.4)
     },
     setTempo(bpm) {
-      const clamped = Math.max(40, Math.min(240, bpm))
-      if (clamped === currentTempo) return
-      currentTempo = clamped
-      for (const entry of cache.values()) entry.buffer.dispose()
-      cache.clear()
+      if (!Number.isFinite(bpm)) return
+      currentTempo = Math.max(40, Math.min(240, bpm))
+    },
+    setKey(rootMidi) {
+      if (!Number.isFinite(rootMidi)) return
+      currentRootMidi = rootMidi
+      currentPc = pitchClassOf(rootMidi)
     },
     turn(knob, value, over = 0.05) {
       turns[knob](Math.min(1, Math.max(0, value)), over)
     },
     output,
+    subOutput,
+    airOutput,
+    getStats() {
+      return {
+        cacheSize: cache.size,
+        synthCount,
+        activeSources: activeSources.size,
+      }
+    },
     dispose() {
       for (const source of activeSources) {
         source.onended = () => {}
+        try {
+          source.stop()
+        } catch {
+          // Ignore if not started or already stopped.
+        }
         disposeNode(source)
       }
       activeSources.clear()
-      for (const entry of cache.values()) entry.buffer.dispose()
+      for (const buffer of cache.values()) buffer.dispose()
       cache.clear()
       color.dispose()
-      for (const node of [toneFilter, highs, chorus, wide, output]) {
+      for (const node of [
+        subBus,
+        impactAirHpf,
+        toneFilter,
+        highs,
+        chorus,
+        wide,
+        subOutput,
+        airOutput,
+        output,
+      ]) {
         disposeNode(node)
       }
     },
