@@ -12,6 +12,8 @@ export interface SequencerOptions {
   loop?: boolean | undefined
   /** The bar in which the clips begin. Default 0 */
   from?: number | undefined
+  /** Optional laid-back snare/clap backbeat delay on beats 2 & 4, in ms. Default 0. */
+  backbeatDelayMs?: number | undefined
 }
 
 export interface SequencerControl {
@@ -68,6 +70,7 @@ export function createSequencer(
   let { steps, length } = lineUp([])
   let looping = true
   let first = 0
+  let backbeatDelaySec = 0
 
   const end = (note: SoundingNote, at: number) => {
     if (!sounding.has(note)) return
@@ -126,13 +129,27 @@ export function createSequencer(
             ? Math.min(0.35, 0.018 / seconds)
             : 0.15
           : 0
+      // Subtle laid-back backbeat pocket on beats 2 & 4 snare (38) / clap (39).
+      const isBackbeatSnare =
+        backbeatDelaySec > 0 &&
+        part === 'drums' &&
+        (note === 38 || note === 39) &&
+        place % 8 === 4
+      const backbeatOffsetSteps =
+        isBackbeatSnare && seconds > 0
+          ? Math.min(0.25, backbeatDelaySec / seconds)
+          : 0
+      const whenShifted = when + backbeatOffsetSteps
       const playing = {
         part,
         note,
         at: 0,
-        end: Math.min(when + held * gateScale + legatoOverlapSteps, roundEnd),
+        end: Math.min(
+          whenShifted + held * gateScale + legatoOverlapSteps,
+          roundEnd
+        ),
       }
-      change(when, (time) => {
+      change(whenShifted, (time) => {
         for (const stale of sounding) {
           if (stale.part === part && stale.note === note) {
             end(stale, Math.max(time, stale.at))
@@ -160,10 +177,11 @@ export function createSequencer(
   const leave = clock.listen({ onStep, onStop: endAll })
 
   return {
-    load(clips, { loop = true, from = 0 } = {}) {
+    load(clips, { loop = true, from = 0, backbeatDelayMs = 0 } = {}) {
       ;({ steps, length } = lineUp(clips))
       looping = loop
       first = from * STEPS_PER_BAR
+      backbeatDelaySec = Math.max(0, backbeatDelayMs) / 1000
     },
     dispose() {
       leave()

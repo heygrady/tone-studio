@@ -7,6 +7,33 @@ export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
   swing: 0,
 }
 
+/** Default laid-back snare/clap backbeat pocket delay on beats 2 & 4, in ms. */
+export const BACKBEAT_DELAY_MS = 5.5
+
+/**
+ * Style-aware studio groove & swing defaults.
+ * - Warm/dreamy styles (`nightdrive`, `dreamwave`, `starlight`, `ambient`) get
+ *   subtle pocket swing (`0.04..0.08`).
+ * - Driving electronic styles (`outrun`, `grid`, `darksynth`) lock tight (`0`).
+ */
+export function grooveForStyle(style?: string): Readonly<HumanizeOptions> {
+  switch (style) {
+    case 'dreamwave':
+      return { timing: 0.03, velocity: 0.07, swing: 0.08 }
+    case 'nightdrive':
+      return { timing: 0.025, velocity: 0.06, swing: 0.06 }
+    case 'starlight':
+      return { timing: 0.025, velocity: 0.06, swing: 0.05 }
+    case 'ambient':
+      return { timing: 0.035, velocity: 0.08, swing: 0.04 }
+    case 'grid':
+    case 'darksynth':
+    case 'outrun':
+    default:
+      return STUDIO_HUMANIZE
+  }
+}
+
 /** Fine-grained production pipeline toggles for `<Soundtrack>` and `songSession`. */
 export interface ProductionOptions {
   /** Groove humanization (`true` uses `STUDIO_HUMANIZE`, `false` disables). */
