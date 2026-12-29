@@ -806,3 +806,97 @@ loud    X.o. X.o. X.o. o.o.
 bar 4   1e+a 2e+a 3e+a 4e+a
 notes   1.5. 8.5. 8--- 5.1.
 loud    X.o. X.o. X... o.o.
+
+pattern: bass-solo-octave-1
+part: bass
+in: chord
+note: Four-bar melodic octave bass solo riff with crisp slides and dramatic rests.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1-.8 .1-. 5--~ 8---
+octave  ...^ .... .... ^...
+loud    X... .o.. X... X...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... ..5. 3-1- ....
+loud    .... ..o. o... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1-.5 .8-. 5--~ 3---
+octave  .... .^.. .... ....
+loud    X... .X.. X... o...
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1--- ..5. 8--- ....
+octave  .... .... ^... ....
+loud    X... ..o. X... ....
+
+pattern: bass-solo-acid-1
+part: bass
+in: key
+note: Four-bar squelchy acid bass spotlight climbing with resonant octave jumps.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1-1. 3-5. 1-8. 7-5.
+octave  .... .... ..^. ....
+loud    X... o... X... o...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3-1. ..5. 6--~ 8---
+octave  .... .... .... ^...
+loud    X... ..o. o... X...
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1-5. 3-8. 5-9. 8-5.
+octave  .... ..^. ..^. ^...
+loud    X... X... X... o...
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   3-1. .... 5--~ 8---
+octave  .... .... .... ^...
+loud    X... .... X... X...
+
+pattern: bass-solo-funk-1
+part: bass
+in: key
+note: Four-bar groovy syncopated bass solo pocket with bouncy pickups and breaths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1... ..3. 5-.3 .1--
+loud    X... ..o. X... .o..
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... 5.6- 5-3- 1---
+loud    .... o... ..o. X...
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1-.5 ..8. 6-.5 .3--
+octave  .... ..^. .... ....
+loud    X... ..X. o... .o..
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   5--- ..3. 2-1- ....
+loud    X... ..o. ..o. ....
+
+pattern: bass-solo-dark-1
+part: bass
+in: chord
+note: Four-bar brooding industrial bass spotlight built for parallel grit growl.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- 1-.5 .1-- 8---
+octave  .... .... .... ^...
+loud    X... o... .o.. X...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5--- ..3. 1--- ....
+loud    X... ..o. X... ....
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1--- 5--~ 8--- 5---
+octave  .... .... ^... ....
+loud    X... X... X... o...
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   3--- ..1. 5--- ....
+loud    o... ..o. X... ....

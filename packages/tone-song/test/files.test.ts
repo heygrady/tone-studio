@@ -110,6 +110,10 @@ describe('the library', () => {
       'tresillo-1',
       'clave-bass-1',
       'anthem-bass-1',
+      'bass-solo-octave-1',
+      'bass-solo-acid-1',
+      'bass-solo-funk-1',
+      'bass-solo-dark-1',
     ])
   })
 

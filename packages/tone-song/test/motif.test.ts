@@ -153,7 +153,7 @@ describe('motif engine', () => {
     expect(arp?.notes.length).toBeGreaterThan(0)
     for (const { note } of arp?.notes ?? []) {
       expect(note).toBeGreaterThanOrEqual(RANGES.arp.low)
-      expect(note).toBeLessThanOrEqual(75)
+      expect(note).toBeLessThanOrEqual(RANGES.arp.high)
     }
 
     // startSong + transitionTo also work against unmodified base library.
