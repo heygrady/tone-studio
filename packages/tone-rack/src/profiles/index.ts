@@ -6,6 +6,7 @@
  */
 
 import { DRUM_NOTES } from '@heygrady/tone-midi'
+import { acid303 } from './acid303.js'
 import { analogBrass } from './analogBrass.js'
 import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
@@ -23,6 +24,7 @@ import { modularArp } from './modularArp.js'
 import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
 import { pwmFlute } from './pwmFlute.js'
+import { reeseDark } from './reeseDark.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { sh101Bass } from './sh101Bass.js'
@@ -65,6 +67,8 @@ export const SYNTHS = {
   'formant-vox': formantVox,
   'moog-bass': moogBass,
   'sh101-bass': sh101Bass,
+  'acid-303': acid303,
+  'reese-dark': reeseDark,
   'slap-bass': slapBass,
   'dream-bell': dreamBell,
 } as const satisfies Record<string, SynthProfile>

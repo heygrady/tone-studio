@@ -367,7 +367,7 @@ impl SynthState {
         let vel = clamp(velocity, 0.01, 1.0);
         self.seq = self.seq.wrapping_add(1);
 
-        if self.core_id == CORE_MONO_LEAD {
+        if self.core_id == CORE_MONO_LEAD || self.core_id == CORE_MONO_BASS {
             self.mono_stack_push(note);
             let use_glide = self.glide > 0.0;
             let v = &mut self.voices[0];
@@ -436,7 +436,7 @@ impl SynthState {
 
     fn note_off(&mut self, midi_note: u32) {
         let note = midi_note.min(127);
-        if self.core_id == CORE_MONO_LEAD {
+        if self.core_id == CORE_MONO_LEAD || self.core_id == CORE_MONO_BASS {
             self.mono_stack_remove(note);
             if self.mono_stack_len > 0 {
                 let prev_note = self.mono_stack[self.mono_stack_len - 1];
@@ -560,16 +560,13 @@ impl SynthState {
             out_r[i] = 0.0;
         }
 
-        let norm = if core_id == CORE_MONO_LEAD {
+        let is_mono = core_id == CORE_MONO_LEAD || core_id == CORE_MONO_BASS;
+        let norm = if is_mono {
             0.95
         } else {
             1.0 / ((self.max_voices as f32 * 0.45).max(1.0))
         };
-        let voice_limit = if core_id == CORE_MONO_LEAD {
-            1
-        } else {
-            self.max_voices
-        };
+        let voice_limit = if is_mono { 1 } else { self.max_voices };
 
         for vi in 0..voice_limit {
             let v = &mut self.voices[vi];
@@ -711,7 +708,8 @@ impl SynthState {
                         let body = fast_tanh(((saw_a + saw_b) * 0.48 + sub * (0.45 + 0.35 * color)) * (1.1 + color * 0.9));
                         let env_sweep = 0.3 + filter_env_depth * (v.mod_env1 * 0.7 + v.env * 0.6);
                         let g = clamp(g_base * env_sweep * vel_filt_mult, 0.005, 0.48);
-                        let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, k.min(2.4));
+                        let bass_k = (self.resonance * 3.5).min(3.3);
+                        let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, bass_k);
                         let width = spread * 0.06 * (saw_a - saw_b);
                         (mono + width, mono - width)
                     }
