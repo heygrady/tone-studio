@@ -168,3 +168,153 @@ chord   o--- ---- ---- ----
 
 bar 4   1e+a 2e+a 3e+a 4e+a
 chord   ---- ---- x--- ----
+
+pattern: nebula-drift-1
+part: chords
+note: Four-bar evolving ambient pad blooming gently on bar one and bar three.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- ---- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   ---- x--- ---- ----
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- o--- ----
+
+pattern: orbit-swell-1
+part: chords
+note: Slow four-bar deep-space crescendo peaking softly on bar three.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- ---- ----
+
+pattern: void-breathe-1
+part: chords
+note: Ultra-sparse four-bar drift with a quiet bar-four harmonic exhale.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- ---- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- ---- ----
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- ---- ----
+
+pattern: forge-hit-1
+part: chords
+note: Heavy half-time industrial chord hits anchored for darksynth drops.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- X-x- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ..X- ..x.
+
+pattern: cyber-stab-1
+part: chords
+note: Syncopated aggressive sixteenth-pushed stabs carving dark pocket space.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X.x. ..X. .o.. X---
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X.x. ..x. ..X. x.o.
+
+pattern: iron-pulse-1
+part: chords
+note: Relentless darksynth 3-3-2 accent pattern hammering into bar two.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--X --X- o--x --X-
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--X --o- X--- ----
+
+pattern: solar-swell-1
+part: chords
+note: Radiant rising swell opening bright and wide on the back half of bar one.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- ..X- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- o--- ----
+
+pattern: corona-lift-1
+part: chords
+note: Buoyant major-key half-bar chord lift with a sparkling turnaround push.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- x--- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ..x. ..X.
+
+pattern: star-bloom-1
+part: chords
+note: Four-bar luminous chord bloom expanding gently across the phrase.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   o--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   ---- ---- x--- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   x--- ---- o--- ----
+
+pattern: spiccato-1
+part: chords
+note: Crisp eighth-note orchestral string ostinato driving grid tension.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X.o. x.o. X.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X.o. x.o. X.x. o.x.
+
+pattern: brass-call-1
+part: chords
+note: Bold cinematic brass call answered by punchy low accents in bar two.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- X--- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X.X- ---- ---- x---
+
+pattern: grid-march-1
+part: chords
+note: Four-bar orchestral tension march intensifying across the second half.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- ---- ----
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   X--- ---- x--- ----
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+chord   X--- x--- X--- x---
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+chord   X.x. X.x. X--- ----
