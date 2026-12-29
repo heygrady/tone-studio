@@ -408,7 +408,14 @@ function PartGenerationPanel(props: {
           fallback={
             <>
               <span class="daw-gen-row-tag">POOL</span>
-              <div class="daw-gen-pool-chips">
+              <div
+                class="daw-gen-pool-chips"
+                title={
+                  props.gen.patternPool.length > 0
+                    ? `Section pattern pool (${props.gen.patternPool.length}): ${props.gen.patternPool.join(', ')}`
+                    : 'No patterns assigned in this section'
+                }
+              >
                 <Show
                   when={props.gen.patternPool.length > 0}
                   fallback={
@@ -434,6 +441,18 @@ function PartGenerationPanel(props: {
                   </For>
                 </Show>
               </div>
+              <span
+                class="daw-gen-pool-count"
+                title={
+                  props.gen.patternPool.length > 0
+                    ? `All ${props.gen.patternPool.length} candidate patterns: ${props.gen.patternPool.join(', ')}`
+                    : 'Resting in section'
+                }
+              >
+                {props.gen.patternPool.length > 0
+                  ? `${props.gen.patternPool.length} pats`
+                  : '0 pats'}
+              </span>
             </>
           }
         >
@@ -467,43 +486,23 @@ function PartGenerationPanel(props: {
         class="daw-gen-rigging dj-mono"
         aria-label="Note selection rigging pipeline"
       >
-        <Show
-          when={props.gen.riggingSteps.length > 0}
-          fallback={
-            <span class="daw-rig-step">
-              <em>Status</em>{' '}
-              {props.gen.status === 'waiting'
-                ? `Queued (${props.gen.windowLabel}) · ${props.gen.statusLabel}`
-                : props.gen.status === 'done'
-                  ? `Completed (${props.gen.windowLabel})`
-                  : `Resting in ${props.gen.sectionName}`}
-            </span>
-          }
-        >
-          <For each={props.gen.riggingSteps}>
-            {(step, idx) => (
-              <>
-                <span
-                  class={{
-                    'daw-rig-step': true,
-                    mint: step.tone === 'mint',
-                    pink: step.tone === 'pink',
-                    amber: step.tone === 'amber',
-                    violet: step.tone === 'violet',
-                  }}
-                  title={step.title}
-                >
-                  <em>{step.stage}</em> {step.value}
-                </span>
-                <Show when={idx() < props.gen.riggingSteps.length - 1}>
-                  <span class="daw-rig-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </Show>
-              </>
-            )}
-          </For>
-        </Show>
+        <For each={props.gen.riggingSteps}>
+          {(step) => (
+            <div
+              class={{
+                'daw-rig-cell': true,
+                mint: step.tone === 'mint',
+                pink: step.tone === 'pink',
+                amber: step.tone === 'amber',
+                violet: step.tone === 'violet',
+              }}
+              title={step.title}
+            >
+              <span class="daw-rig-stage">{step.stage}</span>
+              <strong class="daw-rig-val">{step.value}</strong>
+            </div>
+          )}
+        </For>
       </div>
 
       <Show
@@ -885,7 +884,7 @@ function InstrumentPanel(props: {
 
   return (
     <Show when={hasMod()}>
-      <article class="daw-panel">
+      <article class={{ 'daw-panel': true, drums: role() === 'drums' }}>
         <header class="daw-panel-head">
           <div class="daw-panel-title-wrap">
             <span class={{ 'daw-led': true, on: isLit() }} />
