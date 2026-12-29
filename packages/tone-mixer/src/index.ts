@@ -46,3 +46,20 @@ export {
   type StripProps,
   useConsole,
 } from './console/index.js'
+export {
+  AutoWah,
+  type AutoWahProps,
+  Overdrive,
+  type OverdriveMode,
+  type OverdriveProps,
+  Phaser,
+  type PhaserProps,
+  Rotary,
+  type RotaryProps,
+  type RotarySpeed,
+  TapeDelay,
+  type TapeDelayProps,
+  type TapeDelaySubdivision,
+  Tremolo,
+  type TremoloProps,
+} from './pedals/index.js'
