@@ -122,9 +122,15 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
       leadCounts.set(leadProfile, (leadCounts.get(leadProfile) ?? 0) + 1)
 
       // Drums rotate strictly within compatible kit pool.
-      expect(['gated-80s', 'cinema-drums']).toContain(
-        mutated.parts.drums?.profile
-      )
+      expect([
+        'gated-80s',
+        'cinema-drums',
+        'linndrum',
+        'tr-808',
+        'tr-909',
+        'simmons-hex',
+        'industrial-forge',
+      ]).toContain(mutated.parts.drums?.profile)
       // sub-drone in grid/tron never rotates.
       expect(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
         'sub-drone'

@@ -245,6 +245,15 @@ function DrumPads(props: {
   )
 }
 
+const KEYBOARD_RANGES: Readonly<
+  Record<string, { readonly low: number; readonly high: number }>
+> = {
+  bass: { low: 28, high: 55 }, // E1–G3
+  chords: { low: 48, high: 77 }, // C3–F5
+  arp: { low: 48, high: 96 }, // C3–C7
+  lead: { low: 55, high: 91 }, // G3–G6
+}
+
 /**
  * Scrollable Modular DAW Rack showing every active synth/drum instrument,
  * SVG rotary arc knobs, real-time MIDI keyboard / drum pads, channel inserts,
@@ -324,8 +333,8 @@ export function DawRack(props: DawRackProps): JSX.Element {
                   when={part === 'drums'}
                   fallback={
                     <MiniKeyboard
-                      low={part === 'bass' ? 24 : 48}
-                      high={part === 'bass' ? 55 : 79}
+                      low={KEYBOARD_RANGES[part]?.low ?? 48}
+                      high={KEYBOARD_RANGES[part]?.high ?? 79}
                       activeNotes={props.activeNotes[part]}
                       playing={props.playing}
                     />

@@ -7,7 +7,15 @@ const clamp = (value: number, low: number, high: number): number =>
 
 /** Compatible synth & drum kit cast pools rotated deterministically per song seed. */
 const CAST_POOLS = {
-  drums: ['gated-80s', 'cinema-drums'],
+  drums: [
+    'gated-80s',
+    'cinema-drums',
+    'linndrum',
+    'tr-808',
+    'tr-909',
+    'simmons-hex',
+    'industrial-forge',
+  ],
   bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
   chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],

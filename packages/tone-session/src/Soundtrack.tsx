@@ -38,6 +38,8 @@ import {
   phrasePhaseAt,
 } from './mixEngineer.js'
 import {
+  BACKBEAT_DELAY_MS,
+  grooveForStyle,
   type ProductionMode,
   type ResolvedProduction,
   resolveProduction,
@@ -268,6 +270,7 @@ function SoundtrackRoom(props: {
   dnaStrength: number
   mixEngineer: MixEngineer
   synthFactory?: SynthInstrumentFactory | undefined
+  backbeatDelayMs: number
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -368,7 +371,11 @@ function SoundtrackRoom(props: {
   // Warm the first window immediately so the very first step has notes ready.
   const initial = untrack(() => props.window).advance(0, latestMoods)
   if (initial.changed) {
-    sequencer.load(initial.clips, { loop: false, from: initial.from })
+    sequencer.load(initial.clips, {
+      loop: false,
+      from: initial.from,
+      backbeatDelayMs: untrack(() => props.backbeatDelayMs),
+    })
   }
 
   // Advance the rolling window as the clock ticks.
@@ -420,7 +427,11 @@ function SoundtrackRoom(props: {
       props.onStepIndex(index)
       const update = props.window.advance(index, latestMoods)
       if (update.changed) {
-        sequencer.load(update.clips, { loop: false, from: update.from })
+        sequencer.load(update.clips, {
+          loop: false,
+          from: update.from,
+          backbeatDelayMs: props.backbeatDelayMs,
+        })
       }
       const bar = Math.floor(index / STEPS_PER_BAR)
       if (bar !== lastReportedBar) {
@@ -712,6 +723,9 @@ function SoundtrackPlayer(props: {
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
           synthFactory={props.synthFactory}
+          backbeatDelayMs={
+            props.production.humanize === undefined ? 0 : BACKBEAT_DELAY_MS
+          }
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
@@ -752,7 +766,17 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
-  const production = createMemo(() => resolveProduction(props.production))
+  const production = createMemo(() => {
+    const resolved = resolveProduction(props.production)
+    if (props.production === undefined || props.production === 'studio') {
+      const styleName =
+        typeof props.style === 'string'
+          ? props.style
+          : playlist().sheets[0]?.style
+      return { ...resolved, humanize: grooveForStyle(styleName) }
+    }
+    return resolved
+  })
 
   return (
     <Show when={hasSheets()}>
