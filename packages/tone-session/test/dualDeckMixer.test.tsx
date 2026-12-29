@@ -245,6 +245,34 @@ describe('Dual-Deck DJ Mixer (Wave C)', () => {
     expect(dualPhases.has('PLAYING_B')).toBe(true)
   }, 30_000)
 
+  it('emits live plan, spotlight, and onLiveRig introspection in dualDeck mode', async () => {
+    let statusWithPlan = 0
+    let statusWithSpotlight = 0
+    let liveRigCalls = 0
+
+    await renderChannels(1.5, () => (
+      <DjSoundtrack
+        station="synthwave-fm"
+        seed="dual-introspect"
+        dualDeck={true}
+        overlapBars={2}
+        barsPerTrack={16}
+        fade={0}
+        onStatus={(status) => {
+          if (status.plan !== undefined) statusWithPlan++
+          if (status.spotlight !== undefined) statusWithSpotlight++
+        }}
+        onLiveRig={() => {
+          liveRigCalls++
+        }}
+      />
+    ))
+
+    expect(statusWithPlan).toBeGreaterThan(0)
+    expect(statusWithSpotlight).toBeGreaterThan(0)
+    expect(liveRigCalls).toBeGreaterThan(0)
+  }, 30_000)
+
   it('validates MasterProfile (tapeDrive, ceilingDb, limiter, warmthLowpassHz, compressor) and exports PreDelay', () => {
     expect(typeof PreDelay).toBe('function')
     const result = readSession({

@@ -134,8 +134,11 @@ export interface DjSnapshot {
   readonly station: DjStation
   readonly autoRotate: EngineSnapshot['autoRotate']
   readonly barsPerTrack: number
+  readonly trackBars: number
   readonly barInTrack: number
   readonly totalBars: number
+  readonly transitionStartBar: number
+  readonly transitionEndBar: number
   readonly barsToTransition: number
   readonly inTransitionZone: boolean
   readonly current: DjTrack
@@ -245,15 +248,41 @@ function toUiTrack(track: EngineTrack, station: EngineStation): DjTrack {
 }
 
 export function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
+  const sectionSum = snap.current.sheet.sections.reduce(
+    (sum, s) => sum + s.bars,
+    0
+  )
+  const trackBars = Math.max(
+    1,
+    sectionSum > 0 ? sectionSum : (snap.current.targetBars ?? snap.barsPerTrack)
+  )
+  const overlapBars = Math.min(4, trackBars)
+  const rawCueOut = snap.current.sheet.cueSheet?.mixOutStartBar
+  const minStart = Math.max(4, trackBars - 16)
+  const maxStart = Math.max(0, trackBars - overlapBars)
+  const transitionStartBar =
+    rawCueOut !== undefined
+      ? Math.max(minStart, Math.min(maxStart, rawCueOut))
+      : maxStart
+  const transitionEndBar = Math.min(trackBars, transitionStartBar + overlapBars)
+  const barsToTransition = Math.max(
+    0,
+    transitionStartBar - snap.trackBarsPlayed
+  )
+  const inTransitionZone = snap.trackBarsPlayed >= transitionStartBar
+
   return {
     raw: snap,
     station: toUiStation(snap.station),
     autoRotate: snap.autoRotate,
     barsPerTrack: snap.barsPerTrack,
+    trackBars,
     barInTrack: snap.trackBarsPlayed,
     totalBars: snap.bar,
-    barsToTransition: snap.barsRemaining,
-    inTransitionZone: snap.barsRemaining <= 4,
+    transitionStartBar,
+    transitionEndBar,
+    barsToTransition,
+    inTransitionZone,
     current: toUiTrack(snap.current, snap.station),
     next: toUiTrack(snap.next, snap.station),
     history: snap.history,

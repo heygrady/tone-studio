@@ -25,7 +25,7 @@ import {
   type DjTelemetryEvent,
   type DjTrack,
 } from './dj/index.js'
-import type { DeckSlotAssignment } from './DualDeckSlot.js'
+import type { DeckBarInspection, DeckSlotAssignment } from './DualDeckSlot.js'
 import { DualDeckSoundtrack } from './DualDeckSoundtrack.js'
 import type { MixEngineer } from './mixEngineer.js'
 import { type ProductionMode, resolveProduction } from './production.js'
@@ -335,7 +335,8 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const handleDualDeckBar = (
     bar: number,
     at: number,
-    mixSnap: DeckMixerSnapshot
+    mixSnap: DeckMixerSnapshot,
+    inspection?: DeckBarInspection
   ) => {
     lastHandledBar = bar
     const prevSnap = dj.snapshot()
@@ -377,14 +378,19 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     }
 
     const liveSnap = dj.snapshot()
-    if (liveSnap.current.key !== lastDualKey) {
-      lastDualKey = liveSnap.current.key
-      props.onKeyChange?.(liveSnap.current.key)
+    const liveKey = inspection?.key ?? liveSnap.current.key
+    if (liveKey !== lastDualKey) {
+      lastDualKey = liveKey
+      props.onKeyChange?.(liveKey)
     }
     props.onStatus?.({
       bar,
       at,
       activeSheet: liveSnap.current.sheet.name,
+      ...(inspection?.plan !== undefined && { plan: inspection.plan }),
+      ...(inspection?.spotlight !== undefined && {
+        spotlight: inspection.spotlight,
+      }),
       ...(liveSnap.pendingHandoff !== undefined && {
         pendingSheet: liveSnap.pendingHandoff.target.sheet.name,
         switchBar: liveSnap.pendingHandoff.switchBar,
@@ -506,6 +512,9 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
           onBar={handleDualDeckBar}
           onMixerSnapshot={props.onDeckMixerSnapshot}
           onActivity={props.onActivity}
+          onLiveRig={props.onLiveRig}
+          onHealthEvent={props.onHealthEvent}
+          onHealthSnapshot={props.onHealthSnapshot}
         />
       )}
     </Show>
