@@ -14,7 +14,7 @@ export const RANGES: Record<
 > = {
   bass: { low: 28, high: 55 }, // E1 to G3
   chords: { low: 50, high: 76 }, // D3 to E5
-  arp: { low: 48, high: 96 }, // C3 to C7
+  arp: { low: 48, high: 86 }, // C3 to D6
   lead: { low: 55, high: 91 }, // G3 to G6
 }
 
