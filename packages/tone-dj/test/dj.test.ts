@@ -46,7 +46,7 @@ describe('Camelot harmonic mixing', () => {
 })
 
 describe('DJ stations', () => {
-  it('defines all 7 stations with 6-step journey arcs and valid tempo windows', () => {
+  it('defines all 9 stations with 6-step journey arcs and valid tempo windows', () => {
     expect(DJ_STATION_IDS).toEqual([
       'synthwave-fm',
       'nightdrive-radio',
@@ -55,6 +55,8 @@ describe('DJ stations', () => {
       'deep-space',
       'solar-flare',
       'forge-dark',
+      'french-disco',
+      'space-prog',
     ])
     for (const id of DJ_STATION_IDS) {
       const station = DJ_STATIONS[id]

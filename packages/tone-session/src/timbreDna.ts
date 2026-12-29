@@ -26,6 +26,32 @@ export function selectDrumRoom(seed: Seed): DrumRoomArchetype {
 
 type CastPart = keyof typeof CAST_POOLS
 
+const GENRE_CAST_POOLS: readonly Readonly<
+  Record<CastPart, readonly string[]>
+>[] = [
+  {
+    drums: ['linndrum', 'tr-909'],
+    bass: ['slap-bass', 'moog-bass'],
+    chords: ['rhodes-suitcase', 'cinema-strings'],
+    arp: ['funk-strat', 'funk-clav'],
+    lead: ['disco-organ', 'analog-brass'],
+  },
+  {
+    drums: ['cinema-drums', 'gated-80s'],
+    bass: ['moog-bass', 'sub-drone'],
+    chords: ['hammond-b3', 'farfisa-prog', 'hybrid-strings'],
+    arp: ['pink-arp-guitar', 'nylon-pluck'],
+    lead: ['gilmour-lead', 'cs80-sweep'],
+  },
+]
+
+function resolveCastPool(part: CastPart, profile: string): readonly string[] {
+  for (const genrePool of GENRE_CAST_POOLS) {
+    if (genrePool[part].includes(profile)) return genrePool[part]
+  }
+  return CAST_POOLS[part]
+}
+
 function maybeRotateProfile<T extends { profile: string }>(
   part: CastPart,
   own: T | undefined,
@@ -33,7 +59,7 @@ function maybeRotateProfile<T extends { profile: string }>(
   scale: number
 ): T | undefined {
   if (own === undefined) return undefined
-  const pool: readonly string[] = CAST_POOLS[part]
+  const pool = resolveCastPool(part, own.profile)
   if (scale < 0.65 || !pool.includes(own.profile)) return own
   // ~50% of seeds deterministically cast a sibling voice for variety while
   // keeping channel level, inserts, and panning strictly intact.

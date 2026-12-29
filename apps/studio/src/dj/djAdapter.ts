@@ -61,6 +61,8 @@ const SHORT_LABELS: Readonly<Record<DjStationId, string>> = {
   'deep-space': 'Deep Space',
   'solar-flare': 'Solar Flare',
   'forge-dark': 'Forge Dark',
+  'french-disco': 'French Disco',
+  'space-prog': 'Space Prog',
 }
 
 function toUiStation(station: EngineStation): DjStation {

@@ -64,8 +64,8 @@ In the order in which they are done, together with the ones from music.
 | Wave | Ticket | Summary |
 | --- | --- | --- |
 | A | [261229-wave-a-pure-synth-cores-and-pedals](tickets/open/261229-wave-a-pure-synth-cores-and-pedals.md) | Done (`3987668`): Rust/WASM `plucked-string` & `drawbar-organ`, 10 pure-synth profiles, 6-pedal zero-churn Stompbox Board |
-| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/open/261229-wave-b-song-arrangement-cue-sheets.md) | Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
-| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/open/261229-wave-b-genre-pack-v2-decoupling.md) | `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
+| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/open/261229-wave-b-song-arrangement-cue-sheets.md) | Done (`fa7de23`): Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
+| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/open/261229-wave-b-genre-pack-v2-decoupling.md) | Done (`fa7de23`): `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
 | C | [261229-wave-c-dual-deck-dj-mixer](tickets/open/261229-wave-c-dual-deck-dj-mixer.md) | True Dual-Deck `DeckMixer` (3-band Kill EQ, Color FX, equal-power crossfader, isolated wet tails) |
 | C | [261229-wave-c-genre2-disco-and-genre3-space-prog](tickets/open/261229-wave-c-genre2-disco-and-genre3-space-prog.md) | Genre #2 Disco / French House & Genre #3 80s Pink Floyd / Space-Prog (100% pure synthesis, zero samples) |
 
