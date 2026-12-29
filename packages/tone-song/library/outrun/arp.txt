@@ -265,3 +265,163 @@ bar 1   1e+a 2e+a 3e+a 4e+a
 notes   158. .58. 135. .35.
 octave  vvv. .vv. vvv. .vv.
 loud    X.o. .o.. X.o. .o..
+
+pattern: lydian-shimmer-1
+part: arp
+in: key
+note: Radiant two-bar shimmer leaning on the raised fourth for bright starlight glow.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 4.5. 8.5. 4.3.
+octave  v.v. v.v. v.v. v.v.
+loud    o.o. X.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1.4. 5.7. 8.9. 5.4.
+octave  v.v. v.v. v.v. v.v.
+loud    o.o. X.o. X.o. o.o.
+
+pattern: solar-cascade-1
+part: arp
+in: key
+note: Joyous falling-and-rising two-bar cascade touching nine, five, and four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   9.8. 5.4. 3.5. 8.5.
+octave  v.v. v.v. v.v. v.v.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   8.5. 4.3. 1.3. 5.8.
+octave  v.v. v.v. v.v. v.v.
+loud    X.o. o.o. o.o. X.o.
+
+pattern: flare-bell-1
+part: arp
+in: key
+note: Buoyant sparkling bell figure dancing across fifth, octave, and fourth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5..8 ..4. 5..9 ..8.
+octave  v..v ..v. v..v ..v.
+loud    X..o ..o. X..o ..o.
+
+pattern: phryg-crawl-1
+part: arp
+in: key
+note: Menacing pedal-point ostinato rubbing the second degree against the root.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1215 1231 1215 1321
+octave  vvvv vvvv vvvv vvvv
+loud    X.o. X.o. X.o. o.o.
+
+pattern: forge-ostinato-1
+part: arp
+in: key
+note: Relentless two-bar darksynth sixteenth ostinato circling root, fifth, and sixth.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1516 1512 1516 1532
+octave  vvvv vvvv vvvv vvvv
+loud    X..o X..o X..o o..o
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1518 1516 1512 5321
+octave  vvvv vvvv vvvv vvvv
+loud    X..o X..o X..o X.o.
+
+pattern: dark-saw-1
+part: arp
+in: chord
+note: Biting syncopated sixteenth sawtooth chop leaving tight industrial rests.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.15 .8.5 1.13 .5.1
+octave  v.vv .v.v v.vv .v.v
+loud    X.oX .o.o X.oX .o.o
+
+pattern: celesta-drift-1
+part: arp
+in: key
+note: Wide airy celesta droplets spaced generously across two calm bars.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1... ..5. .... 9...
+octave  v... ..v. .... v...
+loud    o... ..o. .... o...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   ..8. .... 5... ..3.
+octave  ..v. .... v... ..v.
+loud    ..o. .... o... ..o.
+
+pattern: pulsar-bell-1
+part: arp
+in: key
+note: Distant repeating deep-space beacon bell echoing fifths and ninths.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   5--- .... 9--- ....
+octave  v... .... v... ....
+loud    o... .... o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   .... 8--- .... 5---
+octave  .... v... .... v...
+loud    .... o... .... o...
+
+pattern: nebula-chime-1
+part: arp
+in: chord
+note: Unhurried wide chord chimes hanging softly inside ambient space.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1--- ..8. .... 5---
+octave  v... ..v. .... v...
+loud    o... ..o. .... o...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   3--- .... 8--- ..5.
+octave  v... .... v... ..v.
+loud    o... .... o... ..o.
+
+pattern: spiccato-arp-1
+part: arp
+in: chord
+note: Tight driving sixteenth cello and viola ostinato anchored on the root.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1115 1118 1115 1135
+octave  vvvv vvvv vvvv vvvv
+loud    X..o X..o X..o X.o.
+
+pattern: lightcycle-1
+part: arp
+in: key
+note: Hypnotic high-velocity sixteenth cycling motif for cinematic chases.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1565 1532 1565 1535
+octave  vvvv vvvv vvvv vvvv
+loud    X... ..o. X... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1585 6535 1585 6532
+octave  vvvv vvvv vvvv vvvv
+loud    X... ..o. X... ..o.
+
+pattern: tron-pulse-arp-1
+part: arp
+in: key
+note: Sleek rising orchestral ostinato accelerating toward the bar-two peak.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 1.5. 1.6. 1.5.
+octave  v.v. v.v. v.v. v.v.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1585 1585 1685 1532
+octave  vvvv vvvv vvvv vvvv
+loud    X.o. X.o. X.o. o.o.
