@@ -620,6 +620,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'pre-chorus',
         role: 'build',
+        moment: 'stop-time',
         bars: 4,
         harmonyRole: 'tension',
         drums: 'build',

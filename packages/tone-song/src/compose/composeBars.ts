@@ -145,11 +145,12 @@ function findLanding(
     const lands = usePattern('fill', before, library)?.lands
     if (lands) return land(lands, place.section, bar - place.start)
   }
-  // Guarantee a crash/ride landing on bar 1 of peak/chorus sections even out of drumless breaks.
+  // Guarantee a crash/ride landing on bar 1 of peak/chorus or final-chorus-lift sections.
   if (
     guaranteePeakCrash &&
     bar === place.start &&
-    place.section.role === 'peak'
+    (place.section.role === 'peak' ||
+      place.section.moment === 'final-chorus-lift')
   ) {
     const voice =
       place.sheet.style === 'dreamwave' || place.sheet.style === 'ambient'
@@ -410,6 +411,31 @@ export function composeBars(
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
+      }
+      // Declarative `stop-time` moment: dramatic beat-1 stab + band breath on final bar.
+      if (
+        plan.place.section.moment === 'stop-time' &&
+        inSection === plan.place.section.bars - 1 &&
+        (part === 'drums' ||
+          part === 'bass' ||
+          part === 'chords' ||
+          part === 'arp')
+      ) {
+        inBar = inBar
+          .filter((n) => n.step === barStart)
+          .map((n) => ({ ...n, length: Math.min(n.length, 2) }))
+      }
+      // Declarative `final-chorus-lift` moment: climax loudness & presence lift.
+      if (
+        effects &&
+        plan.place.section.moment === 'final-chorus-lift' &&
+        (part === 'lead' || part === 'drums' || part === 'arp')
+      ) {
+        const boost = part === 'lead' ? 8 : 4
+        inBar = inBar.map((n) => ({
+          ...n,
+          loudness: Math.min(127, n.loudness + boost),
+        }))
       }
       if (isPreSwitch) {
         if (txStyle === 'bass-swap') {
