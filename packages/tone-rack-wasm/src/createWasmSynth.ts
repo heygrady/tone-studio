@@ -622,7 +622,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.75,
         drift: 0.12,
       },
-      gainTrimDb: -0.8,
+      gainTrimDb: -2.0,
     },
     'gilmour-lead': {
       core: 'plucked-string',
