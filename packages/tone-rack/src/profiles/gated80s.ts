@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** A tom in a big room whose sound is cut off. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -5,
+  level: -3.5,
   pan,
   drive: 1.5,
   layers: [
@@ -23,8 +23,15 @@ const hat = (decay: number, level: number, pan: number): Drum => ({
   pan,
   drive: 2.0,
   layers: [
-    { source: { metal: 540 }, level: 1, decay, above: 7000 },
-    { source: 'noise', level: 0.5, decay, above: 7000 },
+    { source: { metal: 540 }, level: 1, decay, above: 4500, below: 11500 },
+    { source: 'noise', level: 0.5, decay, above: 4800, below: 11000 },
+    {
+      source: { metal: 780 },
+      level: 0.65,
+      decay: 0.012,
+      above: 2600,
+      below: 8500,
+    },
   ],
 })
 
@@ -92,43 +99,92 @@ export const gated80s: DrumProfile = {
         { source: 'noise', level: 0.3, decay: 0.012, above: 500 },
       ],
     },
-    hat: hat(0.018, -3, 0.18),
-    open: hat(0.12, -6, 0.22),
+    hat: hat(0.042, -5.5, 0.18),
+    open: hat(0.19, -5, 0.22),
     tomhi: tom(165, -0.55),
     tommid: tom(120, 0),
     tomlo: tom(85, 0.55),
     crash: {
-      level: -6,
+      level: -4.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
-        { source: { metal: 430 }, level: 0.4, decay: 0.6, above: 3900 },
-        { source: 'noise', level: 0.65, decay: 0.6, above: 3900 },
-        { source: 'noise', level: 0.6, decay: 0.1, above: 3900 },
+        {
+          source: { metal: 380 },
+          level: 0.55,
+          decay: 0.65,
+          above: 1800,
+          below: 8500,
+        },
+        {
+          source: 'noise',
+          level: 0.65,
+          decay: 0.6,
+          above: 2400,
+          below: 10500,
+        },
+        {
+          source: 'noise',
+          level: 0.6,
+          decay: 0.12,
+          above: 1600,
+          below: 8500,
+        },
       ],
     },
     ride: {
-      level: -6,
+      level: -7,
       pan: -0.25,
       drive: 1.9,
       layers: [
-        { source: { metal: 620 }, level: 1, decay: 0.35, above: 4200 },
-        { source: 'noise', level: 0.2, decay: 0.06, above: 4200 },
+        {
+          source: { metal: 620 },
+          level: 1,
+          decay: 0.35,
+          above: 2600,
+          below: 9800,
+        },
+        {
+          source: 'noise',
+          level: 0.22,
+          decay: 0.06,
+          above: 3000,
+          below: 10000,
+        },
+        {
+          source: { sine: [3400, 3000], fall: 0.008 },
+          level: 0.45,
+          decay: 0.016,
+        },
       ],
     },
     shaker: {
-      level: -11,
+      level: -9.5,
       pan: -0.4,
       drive: 1.8,
-      layers: [{ source: 'noise', level: 1, decay: 0.03, above: 6000 }],
+      layers: [
+        { source: 'noise', level: 1, decay: 0.032, above: 3600, below: 10500 },
+      ],
     },
     tamb: {
       level: -10,
       pan: 0.4,
       drive: 1.8,
       layers: [
-        { source: { metal: 1900 }, level: 1, decay: 0.05, above: 6000 },
-        { source: 'noise', level: 0.3, decay: 0.05, above: 6000 },
+        {
+          source: { metal: 1900 },
+          level: 1,
+          decay: 0.05,
+          above: 3800,
+          below: 10500,
+        },
+        {
+          source: 'noise',
+          level: 0.3,
+          decay: 0.05,
+          above: 3800,
+          below: 10500,
+        },
       ],
     },
     cowbell: {

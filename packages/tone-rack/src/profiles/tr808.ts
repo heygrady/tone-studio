@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Classic pure sine TR-808 tom with warm mellow ring. */
 const tom = (hz: number, pan: number): Drum => ({
-  level: -5,
+  level: -3.5,
   pan,
   drive: 1.0,
   layers: [
@@ -14,7 +14,16 @@ const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
   pan,
   drive: 2.0,
-  layers: [{ source: { metal: 620 }, level: 1, decay, above: 7600 }],
+  layers: [
+    { source: { metal: 620 }, level: 1, decay, above: 4600, below: 11500 },
+    {
+      source: { metal: 800 },
+      level: 0.6,
+      decay: 0.012,
+      above: 2800,
+      below: 8800,
+    },
+  ],
 })
 
 export const tr808: DrumProfile = {
@@ -70,8 +79,8 @@ export const tr808: DrumProfile = {
         { source: { sine: [1650, 1520], fall: 0.006 }, level: 1, decay: 0.01 },
       ],
     },
-    hat: hat(0.016, 2, 0.18),
-    open: hat(0.16, -2, 0.22),
+    hat: hat(0.04, -3.5, 0.18),
+    open: hat(0.22, -3, 0.22),
     tomhi: tom(160, -0.55),
     tommid: tom(115, 0),
     tomlo: tom(80, 0.55),
@@ -80,28 +89,68 @@ export const tr808: DrumProfile = {
       pan: -0.15,
       drive: 2.0,
       layers: [
-        { source: { metal: 420 }, level: 0.65, decay: 0.58, above: 4400 },
-        { source: 'noise', level: 0.45, decay: 0.42, above: 4600 },
+        {
+          source: { metal: 360 },
+          level: 0.65,
+          decay: 0.58,
+          above: 1800,
+          below: 8500,
+        },
+        {
+          source: 'noise',
+          level: 0.5,
+          decay: 0.45,
+          above: 2400,
+          below: 10200,
+        },
+        {
+          source: 'noise',
+          level: 0.5,
+          decay: 0.11,
+          above: 1600,
+          below: 8200,
+        },
       ],
     },
     ride: {
-      level: -5.5,
+      level: -7,
       pan: -0.25,
       drive: 1.9,
-      layers: [{ source: { metal: 640 }, level: 1, decay: 0.34, above: 4800 }],
+      layers: [
+        {
+          source: { metal: 640 },
+          level: 1,
+          decay: 0.34,
+          above: 2600,
+          below: 9800,
+        },
+        {
+          source: { sine: [3300, 2950], fall: 0.008 },
+          level: 0.45,
+          decay: 0.016,
+        },
+      ],
     },
     shaker: {
-      level: -10,
+      level: -9,
       pan: -0.4,
       drive: 1.8,
-      layers: [{ source: 'noise', level: 1, decay: 0.024, above: 6800 }],
+      layers: [
+        { source: 'noise', level: 1, decay: 0.026, above: 3600, below: 10500 },
+      ],
     },
     tamb: {
-      level: -8.5,
+      level: -9.5,
       pan: 0.4,
       drive: 1.8,
       layers: [
-        { source: { metal: 1850 }, level: 1, decay: 0.045, above: 6200 },
+        {
+          source: { metal: 1850 },
+          level: 1,
+          decay: 0.045,
+          above: 3800,
+          below: 10500,
+        },
       ],
     },
     cowbell: {

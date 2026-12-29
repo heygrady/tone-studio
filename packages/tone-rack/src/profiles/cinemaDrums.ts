@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Deep cinematic taiko/industrial tom with tight punch and resonant low tail. */
 const taiko = (hz: number, pan: number): Drum => ({
-  level: -4,
+  level: -3.5,
   pan,
   drive: 2,
   layers: [
@@ -24,8 +24,15 @@ const hat = (decay: number, level: number, pan: number): Drum => ({
   pan,
   drive: 2.0,
   layers: [
-    { source: { metal: 610 }, level: 1, decay, above: 7500 },
-    { source: 'noise', level: 0.6, decay, above: 8000 },
+    { source: { metal: 610 }, level: 1, decay, above: 4600, below: 11500 },
+    { source: 'noise', level: 0.6, decay, above: 5000, below: 11500 },
+    {
+      source: { metal: 820 },
+      level: 0.65,
+      decay: 0.012,
+      above: 2800,
+      below: 8800,
+    },
   ],
 })
 
@@ -97,43 +104,92 @@ export const cinemaDrums: DrumProfile = {
         { source: 'noise', level: 0.35, decay: 0.01, above: 900 },
       ],
     },
-    hat: hat(0.015, -3, 0.18),
-    open: hat(0.11, -6.5, 0.22),
+    hat: hat(0.038, -5.5, 0.18),
+    open: hat(0.18, -7, 0.22),
     tomhi: taiko(140, -0.55),
     tommid: taiko(98, 0),
     tomlo: taiko(66, 0.55),
     crash: {
-      level: -6,
+      level: -4.5,
       pan: -0.15,
       drive: 2.0,
       layers: [
-        { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 3900 },
-        { source: 'noise', level: 0.65, decay: 0.65, above: 3900 },
-        { source: 'noise', level: 0.6, decay: 0.09, above: 3900 },
+        {
+          source: { metal: 360 },
+          level: 0.55,
+          decay: 0.65,
+          above: 1800,
+          below: 8500,
+        },
+        {
+          source: 'noise',
+          level: 0.65,
+          decay: 0.65,
+          above: 2400,
+          below: 10500,
+        },
+        {
+          source: 'noise',
+          level: 0.6,
+          decay: 0.11,
+          above: 1600,
+          below: 8500,
+        },
       ],
     },
     ride: {
-      level: -6.5,
+      level: -7,
       pan: -0.25,
       drive: 1.9,
       layers: [
-        { source: { metal: 680 }, level: 1, decay: 0.32, above: 4500 },
-        { source: 'noise', level: 0.22, decay: 0.05, above: 4500 },
+        {
+          source: { metal: 680 },
+          level: 1,
+          decay: 0.32,
+          above: 2800,
+          below: 10000,
+        },
+        {
+          source: 'noise',
+          level: 0.22,
+          decay: 0.05,
+          above: 3000,
+          below: 10000,
+        },
+        {
+          source: { sine: [3500, 3100], fall: 0.008 },
+          level: 0.45,
+          decay: 0.016,
+        },
       ],
     },
     shaker: {
-      level: -10.5,
+      level: -9,
       pan: -0.4,
       drive: 1.8,
-      layers: [{ source: 'noise', level: 1, decay: 0.025, above: 6500 }],
+      layers: [
+        { source: 'noise', level: 1, decay: 0.028, above: 3800, below: 10500 },
+      ],
     },
     tamb: {
       level: -10,
       pan: 0.4,
       drive: 1.8,
       layers: [
-        { source: { metal: 2100 }, level: 1, decay: 0.045, above: 6500 },
-        { source: 'noise', level: 0.3, decay: 0.045, above: 6500 },
+        {
+          source: { metal: 2100 },
+          level: 1,
+          decay: 0.045,
+          above: 4000,
+          below: 10500,
+        },
+        {
+          source: 'noise',
+          level: 0.3,
+          decay: 0.045,
+          above: 4000,
+          below: 10500,
+        },
       ],
     },
     cowbell: {

@@ -181,11 +181,15 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         activeOpenHats.delete(hit)
         disposeNode(hit)
       }
+      // Compensate Tone.Panner's -3.01 dB (1/sqrt(2)) mono-to-stereo equal-power
+      // center attenuation so panned voices (hats, cymbals, toms) match center
+      // voices (kick, snare, clap) and offline drumsOffline.ts parity.
+      const panComp = place ? Math.SQRT2 : 1
       hit.start(
         at,
         0,
         undefined,
-        velocityToGain(loudness, 'percussive') * rrGain
+        velocityToGain(loudness, 'percussive') * rrGain * panComp
       )
 
       if (voice === 'hat') {
