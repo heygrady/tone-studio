@@ -37,6 +37,7 @@ import {
   type MixEngineer,
   type MixSpotlight,
   phrasePhaseAt,
+  tonicSubHzFromKey,
 } from './mixEngineer.js'
 import {
   backbeatDelayForStyle,
@@ -567,6 +568,15 @@ function SoundtrackRoom(props: {
     mixStep()
     const target = props.cue === undefined ? undefined : cueMoods(props.cue)
     currentCueMoods = slewCue(currentCueMoods, target)
+    // Keep latestMoods synchronized with slewed cue values so cue-only callers
+    // feed live density/tension/energy into upcoming phrase composition.
+    const explicit = props.moods
+    latestMoods =
+      currentCueMoods === undefined
+        ? explicit
+        : explicit === undefined
+          ? currentCueMoods
+          : { ...currentCueMoods, ...explicit }
     return currentCueMoods
   })
 
@@ -584,6 +594,12 @@ function SoundtrackRoom(props: {
 
   const activeSheetName = createMemo(
     () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name
+  )
+
+  const activeTonic = createMemo(() =>
+    tonicSubHzFromKey(
+      props.window.findKey(Math.floor(step() / STEPS_PER_BAR)).root
+    )
   )
 
   let readyFired = false
@@ -629,6 +645,7 @@ function SoundtrackRoom(props: {
     return props.mixEngineer(dnaRig(), {
       moods: effectiveMoods(),
       phrasePhase: phrasePhaseAt(mixStep(), phraseBars),
+      tonicHz: activeTonic().tonicHz,
       ...(transition !== undefined && { transition }),
       ...(spotlight !== undefined && { spotlight }),
     })
@@ -649,6 +666,7 @@ function SoundtrackRoom(props: {
     <RigConsole
       rig={mixedRig()}
       tempo={delayTempo()}
+      rootMidi={activeTonic().rootMidi}
       patchBay={patchBay}
       synthFactory={props.synthFactory}
       onReady={handleReady}

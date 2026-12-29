@@ -213,6 +213,8 @@ export interface RigConsoleProps {
   rig: Rig
   /** Beats per minute, for tempo-synced delay time. */
   tempo: number
+  /** Active musical tonic MIDI note (folded into sub register) for key-locked ear candy. */
+  rootMidi?: number | undefined
   /** Where each instrument plugs in to receive MIDI. */
   patchBay: PatchBay
   /**
@@ -368,6 +370,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               profile={profile}
               knobs={own.knobs}
               tempo={props.tempo}
+              rootMidi={props.rootMidi}
               plug={plug}
             />
           )}

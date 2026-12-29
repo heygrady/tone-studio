@@ -29,6 +29,48 @@ const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value))
 const between0And1 = (value: number) => clamp(value, 0, 1)
 const clampDb = (value: number) => clamp(value, -60, 12)
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  if (edge0 === edge1) return x >= edge1 ? 1 : 0
+  const t = between0And1((x - edge0) / (edge1 - edge0))
+  return t * t * (3 - 2 * t)
+}
+
+const NOTE_SEMITONE: Readonly<Record<string, number>> = {
+  C: 0,
+  'C#': 1,
+  Db: 1,
+  D: 2,
+  'D#': 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  Gb: 6,
+  G: 7,
+  'G#': 8,
+  Ab: 8,
+  A: 9,
+  'A#': 10,
+  Bb: 10,
+  B: 11,
+}
+
+/**
+ * Resolve a musical tonic name (e.g. `'A'`, `'C'`, `'F#'`, `'Eb'`) to its
+ * sub-bass root MIDI note folded into `E1..D#2` (`28..39`) and frequency in Hz
+ * (`41.2..77.8 Hz`) for key-tracked EQ and key-locked ear-candy DSP.
+ */
+export function tonicSubHzFromKey(root: string): {
+  readonly rootMidi: number
+  readonly tonicHz: number
+} {
+  const token = root.trim().split(/\s+/)[0] ?? 'A'
+  const pc = NOTE_SEMITONE[token] ?? 9
+  const offset = (pc - 4 + 12) % 12
+  const rootMidi = 28 + offset
+  const tonicHz = 440 * 2 ** ((rootMidi - 69) / 12)
+  return { rootMidi, tonicHz }
+}
 
 /** Piecewise-linear curve over `energy` in [0, 1], guaranteed 0 dB at 0.5. */
 function curve(
@@ -109,6 +151,8 @@ export interface MixContext {
   readonly leadActive?: boolean | undefined
   /** Live arrangement spotlight context for solo/break/section automation. */
   readonly spotlight?: MixSpotlight | undefined
+  /** Active song tonic frequency folded into `41..82 Hz` for key-tracked ConsoleEq. */
+  readonly tonicHz?: number | undefined
 }
 
 /**
@@ -151,13 +195,17 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
   const stemOffset = config.stemOffset ?? stemOffsetDb
   const masterCompensation = config.masterCompensation ?? masterCompensationDb
 
-  return (rig, { moods, phrasePhase, transition, leadActive, spotlight }) => {
+  return (
+    rig,
+    { moods, phrasePhase, transition, leadActive, spotlight, tonicHz }
+  ) => {
     if (
       moods === undefined &&
       phrasePhase === undefined &&
       transition === undefined &&
       leadActive === undefined &&
-      spotlight === undefined
+      spotlight === undefined &&
+      tonicHz === undefined
     ) {
       return rig
     }
@@ -184,7 +232,12 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const leadDelayThrow = isPhraseEnd ? 3.5 : isMidBreath ? 2.5 : 0
     const arpDelayThrow = isPhraseEnd ? 1.5 : 0
 
-    const isChorusEnergy = moods !== undefined && moods.energy >= 0.68
+    // Smooth S-curve Verse restraint and Chorus lift (zero step discontinuities,
+    // exact 0 at energy === 0.50).
+    const chorusLift =
+      moods === undefined ? 0 : smoothstep(0.58, 0.72, moods.energy)
+    const verseRestraint =
+      moods === undefined ? 0 : smoothstep(0.5, 0.42, moods.energy)
     const pocketActive = leadActive === true || spotlight?.leadActive === true
     const bassSoloActive = spotlight?.bassSolo === true
     const drumBreakActive = spotlight?.drumBreak === true
@@ -247,30 +300,56 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         partReverbSend -= 3
         nextCrush = 0.45
       }
-      // Verse restraint -> Chorus hero lead presence, bass bite & drum punch lift.
-      if (part === 'lead' && isChorusEnergy) {
-        levelDelta += 0.4
-        if (toneReach > 0) partTone += 0.06
-      } else if (part === 'lead' && moods !== undefined && moods.energy < 0.5) {
-        levelDelta -= 1.2
-        if (toneReach > 0) partTone -= 0.06
+      // Smooth Verse restraint -> Chorus hero lead presence, bass/chord/arp bite & drum punch.
+      if (part === 'lead') {
+        if (chorusLift > 0) {
+          levelDelta += 0.4 * chorusLift
+          if (toneReach > 0) partTone += 0.06 * chorusLift
+        } else if (verseRestraint > 0) {
+          levelDelta -= 1.2 * verseRestraint
+          if (toneReach > 0) partTone -= 0.06 * verseRestraint
+        }
       }
-      if (isBass && isChorusEnergy) {
-        if (toneReach > 0) partTone += 0.06
+      if (isBass && chorusLift > 0) {
+        if (toneReach > 0) partTone += 0.06 * chorusLift
       }
-      if (part === 'chords' && isChorusEnergy) {
-        if (toneReach > 0) partTone += 0.05
+      if (part === 'chords' && chorusLift > 0) {
+        if (toneReach > 0) partTone += 0.05 * chorusLift
       }
-      if (part === 'arp' && isChorusEnergy) {
-        if (toneReach > 0) partTone += 0.05
+      if (part === 'arp' && chorusLift > 0) {
+        if (toneReach > 0) partTone += 0.05 * chorusLift
       }
-      if (part === 'drums' && isChorusEnergy) {
-        partPlateSend += 1.5
-        if (toneReach > 0) partTone += 0.08
+      if (part === 'drums' && chorusLift > 0) {
+        partPlateSend += 1.5 * chorusLift
+        if (toneReach > 0) partTone += 0.08 * chorusLift
       }
 
       let nextInserts = channel.inserts
       let nextEq = channel.eq
+      // Key-track low-mid ConsoleEq carve centers around the active tonic's harmonic series.
+      if (
+        tonicHz !== undefined &&
+        Number.isFinite(tonicHz) &&
+        tonicHz > 0 &&
+        nextEq !== undefined
+      ) {
+        if (isBass) {
+          nextEq = {
+            ...nextEq,
+            midHz: Math.round(clamp(tonicHz * 4, 220, 420)),
+          }
+        } else if (part === 'chords') {
+          nextEq = {
+            ...nextEq,
+            midHz: Math.round(clamp(tonicHz * 4.5, 240, 440)),
+          }
+        } else if (part === 'arp') {
+          nextEq = {
+            ...nextEq,
+            midHz: Math.round(clamp(tonicHz * 5, 280, 480)),
+          }
+        }
+      }
       if (isTensionSection) {
         if (part === 'chords' && nextInserts !== undefined) {
           nextInserts = nextInserts.map((ins) =>
