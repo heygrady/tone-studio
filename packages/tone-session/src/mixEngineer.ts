@@ -224,7 +224,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       // Clarity pocket: yield chords/arp subtly while lead is active.
       if (pocketActive) {
         if (part === 'chords') levelDelta -= 1.5
-        if (part === 'arp') levelDelta -= 1.8
+        if (part === 'arp') levelDelta -= 1
       }
       // Spotlight automation: lean into bass solos and dry/punch drum breaks.
       let nextColor = color

@@ -182,7 +182,15 @@ function CustomSynth(props: {
   plug: (instrument: Instrument) => () => void
 }): JSX.Element {
   const instrument = untrack(() => props.instrument)
-  onCleanup(() => instrument.dispose())
+  onCleanup(() => {
+    if (Tone.getContext().isOffline) {
+      instrument.dispose()
+      return
+    }
+    // Give retiring voices a 350ms release grace window before disposal
+    // so held notes fade out cleanly across track switches without clicking.
+    setTimeout(() => instrument.dispose(), 350)
+  })
   useConnect(instrument.output, useUpstream())
 
   for (const knob of KNOBS) {

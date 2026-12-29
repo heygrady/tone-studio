@@ -25,7 +25,7 @@ export const tron: Rig = {
       profile: 'sub-drone',
       knobs: { tone: 0.48, decay: 0.56, color: 0.2, space: 0.05 },
       channel: {
-        level: 0.5,
+        level: -1.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -39,7 +39,7 @@ export const tron: Rig = {
       profile: 'hybrid-strings',
       knobs: { tone: 0.52, decay: 0.62, color: 0.05, space: 1 },
       channel: {
-        level: -10.5,
+        level: -7,
         pan: 0,
         mute: false,
         duck: 7,
@@ -62,7 +62,7 @@ export const tron: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.62, decay: 0.46, color: 0.14, space: 0.9 },
       channel: {
-        level: -7.5,
+        level: -3.5,
         pan: -0.56,
         mute: false,
         duck: 3,

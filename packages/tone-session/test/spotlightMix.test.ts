@@ -59,7 +59,7 @@ describe('arrangement spotlight automation & console EQ', () => {
     expect(
       (active.parts.arp?.channel.level ?? 0) -
         (base.parts.arp?.channel.level ?? 0)
-    ).toBeCloseTo(-1.8, 5)
+    ).toBeCloseTo(-1.0, 5)
   })
 
   it('leans into bassSolo with level, tone, color, and grit', () => {

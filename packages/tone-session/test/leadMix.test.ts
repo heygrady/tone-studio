@@ -37,7 +37,7 @@ describe('lead stereo staging, clarity pocket & phrase throws', () => {
       (base.parts.arp?.channel.level ?? 0)
 
     expect(chordDelta).toBeCloseTo(-1.5, 1)
-    expect(arpDelta).toBeCloseTo(-1.8, 1)
+    expect(arpDelta).toBeCloseTo(-1.0, 1)
   })
 
   it('tucks lead warmer in verses, lifts presence on chorus energy, and throws delay at phrase tails', () => {

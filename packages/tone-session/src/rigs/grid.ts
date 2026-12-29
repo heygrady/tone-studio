@@ -25,7 +25,7 @@ export const grid: Rig = {
       profile: 'sub-drone',
       knobs: { tone: 0.5, decay: 0.55, color: 0.25, space: 0.1 },
       channel: {
-        level: 2.5,
+        level: -1,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -39,7 +39,7 @@ export const grid: Rig = {
       profile: 'cinema-strings',
       knobs: { tone: 0.54, decay: 0.6, color: 0, space: 1 },
       channel: {
-        level: -10.5,
+        level: -7,
         pan: 0,
         mute: false,
         duck: 7,
@@ -62,7 +62,7 @@ export const grid: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.64, decay: 0.45, color: 0.15, space: 0.9 },
       channel: {
-        level: -7,
+        level: -3.5,
         pan: -0.58,
         mute: false,
         duck: 3,

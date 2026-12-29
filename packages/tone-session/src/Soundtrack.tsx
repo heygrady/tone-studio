@@ -511,10 +511,19 @@ function SoundtrackRoom(props: {
     }
   )
 
-  // Lock delay sync to the active sheet's target tempo rather than the bar-by-bar
-  // tempo glide so PingPongDelay never pitch-warbles across transitions.
-  const delayTempo = createMemo(
-    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).tempo
+  // Lock delay sync to the active track's target tempo and only update when
+  // the active sheet changes so PingPongDelay never chirps mid-glide.
+  const [delayTempo, setDelayTempo] = createSignal(
+    untrack(() => props.window.findSheet(0).tempo)
+  )
+  let lastDelaySheet = untrack(() => props.window.findSheet(0).name)
+  createAudioEffect(
+    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)),
+    (sheet) => {
+      if (sheet.name === lastDelaySheet) return
+      lastDelaySheet = sheet.name
+      setDelayTempo(sheet.tempo)
+    }
   )
 
   // Quantize mix-engineer updates to beat boundaries (every 4 sixteenth steps)

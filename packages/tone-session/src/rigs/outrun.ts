@@ -24,7 +24,7 @@ export const outrun: Rig = {
       profile: 'rolling-saw',
       knobs: { tone: 0.55, decay: 0.5, color: 0.35, space: 0 },
       channel: {
-        level: 2.5,
+        level: -1.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -38,7 +38,7 @@ export const outrun: Rig = {
       profile: 'warm-pad',
       knobs: { tone: 0.52, decay: 0.5, color: 0, space: 1 },
       channel: {
-        level: -12.5,
+        level: -7.5,
         pan: 0,
         mute: false,
         duck: 8,
@@ -61,7 +61,7 @@ export const outrun: Rig = {
       profile: 'glass-pluck',
       knobs: { tone: 0.62, decay: 0.5, color: 0, space: 0.9 },
       channel: {
-        level: -6.5,
+        level: -3,
         pan: -0.55,
         mute: false,
         duck: 3,
@@ -100,5 +100,5 @@ export const outrun: Rig = {
     reverb: { level: 0, decay: 2.6 },
     delay: { level: 0, steps: 3, feedback: 0.32, reverb: -11 },
   },
-  master: { level: -4 },
+  master: { level: -5.5 },
 }

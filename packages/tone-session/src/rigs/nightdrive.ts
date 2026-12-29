@@ -25,7 +25,7 @@ export const nightdrive: Rig = {
       profile: 'fm-bass',
       knobs: { tone: 0.52, decay: 0.55, color: 0.2, space: 0.05 },
       channel: {
-        level: 2,
+        level: -1.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -39,7 +39,7 @@ export const nightdrive: Rig = {
       profile: 'cinema-strings',
       knobs: { tone: 0.5, decay: 0.62, color: 0, space: 1 },
       channel: {
-        level: -10.5,
+        level: -7,
         pan: 0,
         mute: false,
         duck: 7,
@@ -62,7 +62,7 @@ export const nightdrive: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.62, decay: 0.48, color: 0.12, space: 0.9 },
       channel: {
-        level: -7,
+        level: -3,
         pan: -0.54,
         mute: false,
         duck: 3,
