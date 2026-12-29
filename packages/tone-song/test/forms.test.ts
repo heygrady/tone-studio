@@ -11,7 +11,7 @@ import {
 import * as outrun from '../src/outrun.js'
 
 describe('declarative song forms', () => {
-  it('defines eight 64-bar blueprints with valid loop targets', () => {
+  it('defines fourteen genre-native blueprints with valid loop targets', () => {
     expect(FORM_NAMES).toEqual([
       'progressive',
       'verse-chorus',
@@ -21,24 +21,36 @@ describe('declarative song forms', () => {
       'halftime-bridge',
       'cinematic-build',
       'minimal-hypnotic',
+      'disco-groove',
+      'french-filter',
+      'disco-anthem',
+      'prog-suite',
+      'floyd-ballad',
+      'space-odyssey',
     ])
     for (const name of FORM_NAMES) {
       const form = FORMS[name]
       const total = form.sections.reduce((sum, s) => sum + s.bars, 0)
-      expect(total).toBe(64)
+      expect(total).toBeGreaterThanOrEqual(48)
+      expect(total).toBeLessThanOrEqual(64)
+      expect(total % form.phrase).toBe(0)
       expect(form.sections.some((s) => s.name === form.loop)).toBe(true)
     }
   })
 
   it.each(FORM_NAMES)(
-    'assembles, round-trips, and plays a valid 64-bar %s song',
+    'assembles, round-trips, and plays a valid %s song',
     (form) => {
+      const expectedBars = FORMS[form].sections.reduce(
+        (sum, s) => sum + s.bars,
+        0
+      )
       const sheet = assembleSong(
         outrun.library,
         { style: 'nightdrive', form },
         `form-${form}`
       )
-      expect(countBars(sheet)).toBe(64)
+      expect(countBars(sheet)).toBe(expectedBars)
       expect(sheet.phrase).toBe(FORMS[form].phrase)
       expect(sheet.loop).toBe(FORMS[form].loop)
       expect(sheet.sections.map((s) => s.name)).toEqual(
@@ -50,7 +62,7 @@ describe('declarative song forms', () => {
 
       const clips = compose(sheet, outrun.library, sheet.seed, {
         from: 0,
-        to: 64,
+        to: expectedBars,
       })
       expect(clips.length).toBeGreaterThan(0)
     }

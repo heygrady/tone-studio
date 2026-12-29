@@ -44,6 +44,66 @@ export function keyOf({ key: text }: { key: string }): Key {
   return key
 }
 
+const TONIC_NAMES_FLAT = [
+  'C',
+  'Db',
+  'D',
+  'Eb',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'Ab',
+  'A',
+  'Bb',
+  'B',
+] as const
+
+const TONIC_NAMES_SHARP = [
+  'C',
+  'C#',
+  'D',
+  'D#',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'G#',
+  'A',
+  'Bb',
+  'B',
+] as const
+
+/** Format a `Key` as a readable musical key string such as `C major` or `G dorian`. */
+export function formatKey(key: Pick<Key, 'tonic' | 'mode'>): string {
+  return `${key.tonic} ${key.mode}`
+}
+
+/**
+ * Resolve the effective musical key for a section, applying optional semitone
+ * transposition (`keyShift`) and mode override (`modeShift`). Returns the exact
+ * base `Key` with zero extra allocation when neutral.
+ */
+export function effectiveSectionKey(
+  sheet: { readonly key: string },
+  section?: {
+    readonly keyShift?: number | undefined
+    readonly modeShift?: Mode | undefined
+  }
+): Key {
+  const base = keyOf(sheet)
+  const shift = section?.keyShift ?? 0
+  const mode = section?.modeShift ?? base.mode
+  if (shift === 0 && mode === base.mode) return base
+  const root = (((base.root + shift) % 12) + 12) % 12
+  const preferSharp =
+    base.tonic.includes('#') &&
+    (mode === 'major' || mode === 'lydian' || mode === 'mixolydian')
+  const table = preferSharp ? TONIC_NAMES_SHARP : TONIC_NAMES_FLAT
+  const tonic = shift === 0 ? base.tonic : (table[root] ?? 'C')
+  return { tonic, mode, root, scale: SCALES[mode] }
+}
+
 /** A key to spell out examples in, where only the mode is known. */
 export function exampleKey(mode: Mode): Key {
   const tonic = SCALES[mode].includes(3) ? 'A' : 'C'

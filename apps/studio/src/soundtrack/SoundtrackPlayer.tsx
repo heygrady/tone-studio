@@ -163,6 +163,12 @@ const FORM_LABELS: Readonly<Record<FormName, string>> = {
   'halftime-bridge': 'Half-Time Bridge',
   'cinematic-build': 'Cinematic Build',
   'minimal-hypnotic': 'Minimal Hypnotic',
+  'disco-groove': 'Disco Groove',
+  'french-filter': 'French Filter',
+  'disco-anthem': 'Disco Anthem',
+  'prog-suite': 'Prog Suite',
+  'floyd-ballad': 'Floyd Ballad',
+  'space-odyssey': 'Space Odyssey',
 }
 
 const RIG_OPTIONS: ReadonlyArray<{ id: RigId; label: string; detail: string }> =

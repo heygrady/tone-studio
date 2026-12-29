@@ -6,15 +6,16 @@ import {
   PARTS,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
-import { keyOf } from '../harmony/key.js'
+import { effectiveSectionKey } from '../harmony/key.js'
 import { findPattern } from '../makeLibrary.js'
 import { RANGES } from '../ranges.js'
-import type {
-  BarRange,
-  Library,
-  Moods,
-  Pattern,
-  PatternPart,
+import {
+  type BarRange,
+  isPeakRole,
+  type Library,
+  type Moods,
+  type Pattern,
+  type PatternPart,
 } from '../types.js'
 import { applyPocketDrop, shouldPocketDrop } from './breathe.js'
 import { applyChordVoiceWeighting, composeChords } from './composeChords.js'
@@ -106,7 +107,7 @@ function composePart(
           section,
           heard,
           spans,
-          keyOf(sheet),
+          effectiveSectionKey(sheet, section),
           change,
           effects
         )
@@ -151,15 +152,17 @@ function findLanding(
     const lands = usePattern('fill', before, library)?.lands
     if (lands) return land(lands, place.section, bar - place.start)
   }
-  // Guarantee a crash/ride landing on bar 1 of peak/chorus or final-chorus-lift sections.
+  // Guarantee a crash/ride landing on bar 1 of peak/solo/reprise or final-chorus-lift sections.
   if (
     guaranteePeakCrash &&
     bar === place.start &&
-    (place.section.role === 'peak' ||
+    (isPeakRole(place.section.role) ||
       place.section.moment === 'final-chorus-lift')
   ) {
     const voice =
-      place.sheet.style === 'dreamwave' || place.sheet.style === 'ambient'
+      place.sheet.style === 'dreamwave' ||
+      place.sheet.style === 'ambient' ||
+      place.sheet.style === 'space-prog'
         ? 'ride'
         : 'crash'
     return land(voice, place.section, 0)

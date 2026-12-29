@@ -69,7 +69,9 @@ describe('assembleSong', () => {
     for (const style of STYLE_NAMES) {
       const sheet = assembleSong(outrun.library, { style }, `style-${style}`)
       expect(sheet.style).toBe(style)
-      expect(countBars(sheet)).toBe(64)
+      const bars = countBars(sheet)
+      expect(bars).toBeGreaterThanOrEqual(48)
+      expect(bars).toBeLessThanOrEqual(64)
 
       // Clean text format round-trip with zero validation problems.
       const styleLib = PACKS[style]?.library

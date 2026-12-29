@@ -4,6 +4,7 @@
  */
 
 import type { DrumVoice } from '@heygrady/tone-midi'
+import type { Mode } from './harmony/key.js'
 
 /** What a pattern can be for. A fill is played by the drums. */
 export const PATTERN_PARTS = [
@@ -74,14 +75,77 @@ export type ProgressionRole = (typeof PROGRESSION_ROLES)[number]
 
 export const SECTION_ROLES = [
   'intro',
+  'overture',
   'verse',
+  'pre-chorus',
   'build',
   'peak',
+  'vamp',
+  'bridge',
+  'solo',
   'breakdown',
+  'reprise',
   'outro',
+  'coda',
 ] as const
 
 export type SectionRole = (typeof SECTION_ROLES)[number]
+
+/** High-level structural category grouping the 13 semantic `SectionRole` values. */
+export type SectionRoleCategory =
+  | 'opening'
+  | 'groove'
+  | 'tension'
+  | 'peak'
+  | 'contrast'
+  | 'break'
+  | 'closing'
+
+/** Map any `SectionRole` to its semantic `SectionRoleCategory`. */
+export function sectionRoleCategory(role: SectionRole): SectionRoleCategory {
+  switch (role) {
+    case 'intro':
+    case 'overture':
+      return 'opening'
+    case 'verse':
+    case 'vamp':
+      return 'groove'
+    case 'pre-chorus':
+    case 'build':
+      return 'tension'
+    case 'peak':
+    case 'solo':
+    case 'reprise':
+      return 'peak'
+    case 'bridge':
+      return 'contrast'
+    case 'breakdown':
+      return 'break'
+    case 'outro':
+    case 'coda':
+      return 'closing'
+  }
+}
+
+export function isOpeningRole(role?: SectionRole): boolean {
+  return role !== undefined && sectionRoleCategory(role) === 'opening'
+}
+
+export function isGrooveRole(role?: SectionRole): boolean {
+  return role !== undefined && sectionRoleCategory(role) === 'groove'
+}
+
+export function isTensionRole(role?: SectionRole): boolean {
+  return role !== undefined && sectionRoleCategory(role) === 'tension'
+}
+
+export function isPeakRole(role?: SectionRole): boolean {
+  return role !== undefined && sectionRoleCategory(role) === 'peak'
+}
+
+export function isClosingRole(role?: SectionRole): boolean {
+  return role !== undefined && sectionRoleCategory(role) === 'closing'
+}
 
 /** Declarative producer moments scheduled inside a section. */
 export const SECTION_MOMENTS = [
@@ -121,6 +185,10 @@ export interface Section {
   harmonicPush?: boolean
   /** Explicitly request a rising pre-drop snare/tom roll even when `drums` has a breath gap. */
   preDropRoll?: boolean
+  /** Optional semitone transposition relative to `sheet.key` (e.g. `+2` whole-step lift, `+3` relative major). */
+  keyShift?: number
+  /** Optional scale mode override relative to the shifted tonic (e.g. `'major'`, `'dorian'`, `'lydian'`). */
+  modeShift?: Mode
   /** The name of a progression, or the chords themselves */
   harmony: string | ChordBars
   /** A part that is not here is silent */
