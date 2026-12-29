@@ -16,6 +16,26 @@ import type { Change } from './varies.js'
 export const SLIDE_OVERLAP = 0.5
 
 /** Bass, arp or lead: one time through a pattern, in steps of the section. */
+/**
+ * Finalize `arp` note articulations (`staccato` / `accent`) from final
+ * loudness values so lead-ducked arp notes never retain stale `'accent'` tags.
+ */
+export function applyArpArticulation(notes: readonly ClipNote[]): ClipNote[] {
+  return notes.map((note) => {
+    if (note.length === 1 && note.loudness < 88) {
+      return { ...note, articulation: 'staccato' as const }
+    }
+    if (note.loudness >= 88) {
+      return { ...note, articulation: 'accent' as const }
+    }
+    if (note.articulation !== undefined) {
+      const { articulation: _, ...rest } = note
+      return rest
+    }
+    return note
+  })
+}
+
 export function composeTune(
   part: TunePart,
   pattern: Pattern,

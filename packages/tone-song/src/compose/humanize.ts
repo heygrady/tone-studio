@@ -81,7 +81,9 @@ export function humanizeClips(
         const samePitch = cur.note.note === next.note.note
         const wasNonOverlapping =
           cur.origStep + cur.origLength <= next.origStep + 1e-6
-        const shouldGuard = samePitch || (isMonophonicPart && wasNonOverlapping)
+        const shouldGuard =
+          !cur.note.legato &&
+          (samePitch || (isMonophonicPart && wasNonOverlapping))
         if (!shouldGuard) continue
         if (cur.note.step + cur.note.length > next.note.step - 0.01) {
           cur.note.length = Math.max(

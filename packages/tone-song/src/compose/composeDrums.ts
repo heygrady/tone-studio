@@ -115,7 +115,8 @@ export function addFill(
   groove: readonly ClipNote[],
   fill: Pattern,
   phrase: BarRange,
-  section: Section
+  section: Section,
+  contour = false
 ): ClipNote[] {
   const from = phrase.to - fill.bars.length
   const first = Math.min(...readHits(fill).map(({ step }) => step))
@@ -128,7 +129,7 @@ export function addFill(
         length: Math.min(note.length, start - note.step),
       })),
     ...thin(fill, section, from)
-      .map((hit) => toNote(hit, from, section))
+      .map((hit) => toNote(hit, from, section, 0, contour))
       .filter(({ step }) => step >= phrase.from * STEPS_PER_BAR),
   ]
 }

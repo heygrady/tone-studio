@@ -9,6 +9,45 @@ import { turnChords } from './turns.js'
 import type { Change } from './varies.js'
 import type { VoicedSpan } from './voiceSection.js'
 
+/**
+ * Apply voice-weighted chord dynamics to simultaneous chord clusters:
+ * top voice `+5` (capped at `120`), inner voices `-5` (floored at `40`),
+ * bottom voice untouched. Safe to run after `interlockChordsUnderLead` so the
+ * actual highest sounding pitch always gets the top-voice presence.
+ */
+export function applyChordVoiceWeighting(
+  notes: readonly ClipNote[]
+): ClipNote[] {
+  if (notes.length < 3) return [...notes]
+  const byStep = new Map<number, number[]>()
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]
+    if (!n) continue
+    const list = byStep.get(n.step)
+    if (list) list.push(i)
+    else byStep.set(n.step, [i])
+  }
+  const out = [...notes]
+  for (const indices of byStep.values()) {
+    if (indices.length < 3) continue
+    const sorted = [...indices].toSorted(
+      (a, b) => (out[a]?.note ?? 0) - (out[b]?.note ?? 0)
+    )
+    const count = sorted.length
+    for (let rank = 0; rank < count; rank++) {
+      const idx = sorted[rank]
+      if (idx === undefined) continue
+      const note = out[idx]
+      if (!note) continue
+      let loudness = note.loudness
+      if (rank === count - 1) loudness = Math.min(120, loudness + 5)
+      else if (rank > 0) loudness = Math.max(40, loudness - 5)
+      if (loudness !== note.loudness) out[idx] = { ...note, loudness }
+    }
+  }
+  return out
+}
+
 /** Chords: one time through a pattern, in steps of the section. */
 export function composeChords(
   pattern: Pattern,
