@@ -431,6 +431,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.65,
       },
+      gainTrimDb: 1.5,
     },
     'sub-drone': {
       core: 'mono-bass',
@@ -483,7 +484,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.08,
         velocityFilter: 0.65,
       },
-      gainTrimDb: -2,
+      gainTrimDb: -4.5,
     },
     'slap-bass': {
       core: 'fm-dx',
@@ -496,7 +497,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.04,
         velocityFilter: 0.75,
       },
-      gainTrimDb: -1.5,
+      gainTrimDb: -4,
     },
   }
 
@@ -512,7 +513,7 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   'va-supersaw': 6,
   'fm-dx': -7,
   wavetable: 1,
-  'mono-bass': -2,
+  'mono-bass': -4.5,
   'mono-lead': 3,
 }
 

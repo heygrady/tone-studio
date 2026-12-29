@@ -35,7 +35,15 @@ const CAST_POOLS = {
     'dx7-ep',
     'glass-pad',
   ],
-  arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
+  arp: [
+    'modular-arp',
+    'glass-pluck',
+    'dream-bell',
+    'trance-pluck',
+    'fm-marimba',
+    'chip-pulse',
+    'analog-harp',
+  ],
   lead: [
     'neon-lead',
     'sync-scream',
