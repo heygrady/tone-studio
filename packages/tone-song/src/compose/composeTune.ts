@@ -93,11 +93,13 @@ export function composeTune(
       const interval = Math.abs(next.note - current.note)
       const isSlideInterval =
         (interval >= 1 && interval <= 5) || (part === 'bass' && interval === 12)
+      const isSlideTarget = part === 'bass' || next.length >= 4
       if (
         Math.floor(current.step / STEPS_PER_BAR) ===
           Math.floor(next.step / STEPS_PER_BAR) &&
         next.step === current.step + current.length &&
-        isSlideInterval
+        isSlideInterval &&
+        isSlideTarget
       ) {
         current.legato = true
       }

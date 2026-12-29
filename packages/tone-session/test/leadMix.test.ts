@@ -40,8 +40,12 @@ describe('lead stereo staging, clarity pocket & phrase throws', () => {
     expect(arpDelta).toBeCloseTo(-1.8, 1)
   })
 
-  it('lifts lead presence on chorus energy and throws delay at phrase tails', () => {
+  it('tucks lead warmer in verses, lifts presence on chorus energy, and throws delay at phrase tails', () => {
     const verse = defaultMixEngineer(nightdrive, {
+      moods: { energy: 0.42, brightness: 0.5, space: 0.5 },
+      phrasePhase: 0.1,
+    })
+    const neutral = defaultMixEngineer(nightdrive, {
       moods: { energy: 0.5, brightness: 0.5, space: 0.5 },
       phrasePhase: 0.1,
     })
@@ -50,6 +54,13 @@ describe('lead stereo staging, clarity pocket & phrase throws', () => {
       phrasePhase: 0.9,
     })
 
+    expect(verse.parts.lead?.channel.level ?? 0).toBeLessThan(
+      neutral.parts.lead?.channel.level ?? 0
+    )
+    expect(verse.parts.lead?.knobs.tone ?? 0).toBeCloseTo(
+      (nightdrive.parts.lead?.knobs.tone ?? 0) - 0.06,
+      5
+    )
     expect(chorusEnd.parts.lead?.channel.level ?? -99).toBeGreaterThan(
       (verse.parts.lead?.channel.level ?? 0) + 1.2
     )

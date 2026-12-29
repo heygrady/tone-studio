@@ -23,6 +23,8 @@ const CAST_POOLS = {
     'rolling-saw',
     'sub-drone',
     'slap-bass',
+    'acid-303',
+    'reese-dark',
   ],
   chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],

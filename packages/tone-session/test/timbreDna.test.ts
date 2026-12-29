@@ -139,6 +139,8 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
         'rolling-saw',
         'sub-drone',
         'slap-bass',
+        'acid-303',
+        'reese-dark',
       ]).toContain(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile)
       expect([
         'fm-bass',
@@ -147,6 +149,8 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
         'rolling-saw',
         'sub-drone',
         'slap-bass',
+        'acid-303',
+        'reese-dark',
       ]).toContain(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile)
       // Below 0.65 strength, bass stays on base profile.
       expect(

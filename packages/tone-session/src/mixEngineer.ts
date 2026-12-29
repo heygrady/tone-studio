@@ -206,10 +206,13 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         if (part === 'chords') levelDelta -= 1.5
         if (part === 'arp') levelDelta -= 1.8
       }
-      // Verse -> Chorus lead presence, bass bite & drum punch lift.
+      // Verse restraint -> Chorus hero lead presence, bass bite & drum punch lift.
       if (part === 'lead' && isChorusEnergy) {
         levelDelta += 0.4
         if (toneReach > 0) partTone += 0.06
+      } else if (part === 'lead' && moods !== undefined && moods.energy < 0.5) {
+        levelDelta -= 1.2
+        if (toneReach > 0) partTone -= 0.06
       }
       if (isBass && isChorusEnergy) {
         if (toneReach > 0) partTone += 0.06

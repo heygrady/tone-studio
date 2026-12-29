@@ -33,6 +33,10 @@ const ClipSchema = v.strictObject({
       length: v.pipe(v.number(), v.gtValue(0, 'is not longer than 0')),
       note: whole(0, 127),
       loudness: whole(1, 127),
+      legato: v.optional(v.boolean()),
+      articulation: v.optional(
+        v.picklist(['normal', 'staccato', 'tenuto', 'accent'])
+      ),
     })
   ),
 })
