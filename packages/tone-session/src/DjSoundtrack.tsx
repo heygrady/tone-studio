@@ -123,10 +123,25 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     station: initialStation,
     seed: initialSeed,
     barsPerTrack: initialBars,
-    ...(initialAutoRotate !== undefined && { autoRotate: initialAutoRotate }),
+    // Keep autoRotate disabled during fast-forward so URL replays with
+    // initialTrack > everyTracks always land on the exact requested station.
+    ...(initialAutoRotate !== undefined && {
+      autoRotate:
+        initialTrack > 1
+          ? {
+              enabled: false,
+              ...(initialAutoRotate.everyTracks !== undefined && {
+                everyTracks: initialAutoRotate.everyTracks,
+              }),
+            }
+          : initialAutoRotate,
+    }),
   })
   for (let i = 1; i < initialTrack; i++) {
     dj.skipNext()
+  }
+  if (initialTrack > 1 && initialAutoRotate?.enabled === true) {
+    dj.setAutoRotate(true, initialAutoRotate.everyTracks)
   }
 
   const initialSnap = dj.snapshot()

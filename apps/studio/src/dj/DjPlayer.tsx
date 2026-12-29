@@ -59,6 +59,7 @@ interface HmrDjState {
   seed: string
   bars: number
   track: number
+  drift: boolean
 }
 
 function readHmrState(): HmrDjState | undefined {
@@ -75,7 +76,10 @@ function readHmrState(): HmrDjState | undefined {
       typeof parsed.bars === 'number' &&
       typeof parsed.track === 'number'
     ) {
-      return parsed as HmrDjState
+      return {
+        ...(parsed as HmrDjState),
+        drift: typeof parsed.drift === 'boolean' ? parsed.drift : true,
+      }
     }
   } catch {
     // Ignore storage failures.
@@ -97,6 +101,7 @@ function readInitialUrlParams(): HmrDjState {
       seed: 'radio-1',
       bars: 48,
       track: 1,
+      drift: true,
     }
   }
   const params = new URLSearchParams(window.location.search)
@@ -114,14 +119,22 @@ function readInitialUrlParams(): HmrDjState {
     Number.isFinite(rawTrack) && rawTrack >= 1
       ? Math.min(200, Math.round(rawTrack))
       : 1
-  return { playing: false, station, seed, bars, track }
+  const rawDrift = params.get('drift')
+  const drift =
+    rawDrift === '0' || rawDrift === 'false'
+      ? false
+      : rawDrift === '1' || rawDrift === 'true'
+        ? true
+        : true
+  return { playing: false, station, seed, bars, track, drift }
 }
 
 function syncUrl(
   station: DjStationId,
   seed: string,
   track: number,
-  bars: number
+  bars: number,
+  drift: boolean
 ): void {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
@@ -129,6 +142,7 @@ function syncUrl(
   params.set('seed', seed)
   params.set('track', String(track))
   params.set('bars', String(bars))
+  params.set('drift', drift ? '1' : '0')
   const next = `${window.location.pathname}?${params.toString()}`
   try {
     window.history.replaceState(null, '', next)
@@ -164,6 +178,7 @@ export function DjPlayer(): JSX.Element {
           seed: initial.seed,
           bars: snap.barsPerTrack,
           track: snap.current.index,
+          drift: snap.autoRotate.enabled,
         }
         window.sessionStorage.setItem(HMR_KEY, JSON.stringify(state))
       } catch {
@@ -248,23 +263,27 @@ export function DjPlayer(): JSX.Element {
   let lastSyncedTrack = -1
   let lastSyncedStation: DjStationId | undefined
   let lastSyncedBars = -1
+  let lastSyncedDrift: boolean | undefined
 
   const maybeSyncUrl = (snap: DjSnapshot) => {
     if (
       snap.current.index === lastSyncedTrack &&
       snap.station.id === lastSyncedStation &&
-      snap.barsPerTrack === lastSyncedBars
+      snap.barsPerTrack === lastSyncedBars &&
+      snap.autoRotate.enabled === lastSyncedDrift
     ) {
       return
     }
     lastSyncedTrack = snap.current.index
     lastSyncedStation = snap.station.id
     lastSyncedBars = snap.barsPerTrack
+    lastSyncedDrift = snap.autoRotate.enabled
     syncUrl(
       snap.station.id,
       initial.seed,
       snap.current.index,
-      snap.barsPerTrack
+      snap.barsPerTrack,
+      snap.autoRotate.enabled
     )
   }
 
@@ -516,7 +535,7 @@ export function DjPlayer(): JSX.Element {
         station={stationId()}
         seed={initial.seed}
         initialTrack={initial.track}
-        autoRotate={{ enabled: true, everyTracks: 3 }}
+        autoRotate={{ enabled: initial.drift, everyTracks: 3 }}
         barsPerTrack={barsPerTrack()}
         playing={playing()}
         volume={volume()}

@@ -75,6 +75,39 @@ describe('Round 1 Lane 3 — DjSoundtrack 4-tier mood precedence & wiring', () =
     const last = capturedProps.at(-1)
     expect(last?.transitionStyle).toBe('filter-wash')
   })
+
+  it('preserves exact requested station when fast-forwarding initialTrack > everyTracks with autoRotate enabled', () => {
+    let mountedSnap:
+      | {
+          readonly stationId: string
+          readonly trackIndex: number
+          readonly autoRotateEnabled: boolean
+        }
+      | undefined
+    const dispose = createRoot((end) => {
+      DjSoundtrack({
+        station: 'outrun-arcade',
+        seed: 'radio-42034',
+        initialTrack: 12,
+        autoRotate: { enabled: true, everyTracks: 3 },
+        onSnapshot: (snap) => {
+          mountedSnap = {
+            stationId: snap.station.id,
+            trackIndex: snap.current.index,
+            autoRotateEnabled: snap.autoRotate.enabled,
+          }
+        },
+      })
+      return end
+    })
+    dispose()
+
+    expect(mountedSnap).toEqual({
+      stationId: 'outrun-arcade',
+      trackIndex: 12,
+      autoRotateEnabled: true,
+    })
+  })
 })
 
 describe('Round 1 Lane 3 — resolveBarMixState & exhaustive production tables', () => {
