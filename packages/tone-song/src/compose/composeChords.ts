@@ -16,7 +16,8 @@ export function composeChords(
   section: Section,
   heard: BarRange,
   spans: readonly VoicedSpan[],
-  change: Change | undefined
+  change: Change | undefined,
+  voiceWeight = false
 ): ClipNote[] {
   const start = pass.from * STEPS_PER_BAR
   const end = pass.to * STEPS_PER_BAR
@@ -46,14 +47,26 @@ export function composeChords(
         continue
       }
       const energy = moodAt(section, 'energy', at / STEPS_PER_BAR)
+      const baseLoudness = playLoudness(mark, energy)
+      const count = span.voicing.length
+      const sorted = voiceWeight
+        ? [...span.voicing].toSorted((a, b) => a - b)
+        : span.voicing
       last = {
         voicing,
-        notes: span.voicing.map((note) => ({
-          step: at,
-          length: until - at,
-          note,
-          loudness: playLoudness(mark, energy),
-        })),
+        notes: sorted.map((note, idx) => {
+          let loudness = baseLoudness
+          if (voiceWeight && count >= 3) {
+            if (idx === count - 1) loudness = Math.min(120, baseLoudness + 5)
+            else if (idx > 0) loudness = Math.max(40, baseLoudness - 5)
+          }
+          return {
+            step: at,
+            length: until - at,
+            note,
+            loudness,
+          }
+        }),
       }
       notes.push(...last.notes)
     }

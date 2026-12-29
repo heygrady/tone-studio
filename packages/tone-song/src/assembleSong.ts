@@ -417,6 +417,42 @@ export function assembleSong(
     preferred,
     avoided
   )
+  const allChordCandidates = availableFor(
+    library,
+    'chords',
+    blueprint.chords,
+    form.phrase
+  )
+  const isRhythmicChord = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.chord ?? '').match(/[xXo]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 2
+  }
+  const chorusChordPool = allChordCandidates.filter(isRhythmicChord)
+  const verseChordPool = allChordCandidates.filter((n) => !isRhythmicChord(n))
+  const chordTierRng = new Rng(`assemble-chord-tiers/${style}/${seedText}`)
+  const chorusChords = pickMany(
+    chordTierRng,
+    chorusChordPool.length > 0 ? chorusChordPool : coreChords,
+    3,
+    preferred,
+    avoided
+  )
+  const verseChords = pickMany(
+    chordTierRng,
+    verseChordPool.length > 0
+      ? verseChordPool
+      : introChords.length > 0
+        ? introChords
+        : coreChords,
+    2,
+    preferred,
+    avoided
+  )
   const coreArp = pickMany(
     rng,
     availableFor(library, 'arp', blueprint.arp, form.phrase),
@@ -547,7 +583,15 @@ export function assembleSong(
                 : introBass,
           bassRange
         ),
-        chords: layerOf(spec.chords === 'core' ? coreChords : introChords),
+        chords: layerOf(
+          spec.chords === 'chorus'
+            ? chorusChords
+            : spec.chords === 'verse'
+              ? verseChords
+              : spec.chords === 'core'
+                ? coreChords
+                : introChords
+        ),
         arp: layerOf(spec.arp === 'core' ? coreArp : introArp, arpRange),
         lead: layerOf(leadPatterns),
       }),

@@ -93,7 +93,7 @@ function composePart(
     if (part === 'drums')
       return composeDrums(pattern, pass, section, change, effects)
     return part === 'chords'
-      ? composeChords(pattern, pass, section, heard, spans, change)
+      ? composeChords(pattern, pass, section, heard, spans, change, effects)
       : composeTune(
           part,
           pattern,
