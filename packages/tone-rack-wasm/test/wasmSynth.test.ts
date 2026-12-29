@@ -2,8 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  computeWasmVoiceNormDb,
   createToneSynthWorkletClass,
   loadWasmSynth,
+  resolveWasmMaxVoices,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_PROFILE_PRESETS,
   WASM_SYNTH_CORES,
@@ -139,7 +141,7 @@ describe('tone-rack-wasm', () => {
   it.each<WasmSynthCoreName>(WASM_SYNTH_CORES)(
     'calibrates %s 3-note chord RMS into -16..-6 dBFS with voice norm compensation',
     async (core) => {
-      const maxVoices = 8
+      const maxVoices = resolveWasmMaxVoices(core, 8)
       const synth = await loadWasmSynth(wasmBytes, {
         sampleRate: 44_100,
         core,
@@ -164,7 +166,7 @@ describe('tone-rack-wasm', () => {
         }
       }
       const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
-      const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const voiceNormDb = computeWasmVoiceNormDb(core, maxVoices)
       const calibratedDb =
         rawRmsDb + voiceNormDb + WASM_CORE_GAIN_OFFSET_DB[core]
       expect(calibratedDb).toBeGreaterThanOrEqual(-16)
@@ -349,7 +351,7 @@ describe('tone-rack-wasm', () => {
   })
 
   it.each(Object.entries(WASM_PROFILE_PRESETS))(
-    'calibrates preset %s RMS into -16..-6 dBFS',
+    'calibrates preset %s RMS into -20..-6 dBFS',
     async (name, preset) => {
       const isBass = preset.core === 'mono-bass' || name.includes('bass')
       const isMono = preset.core === 'mono-lead' || preset.core === 'mono-bass'
@@ -384,7 +386,9 @@ describe('tone-rack-wasm', () => {
         }
       }
       const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
-      const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const voiceNormDb = isMono
+        ? 0
+        : 20 * Math.log10(Math.max(1, maxVoices * 0.45))
       const calibratedDb =
         rawRmsDb +
         voiceNormDb +

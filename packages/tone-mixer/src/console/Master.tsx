@@ -1,7 +1,11 @@
-import { createAudioNode } from '@heygrady/solid-tone/primitives'
-import { createCeiling } from '@heygrady/tone-core/nodes'
+import {
+  AudioContext,
+  createAudioEffect,
+  createAudioNode,
+} from '@heygrady/solid-tone/primitives'
+import { createCeiling, disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import type { JSX } from '@solidjs/web'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
 import { useConsole, useListed } from './ConsoleContext.js'
 import { createStrip, type StripProps } from './strip.js'
@@ -93,19 +97,50 @@ export function Master(props: MasterProps): JSX.Element {
   )
 }
 
+const clamp01 = (value: number | undefined): number => {
+  if (value === undefined || !Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
 function TapeStage(props: {
   drive: number
   children?: JSX.Element
 }): JSX.Element {
   // Never reassign WaveShaperNode.curve (standardized-audio-context forbids it);
-  // keep a single fixed tape saturation curve and mount once.
-  const { Provider } = createAudioNode(
+  // keep a single fixed unity-slope tape saturation curve and blend dry/wet
+  // according to `props.drive` (0..1) so small-signal gain stays at 0.00 dB.
+  const { instance: output, Provider: OutputProvider } = createAudioNode(
     {},
-    {
-      factory: () => new Tone.WaveShaper(TAPE_CURVE),
+    { factory: () => new Tone.Gain(1) }
+  )
+  const input = new Tone.Gain(1)
+  const dry = new Tone.Gain(1)
+  const wet = new Tone.Gain(0)
+  const shaper = new Tone.WaveShaper(TAPE_CURVE)
+
+  input.chain(dry, output)
+  input.chain(shaper, wet, output)
+
+  onCleanup(() => {
+    disposeNode(input)
+    disposeNode(dry)
+    disposeNode(wet)
+    disposeNode(shaper)
+  })
+
+  createAudioEffect(
+    () => clamp01(props.drive),
+    (drive) => {
+      safeRamp(dry.gain, 1 - drive, 0.04)
+      safeRamp(wet.gain, drive, 0.04)
     }
   )
-  return <Provider>{props.children}</Provider>
+
+  return (
+    <OutputProvider>
+      <AudioContext value={input}>{props.children}</AudioContext>
+    </OutputProvider>
+  )
 }
 
 function CeilingStage(props: {

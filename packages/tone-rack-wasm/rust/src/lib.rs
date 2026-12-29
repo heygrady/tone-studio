@@ -710,7 +710,13 @@ impl SynthState {
                         let g = clamp(g_base * env_sweep * vel_filt_mult, 0.005, 0.48);
                         let bass_k = (self.resonance * 3.5).min(3.3);
                         let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, bass_k);
-                        let width = spread * 0.06 * (saw_a - saw_b);
+                        // Keep sub/fundamental strictly mono (l = r); apply gentle stereo width
+                        // only to high-passed detune harmonics (> ~240 Hz) with spread clamped <= 0.25.
+                        let diff_raw = saw_a - saw_b;
+                        let hp_g = clamp(240.0 * 3.14159265 * inv_sr, 0.005, 0.48);
+                        v.lp_r[0] += (diff_raw - v.lp_r[0]) * hp_g;
+                        let diff_hi = diff_raw - v.lp_r[0];
+                        let width = spread.min(0.25) * 0.06 * diff_hi;
                         (mono + width, mono - width)
                     }
                     CORE_MONO_LEAD => {

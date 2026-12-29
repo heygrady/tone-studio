@@ -115,6 +115,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.35,
         velocityFilter: 0.25,
       },
+      gainTrimDb: 0.1,
     },
     'hybrid-strings': {
       core: 'va-supersaw',
@@ -128,6 +129,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.3,
         velocityFilter: 0.3,
       },
+      gainTrimDb: 1.1,
     },
     'warm-pad': {
       core: 'va-supersaw',
@@ -139,6 +141,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.45,
         velocityFilter: 0.2,
       },
+      gainTrimDb: -1.2,
     },
     'juno-poly': {
       core: 'va-supersaw',
@@ -150,7 +153,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.35,
         velocityFilter: 0.55,
       },
-      gainTrimDb: 1.7,
+      gainTrimDb: 2.1,
     },
     'prophet-brass': {
       core: 'va-supersaw',
@@ -163,7 +166,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.48,
         velocityFilter: 0.6,
       },
-      gainTrimDb: 1.9,
+      gainTrimDb: 2.4,
     },
     'dx7-ep': {
       core: 'fm-dx',
@@ -175,7 +178,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.15,
       },
-      gainTrimDb: 1.2,
+      gainTrimDb: -0.7,
     },
     'glass-pad': {
       core: 'wavetable',
@@ -190,7 +193,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.35,
         velocityFilter: 0.4,
       },
-      gainTrimDb: -2.6,
+      gainTrimDb: -3.7,
     },
     'analog-brass': {
       core: 'va-supersaw',
@@ -205,6 +208,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.45,
       },
+      gainTrimDb: 2.0,
     },
     'cs80-sweep': {
       core: 'va-supersaw',
@@ -219,6 +223,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.05,
         drift: 0.55,
       },
+      gainTrimDb: 2.6,
     },
     'neon-lead': {
       core: 'mono-lead',
@@ -235,7 +240,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.08,
         drift: 0.35,
       },
-      gainTrimDb: 0,
+      gainTrimDb: -2.0,
     },
     'sync-scream': {
       core: 'mono-lead',
@@ -252,7 +257,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.2,
       },
-      gainTrimDb: -2.5,
+      gainTrimDb: -1.0,
     },
     'pwm-flute': {
       core: 'mono-lead',
@@ -269,7 +274,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.35,
       },
-      gainTrimDb: -6.5,
+      gainTrimDb: -5.9,
     },
     'glass-pluck': {
       core: 'fm-dx',
@@ -279,7 +284,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.5,
         drift: 0.15,
       },
-      gainTrimDb: 2,
+      gainTrimDb: 5.9,
     },
     'dream-bell': {
       core: 'fm-dx',
@@ -292,7 +297,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         vibratoDelay: 0.45,
         drift: 0.2,
       },
-      gainTrimDb: -1,
+      gainTrimDb: 0.1,
     },
     'fm-glass-lead': {
       core: 'fm-dx',
@@ -307,7 +312,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.1,
         drift: 0.2,
       },
-      gainTrimDb: -2,
+      gainTrimDb: 4.4,
     },
     'modular-arp': {
       core: 'wavetable',
@@ -318,7 +323,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         resonance: 0.26,
         velocityFilter: 0.45,
       },
-      gainTrimDb: 2,
+      gainTrimDb: -3.6,
     },
     'trance-pluck': {
       core: 'va-supersaw',
@@ -331,7 +336,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.55,
       },
-      gainTrimDb: 3.7,
+      gainTrimDb: 1.3,
     },
     'fm-marimba': {
       core: 'fm-dx',
@@ -344,7 +349,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.5,
         drift: 0.1,
       },
-      gainTrimDb: 3.3,
+      gainTrimDb: 0.5,
     },
     'chip-pulse': {
       core: 'wavetable',
@@ -358,7 +363,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.45,
       },
-      gainTrimDb: 2.9,
+      gainTrimDb: -1.3,
     },
     'analog-harp': {
       core: 'wavetable',
@@ -375,7 +380,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         vibratoDelay: 0.48,
         velocityFilter: 0.45,
       },
-      gainTrimDb: -1.5,
+      gainTrimDb: -1.7,
     },
     'formant-vox': {
       core: 'wavetable',
@@ -390,7 +395,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.35,
       },
-      gainTrimDb: 5,
+      gainTrimDb: 5.0,
     },
     'moog-bass': {
       core: 'mono-bass',
@@ -405,7 +410,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.25,
       },
-      gainTrimDb: 2,
+      gainTrimDb: 1.4,
     },
     'sh101-bass': {
       core: 'mono-bass',
@@ -419,7 +424,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.04,
         velocityFilter: 0.68,
       },
-      gainTrimDb: 2.5,
+      gainTrimDb: 3.4,
     },
     'acid-303': {
       core: 'mono-bass',
@@ -433,7 +438,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.65,
       },
-      gainTrimDb: 1.5,
+      gainTrimDb: 5.4,
     },
     'sub-drone': {
       core: 'mono-bass',
@@ -447,6 +452,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.22,
         velocityFilter: 0.25,
       },
+      gainTrimDb: -5.1,
     },
     'rolling-saw': {
       core: 'mono-bass',
@@ -460,6 +466,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.55,
       },
+      gainTrimDb: -1.9,
     },
     'reese-dark': {
       core: 'mono-bass',
@@ -474,7 +481,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.58,
         drift: 0.4,
       },
-      gainTrimDb: -1.2,
+      gainTrimDb: 0.9,
     },
     'fm-bass': {
       core: 'fm-dx',
@@ -486,7 +493,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.08,
         velocityFilter: 0.65,
       },
-      gainTrimDb: -4.5,
+      gainTrimDb: -3.5,
     },
     'slap-bass': {
       core: 'fm-dx',
@@ -499,7 +506,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.04,
         velocityFilter: 0.75,
       },
-      gainTrimDb: -4,
+      gainTrimDb: -3.9,
     },
   }
 
@@ -515,8 +522,35 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   'va-supersaw': 6,
   'fm-dx': -7,
   wavetable: 1,
-  'mono-bass': -4.5,
-  'mono-lead': 3,
+  'mono-bass': 0,
+  'mono-lead': 6.3,
+}
+
+/** Return whether a WASM synth core renders as a single monophonic voice. */
+export function isMonoWasmCore(core: WasmSynthCoreName): boolean {
+  return core === 'mono-lead' || core === 'mono-bass'
+}
+
+/** Resolve the voice count sent to `lib.rs` (`1` for mono cores). */
+export function resolveWasmMaxVoices(
+  core: WasmSynthCoreName,
+  voices?: number
+): number {
+  if (isMonoWasmCore(core)) return 1
+  return Math.max(1, Math.min(16, Math.round(voices ?? 8)))
+}
+
+/**
+ * Exact dB compensation for `lib.rs`'s per-voice normalization:
+ * mono cores use constant `norm = 0.95` (`0 dB`), while poly cores use
+ * `norm = 1 / max(1, maxVoices * 0.45)`.
+ */
+export function computeWasmVoiceNormDb(
+  core: WasmSynthCoreName,
+  maxVoices: number
+): number {
+  if (isMonoWasmCore(core)) return 0
+  return 20 * Math.log10(Math.max(1, maxVoices * 0.45))
 }
 
 /** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
@@ -598,12 +632,10 @@ export function createWasmSynth(
     options.context ?? (toneContext.rawContext as BaseAudioContext)
   const getNow = options.now ?? (() => toneContext.currentTime)
   let [lowNote, highNote] = profile.range
-  let maxVoices = Math.max(1, Math.min(16, Math.round(profile.voices ?? 8)))
-  // Compensate lib.rs per-voice normalization: norm = 1 / max(1, maxVoices * 0.45)
-  const voiceNormDbFor = (voices: number) =>
-    20 * Math.log10(Math.max(1, voices * 0.45))
+  let activeCore = core
+  let maxVoices = resolveWasmMaxVoices(activeCore, profile.voices)
   const output = new Tone.Volume(
-    profile.level + voiceNormDbFor(maxVoices) + gainOffsetDb
+    profile.level + computeWasmVoiceNormDb(activeCore, maxVoices) + gainOffsetDb
   )
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -689,9 +721,12 @@ export function createWasmSynth(
       }
       pendingTimers.clear()
       ;[lowNote, highNote] = nextProfile.range
-      maxVoices = Math.max(1, Math.min(16, Math.round(nextProfile.voices ?? 8)))
+      activeCore = resolved.core
+      maxVoices = resolveWasmMaxVoices(activeCore, nextProfile.voices)
       output.volume.value =
-        nextProfile.level + voiceNormDbFor(maxVoices) + resolved.gainOffsetDb
+        nextProfile.level +
+        computeWasmVoiceNormDb(activeCore, maxVoices) +
+        resolved.gainOffsetDb
       post({
         type: 'reconfigure',
         core: resolved.core,

@@ -57,7 +57,7 @@ describe('big-mix hardware primitives', () => {
     expect(boostedRms).toBeGreaterThan(flatRms * 1.4)
   })
 
-  it('mounts ParallelGrit, ramps 0 -> 0.8 -> 0, and boosts harmonics above 180 Hz', async () => {
+  it('mounts ParallelGrit, ramps 0 -> 0.8 -> 0, and stays gain-compensated', async () => {
     const [grit, setGrit] = createSignal(0)
     const [left] = await renderChannels(
       0.9,
@@ -88,12 +88,14 @@ describe('big-mix hardware primitives', () => {
     if (!left) return
     const dryRms = rms(left, 0.1, 0.28)
     const gritRms = rms(left, 0.42, 0.58)
+    const deltaDb = Math.abs(20 * Math.log10(gritRms / dryRms))
     expect(dryRms).toBeGreaterThan(0.05)
-    expect(gritRms).toBeGreaterThan(dryRms * 1.1)
+    // Gain-compensated: ramping grit 0 -> 0.8 must NOT add a +3.2 dB jump.
+    expect(deltaDb).toBeLessThanOrEqual(1.2)
     expect(peak(left, 0, 0.9)).toBeLessThanOrEqual(1.0)
   })
 
-  it('mounts ParallelCrush, ramps 0 -> 0.8 -> 0, and boosts perceived energy', async () => {
+  it('mounts ParallelCrush, ramps 0 -> 0.8 -> 0, and stays gain-compensated', async () => {
     const [crush, setCrush] = createSignal(0)
     const [left] = await renderChannels(
       0.9,
@@ -124,20 +126,23 @@ describe('big-mix hardware primitives', () => {
     if (!left) return
     const dryRms = rms(left, 0.1, 0.28)
     const crushedRms = rms(left, 0.42, 0.58)
-    expect(crushedRms).toBeGreaterThan(dryRms)
+    const deltaDb = Math.abs(20 * Math.log10(crushedRms / dryRms))
+    expect(dryRms).toBeGreaterThan(0.02)
+    // Gain-compensated: ramping crush 0 -> 0.8 must NOT add a +2.6 dB jump.
+    expect(deltaDb).toBeLessThanOrEqual(1.5)
     expect(peak(left, 0, 0.9)).toBeLessThanOrEqual(1.0)
   })
 
-  it('mounts Master with tapeDrive cleanly with bounded output', async () => {
-    const [drive, setDrive] = createSignal(0.35)
+  it('mounts Master with tapeDrive blending smoothly at unity small-signal gain', async () => {
+    const [drive, setDrive] = createSignal(0.1)
     const [left] = await renderChannels(
-      0.6,
+      0.8,
       () => (
         <Console>
           <Master level={0} tapeDrive={drive()}>
             <Synth
               id="tape-osc"
-              volume={-8}
+              volume={-14}
               oscillator={{ type: 'sawtooth' }}
               envelope={STEADY}
             />
@@ -147,14 +152,18 @@ describe('big-mix hardware primitives', () => {
       {
         events: [
           [0.02, trigger('tape-osc', 'A3')],
-          [0.3, () => setDrive(0.8)],
+          [0.3, () => setDrive(0.85)],
         ],
       }
     )
 
     expect(left).toBeDefined()
     if (!left) return
-    expect(rms(left, 0.1, 0.5)).toBeGreaterThan(0.05)
-    expect(peak(left, 0, 0.6)).toBeLessThanOrEqual(1.0)
+    const dryRms = rms(left, 0.1, 0.28)
+    const warmRms = rms(left, 0.45, 0.72)
+    const deltaDb = Math.abs(20 * Math.log10(warmRms / dryRms))
+    expect(dryRms).toBeGreaterThan(0.02)
+    expect(deltaDb).toBeLessThanOrEqual(0.8)
+    expect(peak(left, 0, 0.8)).toBeLessThanOrEqual(1.0)
   })
 })

@@ -11,10 +11,10 @@ import * as Tone from 'tone'
 const CURVE_LEN = 256
 const GRIT_MAX_GAIN = 0.45
 
-/** Precomputed soft-clip `tanh` waveshaper lookup table (zero per-hit alloc). */
+/** Precomputed soft-clip `tanh` waveshaper lookup table (unity-compensated). */
 const GRIT_CURVE = Float32Array.from({ length: CURVE_LEN }, (_, i) => {
   const x = (i / (CURVE_LEN - 1)) * 2 - 1
-  return Math.tanh(x * 2.8)
+  return Math.tanh(x * 2.8) / 2.0
 })
 
 const clamp01 = (value: number | undefined): number => {
@@ -31,8 +31,9 @@ export interface ParallelGritProps {
 /**
  * Permanent zero-churn bass sub/top crossover processor:
  * - Dry mono sub path (`LPF 120 Hz`) stays bone-dry and untouched.
- * - Parallel top path (`HPF 180 Hz` → fixed `tanh` WaveShaper → gain) adds
- *   3D harmonic growl strictly above 180 Hz without muddying the sub.
+ * - Parallel top path (`HPF 120 Hz` → gain-compensated dry/wet `tanh`
+ *   WaveShaper) adds harmonic growl strictly above 120 Hz with no crossover
+ *   notch and no uncompensated loudness jump.
  */
 export function ParallelGrit(props: ParallelGritProps): JSX.Element {
   const { instance: output, Provider: OutputProvider } = createAudioNode(
@@ -41,27 +42,33 @@ export function ParallelGrit(props: ParallelGritProps): JSX.Element {
   )
   const input = new Tone.Gain(1)
   const sub = new Tone.Filter({ type: 'lowpass', frequency: 120, Q: 0.707 })
-  const top = new Tone.Filter({ type: 'highpass', frequency: 180, Q: 0.707 })
+  const top = new Tone.Filter({ type: 'highpass', frequency: 120, Q: 0.707 })
+  const dryTopGain = new Tone.Gain(1)
   const shaper = new Tone.WaveShaper(GRIT_CURVE)
   const gritGain = new Tone.Gain(0)
 
   input.connect(sub)
   sub.connect(output)
   input.connect(top)
-  top.connect(output)
+  top.chain(dryTopGain, output)
   top.chain(shaper, gritGain, output)
 
   onCleanup(() => {
     disposeNode(input)
     disposeNode(sub)
     disposeNode(top)
+    disposeNode(dryTopGain)
     disposeNode(shaper)
     disposeNode(gritGain)
   })
 
   createAudioEffect(
     () => clamp01(props.grit),
-    (amount) => safeRamp(gritGain.gain, amount * GRIT_MAX_GAIN, 0.05)
+    (amount) => {
+      const wet = amount * GRIT_MAX_GAIN
+      safeRamp(dryTopGain.gain, 1 - wet, 0.05)
+      safeRamp(gritGain.gain, wet, 0.05)
+    }
   )
 
   return (

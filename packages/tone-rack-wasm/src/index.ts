@@ -10,10 +10,13 @@
  */
 
 export {
+  computeWasmVoiceNormDb,
   type CreateWasmSynthOptions,
   createWasmSynth,
+  isMonoWasmCore,
   prepareWasmSynthEngine,
   type PrepareWasmSynthEngineOptions,
+  resolveWasmMaxVoices,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_CORE_PROFILE_MAP,

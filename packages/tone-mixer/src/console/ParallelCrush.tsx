@@ -23,8 +23,8 @@ export interface ParallelCrushProps {
 
 /**
  * Permanent zero-churn parallel drum bus compressor ("NY Crush"):
- * sums the untouched dry signal with a heavily compressed (`-26 dB, 8:1`)
- * parallel copy scaled smoothly via `safeRamp`.
+ * blends the dry signal with a heavily compressed (`-26 dB, 8:1`) parallel copy
+ * using unity-compensated gains (`dry = 1 / (1 + c*0.35)`, `wet = c*0.35 / (1 + c*0.35)`).
  */
 export function ParallelCrush(props: ParallelCrushProps): JSX.Element {
   const { instance: output, Provider: OutputProvider } = createAudioNode(
@@ -53,7 +53,12 @@ export function ParallelCrush(props: ParallelCrushProps): JSX.Element {
 
   createAudioEffect(
     () => clamp01(props.crush),
-    (amount) => safeRamp(crushGain.gain, amount * CRUSH_MAX_GAIN, 0.05)
+    (amount) => {
+      const ratio = amount * CRUSH_MAX_GAIN
+      const norm = 1 / (1 + ratio)
+      safeRamp(dry.gain, norm, 0.05)
+      safeRamp(crushGain.gain, ratio * norm, 0.05)
+    }
   )
 
   return (
