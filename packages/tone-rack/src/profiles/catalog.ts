@@ -15,6 +15,8 @@ export type WasmCoreHint =
   | 'wavetable'
   | 'mono-bass'
   | 'mono-lead'
+  | 'plucked-string'
+  | 'drawbar-organ'
 
 /** Single-source-of-truth metadata descriptor for a studio synth profile. */
 export interface InstrumentDescriptor {
@@ -22,6 +24,8 @@ export interface InstrumentDescriptor {
   readonly role: SynthPartRole
   readonly castPools: readonly SynthPartRole[]
   readonly wasmCore: WasmCoreHint
+  /** Optional genre tags restricting default synthwave `CAST_POOLS` rotation. */
+  readonly genres?: readonly string[]
 }
 
 /**
@@ -205,11 +209,85 @@ export const INSTRUMENT_CATALOG: Readonly<
     castPools: ['lead'],
     wasmCore: 'wavetable',
   },
+  'funk-strat': {
+    name: 'funk-strat',
+    role: 'chords',
+    castPools: ['chords', 'arp'],
+    wasmCore: 'plucked-string',
+    genres: ['disco'],
+  },
+  'gilmour-lead': {
+    name: 'gilmour-lead',
+    role: 'lead',
+    castPools: ['lead'],
+    wasmCore: 'plucked-string',
+    genres: ['space-prog'],
+  },
+  'pink-arp-guitar': {
+    name: 'pink-arp-guitar',
+    role: 'arp',
+    castPools: ['arp', 'chords'],
+    wasmCore: 'plucked-string',
+    genres: ['space-prog'],
+  },
+  'funk-clav': {
+    name: 'funk-clav',
+    role: 'chords',
+    castPools: ['chords', 'arp'],
+    wasmCore: 'plucked-string',
+    genres: ['disco'],
+  },
+  'electric-sitar': {
+    name: 'electric-sitar',
+    role: 'lead',
+    castPools: ['lead', 'arp'],
+    wasmCore: 'plucked-string',
+    genres: ['space-prog'],
+  },
+  'nylon-pluck': {
+    name: 'nylon-pluck',
+    role: 'arp',
+    castPools: ['arp', 'chords'],
+    wasmCore: 'plucked-string',
+    genres: ['disco', 'space-prog'],
+  },
+  'hammond-b3': {
+    name: 'hammond-b3',
+    role: 'chords',
+    castPools: ['chords'],
+    wasmCore: 'drawbar-organ',
+    genres: ['space-prog', 'disco'],
+  },
+  'farfisa-prog': {
+    name: 'farfisa-prog',
+    role: 'chords',
+    castPools: ['chords', 'lead'],
+    wasmCore: 'drawbar-organ',
+    genres: ['space-prog'],
+  },
+  'disco-organ': {
+    name: 'disco-organ',
+    role: 'chords',
+    castPools: ['chords'],
+    wasmCore: 'drawbar-organ',
+    genres: ['disco'],
+  },
+  'rhodes-suitcase': {
+    name: 'rhodes-suitcase',
+    role: 'chords',
+    castPools: ['chords'],
+    wasmCore: 'fm-dx',
+    genres: ['disco', 'space-prog'],
+  },
 }
 
 const poolForRole = (role: SynthPartRole): readonly SynthName[] =>
   (Object.values(INSTRUMENT_CATALOG) as readonly InstrumentDescriptor[])
-    .filter((entry) => entry.castPools.includes(role))
+    .filter(
+      (entry) =>
+        entry.castPools.includes(role) &&
+        (entry.genres === undefined || entry.genres.includes('synthwave'))
+    )
     .map((entry) => entry.name)
 
 /**

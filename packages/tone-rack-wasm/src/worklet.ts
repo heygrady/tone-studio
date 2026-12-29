@@ -12,6 +12,8 @@ export const WASM_SYNTH_CORES = [
   'wavetable',
   'mono-bass',
   'mono-lead',
+  'plucked-string',
+  'drawbar-organ',
 ] as const
 export type WasmSynthCoreName = (typeof WASM_SYNTH_CORES)[number]
 
@@ -21,6 +23,8 @@ export const WASM_SYNTH_CORE_ID: Readonly<Record<WasmSynthCoreName, number>> = {
   wavetable: 2,
   'mono-bass': 3,
   'mono-lead': 4,
+  'plucked-string': 5,
+  'drawbar-organ': 6,
 }
 
 export const WASM_SYNTH_PARAMS = [

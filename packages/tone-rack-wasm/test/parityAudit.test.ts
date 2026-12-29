@@ -34,6 +34,12 @@ const PART_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'prophet-brass',
     'dx7-ep',
     'glass-pad',
+    'funk-strat',
+    'funk-clav',
+    'hammond-b3',
+    'farfisa-prog',
+    'disco-organ',
+    'rhodes-suitcase',
   ],
   arp: [
     'modular-arp',
@@ -42,6 +48,8 @@ const PART_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'fm-marimba',
     'chip-pulse',
     'analog-harp',
+    'pink-arp-guitar',
+    'nylon-pluck',
   ],
   lead: [
     'neon-lead',
@@ -52,6 +60,8 @@ const PART_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'fm-glass-lead',
     'pwm-flute',
     'formant-vox',
+    'gilmour-lead',
+    'electric-sitar',
   ],
 }
 
