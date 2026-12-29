@@ -151,4 +151,45 @@ describe.each(Object.entries(DRUM_MACHINES))('%s', (_name, profile) => {
     )
     expect(diff).toBeGreaterThan(0.001)
   })
+
+  it('applies deterministic round-robin variation to snare, shaker, and toms', async () => {
+    for (const voice of ['snare', 'shaker', 'tomhi'] as const) {
+      const { left } = await listen(profile, [
+        [0, voice],
+        [0.4, voice],
+      ])
+      const hit1 = left.subarray(0, 4410)
+      const hit2 = left.subarray(
+        Math.round(0.4 * 44_100),
+        Math.round(0.4 * 44_100) + 4410
+      )
+      const diff = hit1.reduce(
+        (max, s, i) => Math.max(max, Math.abs(s - (hit2[i] ?? 0))),
+        0
+      )
+      expect(diff).toBeGreaterThan(0.001)
+    }
+  })
+
+  it('shapes soft ghost snare darker and tighter than hard backbeat', async () => {
+    const soft = await listen(profile, [[0, 'snare', 50]])
+    const hard = await listen(profile, [[0, 'snare', 110]])
+    const ratio = (samples: Float32Array) =>
+      biggestStep(samples, 0, 0.25) / Math.max(1e-6, rms(samples, 0, 0.25))
+    expect(ratio(hard.left)).toBeGreaterThan(ratio(soft.left) * 1.05)
+  })
+
+  it('chokes multiple overlapping open hats with one closed hat', async () => {
+    const rings = await listen(profile, [
+      [0, 'open'],
+      [0.05, 'open'],
+    ])
+    const cut = await listen(profile, [
+      [0, 'open'],
+      [0.05, 'open'],
+      [0.12, 'hat', 1],
+    ])
+    expect(dB(rms(rings.left, 0.18, 0.35))).toBeGreaterThan(-55)
+    expect(dB(rms(cut.left, 0.18, 0.35))).toBeLessThan(-75)
+  })
 })

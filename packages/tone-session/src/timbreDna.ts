@@ -58,7 +58,10 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
   const rng = new Rng(`timbre-dna:${seed}`)
   const jitter = (reach: number) => (rng.next() * 2 - 1) * reach * scale
 
-  type PartConfig = NonNullable<Rig['parts'][keyof Rig['parts']]>
+  type PartConfig = Pick<
+    NonNullable<Rig['parts'][keyof Rig['parts']]>,
+    'knobs' | 'channel'
+  >
 
   const mutatePart = <T extends PartConfig>(
     name: keyof Rig['parts'],
