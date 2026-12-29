@@ -1,193 +1,10 @@
 import type { Library, Pattern, Progression } from '../types.js'
+import { SPACE_PROG_HARMONIC_PATTERNS } from './spaceProgHarmonicPatterns.js'
+import { SPACE_PROG_RHYTHM_PATTERNS } from './spaceProgRhythmPatterns.js'
 
 const SPACE_PROG_PATTERNS: readonly Pattern[] = [
-  // --- Drums: spacious Nick Mason half-time / slow-rock pockets (NO frantic EDM rolls) ---
-  {
-    kind: 'pattern',
-    name: 'prog-drums-mason',
-    part: 'drums',
-    note: 'Spacious Nick Mason half-time pocket with deep ringing snare and ride shimmer.',
-    bars: [
-      {
-        kick: 'X.........o.....',
-        snare: '........X.......',
-        ride: 'x...o...x...o...',
-      },
-      {
-        kick: 'X.....o...o.....',
-        snare: '........X......o',
-        ride: 'x...o...x...o...',
-      },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-drums-time',
-    part: 'drums',
-    note: 'Slow-rock 2 & 4 pocket with open breathing ride and warm tom accents.',
-    bars: [
-      {
-        kick: 'X.........x.....',
-        snare: '....X.......X...',
-        hat: 'x...o...x...o...',
-        ride: '................',
-        tom: '..............o.',
-      },
-      {
-        kick: 'X.....o...x.....',
-        snare: '....X.......X...',
-        hat: '................',
-        ride: 'x...o...x...o...',
-        tom: '................',
-      },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-drums-calm',
-    part: 'drums',
-    note: 'Gentle atmospheric ride & rimshot pulse for verses and bridges.',
-    bars: [
-      {
-        kick: 'x...............',
-        rim: '........o.......',
-        ride: 'o.......o.......',
-      },
-      {
-        kick: 'x.........o.....',
-        rim: '........o.......',
-        ride: 'o...o...o.......',
-      },
-    ],
-  },
-  // --- Fills: gentle atmospheric tom swells ---
-  {
-    kind: 'pattern',
-    name: 'prog-fill-swell',
-    part: 'fill',
-    lands: 'ride',
-    note: 'Measured Pink Floyd descending tom swell into the next phrase.',
-    bars: [
-      {
-        kick: 'X...............',
-        snare: '........x.......',
-        tom: '..........o.x.X.',
-        ride: 'x...o...........',
-      },
-    ],
-  },
-  // --- Bass: deep melodic Roger Waters sustain & slow walking counter-melodies ---
-  {
-    kind: 'pattern',
-    name: 'prog-bass-waters',
-    part: 'bass',
-    in: 'chord',
-    note: 'Deep sustained root-fifth-octave Roger Waters pedal bass.',
-    bars: [
-      { notes: '1---------..5---', loud: 'X...........o...' },
-      { notes: '1-------5---3---', loud: 'X.......o...o...' },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-bass-walk',
-    part: 'bass',
-    in: 'key',
-    note: 'Slow melodic walking counter-melody beneath soaring pads.',
-    bars: [
-      { notes: '1-------..3-5---', loud: 'X.........o.....' },
-      { notes: '5-------4---3---', loud: '........o...o...' },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-bass-pedal',
-    part: 'bass',
-    in: 'chord',
-    note: 'Wide, cavernous whole-bar pedal bass for intros and outros.',
-    bars: [{ notes: '1---------------', loud: 'o...............' }],
-  },
-  // --- Chords: lush Hammond B3 / Farfisa / Solina organ & pad swells ---
-  {
-    kind: 'pattern',
-    name: 'prog-chords-organ',
-    part: 'chords',
-    note: 'Sustained Hammond B3 / Leslie organ swell holding across barlines.',
-    bars: [{ chord: 'x---------------' }, { chord: 'o---------------' }],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-chords-breathe',
-    part: 'chords',
-    note: 'Slow breathing organ chord pulse with gentle half-bar swell.',
-    bars: [{ chord: 'x-------o-------' }, { chord: 'x---------------' }],
-  },
-  // --- Arp / Clean Guitar: Shine On / Breathe echoing open-interval arpeggios ---
-  {
-    kind: 'pattern',
-    name: 'prog-arp-shine',
-    part: 'arp',
-    in: 'chord',
-    note: 'Wide echoing clean-guitar broken chord (1 - 5 - 9 - 3) with generous space.',
-    bars: [
-      {
-        notes: '1---5---9---3---',
-        octave: '........^.......',
-        loud: '....o...X...o...',
-      },
-      { notes: '5---3---1-------', loud: '....o...o.......' },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-arp-echoes',
-    part: 'arp',
-    in: 'chord',
-    note: 'Floating dotted-feel echoing guitar arpeggio leaving wide open silence.',
-    bars: [
-      { notes: '1-----5-----3---', loud: '......o.....o...' },
-      {
-        notes: '5-----9---------',
-        octave: '......^.........',
-        loud: '......o.........',
-      },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-arp-intro',
-    part: 'arp',
-    in: 'chord',
-    note: 'Sparse atmospheric guitar chime for intros and outros.',
-    bars: [{ notes: '1-------5-------', loud: 'o.......o.......' }],
-  },
-  // --- Leads: slow, soaring, vocal David Gilmour phrases (40-55% breathing space) ---
-  {
-    kind: 'pattern',
-    name: 'prog-lead-gilmour',
-    part: 'lead',
-    in: 'key',
-    note: 'Soaring vocal Gilmour phrase with long holds and generous breathing space.',
-    bars: [
-      { notes: '....5-------8---', loud: '............X...' },
-      { notes: '7---5-----------', loud: '....o...........' },
-      { notes: '........3---5---', loud: '........o.......' },
-      { notes: '1---------------', loud: 'X...............' },
-    ],
-  },
-  {
-    kind: 'pattern',
-    name: 'prog-lead-horizon',
-    part: 'lead',
-    in: 'key',
-    note: 'Expressive Dorian pentatonic climb with lingering singing sustain.',
-    bars: [
-      { notes: '1---....3---5---', loud: '........o...X...' },
-      { notes: '6-------5-------', loud: 'X.......o.......' },
-      { notes: '....8-------6---', loud: '....X.......o...' },
-      { notes: '5---------------', loud: 'X...............' },
-    ],
-  },
+  ...SPACE_PROG_RHYTHM_PATTERNS,
+  ...SPACE_PROG_HARMONIC_PATTERNS,
 ]
 
 const SPACE_PROG_PROGRESSIONS: readonly Progression[] = [
@@ -209,6 +26,47 @@ const SPACE_PROG_PROGRESSIONS: readonly Progression[] = [
   },
   {
     kind: 'progression',
+    name: 'prog-dorian-vamp-9',
+    mode: 'dorian',
+    role: 'standard',
+    note: 'Lush 4-bar Dorian i9 - IV9 atmospheric vamp with suspended ninth air.',
+    harmony: [['i9'], ['IV9'], ['i7'], ['IVadd9']],
+  },
+  {
+    kind: 'progression',
+    name: 'prog-mixolydian-anthem',
+    mode: 'mixolydian',
+    role: 'period',
+    note: 'Soaring 8-bar Mixolydian bVII - IV - I stadium rock anthem.',
+    harmony: [['I'], ['I'], ['VII'], ['IV'], ['I'], ['VII'], ['IV'], ['Iadd9']],
+  },
+  {
+    kind: 'progression',
+    name: 'prog-mixolydian-drift',
+    mode: 'mixolydian',
+    role: 'slow',
+    note: 'Spacious 4-bar Mixolydian I - VII - IV - I floating rock cycle.',
+    harmony: [['I'], ['VII'], ['IV'], ['I']],
+  },
+  {
+    kind: 'progression',
+    name: 'prog-lydian-float',
+    mode: 'lydian',
+    role: 'period',
+    note: 'Radiant 8-bar Lydian float (Imaj7 - II - Imaj9 - V) evoking Marooned and Cluster One.',
+    harmony: [
+      ['Imaj7'],
+      ['Imaj7'],
+      ['II'],
+      ['II'],
+      ['Imaj9'],
+      ['V'],
+      ['II'],
+      ['Imaj7'],
+    ],
+  },
+  {
+    kind: 'progression',
     name: 'prog-minor-shine',
     mode: 'minor',
     role: 'period',
@@ -222,6 +80,14 @@ const SPACE_PROG_PROGRESSIONS: readonly Progression[] = [
     role: 'standard',
     note: 'Emotional minor climb resolving through V.',
     harmony: [['i'], ['iv'], ['VI'], ['V']],
+  },
+  {
+    kind: 'progression',
+    name: 'prog-aeolian-slowburn',
+    mode: 'minor',
+    role: 'slow',
+    note: 'Aeolian slow-burn with 2-bar holds and emotional VI - iv7 - VII - i resolution.',
+    harmony: [['i'], ['i'], ['VI'], ['VI'], ['iv7'], ['iv7'], ['VII'], ['i']],
   },
   {
     kind: 'progression',

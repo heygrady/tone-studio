@@ -1,0 +1,232 @@
+import type { Pattern } from '../types.js'
+
+/** French Disco / Nu-Disco drum grooves and fills. */
+export const DISCO_DRUM_PATTERNS: readonly Pattern[] = [
+  {
+    kind: 'pattern',
+    name: 'disco-kit-classic',
+    part: 'drums',
+    note: 'Chic / RAM four-on-the-floor with upbeat open hi-hat chokes and clap-snare backbeat.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X.......X..o',
+        clap: '....x.......x...',
+        hat: 'x.o.x.o.x.o.x.o.',
+        open: '..X...X...X...X.',
+      },
+      {
+        kick: 'X...X...X...X.o.',
+        snare: '....X..o....X...',
+        clap: '....x.......x...',
+        hat: 'x.o.x.o.x.o.x.o.',
+        open: '..X...X...X...X.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-french',
+    part: 'drums',
+    note: 'Discovery / French-touch tight punchy groove with shaker 16ths and crisp open hat.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X.......X...',
+        clap: '....X.......X...',
+        hat: 'x.x.x.x.x.x.x.x.',
+        open: '..x...x...x...x.',
+        shaker: 'o.x.o.x.o.x.o.x.',
+      },
+      {
+        kick: 'X...X...X..oX...',
+        snare: '....X.......X.o.',
+        clap: '....X.......X...',
+        hat: 'x.x.x.x.x.x.x.x.',
+        open: '..x...x...x...X.',
+        shaker: 'o.x.o.x.o.x.o.x.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-parcels',
+    part: 'drums',
+    note: 'Syncopated live-band disco pocket with ghost snares and tambourine lift.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X..o.o..X...',
+        hat: 'xoxoxoxoxoxoxoxo',
+        open: '..x.......x.....',
+        tamb: '..o...o...o...o.',
+      },
+      {
+        kick: 'X...X..oX...X...',
+        snare: '....X....o..X..o',
+        hat: 'xoxoxoxoxoxoxoxo',
+        open: '..x...x.......x.',
+        tamb: '..o...o...o...x.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-pump',
+    part: 'drums',
+    note: 'Offbeat open-hat French-house pump with heavy stacked claps and driving shaker.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....x.......x...',
+        clap: '....X.......X...',
+        hat: 'o...o...o...o...',
+        open: '..X...X...X...X.',
+        shaker: '.o.o.o.o.o.o.o.o',
+      },
+      {
+        kick: 'X...X...X...X.x.',
+        snare: '....x.......x...',
+        clap: '....X.......X..o',
+        hat: 'o...o...o...o...',
+        open: '..X...X...X...X.',
+        shaker: '.o.o.o.o.o.o.o.x',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-chic-pocket',
+    part: 'drums',
+    note: 'Syncopated Chic hi-hat and rimshot pocket with tight 16th barks and tambourine.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X..o....X...',
+        rim: '..o.......o...o.',
+        hat: 'xox.xox.xox.xox.',
+        open: '......x.......x.',
+        tamb: '....o.......o...',
+      },
+      {
+        kick: 'X...X..oX...X...',
+        snare: '....X....o..X..o',
+        rim: '..o.......o.....',
+        hat: 'xox.xox.xox.xox.',
+        open: '..x...........X.',
+        tamb: '....o...o...o...',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-terje',
+    part: 'drums',
+    note: 'Todd Terje cosmic nu-disco groove with cowbell syncopation and upbeat kick lift.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X.......X...',
+        clap: '....o.......X...',
+        hat: 'x.o.x.o.x.o.x.o.',
+        open: '..x.......x...x.',
+        cowbell: '....o..o..o.....',
+        tamb: '..o...o...o...o.',
+      },
+      {
+        kick: 'X...X...X...X..o',
+        snare: '....X..o....X...',
+        clap: '....o.......X...',
+        hat: 'x.o.x.o.x.o.x.o.',
+        open: '..x...x.......X.',
+        cowbell: '....o..o....o...',
+        tamb: '..o...o...o...x.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-calm',
+    part: 'drums',
+    note: 'Restrained intro/breakdown disco pulse with rimshot and soft hat.',
+    bars: [
+      {
+        kick: 'x...x...x...x...',
+        rim: '....o.......o...',
+        hat: 'o.x.o.x.o.x.o.x.',
+        open: '..............o.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-kit-breakdown',
+    part: 'drums',
+    note: 'Breakdown tom-build pulse with restrained kick, rimshot, and simmering low/mid toms.',
+    bars: [
+      {
+        kick: 'x...x...x...x...',
+        rim: '....o.......o...',
+        hat: 'o...o...o...o...',
+        tommid: '..........o.....',
+        tomlo: '..............o.',
+      },
+      {
+        kick: 'x...x...x...x...',
+        rim: '....o.......x...',
+        hat: 'o.o.o.o.o.o.o.o.',
+        tommid: '........o...x...',
+        tomlo: '..........o...x.',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-fill-toms',
+    part: 'fill',
+    lands: 'crash',
+    note: 'Tasteful descending disco tom turnaround.',
+    bars: [
+      {
+        kick: 'X...X...X.......',
+        snare: '....X.....x.....',
+        tomhi: '..........o.....',
+        tommid: '............x...',
+        tomlo: '..............X.',
+        open: '..x...x.........',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-fill-snare',
+    part: 'fill',
+    lands: 'crash',
+    note: 'Crisp clap-snare syncopated pickup into the chorus.',
+    bars: [
+      {
+        kick: 'X...X...........',
+        snare: '....X..o.x.xX.x.',
+        clap: '....x.......X...',
+        hat: 'x.x.x...........',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'disco-fill-build',
+    part: 'fill',
+    lands: 'crash',
+    note: 'French-house snare and tom crescendo build with open-hat choke.',
+    bars: [
+      {
+        kick: 'X...X...X...X...',
+        snare: '....X...o.x.x.X.',
+        clap: '....x.........X.',
+        tomhi: '..........o.....',
+        tommid: '............o...',
+        open: '..x...x.......x.',
+      },
+    ],
+  },
+]
