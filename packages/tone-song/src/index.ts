@@ -49,10 +49,14 @@ export {
   deriveArpEcho,
   deriveBassAnchor,
   generateMotif,
+  type GenerateMotifOptions,
+  LEAD_STRUCTURES,
+  type LeadStructure,
   type Motif,
   type MotifNote,
   type MotifTransform,
   synthesizeLeadPattern,
+  type SynthesizeLeadOptions,
   transformMotif,
 } from './motif.js'
 export { type GenrePack } from './pack.js'

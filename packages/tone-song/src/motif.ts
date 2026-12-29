@@ -44,6 +44,33 @@ export type MotifTransform =
   | 'sequence'
   | 'octaveLift'
   | 'push'
+  | 'truncate'
+  | 'augment'
+
+/** Built-in 8-bar melodic macro-structures replacing a single fixed A/B skeleton. */
+export const LEAD_STRUCTURES = [
+  'period',
+  'sentence',
+  'call-rest-soar',
+  'a-a-b-cadence',
+  'hook-and-answer',
+] as const
+
+export type LeadStructure = (typeof LEAD_STRUCTURES)[number]
+
+/** Optional chord-awareness & role shaping for `generateMotif`. */
+export interface GenerateMotifOptions {
+  /** Return active diatonic chord degrees (`1..9`) at a motif-local step (`0..31`). */
+  readonly chordDegreesAtStep?: (step: number) => readonly number[]
+  /** Structural register/density role (`'verse'` sparse mid-register, `'chorus'` soaring lift). */
+  readonly role?: 'verse' | 'chorus'
+}
+
+/** Optional structure, chord-awareness, and role shaping for `synthesizeLeadPattern`. */
+export interface SynthesizeLeadOptions extends GenerateMotifOptions {
+  /** Override the 8-bar melodic macro-structure. */
+  readonly structure?: LeadStructure
+}
 
 interface PhraseSlot {
   step: number
@@ -164,6 +191,46 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
   ],
 ]
 
+/** Dedicated 5-template spacious/dreamy pool for `ambient` and `dreamwave` leads. */
+const AMBIENT_PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
+  // A1: Wide atmospheric call with spacious silences.
+  [
+    { step: 0, length: 8, mark: 'loud' },
+    { step: 10, length: 2, mark: 'soft' },
+    { step: 12, length: 4, mark: 'normal' },
+    { step: 16, length: 4, mark: 'normal' },
+    { step: 22, length: 6, mark: 'soft' },
+  ],
+  // A2: Floating late entry dissolving into a long bar-2 horizon hold.
+  [
+    { step: 4, length: 6, mark: 'soft' },
+    { step: 12, length: 4, mark: 'normal' },
+    { step: 16, length: 10, mark: 'loud' },
+    { step: 28, length: 4, mark: 'soft' },
+  ],
+  // A3: Gentle bell-like echo pairs with full beat breaths.
+  [
+    { step: 0, length: 4, mark: 'normal' },
+    { step: 6, length: 4, mark: 'soft' },
+    { step: 14, length: 2, mark: 'soft' },
+    { step: 16, length: 8, mark: 'normal' },
+    { step: 26, length: 4, mark: 'soft' },
+  ],
+  // A4: Sparse question leaving the back half of bar 2 open for pads.
+  [
+    { step: 0, length: 10, mark: 'loud' },
+    { step: 12, length: 4, mark: 'soft' },
+    { step: 18, length: 6, mark: 'normal' },
+  ],
+  // A5: Slow anacrusis sigh into tender suspended resolution.
+  [
+    { step: 2, length: 6, mark: 'soft' },
+    { step: 10, length: 6, mark: 'normal' },
+    { step: 18, length: 4, mark: 'soft' },
+    { step: 24, length: 8, mark: 'loud' },
+  ],
+]
+
 /** Tendency-tone suspension preparing each stable answer resolution downward by step. */
 const SUSPENSION_FOR: Partial<Record<number, number>> = {
   3: 4, // 4 -> 3
@@ -258,14 +325,34 @@ function nearestStable(digit: number): number {
   return best
 }
 
+function snapToNearestChordDegree(
+  desired: number,
+  chordDegrees: readonly number[]
+): number {
+  let best = chordDegrees[0] ?? desired
+  let bestDist = Infinity
+  for (const degree of chordDegrees) {
+    const normalized =
+      degree > 9 ? degree - 7 : degree < 1 ? degree + 7 : degree
+    const dist = Math.abs(normalized - desired)
+    if (dist < bestDist) {
+      best = normalized
+      bestDist = dist
+    }
+  }
+  return best
+}
+
 /**
  * Generate a deterministic 2-bar melodic motif shaped by synthwave phrasing:
- * real rests, singing holds, accented downbeats, legato slides, and an open
- * "question" cadence ready for call-and-response development.
+ * real rests, singing holds, accented downbeats, legato slides, optional
+ * chord-tone targeting on strong beats, and an open "question" cadence ready
+ * for call-and-response development.
  */
 export function generateMotif(
   seed: Seed,
-  style: StyleName = 'nightdrive'
+  style: StyleName = 'nightdrive',
+  options?: GenerateMotifOptions
 ): Motif {
   const rng = new Rng(`motif/${style}/${String(seed)}`)
   const fallbackTemplate = PHRASE_TEMPLATES[0]
@@ -274,16 +361,22 @@ export function generateMotif(
   }
   const template =
     style === 'ambient' || style === 'dreamwave'
-      ? (PHRASE_TEMPLATES[2] ?? fallbackTemplate)
-      : pickFrom(rng, PHRASE_TEMPLATES)
+      ? pickFrom(rng, AMBIENT_PHRASE_TEMPLATES)
+      : options?.role === 'verse'
+        ? pickFrom(rng, PHRASE_TEMPLATES.slice(0, 7))
+        : options?.role === 'chorus'
+          ? pickFrom(rng, PHRASE_TEMPLATES.slice(7))
+          : pickFrom(rng, PHRASE_TEMPLATES)
 
   const starts = START_DEGREES[style]
   let current = pickFrom(rng, starts)
   let lastJump = 0
   const raw: MotifNote[] = []
+  const chordAt = options?.chordDegreesAtStep
 
   for (const [index, slot] of template.entries()) {
     const isLast = index === template.length - 1
+    const isStrongBeat = slot.step % 8 === 0
     if (index > 0) {
       const nextPool = TRANSITIONS[current] ?? [1, 3, 5]
       // Gap-fill principle: reverse stepwise after a large leap.
@@ -300,14 +393,27 @@ export function generateMotif(
         current = pickFrom(rng, QUESTION_DEGREES)
       }
     }
+    // Chord-aware targeting: strong beats (1 & 3) prefer active chord tones.
+    if (chordAt && isStrongBeat) {
+      const degrees = chordAt(slot.step)
+      if (degrees.length > 0 && rng.next() < 0.85) {
+        current = snapToNearestChordDegree(current, degrees)
+      }
+    }
     const prev = raw.at(-1)
     lastJump = prev ? current - prev.digit : 0
     const octave =
-      style === 'ambient' && current >= 8
-        ? 0
-        : current >= 9 && rng.next() < 0.35
+      options?.role === 'chorus'
+        ? slot.mark === 'loud' || current >= 7
           ? 1
           : 0
+        : options?.role === 'verse'
+          ? 0
+          : style === 'ambient' && current >= 8
+            ? 0
+            : current >= 9 && rng.next() < 0.35
+              ? 1
+              : 0
     const nextSlot = template[index + 1]
     const touchesNext =
       nextSlot !== undefined && slot.step + slot.length === nextSlot.step
@@ -357,6 +463,32 @@ export function generateMotif(
  * or `6 → 5`) on the preceding note for natural harmonic gravity.
  */
 export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
+  if (transform === 'truncate') {
+    const kept = motif.notes.filter((note) => note.step < STEPS_PER_BAR)
+    const fallback = kept.length > 0 ? kept : motif.notes.slice(0, 2)
+    return {
+      ...motif,
+      notes: sanitizeSlides(fallback.map((note) => ({ ...note }))),
+    }
+  }
+  if (transform === 'augment') {
+    const stretched: MotifNote[] = []
+    for (const note of motif.notes) {
+      const step = note.step * 2
+      if (step >= MOTIF_STEPS) break
+      stretched.push({
+        ...note,
+        step,
+        length: Math.min(note.length * 2, MOTIF_STEPS - step),
+        slides: false,
+      })
+    }
+    return {
+      ...motif,
+      notes: sanitizeSlides(stretched),
+    }
+  }
+
   const axis = motif.notes[0]?.digit ?? 5
   const mapped: MotifNote[] = motif.notes.map((note, index) => {
     const isLast = index === motif.notes.length - 1
@@ -376,7 +508,11 @@ export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
       }
       case 'invert': {
         const flipped = clampDegree(axis * 2 - note.digit, note.octave)
-        return { ...note, digit: flipped.digit, octave: flipped.octave }
+        return {
+          ...note,
+          digit: Math.max(1, Math.min(9, flipped.digit)),
+          octave: Math.max(-1, Math.min(1, flipped.octave)),
+        }
       }
       case 'sequence': {
         const shifted = clampDegree(note.digit + 2, note.octave)
@@ -473,22 +609,25 @@ function sanitizePatternName(name: string): string {
 }
 
 /**
- * Synthesize a complete **8-bar A/B singing lead `Pattern`** from a seed and style.
- *
- * Structure:
- * - Bars 1–2: Motif A (statement / question)
- * - Bars 3–4: `answer` (resolving call-and-response)
- * - Bars 5–6: `sequence` / `octaveLift` / `push` (B-section development)
- * - Bars 7–8: `invert` + `answer` (cadential resolution with breathing room)
+ * Synthesize a complete **8-bar A/B singing lead `Pattern`** from a seed and style
+ * using one of 5 melodic macro-structures:
+ * - `'period'`: A -> answer -> A' -> invert+answer
+ * - `'sentence'`: 2+2+4 (A -> sequence -> truncate -> octaveLift answer)
+ * - `'call-rest-soar'`: A -> breathing truncate -> octaveLift -> answer
+ * - `'a-a-b-cadence'`: A -> pushed A -> development B -> answer
+ * - `'hook-and-answer'`: A -> truncated answer -> lifted A -> full answer
  */
 export function synthesizeLeadPattern(
   seed: Seed,
   style: StyleName = 'nightdrive',
-  name = `motif-${String(seed)}`
+  name = `motif-${String(seed)}`,
+  options?: SynthesizeLeadOptions
 ): Pattern {
   const rng = new Rng(`synth-lead/${style}/${String(seed)}`)
-  const motifA = generateMotif(seed, style)
+  const motifA = generateMotif(seed, style, options)
   const replyA = transformMotif(motifA, 'answer')
+  const structure: LeadStructure =
+    options?.structure ?? pickFrom(rng, LEAD_STRUCTURES)
   const devTransform: MotifTransform =
     style === 'darksynth' || style === 'grid'
       ? 'push'
@@ -498,13 +637,48 @@ export function synthesizeLeadPattern(
   const devB = transformMotif(motifA, devTransform)
   const cadenceB = transformMotif(transformMotif(motifA, 'invert'), 'answer')
 
+  let blocks: readonly [Motif, Motif, Motif, Motif]
+  switch (structure) {
+    case 'sentence':
+      blocks = [
+        motifA,
+        transformMotif(motifA, 'sequence'),
+        transformMotif(motifA, 'truncate'),
+        transformMotif(replyA, 'octaveLift'),
+      ]
+      break
+    case 'call-rest-soar':
+      blocks = [
+        motifA,
+        transformMotif(motifA, 'truncate'),
+        transformMotif(motifA, 'octaveLift'),
+        replyA,
+      ]
+      break
+    case 'a-a-b-cadence':
+      blocks = [motifA, transformMotif(motifA, 'push'), devB, replyA]
+      break
+    case 'hook-and-answer':
+      blocks = [
+        motifA,
+        transformMotif(replyA, 'truncate'),
+        transformMotif(motifA, 'sequence'),
+        replyA,
+      ]
+      break
+    case 'period':
+    default:
+      blocks = [motifA, replyA, devB, cadenceB]
+      break
+  }
+
   return {
     kind: 'pattern',
     name: sanitizePatternName(name),
     part: 'lead',
     in: 'key',
-    note: `Synthesized 8-bar A/B ${style} lead motif.`,
-    bars: encodeBars([motifA, replyA, devB, cadenceB]),
+    note: `Synthesized 8-bar ${structure} ${style} lead motif.`,
+    bars: encodeBars(blocks),
   }
 }
 
@@ -687,16 +861,18 @@ export function assembleSongWithMotifs(
   const style: StyleName = options?.style ?? pack?.defaultStyle ?? 'nightdrive'
   const seedKey = String(seed)
 
-  const baseMotif = generateMotif(`${seedKey}-a`, style)
+  const baseMotif = generateMotif(`${seedKey}-a`, style, { role: 'verse' })
   const rawA = synthesizeLeadPattern(
     `${seedKey}-a`,
     style,
-    `motif-a-${seedKey}`
+    `motif-a-${seedKey}`,
+    { role: 'verse' }
   )
   const rawB = synthesizeLeadPattern(
     `${seedKey}-b`,
     style,
-    `motif-b-${seedKey}`
+    `motif-b-${seedKey}`,
+    { role: 'chorus' }
   )
   const formName = resolveSongForm(options, pack, style, seed)
   const targetPhrase = FORMS[formName].phrase
