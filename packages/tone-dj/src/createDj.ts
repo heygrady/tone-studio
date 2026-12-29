@@ -51,6 +51,12 @@ export interface DjAutoRotateSnapshot {
   readonly tracksRemaining: number
 }
 
+/** Queued track handoff cued ahead of the actual phrase cutover (`switchBar`). */
+export interface DjPendingHandoff {
+  readonly switchBar: number
+  readonly target: DjTrack
+}
+
 /** Structured read-only snapshot of the live DJ state. */
 export interface DjSnapshot {
   readonly baseSeed: string
@@ -62,6 +68,8 @@ export interface DjSnapshot {
   readonly trackBarsPlayed: number
   readonly barsRemaining: number
   readonly handoffTriggered: boolean
+  /** Active cued handoff while Deck A finishes its lead-out bars before `switchBar`. */
+  readonly pendingHandoff: DjPendingHandoff | undefined
   readonly current: DjTrack
   readonly next: DjTrack
   readonly history: readonly Pick<
@@ -128,8 +136,10 @@ export interface CreateDjOptions {
 }
 
 export interface DjControl {
-  /** Notify the DJ that playback advanced to `bar`; triggers handoff near `barsPerTrack`. */
+  /** Notify the DJ that playback advanced to `bar`; cues handoff at `barsPerTrack - 4` and commits at `switchBar`. */
   onBar: (bar: number) => boolean
+  /** Explicitly commit a cued handoff when the audio engine reports cutover to Deck B. */
+  commitHandoff: (bar?: number) => DjSnapshot
   /** Immediately promote Deck B to Deck A (caller transitions `<Soundtrack>` at next phrase). */
   skipNext: () => DjSnapshot
   /** Switch station (updates upcoming Deck B immediately and resets drift counter). */
@@ -452,6 +462,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
   let currentBar = 0
   let trackStartBar = 0
   let handoffTriggered = false
+  let pendingHandoff: DjPendingHandoff | undefined
   const history: Array<
     Pick<
       DjTrack,
@@ -472,7 +483,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY
   }
 
-  const promoteDeckB = (bar: number, triggeredByHandoff = false) => {
+  const promoteDeckB = (bar: number) => {
     pushHistory(current)
     trackIndex += 1
     current = next
@@ -486,7 +497,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     }
     next = generateTrack(trackIndex + 1, baseSeed, pickDeckBStation(), current)
     trackStartBar = bar
-    handoffTriggered = triggeredByHandoff
+    handoffTriggered = false
+    pendingHandoff = undefined
   }
 
   const buildSnapshot = (): DjSnapshot => {
@@ -506,6 +518,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
       trackBarsPlayed,
       barsRemaining: Math.max(0, barsPerTrack - trackBarsPlayed),
       handoffTriggered,
+      pendingHandoff,
       current,
       next,
       history: [...history],
@@ -515,15 +528,33 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
   return {
     onBar(bar) {
       currentBar = Math.max(0, bar)
-      const played = currentBar - trackStartBar
-      if (handoffTriggered && played >= HANDOFF_LEAD_BARS) {
-        handoffTriggered = false
+      if (
+        pendingHandoff !== undefined &&
+        currentBar >= pendingHandoff.switchBar
+      ) {
+        promoteDeckB(pendingHandoff.switchBar)
+        return false
       }
-      if (!handoffTriggered && played >= barsPerTrack - HANDOFF_LEAD_BARS) {
-        promoteDeckB(currentBar, true)
+      const played = currentBar - trackStartBar
+      if (
+        pendingHandoff === undefined &&
+        played >= barsPerTrack - HANDOFF_LEAD_BARS
+      ) {
+        handoffTriggered = true
+        pendingHandoff = {
+          switchBar: trackStartBar + barsPerTrack,
+          target: next,
+        }
         return true
       }
       return false
+    },
+
+    commitHandoff(bar = currentBar) {
+      if (pendingHandoff !== undefined) {
+        promoteDeckB(Math.max(0, bar))
+      }
+      return buildSnapshot()
     },
 
     skipNext() {
@@ -544,6 +575,9 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         pickDeckBStation(),
         current
       )
+      if (pendingHandoff !== undefined) {
+        pendingHandoff = { ...pendingHandoff, target: next }
+      }
       return buildSnapshot()
     },
 

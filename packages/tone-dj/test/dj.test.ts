@@ -153,7 +153,7 @@ describe('createDj', () => {
     expect(firstSix).not.toBe(nextSix)
   })
 
-  it('triggers automatic handoff at barsPerTrack - 4', () => {
+  it('cues handoff at barsPerTrack - 4 without flipping current, then commits at switchBar', () => {
     const dj = createDj({
       station: 'nightdrive-radio',
       seed: 'handoff-test',
@@ -167,10 +167,21 @@ describe('createDj', () => {
     expect(dj.onBar(27)).toBe(false)
     expect(dj.snapshot().barsRemaining).toBe(5)
 
+    // Bar 28 cues handoff while keeping Track 1 active during lead-out bars 28..31.
     expect(dj.onBar(28)).toBe(true)
+    const cued = dj.snapshot()
+    expect(cued.current.index).toBe(1)
+    expect(cued.handoffTriggered).toBe(true)
+    expect(cued.pendingHandoff?.switchBar).toBe(32)
+    expect(cued.pendingHandoff?.target.index).toBe(2)
+
+    // Bar 32 commits Deck B cleanly.
+    expect(dj.onBar(32)).toBe(false)
     const after = dj.snapshot()
     expect(after.current.index).toBe(2)
     expect(after.next.index).toBe(3)
+    expect(after.handoffTriggered).toBe(false)
+    expect(after.pendingHandoff).toBeUndefined()
     expect(after.history[0]?.index).toBe(1)
   })
 

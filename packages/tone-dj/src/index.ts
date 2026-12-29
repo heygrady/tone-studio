@@ -21,6 +21,7 @@ export {
   DJ_TRANSITION_STYLES,
   type DjAutoRotateSnapshot,
   type DjControl,
+  type DjPendingHandoff,
   type DjSnapshot,
   type DjTelemetryEvent,
   type DjTrack,

@@ -2,24 +2,41 @@ import { describe, expect, it } from 'vite-plus/test'
 import { createDj, createTelemetryEvent } from '../src/createDj.js'
 
 describe('round 2 tone-dj polish', () => {
-  it('keeps handoffTriggered true during handoff window and clears after HANDOFF_LEAD_BARS', () => {
+  it('cues handoff at barsPerTrack - 4 and commits on switchBar or commitHandoff()', () => {
     const dj = createDj({
       station: 'synthwave-fm',
       seed: 'handoff-test',
       barsPerTrack: 16,
     })
     expect(dj.snapshot().handoffTriggered).toBe(false)
+    expect(dj.snapshot().pendingHandoff).toBeUndefined()
     expect(dj.snapshot().baseSeed).toBe('handoff-test')
 
-    // Triggers at bar 12 (16 - 4).
+    // Cues at bar 12 (16 - 4) while keeping Track 1 active.
     expect(dj.onBar(12)).toBe(true)
     expect(dj.snapshot().handoffTriggered).toBe(true)
+    expect(dj.snapshot().current.index).toBe(1)
+    expect(dj.snapshot().pendingHandoff?.switchBar).toBe(16)
+    expect(dj.snapshot().pendingHandoff?.target.index).toBe(2)
+
+    // Still Track 1 at bar 14.
     expect(dj.onBar(14)).toBe(false)
+    expect(dj.snapshot().current.index).toBe(1)
     expect(dj.snapshot().handoffTriggered).toBe(true)
 
-    // Settles after 4 bars on the new track (bar 16).
+    // Commits Track 2 cleanly at bar 16.
     expect(dj.onBar(16)).toBe(false)
+    expect(dj.snapshot().current.index).toBe(2)
     expect(dj.snapshot().handoffTriggered).toBe(false)
+    expect(dj.snapshot().pendingHandoff).toBeUndefined()
+
+    // Explicit commitHandoff() also promotes cleanly when cued.
+    expect(dj.onBar(28)).toBe(true)
+    expect(dj.snapshot().current.index).toBe(2)
+    const committed = dj.commitHandoff(30)
+    expect(committed.current.index).toBe(3)
+    expect(committed.handoffTriggered).toBe(false)
+    expect(committed.pendingHandoff).toBeUndefined()
   })
 
   it('includes baseSeed on DjTelemetryEvent and varies Track 1 key across seeds', () => {
