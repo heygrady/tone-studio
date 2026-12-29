@@ -279,6 +279,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.5,
         drift: 0.15,
       },
+      gainTrimDb: 2,
     },
     'dream-bell': {
       core: 'fm-dx',
@@ -317,6 +318,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         resonance: 0.26,
         velocityFilter: 0.45,
       },
+      gainTrimDb: 2,
     },
     'trance-pluck': {
       core: 'va-supersaw',
@@ -329,7 +331,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.55,
       },
-      gainTrimDb: 1.7,
+      gainTrimDb: 3.7,
     },
     'fm-marimba': {
       core: 'fm-dx',
@@ -342,7 +344,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.5,
         drift: 0.1,
       },
-      gainTrimDb: 1.3,
+      gainTrimDb: 3.3,
     },
     'chip-pulse': {
       core: 'wavetable',
@@ -356,7 +358,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.45,
       },
-      gainTrimDb: 0.9,
+      gainTrimDb: 2.9,
     },
     'analog-harp': {
       core: 'wavetable',
@@ -373,7 +375,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         vibratoDelay: 0.48,
         velocityFilter: 0.45,
       },
-      gainTrimDb: -3.5,
+      gainTrimDb: -1.5,
     },
     'formant-vox': {
       core: 'wavetable',
