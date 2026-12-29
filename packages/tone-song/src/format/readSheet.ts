@@ -107,6 +107,7 @@ function readSection(
       'bars',
       'moment',
       'harmonicPush',
+      'preDropRoll',
       'keyShift',
       'modeShift',
       'harmony',
@@ -248,6 +249,18 @@ function readSection(
       report(
         pushField.value,
         `\`${pushField.value.text}\` is not a boolean`,
+        '`true` or `false`'
+      )
+    }
+  }
+  const rollField = found.get('preDropRoll')
+  if (rollField) {
+    const raw = rollField.value.text.toLowerCase()
+    if (raw === 'true') section.preDropRoll = true
+    else if (raw !== 'false') {
+      report(
+        rollField.value,
+        `\`${rollField.value.text}\` is not a boolean`,
         '`true` or `false`'
       )
     }

@@ -150,6 +150,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'breakdown',
         role: 'breakdown',
+        moment: 'stop-time',
         bars: 8,
         harmonyRole: 'resolve',
         drums: 'calm',
@@ -301,6 +302,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'breakdown',
         role: 'breakdown',
+        moment: 'stop-time',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'calm',
@@ -371,7 +373,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
     sections: [
       {
         name: 'drift-a',
-        role: 'intro',
+        role: 'overture',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -431,7 +433,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'glow',
-        role: 'outro',
+        role: 'coda',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -500,7 +502,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'lift',
-        role: 'peak',
+        role: 'solo',
         bars: 8,
         harmonyRole: 'tension',
         drums: 'core',
@@ -631,7 +633,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'pre-chorus',
-        role: 'build',
+        role: 'pre-chorus',
         moment: 'stop-time',
         bars: 4,
         harmonyRole: 'tension',
@@ -784,8 +786,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'bridge',
-        role: 'breakdown',
+        role: 'bridge',
         moment: 'bass-solo',
+        keyShift: 3,
+        modeShift: 'major',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'calm',
@@ -805,7 +809,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'peak',
-        role: 'peak',
+        role: 'reprise',
         moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
@@ -835,7 +839,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
     sections: [
       {
         name: 'swell',
-        role: 'intro',
+        role: 'overture',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'none',
@@ -896,7 +900,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'climax',
-        role: 'peak',
+        role: 'reprise',
         moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
@@ -917,7 +921,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'outro',
-        role: 'outro',
+        role: 'coda',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -966,7 +970,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'groove-a',
-        role: 'verse',
+        role: 'vamp',
         bars: 16,
         harmonyRole: 'resolve',
         drums: 'core',

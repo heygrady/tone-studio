@@ -178,6 +178,7 @@ function findLanding(
  * @param moods - What the game wants, for all phrases that nobody has asked for yet
  */
 const KICK_NOTE: number = DRUM_NOTES.kick
+const OPEN_HAT_NOTE: number = DRUM_NOTES.open
 
 /**
  * When the chord root changes at the next barline, insert a quiet passing/5th
@@ -420,7 +421,9 @@ export function composeBars(
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
       }
-      // Declarative `stop-time` moment: dramatic beat-1 stab + band breath on final bar.
+      // Declarative `stop-time` moment: cleanly mute beats 3–4 (steps 8..15) across
+      // drums/bass/chords/arp on the final bar so the band drops out dramatically
+      // for 2 beats right before the chorus slams back in.
       if (
         plan.place.section.moment === 'stop-time' &&
         inSection === plan.place.section.bars - 1 &&
@@ -429,21 +432,54 @@ export function composeBars(
           part === 'chords' ||
           part === 'arp')
       ) {
+        const cutoff = barStart + 8
         inBar = inBar
-          .filter((n) => n.step === barStart)
-          .map((n) => ({ ...n, length: Math.min(n.length, 2) }))
+          .filter((n) => n.step < cutoff)
+          .map((n) =>
+            n.step + n.length > cutoff
+              ? { ...n, length: Math.max(1, cutoff - n.step) }
+              : n
+          )
       }
-      // Declarative `final-chorus-lift` moment: climax loudness & presence lift.
-      if (
-        effects &&
-        plan.place.section.moment === 'final-chorus-lift' &&
-        (part === 'lead' || part === 'drums' || part === 'arp')
-      ) {
-        const boost = part === 'lead' ? 8 : 4
-        inBar = inBar.map((n) => ({
-          ...n,
-          loudness: Math.min(127, n.loudness + boost),
-        }))
+      // Declarative `final-chorus-lift` moment: octave-up lead (clamped inside
+      // RANGES.lead), chord/lead velocity boost, and energetic offbeat open-hat drive.
+      if (effects && plan.place.section.moment === 'final-chorus-lift') {
+        if (part === 'lead') {
+          inBar = inBar.map((n) => ({
+            ...n,
+            note: n.note + 12 <= RANGES.lead.high ? n.note + 12 : n.note,
+            loudness: Math.min(127, n.loudness + 10),
+          }))
+        } else if (part === 'chords') {
+          inBar = inBar.map((n) => ({
+            ...n,
+            loudness: Math.min(127, n.loudness + 8),
+          }))
+        } else if (part === 'arp') {
+          inBar = inBar.map((n) => ({
+            ...n,
+            loudness: Math.min(127, n.loudness + 4),
+          }))
+        } else if (part === 'drums') {
+          inBar = inBar.map((n) => ({
+            ...n,
+            loudness: Math.min(127, n.loudness + 4),
+          }))
+          const offbeats = [2, 6, 10, 14] as const
+          for (const offset of offbeats) {
+            const step = barStart + offset
+            if (
+              !inBar.some((n) => n.step === step && n.note === OPEN_HAT_NOTE)
+            ) {
+              inBar.push({
+                step,
+                length: 2,
+                note: OPEN_HAT_NOTE,
+                loudness: 78,
+              })
+            }
+          }
+        }
       }
       if (isPreSwitch) {
         if (txStyle === 'bass-swap') {

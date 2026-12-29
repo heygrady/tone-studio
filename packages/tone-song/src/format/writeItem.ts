@@ -85,6 +85,7 @@ function writeSheet(sheet: SongSheet): string {
       ['bars', section.bars],
       ['moment', section.moment],
       ['harmonicPush', section.harmonicPush ? 'true' : undefined],
+      ['preDropRoll', section.preDropRoll ? 'true' : undefined],
       ['keyShift', section.keyShift],
       ['modeShift', section.modeShift],
       [
