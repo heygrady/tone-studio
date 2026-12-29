@@ -26,6 +26,10 @@ const CORE_LABELS: Readonly<
     label: 'Mono Bass',
     detail: 'Analog ladder mono bass',
   },
+  'mono-lead': {
+    label: 'Mono Lead',
+    detail: 'Legato PWM / saw / hard-sync lead',
+  },
 }
 
 const CORE_META: ReadonlyArray<{
@@ -62,6 +66,11 @@ const INITIAL_PARAMS: Record<WasmSynthParam, number> = {
   sustain: 0.62,
   filterEnv: 0.45,
   glide: 0.0,
+  vibrato: 0.35,
+  vibratoDelay: 0.35,
+  velocityFilter: 0.5,
+  pitchEnv: 0.08,
+  drift: 0.25,
 }
 
 /**

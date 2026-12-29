@@ -11,6 +11,7 @@ export const WASM_SYNTH_CORES = [
   'fm-dx',
   'wavetable',
   'mono-bass',
+  'mono-lead',
 ] as const
 export type WasmSynthCoreName = (typeof WASM_SYNTH_CORES)[number]
 
@@ -19,6 +20,7 @@ export const WASM_SYNTH_CORE_ID: Readonly<Record<WasmSynthCoreName, number>> = {
   'fm-dx': 1,
   wavetable: 2,
   'mono-bass': 3,
+  'mono-lead': 4,
 }
 
 export const WASM_SYNTH_PARAMS = [
@@ -31,6 +33,11 @@ export const WASM_SYNTH_PARAMS = [
   'sustain',
   'filterEnv',
   'glide',
+  'vibrato',
+  'vibratoDelay',
+  'velocityFilter',
+  'pitchEnv',
+  'drift',
 ] as const
 export type WasmSynthParam = (typeof WASM_SYNTH_PARAMS)[number]
 
@@ -44,6 +51,11 @@ export const WASM_SYNTH_PARAM_ID: Readonly<Record<WasmSynthParam, number>> = {
   sustain: 6,
   filterEnv: 7,
   glide: 8,
+  vibrato: 9,
+  vibratoDelay: 10,
+  velocityFilter: 11,
+  pitchEnv: 12,
+  drift: 13,
 }
 
 export interface WasmSynthExports {

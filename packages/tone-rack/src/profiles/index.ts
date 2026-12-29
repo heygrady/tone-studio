@@ -9,19 +9,24 @@ import { DRUM_NOTES } from '@heygrady/tone-midi'
 import { analogBrass } from './analogBrass.js'
 import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
+import { cs80Sweep } from './cs80Sweep.js'
 import { dreamBell } from './dreamBell.js'
 import { fmBass } from './fmBass.js'
+import { fmGlassLead } from './fmGlassLead.js'
+import { formantVox } from './formantVox.js'
 import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
 import { hybridStrings } from './hybridStrings.js'
 import { modularArp } from './modularArp.js'
 import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
+import { pwmFlute } from './pwmFlute.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { sh101Bass } from './sh101Bass.js'
 import { slapBass } from './slapBass.js'
 import { subDrone } from './subDrone.js'
+import { syncScream } from './syncScream.js'
 import type {
   DrumProfile,
   EffectsProfile,
@@ -42,12 +47,17 @@ export const SYNTHS = {
   'warm-pad': warmPad,
   'glass-pluck': glassPluck,
   'neon-lead': neonLead,
+  'sync-scream': syncScream,
+  'pwm-flute': pwmFlute,
   'sub-drone': subDrone,
   'modular-arp': modularArp,
   'analog-brass': analogBrass,
+  'cs80-sweep': cs80Sweep,
   'cinema-strings': cinemaStrings,
   'hybrid-strings': hybridStrings,
   'fm-bass': fmBass,
+  'fm-glass-lead': fmGlassLead,
+  'formant-vox': formantVox,
   'moog-bass': moogBass,
   'sh101-bass': sh101Bass,
   'slap-bass': slapBass,
