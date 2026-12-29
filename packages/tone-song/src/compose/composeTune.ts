@@ -82,5 +82,24 @@ export function composeTune(
     }
     if (last && stroke.slides && begins.has(to)) last.length += SLIDE_OVERLAP
   }
+  if (part === 'lead' && notes.length > 1) {
+    // Tag connected stepwise slurs so the sequencer emits overlapping on-before-off
+    // and mono-lead performs true fingered portamento glide.
+    for (let i = 0; i < notes.length - 1; i++) {
+      const current = notes[i]
+      const next = notes[i + 1]
+      if (current === undefined || next === undefined) continue
+      const interval = Math.abs(next.note - current.note)
+      if (
+        Math.floor(current.step / STEPS_PER_BAR) ===
+          Math.floor(next.step / STEPS_PER_BAR) &&
+        next.step === current.step + current.length &&
+        interval >= 1 &&
+        interval <= 5
+      ) {
+        current.legato = true
+      }
+    }
+  }
   return notes
 }

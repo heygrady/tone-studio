@@ -10,7 +10,16 @@ const CAST_POOLS = {
   bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
   chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
-  lead: ['analog-brass', 'neon-lead', 'dream-bell'],
+  lead: [
+    'neon-lead',
+    'sync-scream',
+    'analog-brass',
+    'cs80-sweep',
+    'dream-bell',
+    'fm-glass-lead',
+    'pwm-flute',
+    'formant-vox',
+  ],
 } as const
 
 type CastPart = keyof typeof CAST_POOLS
