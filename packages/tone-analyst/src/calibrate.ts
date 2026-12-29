@@ -92,6 +92,20 @@ const dbToGain = (db: number): number => 10 ** (db / 20)
 const toDb = (power: number): number =>
   power <= 1e-12 ? SILENCE : Math.round(10 * Math.log10(power) * 10) / 10
 
+function wasmVoiceGainParams(
+  core: WasmSynthCoreName,
+  voices: number | undefined
+): { readonly maxVoices: number; readonly voiceNormDb: number } {
+  if (core === 'mono-lead' || core === 'mono-bass') {
+    return { maxVoices: 1, voiceNormDb: 0 }
+  }
+  const maxVoices = Math.max(1, Math.min(16, Math.round(voices ?? 8)))
+  return {
+    maxVoices,
+    voiceNormDb: 20 * Math.log10(Math.max(1, maxVoices * 0.45)),
+  }
+}
+
 function rmsDbOf(left: Float32Array, right: Float32Array): number {
   let sum = 0
   const len = Math.min(left.length, right.length)
@@ -230,8 +244,10 @@ export async function measurePresetInMix(
   const spec = SYNTHS[profile]
   const baseFader = nightdrive.parts[part]?.channel.level ?? 0
   const faderDb = options.faderDb ?? baseFader
-  const maxVoices = Math.max(1, Math.min(16, Math.round(spec.voices ?? 8)))
-  const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+  const { maxVoices, voiceNormDb } = wasmVoiceGainParams(
+    preset.core,
+    spec.voices
+  )
   const gainOffsetDb =
     WASM_CORE_GAIN_OFFSET_DB[preset.core] + (preset.gainTrimDb ?? 0)
   const totalGain = dbToGain(spec.level + voiceNormDb + gainOffsetDb + faderDb)
@@ -430,8 +446,10 @@ export async function renderTrackWindow(
       profileName in SYNTHS ? SYNTHS[profileName as SynthName] : undefined
     if (preset === undefined || spec === undefined) continue
 
-    const maxVoices = Math.max(1, Math.min(16, Math.round(spec.voices ?? 8)))
-    const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+    const { maxVoices, voiceNormDb } = wasmVoiceGainParams(
+      preset.core,
+      spec.voices
+    )
     const gainOffsetDb =
       WASM_CORE_GAIN_OFFSET_DB[preset.core] + (preset.gainTrimDb ?? 0)
     const partGain = dbToGain(
@@ -593,12 +611,14 @@ async function runAudit(): Promise<number> {
     '| ---- | ------- | ---- | ---------: | ---------: | -------: | ----------: | ---------: | ------ |'
   )
 
+  const partMedians: Partial<Record<CalibrationPart, number>> = {}
   for (const part of CALIBRATION_PARTS) {
     const rows: PresetMixMeasurement[] = []
     for (const profile of CALIBRATION_PRESETS[part]) {
       rows.push(await measurePresetInMix({ profile, part }))
     }
     const med = median(rows.map((r) => r.rmsDb))
+    partMedians[part] = Math.round(med * 10) / 10
     for (const row of rows) {
       const delta = Math.round((row.rmsDb - med) * 10) / 10
       const issues: string[] = []
@@ -613,6 +633,33 @@ async function runAudit(): Promise<number> {
         `| ${part} | ${row.profile} | ${row.core} | ${row.faderDb.toFixed(1)} | ${row.rmsDb.toFixed(1)} | ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} | ${row.peakDb.toFixed(1)} | ${row.crestDb.toFixed(1)} | ${status} |`
       )
     }
+  }
+
+  const bassMed = partMedians.bass ?? SILENCE
+  const chordsMed = partMedians.chords ?? SILENCE
+  const arpMed = partMedians.arp ?? SILENCE
+  const leadMed = partMedians.lead ?? SILENCE
+  console.log('\n# Stem Hierarchy Check\n')
+  console.log(
+    `- Medians (dBFS): bass=${bassMed.toFixed(1)}  chords=${chordsMed.toFixed(1)}  arp=${arpMed.toFixed(1)}  lead=${leadMed.toFixed(1)}`
+  )
+  if (bassMed > leadMed + 1.5) {
+    const msg = `hierarchy/bass: bassMedian (${bassMed.toFixed(1)}) > leadMedian + 1.5 (${(leadMed + 1.5).toFixed(1)})`
+    failures.push(msg)
+    console.log(`- FAIL: ${msg}`)
+  } else {
+    console.log(
+      `- OK: bassMedian (${bassMed.toFixed(1)}) <= leadMedian + 1.5 (${(leadMed + 1.5).toFixed(1)})`
+    )
+  }
+  if (arpMed < chordsMed - 2.0) {
+    const msg = `hierarchy/arp: arpMedian (${arpMed.toFixed(1)}) < chordsMedian - 2.0 (${(chordsMed - 2.0).toFixed(1)})`
+    failures.push(msg)
+    console.log(`- FAIL: ${msg}`)
+  } else {
+    console.log(
+      `- OK: arpMedian (${arpMed.toFixed(1)}) >= chordsMedian - 2.0 (${(chordsMed - 2.0).toFixed(1)})`
+    )
   }
 
   console.log('\n# Station 8-Bar Chorus Sweep\n')

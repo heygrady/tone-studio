@@ -38,6 +38,18 @@ In the order in which they are done, together with the ones from music.
 | [261226-music-in-hexagonoids](tickets/open/261226-music-in-hexagonoids.md) | 6. The soundtrack in Hexagonoids |
 | [261227-music-hexagonoids-1-0-director](tickets/open/261227-music-hexagonoids-1-0-director.md) | 1.0: Hexagonoids music director consolidation and StingerPlayer deduplication |
 
+## Waves (QC & Musicality Roadmap)
+
+| Wave | Ticket | Summary |
+| --- | --- | --- |
+| 1 | [261229-wave1-gain-staging-parity](tickets/open/261229-wave1-gain-staging-parity.md) | Fix `+11.13 dB` WASM mono bug, sub-mono bass, parallel FX compensation & 30-preset pockets |
+| 1 | [261229-wave1-dj-transitions-dsp](tickets/open/261229-wave1-dj-transitions-dsp.md) | Rebalance rigs (`bass`/`arp`/`chords`), Camelot modal fix, `targetMoods()`, deferred voice retire |
+| 2 | [261229-wave2-band-interaction-groove](tickets/open/261229-wave2-band-interaction-groove.md) | Cross-bar `BandContext`, unified swing, register arbiter & role-based motifs |
+| 2 | [261229-wave2-record-producer-ear-candy](tickets/open/261229-wave2-record-producer-ear-candy.md) | Unified `CueSheet`, zero-churn `EarCandy` FX voice & split `fx-sub`/`fx-air` bus |
+| 3 | [261229-wave3-adaptive-dsp-mixing](tickets/open/261229-wave3-adaptive-dsp-mixing.md) | Key-tracked `ConsoleEq`/HPF, K-weighted PI stem-rider & lead-sidechain unmasking |
+| 3 | [261229-wave3-game-music-director](tickets/open/261229-wave3-game-music-director.md) | Stateful `createMusicDirector`, quantized console-routed stingers & `GameMixBus` |
+| 4 | [261229-wave4-evolutionary-mix-calibration](tickets/open/261229-wave4-evolutionary-mix-calibration.md) | Offline `CMAES` rig/cast calibrator & frozen CPPN macro-expression surfaces |
+
 ## Parked
 
 | Ticket | Comes back when |
