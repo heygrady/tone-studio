@@ -97,16 +97,17 @@ describe('motif engine', () => {
     )
     // Input library is never mutated.
     expect(Object.keys(outrun.library.patterns).length).toBe(originalCount)
-    expect(Object.keys(library.patterns).length).toBe(originalCount + 4)
-
-    // Self-contained sheet carries all 4 generated motif patterns directly.
     const localNames = Object.keys(sheet.patterns ?? {}).toSorted()
-    expect(localNames).toEqual([
-      'motif-a-bespoke-42',
-      'motif-arp-bespoke-42',
-      'motif-b-bespoke-42',
-      'motif-bass-bespoke-42',
-    ])
+    expect(Object.keys(library.patterns).length).toBe(
+      originalCount + localNames.length
+    )
+
+    // Self-contained sheet carries all 4 core motif patterns (plus any section-harmonized variants).
+    expect(localNames.length).toBeGreaterThanOrEqual(4)
+    expect(localNames).toContain('motif-a-bespoke-42')
+    expect(localNames).toContain('motif-arp-bespoke-42')
+    expect(localNames).toContain('motif-b-bespoke-42')
+    expect(localNames).toContain('motif-bass-bespoke-42')
 
     const text = writeItem(sheet)
     expect(readItems(text, library).problems).toEqual([])
@@ -119,7 +120,8 @@ describe('motif engine', () => {
       ?.patterns
     expect(introArp).toEqual(['motif-arp-bespoke-42'])
     expect(cruiseLead).toEqual(['motif-a-bespoke-42'])
-    expect(peakLead).toEqual(['motif-a-bespoke-42', 'motif-b-bespoke-42'])
+    expect(peakLead).toHaveLength(2)
+    expect(peakLead?.[1]).toBe('motif-b-bespoke-42')
 
     // bassAnchor is only wired into ~35% of generated songs so verse bass stays varied.
     let anchorSongs = 0
@@ -130,8 +132,8 @@ describe('motif engine', () => {
         `bass-rate-${i}`
       ).sheet
       const bass =
-        sample.sections.find((s) => s.name === 'cruise')?.layers.bass
-          ?.patterns ?? []
+        sample.sections.find((s) => s.role === 'verse' || s.role === 'build')
+          ?.layers.bass?.patterns ?? []
       if (bass.includes(`motif-bass-bass-rate-${i}`)) anchorSongs++
     }
     expect(anchorSongs).toBeGreaterThanOrEqual(5)

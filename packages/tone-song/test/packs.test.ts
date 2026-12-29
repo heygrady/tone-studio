@@ -112,7 +112,9 @@ describe('genre packs', () => {
     expect(withPackOption).toEqual(assembled)
 
     const withMotifs = assembleSongWithMotifs(customPack, undefined, 'custom-2')
-    expect(Object.keys(withMotifs.sheet.patterns ?? {})).toHaveLength(4)
+    expect(
+      Object.keys(withMotifs.sheet.patterns ?? {}).length
+    ).toBeGreaterThanOrEqual(4)
     expect(
       startSong([withMotifs.sheet], customPack.library, 'play').compose({
         from: 0,

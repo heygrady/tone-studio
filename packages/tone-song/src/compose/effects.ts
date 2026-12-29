@@ -15,69 +15,43 @@ export const EFFECT_NOTES = {
 /** Minimum energy shift between sections to trigger drop/break FX without an explicit `role`. */
 const ENERGY_DELTA_THRESHOLD = 0.18
 
-const DROP_SECTIONS = new Set([
-  'peak',
-  'lift',
-  'overdrive',
-  'siege',
-  'surge',
-  'triumph',
-  'overpass',
-  'neon-peak',
-  'flyover',
-  'meridian',
-  'chorus-a',
-  'chorus-b',
-  'drive',
-  'cruise',
-])
-
-const BREAK_SECTIONS = new Set([
-  'breakdown',
-  'rest',
-  'tunnel',
-  'breather',
-  'void',
-  'vista',
-  'midnight-stop',
-  'rain-glass',
-  'streetlight',
-  'coasting',
-  'dark-mile',
-  'quiet-curve',
-  'drop-break',
-  'drift-b',
-])
-
 function avgEnergy(section: Section): number {
   const { energy } = section.moods
   return typeof energy === 'number' ? energy : (energy.from + energy.to) / 2
 }
 
-/** Whether a section is a drop target (preferring `role`, then energy delta, then name fallback). */
+/** Whether a section is a drop target (driven by semantic `role`, energy jump, or drum entry). */
 export function isDropSection(
   target: string | Section,
   from?: Section
 ): boolean {
-  if (typeof target === 'string') return DROP_SECTIONS.has(target)
+  if (typeof target === 'string') return target === 'peak'
   if (target.role !== undefined) return target.role === 'peak'
-  if (from && avgEnergy(target) - avgEnergy(from) >= ENERGY_DELTA_THRESHOLD) {
-    return true
+  if (from) {
+    if (avgEnergy(target) - avgEnergy(from) >= ENERGY_DELTA_THRESHOLD) {
+      return true
+    }
+    if (!from.layers.drums && target.layers.drums !== undefined) return true
+    if (avgEnergy(target) >= 0.7 && avgEnergy(from) < 0.7) return true
+    return false
   }
-  return DROP_SECTIONS.has(target.name)
+  return avgEnergy(target) >= 0.75
 }
 
-/** Whether a section is a breakdown target (preferring `role`, then energy delta, then name fallback). */
+/** Whether a section is a breakdown target (driven by semantic `role`, energy dip, or drum dropout). */
 export function isBreakSection(
   target: string | Section,
   from?: Section
 ): boolean {
-  if (typeof target === 'string') return BREAK_SECTIONS.has(target)
+  if (typeof target === 'string') return target === 'breakdown'
   if (target.role !== undefined) return target.role === 'breakdown'
   if (from && avgEnergy(from) - avgEnergy(target) >= ENERGY_DELTA_THRESHOLD) {
     return true
   }
-  return BREAK_SECTIONS.has(target.name)
+  if (from && from.layers.drums !== undefined && !target.layers.drums) {
+    return true
+  }
+  return false
 }
 
 /** Available DJ-style transitions executed across the final 2 bars before a dynamic switch. */

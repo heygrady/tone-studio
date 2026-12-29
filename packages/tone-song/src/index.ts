@@ -1,3 +1,8 @@
+export {
+  buildArrangement,
+  type BuildArrangementOptions,
+  deriveCueSheet,
+} from './arrangement.js'
 export { type AssembleOptions, assembleSong } from './assembleSong.js'
 export { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 export { compose, type ComposeOptions } from './compose/compose.js'
@@ -64,6 +69,29 @@ export {
   type SynthesizeLeadOptions,
   transformMotif,
 } from './motif.js'
+export {
+  type DjStationSpec,
+  type GenreManifest,
+  type GenreMeterSpec,
+  type GenreProductionDefaults,
+  getGenreManifest,
+  type InstrumentCast,
+  listGenreManifests,
+  type MasterProfile,
+  type MixProfile,
+  type ReferenceTarget,
+  registerGenre,
+  type RoleBehavior,
+  type RoleGraph,
+  type RoleSpec,
+  type SpatialRule,
+  SYNTHWAVE_CAST,
+  SYNTHWAVE_MANIFEST,
+  SYNTHWAVE_METER,
+  SYNTHWAVE_MIX_PROFILE,
+  SYNTHWAVE_REFERENCE_TARGET,
+  SYNTHWAVE_ROLE_GRAPH,
+} from './genre/index.js'
 export { type GenrePack } from './pack.js'
 export {
   ambientPack,
@@ -89,6 +117,7 @@ export {
 export { STYLE_DESCRIPTORS, type StyleDescriptor } from './styleDescriptors.js'
 export { type PitchedPart, RANGES } from './ranges.js'
 export {
+  type ArrangementCueSheet,
   type BarRange,
   type ChordBars,
   type Item,

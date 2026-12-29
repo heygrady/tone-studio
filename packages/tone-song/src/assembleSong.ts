@@ -1,7 +1,9 @@
 import { Rng } from '@heygrady/tone-math'
+import { buildArrangement, deriveCueSheet } from './arrangement.js'
 import { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 import {
   FORM_NAMES,
+  type FormBlueprint,
   type FormName,
   FORMS,
   type HarmonyRole,
@@ -35,6 +37,8 @@ export interface AssembleOptions {
   pack?: GenrePack
   /** Macro-form blueprint (`'progressive'`, `'verse-chorus'`, `'ambient-drift'`, `'driving-opener'`). */
   form?: FormName
+  /** Optional variable-length arrangement target in bars (`32 | 48 | 64 | 80 | 96`). Used when `form` is omitted. */
+  targetBars?: number
   /** Override the sheet name (`[a-z0-9-]+`). Defaults to `gen-<style>-<seed>`. */
   name?: string
   /** Override the key, such as `'A minor'` or `'D dorian'`. */
@@ -254,15 +258,18 @@ export function assembleSong(
   const preferred = new Set(options?.preferredPatterns ?? [])
   const avoided = new Set(options?.avoidPatterns ?? [])
   const packForms = pack?.forms
-  const formName: FormName =
+  const form: FormBlueprint =
     options?.form && FORM_NAMES.includes(options.form)
-      ? options.form
-      : packForms && packForms.length > 0
-        ? (packForms[Math.floor(rng.next() * packForms.length)] ??
-          packForms[0] ??
-          pickFormForStyle(style, rng))
-        : pickFormForStyle(style, rng)
-  const form = FORMS[formName]
+      ? FORMS[options.form]
+      : options?.targetBars !== undefined
+        ? buildArrangement(style, options.targetBars, rng)
+        : FORMS[
+            packForms && packForms.length > 0
+              ? (packForms[Math.floor(rng.next() * packForms.length)] ??
+                packForms[0] ??
+                pickFormForStyle(style, rng))
+              : pickFormForStyle(style, rng)
+          ]
 
   const pickedKey =
     options?.key ??
@@ -609,6 +616,7 @@ export function assembleSong(
       role: spec.role,
       ...(spec.moment !== undefined ? { moment: spec.moment } : {}),
       ...(harmonicPush ? { harmonicPush: true } : {}),
+      ...(spec.preDropRoll ? { preDropRoll: true } : {}),
       bars: spec.bars,
       harmony,
       layers: buildLayers({
@@ -685,5 +693,10 @@ export function assembleSong(
     seed: seedText,
     preservePatterns: true,
   })
-  return { ...shaped, tempo }
+  const finalSheet: SongSheet = {
+    ...shaped,
+    tempo,
+    cueSheet: deriveCueSheet(shaped),
+  }
+  return finalSheet
 }
