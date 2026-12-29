@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { INSTRUMENT_CATALOG } from '@heygrady/tone-rack/profiles'
 import * as Tone from 'tone'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
@@ -8,6 +9,7 @@ import {
   resolveWasmKnobValue,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,
+  WASM_CORE_PROFILE_MAP,
   WASM_PROFILE_PRESETS,
   type WorkletMessage,
   type WorkletNodeLike,
@@ -228,6 +230,31 @@ describe('createWasmSynth', () => {
     synth.dispose()
   })
 
+  it('defines explicit tone, decay, color, and space MacroModulationSpec bases on 100% of INSTRUMENT_CATALOG presets', () => {
+    const catalogKeys = Object.keys(INSTRUMENT_CATALOG)
+    expect(catalogKeys.length).toBeGreaterThanOrEqual(29)
+
+    for (const name of catalogKeys) {
+      const entry = INSTRUMENT_CATALOG[name as keyof typeof INSTRUMENT_CATALOG]
+      expect(WASM_CORE_PROFILE_MAP[name], `missing core map for ${name}`).toBe(
+        entry.wasmCore
+      )
+      const preset = WASM_PROFILE_PRESETS[name]
+      expect(preset, `missing WASM preset for ${name}`).toBeDefined()
+      if (preset === undefined) continue
+      expect(preset.core).toBe(entry.wasmCore)
+      for (const knob of ['tone', 'decay', 'color', 'space'] as const) {
+        const base = preset.params[knob]
+        expect(
+          typeof base === 'number' && Number.isFinite(base),
+          `${name} missing explicit ${knob} base`
+        ).toBe(true)
+        expect(base).toBeGreaterThanOrEqual(0)
+        expect(base).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+
   it('modulates macro knobs around presetParams base instead of clobbering synthesis identity', () => {
     const syncPreset = WASM_PROFILE_PRESETS['sync-scream']
     const flutePreset = WASM_PROFILE_PRESETS['pwm-flute']
@@ -286,6 +313,31 @@ describe('createWasmSynth', () => {
     }
 
     synth.dispose()
+  })
+
+  it('defines explicit tone, decay, color, and space MacroModulationSpec bases on 100% of INSTRUMENT_CATALOG presets', () => {
+    const catalogKeys = Object.keys(INSTRUMENT_CATALOG)
+    expect(catalogKeys.length).toBeGreaterThanOrEqual(29)
+
+    for (const name of catalogKeys) {
+      const entry = INSTRUMENT_CATALOG[name as keyof typeof INSTRUMENT_CATALOG]
+      expect(WASM_CORE_PROFILE_MAP[name], `missing core map for ${name}`).toBe(
+        entry.wasmCore
+      )
+      const preset = WASM_PROFILE_PRESETS[name]
+      expect(preset, `missing WASM preset for ${name}`).toBeDefined()
+      if (preset === undefined) continue
+      expect(preset.core).toBe(entry.wasmCore)
+      for (const knob of ['tone', 'decay', 'color', 'space'] as const) {
+        const base = preset.params[knob]
+        expect(
+          typeof base === 'number' && Number.isFinite(base),
+          `${name} missing explicit ${knob} base`
+        ).toBe(true)
+        expect(base).toBeGreaterThanOrEqual(0)
+        expect(base).toBeLessThanOrEqual(1)
+      }
+    }
   })
 
   it('builds dist/worklet.js with zero tone import for AudioWorkletGlobalScope safety', async () => {

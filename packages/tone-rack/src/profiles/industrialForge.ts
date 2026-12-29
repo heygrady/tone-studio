@@ -39,7 +39,7 @@ export const industrialForge: DrumProfile = {
   description:
     'Heavily driven darksynth kick, metallic clang snare and razor-tight gates',
   range: [36, 70],
-  level: -8.5,
+  level: -7,
   drums: {
     kick: {
       level: -2,

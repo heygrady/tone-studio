@@ -252,3 +252,24 @@ describe('delayed vibrato', () => {
     expect(lateSpread).toBeGreaterThan(8)
   })
 })
+
+describe('unity-compensated space blend', () => {
+  it('widens chorus and ensemble synths from space 0 -> 1 with <= 1.5 dB loudness drift', async () => {
+    for (const name of ['juno-poly', 'cinema-strings', 'neon-lead'] as const) {
+      const profile = SYNTHS[name]
+      const dry = await listen(profile, [[0, 0.8, 60]], { space: 0 })
+      const wet = await listen(profile, [[0, 0.8, 60]], { space: 1 })
+      const dryRms = Math.sqrt(
+        (rms(dry.left, 0.1, 0.7) ** 2 + rms(dry.right, 0.1, 0.7) ** 2) * 0.5
+      )
+      const wetRms = Math.sqrt(
+        (rms(wet.left, 0.1, 0.7) ** 2 + rms(wet.right, 0.1, 0.7) ** 2) * 0.5
+      )
+      const driftDb = Math.abs(dB(wetRms / dryRms))
+      expect(
+        driftDb,
+        `${name} space drift ${driftDb.toFixed(2)} dB`
+      ).toBeLessThanOrEqual(1.5)
+    }
+  })
+})

@@ -31,7 +31,7 @@ export const tr909: DrumProfile = {
   description:
     'High-drive punchy 909 arcade kick, cracking snare and sizzling bright hats',
   range: [36, 70],
-  level: -7.5,
+  level: -6,
   drums: {
     kick: {
       level: -1.5,

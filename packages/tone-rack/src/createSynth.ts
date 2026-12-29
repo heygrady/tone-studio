@@ -1,4 +1,9 @@
-import { disposeNode, safeRamp, withoutRamps } from '@heygrady/tone-core/nodes'
+import {
+  createParallelBlend,
+  disposeNode,
+  type ParallelBlend,
+  withoutRamps,
+} from '@heygrady/tone-core/nodes'
 import * as Tone from 'tone'
 import { createColor } from './createColor.js'
 import { createEnsemble, type Ensemble } from './createEnsemble.js'
@@ -7,12 +12,11 @@ import { resolveVoiceBudget } from './engineBudget.js'
 import type { Instrument } from './Instrument.js'
 import { KNOBS, type Knob, PLAIN_KNOBS } from './knobs.js'
 import type { SynthProfile } from './profiles/types.js'
-import { rightNow } from './rightNow.js'
 
-/** What is lower than this stays in the middle, in Hz. */
+/** What is lower than this stays bone-dry mono in the center, in Hz. */
 const WIDE_FROM = 180
-/** `space` adds this much of the wide sound. */
-const SPACE_REACH = 1.35
+/** Maximum equal-power wet blend on the stereo branch when `space = 1`. */
+const SPACE_WET_MAX = 0.55
 
 /** Plays notes on voices. The range is checked before. */
 interface Hands {
@@ -110,29 +114,37 @@ export function createSynth(profile: SynthProfile): Instrument {
         })
       : undefined
   const chorusSettings = profile.chorus
-  const spaceReach =
-    chorusSettings !== undefined
-      ? Math.min(1.6, chorusSettings.wet * 1.9)
-      : SPACE_REACH
+  const spaceWetMax =
+    resolved.ensemble !== undefined
+      ? 0.46
+      : chorusSettings !== undefined
+        ? Math.min(0.6, Math.max(0.4, chorusSettings.wet * 0.9))
+        : SPACE_WET_MAX
   const output = new Tone.Volume(profile.level)
   const voiceTarget = highpass ?? color.input
   if (highpass !== undefined) highpass.connect(color.input)
-  color.output.connect(output)
 
-  // Lazy-allocate the stereo wide branch only when `space > 0` so mono bass
-  // and dry channels never allocate or run idle LFOs.
+  // Unity-compensated equal-power dry/wet blend: dry stays 100% pure and
+  // phase-coherent while the lazy-allocated wet branch high-passes at 180 Hz
+  // so sub-bass stays mono and `space: 0 -> 1` never jumps +4.5..+6 dB.
+  const spaceBlend: ParallelBlend = createParallelBlend({ initialWet: 0 })
+  color.output.connect(spaceBlend.input)
+  spaceBlend.output.connect(output)
+
+  // Lazy-allocate the stereo chorus/ensemble LFO branch only when `space > 0`
+  // so mono bass and dry channels never run idle LFOs.
   let highs: Tone.Filter | undefined
   let chorus: Tone.Chorus | undefined
   let ensemble: Ensemble | undefined
-  let wide: Tone.Gain | undefined
-  const ensureWideBranch = (): Tone.Gain => {
-    if (wide !== undefined) return wide
+  let wideWired = false
+  const ensureWideBranch = (): void => {
+    if (wideWired) return
+    wideWired = true
     highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
-    wide = new Tone.Gain(0)
     if (resolved.ensemble !== undefined) {
       ensemble = createEnsemble(resolved.ensemble, 1)
-      color.output.chain(highs, ensemble.input)
-      ensemble.output.chain(wide, output)
+      spaceBlend.wetSend.chain(highs, ensemble.input)
+      ensemble.output.connect(spaceBlend.wetReturn)
     } else {
       chorus = new Tone.Chorus({
         frequency: chorusSettings?.frequency ?? 0.7,
@@ -141,9 +153,8 @@ export function createSynth(profile: SynthProfile): Instrument {
         spread: 180,
         wet: 1,
       }).start()
-      color.output.chain(highs, chorus, wide, output)
+      spaceBlend.wetSend.chain(highs, chorus, spaceBlend.wetReturn)
     }
-    return wide
   }
 
   const first = createVoice(deliveredProfile, voiceTarget)
@@ -164,9 +175,9 @@ export function createSynth(profile: SynthProfile): Instrument {
     },
     color: color.turn,
     space(value, over) {
-      if (value <= 0 && wide === undefined) return
-      const target = ensureWideBranch()
-      safeRamp(target.gain, value * spaceReach, over, rightNow())
+      if (value <= 0 && !wideWired) return
+      ensureWideBranch()
+      spaceBlend.setWet(value * spaceWetMax, over)
     },
   }
   withoutRamps(() => {
@@ -187,8 +198,9 @@ export function createSynth(profile: SynthProfile): Instrument {
     dispose() {
       for (const voice of voices) voice.dispose()
       ensemble?.dispose()
+      spaceBlend.dispose()
       color.dispose()
-      for (const node of [highpass, highs, chorus, wide, output]) {
+      for (const node of [highpass, highs, chorus, output]) {
         if (node !== undefined) disposeNode(node)
       }
     },

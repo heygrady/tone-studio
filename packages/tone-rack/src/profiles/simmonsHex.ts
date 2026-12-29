@@ -31,7 +31,7 @@ export const simmonsHex: DrumProfile = {
   description:
     'Iconic pitched-sweep electronic hex toms and resonant synth snare',
   range: [36, 70],
-  level: -6,
+  level: -4.5,
   drums: {
     kick: {
       level: -2,

@@ -31,7 +31,7 @@ export const linndrum: DrumProfile = {
   description:
     'Dry punchy wooden kick, crisp un-gated snare, iconic clap and bright hats',
   range: [36, 70],
-  level: -6,
+  level: -4.5,
   drums: {
     kick: {
       level: -2,

@@ -1,4 +1,5 @@
 import {
+  createParallelBlend,
   disposeNode,
   safeRamp,
   trackNodeCreated,
@@ -19,8 +20,8 @@ const TONE_REACH = 12
 const TONE_FROM = 2200
 /** What is lower than this stays in the middle, in Hz. */
 const WIDE_FROM = 180
-/** `space` adds this much of the wide chorus signal. */
-const SPACE_REACH = 1.25
+/** Maximum equal-power wet blend on the wide air path when `space = 1`. */
+const SPACE_WET_MAX = 0.72
 /** `decay` scales effect length by this factor at extremes. */
 const DECAY_REACH = 2
 /** Default reference tempo (BPM) for cached bar-aligned FX buffers. */
@@ -433,7 +434,7 @@ export function createEffects(
     spread: 180,
     wet: 1,
   }).start()
-  const wide = new Tone.Gain(0)
+  const spaceBlend = createParallelBlend({ initialWet: 0 })
   const subOutput = new Tone.Volume(profile.level)
   const airOutput = new Tone.Volume(profile.level)
   const output = new Tone.Gain(1)
@@ -442,11 +443,12 @@ export function createEffects(
   subBus.connect(subOutput)
   subOutput.connect(output)
 
-  // Wide stereo air path
+  // Wide stereo air path (unity-compensated equal-power dry/wet blend)
   impactAirHpf.connect(toneFilter)
   toneFilter.connect(color.input)
-  color.output.connect(airOutput)
-  color.output.chain(highs, chorus, wide, airOutput)
+  color.output.connect(spaceBlend.input)
+  spaceBlend.wetSend.chain(highs, chorus, spaceBlend.wetReturn)
+  spaceBlend.output.connect(airOutput)
   airOutput.connect(output)
 
   const { sampleRate } = Tone.getContext()
@@ -496,7 +498,7 @@ export function createEffects(
     },
     color: color.turn,
     space(value, over) {
-      safeRamp(wide.gain, value * SPACE_REACH, over, rightNow())
+      spaceBlend.setWet(value * SPACE_WET_MAX, over)
     },
   }
   withoutRamps(() => {
@@ -582,6 +584,7 @@ export function createEffects(
       activeSources.clear()
       for (const buffer of cache.values()) buffer.dispose()
       cache.clear()
+      spaceBlend.dispose()
       color.dispose()
       for (const node of [
         subBus,
@@ -589,7 +592,6 @@ export function createEffects(
         toneFilter,
         highs,
         chorus,
-        wide,
         subOutput,
         airOutput,
         output,

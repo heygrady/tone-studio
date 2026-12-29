@@ -145,7 +145,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       }
       const useRr = RR_VOICES.has(voice)
       const rrSlot = useRr ? pad.hitCount++ % RR_RATE.length : 0
-      const velNorm = Math.min(1, Math.max(0, loudness / 110))
+      const velNorm = Math.min(1, Math.max(0, loudness / 127))
       const velTilt = useRr ? 0.96 + 0.04 * velNorm : 1
       const playbackRate = (useRr ? (RR_RATE[rrSlot] ?? 1) : 1) * velTilt
       const rrGain = useRr ? (RR_GAIN[rrSlot] ?? 1) : 1
@@ -180,7 +180,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         activeOpenHats.delete(hit)
         disposeNode(hit)
       }
-      hit.start(at, 0, undefined, (loudness / 110) ** 1.6 * rrGain)
+      hit.start(at, 0, undefined, (loudness / 127) ** 1.6 * rrGain)
 
       if (voice === 'hat') {
         for (const open of activeOpenHats) {

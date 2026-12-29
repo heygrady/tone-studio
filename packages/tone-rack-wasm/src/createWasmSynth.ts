@@ -108,9 +108,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'cinema-strings': {
       core: 'va-supersaw',
       params: {
+        tone: 0.5,
+        decay: 0.68,
+        color: 0.55,
+        space: 0.85,
         attack: 0.68,
         sustain: 0.88,
-        color: 0.55,
         filterEnv: 0.2,
         resonance: 0.12,
         drift: 0.35,
@@ -121,9 +124,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'hybrid-strings': {
       core: 'va-supersaw',
       params: {
+        tone: 0.52,
+        decay: 0.66,
+        color: 0.5,
+        space: 0.82,
         attack: 0.56,
         sustain: 0.85,
-        color: 0.5,
         filterEnv: 0.3,
         resonance: 0.15,
         vibrato: 0.22,
@@ -136,9 +142,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'warm-pad': {
       core: 'va-supersaw',
       params: {
+        tone: 0.44,
+        decay: 0.72,
+        color: 0.35,
+        space: 0.88,
         attack: 0.62,
         sustain: 0.9,
-        color: 0.35,
         filterEnv: 0.18,
         resonance: 0.1,
         drift: 0.45,
@@ -149,9 +158,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'juno-poly': {
       core: 'va-supersaw',
       params: {
+        tone: 0.54,
+        decay: 0.52,
+        color: 0.48,
+        space: 0.78,
         attack: 0.04,
         sustain: 0.58,
-        color: 0.48,
         filterEnv: 0.62,
         resonance: 0.24,
         drift: 0.35,
@@ -162,9 +174,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'prophet-brass': {
       core: 'va-supersaw',
       params: {
+        tone: 0.56,
+        decay: 0.56,
+        color: 0.62,
+        space: 0.74,
         attack: 0.14,
         sustain: 0.72,
-        color: 0.62,
         filterEnv: 0.72,
         resonance: 0.28,
         pitchEnv: 0.04,
@@ -176,10 +191,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'dx7-ep': {
       core: 'fm-dx',
       params: {
-        attack: 0.01,
+        tone: 0.54,
         decay: 0.65,
-        sustain: 0.36,
         color: 0.48,
+        space: 0.7,
+        attack: 0.01,
+        sustain: 0.36,
         velocityFilter: 0.55,
         drift: 0.15,
       },
@@ -188,9 +205,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'glass-pad': {
       core: 'wavetable',
       params: {
+        tone: 0.56,
+        decay: 0.7,
+        color: 0.35,
+        space: 0.86,
         attack: 0.48,
         sustain: 0.86,
-        color: 0.35,
         filterEnv: 0.42,
         resonance: 0.22,
         vibrato: 0.2,
@@ -203,9 +223,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'analog-brass': {
       core: 'va-supersaw',
       params: {
+        tone: 0.58,
+        decay: 0.58,
+        color: 0.6,
+        space: 0.72,
         attack: 0.24,
         sustain: 0.72,
-        color: 0.6,
         filterEnv: 0.78,
         resonance: 0.3,
         vibrato: 0.32,
@@ -219,9 +242,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'cs80-sweep': {
       core: 'va-supersaw',
       params: {
+        tone: 0.6,
+        decay: 0.62,
+        color: 0.68,
+        space: 0.76,
         attack: 0.36,
         sustain: 0.8,
-        color: 0.68,
         filterEnv: 0.86,
         resonance: 0.36,
         vibrato: 0.5,
@@ -235,9 +261,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'neon-lead': {
       core: 'mono-lead',
       params: {
+        tone: 0.62,
+        decay: 0.56,
+        color: 0.55,
+        space: 0.64,
         attack: 0.03,
         sustain: 0.82,
-        color: 0.55,
         filterEnv: 0.55,
         glide: 0.16,
         resonance: 0.26,
@@ -252,9 +281,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'sync-scream': {
       core: 'mono-lead',
       params: {
+        tone: 0.66,
+        decay: 0.54,
+        color: 0.78,
+        space: 0.58,
         attack: 0.015,
         sustain: 0.78,
-        color: 0.78,
         filterEnv: 0.78,
         glide: 0.14,
         resonance: 0.24,
@@ -269,9 +301,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'pwm-flute': {
       core: 'mono-lead',
       params: {
+        tone: 0.52,
+        decay: 0.62,
+        color: 0.18,
+        space: 0.72,
         attack: 0.18,
         sustain: 0.85,
-        color: 0.18,
         filterEnv: 0.25,
         glide: 0.18,
         resonance: 0.12,
@@ -286,9 +321,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'glass-pluck': {
       core: 'fm-dx',
       params: {
+        tone: 0.64,
+        decay: 0.34,
+        color: 0.62,
+        space: 0.68,
         attack: 0.01,
         sustain: 0.14,
-        color: 0.62,
         filterEnv: 0.5,
         drift: 0.15,
       },
@@ -297,9 +335,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'dream-bell': {
       core: 'fm-dx',
       params: {
+        tone: 0.62,
+        decay: 0.48,
+        color: 0.42,
+        space: 0.74,
         attack: 0.008,
         sustain: 0.28,
-        color: 0.42,
         filterEnv: 0.45,
         vibrato: 0.16,
         vibratoDelay: 0.45,
@@ -310,9 +351,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'fm-glass-lead': {
       core: 'fm-dx',
       params: {
+        tone: 0.64,
+        decay: 0.58,
+        color: 0.68,
+        space: 0.68,
         attack: 0.012,
         sustain: 0.72,
-        color: 0.68,
         filterEnv: 0.6,
         vibrato: 0.34,
         vibratoDelay: 0.36,
@@ -325,9 +369,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'modular-arp': {
       core: 'wavetable',
       params: {
+        tone: 0.62,
+        decay: 0.36,
+        color: 0.72,
+        space: 0.62,
         attack: 0.02,
         sustain: 0.32,
-        color: 0.72,
         filterEnv: 0.65,
         resonance: 0.26,
         velocityFilter: 0.45,
@@ -337,10 +384,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'trance-pluck': {
       core: 'va-supersaw',
       params: {
-        attack: 0.008,
+        tone: 0.64,
         decay: 0.28,
-        sustain: 0.16,
         color: 0.65,
+        space: 0.68,
+        attack: 0.008,
+        sustain: 0.16,
         filterEnv: 0.72,
         resonance: 0.22,
         pitchEnv: 0,
@@ -351,10 +400,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'fm-marimba': {
       core: 'fm-dx',
       params: {
-        attack: 0.005,
+        tone: 0.6,
         decay: 0.22,
-        sustain: 0.06,
         color: 0.34,
+        space: 0.56,
+        attack: 0.005,
+        sustain: 0.06,
         pitchEnv: 0,
         velocityFilter: 0.5,
         drift: 0.1,
@@ -364,10 +415,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'chip-pulse': {
       core: 'wavetable',
       params: {
-        attack: 0.004,
+        tone: 0.68,
         decay: 0.18,
-        sustain: 0.22,
         color: 0.92,
+        space: 0.48,
+        attack: 0.004,
+        sustain: 0.22,
         filterEnv: 0.55,
         resonance: 0.18,
         pitchEnv: 0,
@@ -378,10 +431,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'analog-harp': {
       core: 'wavetable',
       params: {
-        attack: 0.012,
+        tone: 0.58,
         decay: 0.58,
-        sustain: 0.24,
         color: 0.28,
+        space: 0.74,
+        attack: 0.012,
+        sustain: 0.24,
         filterEnv: 0.48,
         resonance: 0.2,
         pitchEnv: 0,
@@ -395,9 +450,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'formant-vox': {
       core: 'wavetable',
       params: {
+        tone: 0.56,
+        decay: 0.6,
+        color: 0.62,
+        space: 0.7,
         attack: 0.14,
         sustain: 0.82,
-        color: 0.62,
         filterEnv: 0.62,
         resonance: 0.52,
         vibrato: 0.42,
@@ -410,9 +468,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'moog-bass': {
       core: 'mono-bass',
       params: {
+        tone: 0.5,
+        decay: 0.46,
+        color: 0.45,
+        space: 0.08,
         attack: 0.01,
         sustain: 0.65,
-        color: 0.45,
         filterEnv: 0.72,
         resonance: 0.42,
         glide: 0.14,
@@ -425,9 +486,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'sh101-bass': {
       core: 'mono-bass',
       params: {
+        tone: 0.52,
+        decay: 0.42,
+        color: 0.62,
+        space: 0.06,
         attack: 0.005,
         sustain: 0.52,
-        color: 0.62,
         filterEnv: 0.7,
         resonance: 0.4,
         glide: 0.08,
@@ -439,9 +503,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'acid-303': {
       core: 'mono-bass',
       params: {
+        tone: 0.56,
+        decay: 0.34,
+        color: 0.72,
+        space: 0.08,
         attack: 0.004,
         sustain: 0.42,
-        color: 0.72,
         filterEnv: 0.72,
         resonance: 0.58,
         glide: 0.2,
@@ -453,10 +520,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'sub-drone': {
       core: 'mono-bass',
       params: {
+        tone: 0.26,
+        decay: 0.72,
+        color: 0.06,
+        space: 0.04,
         attack: 0.015,
         sustain: 0.88,
-        tone: 0.26,
-        color: 0.06,
         filterEnv: 0.22,
         resonance: 0.12,
         glide: 0.22,
@@ -467,9 +536,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'rolling-saw': {
       core: 'mono-bass',
       params: {
+        tone: 0.54,
+        decay: 0.48,
+        color: 0.58,
+        space: 0.1,
         attack: 0.006,
         sustain: 0.72,
-        color: 0.58,
         filterEnv: 0.68,
         resonance: 0.34,
         glide: 0.06,
@@ -481,10 +553,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'reese-dark': {
       core: 'mono-bass',
       params: {
-        attack: 0.012,
-        sustain: 0.84,
+        tone: 0.5,
+        decay: 0.64,
         color: 0.92,
         space: 0.72,
+        attack: 0.012,
+        sustain: 0.84,
         filterEnv: 0.58,
         resonance: 0.38,
         glide: 0.18,
@@ -496,9 +570,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'fm-bass': {
       core: 'fm-dx',
       params: {
+        tone: 0.54,
+        decay: 0.44,
+        color: 0.78,
+        space: 0.08,
         attack: 0.005,
         sustain: 0.62,
-        color: 0.78,
         filterEnv: 0.6,
         glide: 0.08,
         velocityFilter: 0.65,
@@ -508,9 +585,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
     'slap-bass': {
       core: 'fm-dx',
       params: {
+        tone: 0.58,
+        decay: 0.32,
+        color: 0.92,
+        space: 0.1,
         attack: 0.004,
         sustain: 0.45,
-        color: 0.92,
         filterEnv: 0.72,
         glide: 0.04,
         pitchEnv: 0.04,

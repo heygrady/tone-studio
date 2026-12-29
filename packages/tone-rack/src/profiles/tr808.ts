@@ -21,7 +21,7 @@ export const tr808: DrumProfile = {
   description:
     'Booming long-decay 808 sub kick, snappy short snare, metallic hats and cowbell',
   range: [36, 70],
-  level: -6,
+  level: -4.5,
   drums: {
     kick: {
       level: -1.5,
