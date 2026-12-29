@@ -1,0 +1,67 @@
+/** Verifies DJ dashboard playback continuity across reloads and per-instrument music generation panels. */
+import { expect, test } from '@playwright/test'
+
+test('DJ dashboard preserves playback and settings across full page reload', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+
+  await page.goto('/?station=forge-dark&seed=radio-42034&track=22&bars=48')
+  await expect(page.getByText(/Track #22 · Forge Dark/)).toBeVisible()
+
+  // Start playback and customize volume & mute.
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+
+  const volSlider = page.locator('input[type="range"]').first()
+  await volSlider.fill('-8')
+  await volSlider.dispatchEvent('input')
+  await expect(page.getByText('-8 dB', { exact: false }).first()).toBeVisible()
+
+  await page.getByTitle('Mute arp').click()
+  await expect(page.getByTitle('Mute arp')).toHaveClass(/active/)
+
+  // Simulate a release full-page reload (like Vite full-reload / server restart).
+  await page.reload()
+
+  // Playback state, track, station, volume, and mute survive the reload.
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.getByText(/Track #22 · Forge Dark/)).toBeVisible()
+  await expect(volSlider).toHaveValue('-8')
+  await expect(page.getByTitle('Mute arp')).toHaveClass(/active/)
+
+  // AudioContext auto-resumes or remains clean with zero page/console errors.
+  expect(errors).toEqual([])
+})
+
+test('every instrument panel renders its active pattern and music generation state', async ({
+  page,
+}) => {
+  await page.goto('/?station=forge-dark&seed=radio-42034&track=22&bars=48')
+  await page.getByRole('button', { name: 'Play' }).click()
+
+  // Wait for Soundtrack onStatus to deliver the live bar plan.
+  const genPanels = page.locator('.daw-gen')
+  await expect(genPanels.first()).toBeVisible()
+  expect(await genPanels.count()).toBeGreaterThanOrEqual(5)
+
+  // At least one instrument has an active 16-step pattern grid & rigging pipeline rendered.
+  const stepGrids = page.locator('.daw-pattern-grid')
+  await expect(stepGrids.first()).toBeVisible()
+  expect(
+    await stepGrids.first().locator('.daw-step').count()
+  ).toBeGreaterThanOrEqual(16)
+  await expect(page.locator('.daw-gen-rigging').first()).toBeVisible()
+  await expect(page.locator('.daw-gen-deg-map').first()).toBeVisible()
+
+  // Chords panel exposes the active harmonic progression strip.
+  await expect(page.locator('.daw-gen-prog').first()).toBeVisible()
+
+  // Keyboards render scale/chord harmonic guide dots and octave markers.
+  expect(await page.locator('.daw-key-guide').count()).toBeGreaterThan(0)
+  expect(await page.locator('.daw-key-oct').count()).toBeGreaterThan(0)
+})

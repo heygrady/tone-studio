@@ -224,6 +224,454 @@
   color: color-mix(in srgb, var(--text) 62%, transparent);
 }
 
+/* --- Per-Instrument Music Generation & Pattern Inspector --- */
+.daw-gen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 48%, transparent);
+}
+
+.daw-gen.silent {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.daw-gen-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.daw-gen-pattern-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.daw-gen-pattern {
+  font-size: 11px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.daw-gen-pattern.active {
+  color: #2df0c8;
+  border-color: color-mix(in srgb, #2df0c8 45%, transparent);
+  background: color-mix(in srgb, #2df0c8 10%, #07060f);
+}
+
+.daw-gen-pattern.fill {
+  color: #ff69b4;
+  border-color: color-mix(in srgb, #ff3b9a 55%, transparent);
+  background: color-mix(in srgb, #ff3b9a 14%, #07060f);
+}
+
+.daw-gen-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  background: rgba(255, 255, 255, 0.03);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+
+.daw-gen-chip.mode {
+  color: #c084fc;
+  border-color: color-mix(in srgb, #c084fc 42%, transparent);
+}
+
+.daw-gen-chip.chord {
+  color: #fde68a;
+  border-color: color-mix(in srgb, #f5b841 48%, transparent);
+  background: color-mix(in srgb, #f5b841 10%, #07060f);
+}
+
+.daw-gen-enrich {
+  font-style: normal;
+  margin-left: 4px;
+  color: #ff69b4;
+}
+
+.daw-gen-chip.fill-armed {
+  color: #f5b841;
+  border-color: color-mix(in srgb, #f5b841 40%, transparent);
+}
+
+.daw-gen-pos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 56%, transparent);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.daw-gen-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--text) 68%, transparent);
+  font-style: italic;
+}
+
+.daw-gen-prog,
+.daw-gen-pool-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.daw-gen-row-tag {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--text) 50%, transparent);
+  width: 28px;
+  flex-shrink: 0;
+}
+
+.daw-gen-pool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.daw-gen-pool-chip {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid color-mix(in srgb, var(--line) 32%, transparent);
+}
+
+.daw-gen-pool-chip.picked {
+  color: #ddd6fe;
+  border-color: color-mix(in srgb, #a855f7 65%, transparent);
+  background: color-mix(in srgb, #a855f7 18%, #07060f);
+}
+
+.daw-gen-rigging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid color-mix(in srgb, var(--line) 34%, transparent);
+}
+
+.daw-rig-step {
+  font-size: 9.5px;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.daw-rig-step em {
+  font-style: normal;
+  color: color-mix(in srgb, var(--text) 48%, transparent);
+  text-transform: uppercase;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  margin-right: 3px;
+}
+
+.daw-rig-step.mint {
+  color: #2df0c8;
+  background: color-mix(in srgb, #2df0c8 10%, #07060f);
+}
+
+.daw-rig-step.amber {
+  color: #fde68a;
+  background: color-mix(in srgb, #f5b841 11%, #07060f);
+}
+
+.daw-rig-step.pink {
+  color: #ff69b4;
+  background: color-mix(in srgb, #ff3b9a 12%, #07060f);
+}
+
+.daw-rig-step.violet {
+  color: #ddd6fe;
+  background: color-mix(in srgb, #a855f7 14%, #07060f);
+}
+
+.daw-rig-arrow {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 34%, transparent);
+}
+
+.daw-gen-prog-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.daw-gen-prog-bar {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--line) 38%, transparent);
+}
+
+.daw-gen-prog-bar.active {
+  color: #fde68a;
+  border-color: #f5b841;
+  background: color-mix(in srgb, #f5b841 18%, #07060f);
+}
+
+.daw-gen-empty {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--text) 50%, transparent);
+  padding: 4px 2px;
+}
+
+.daw-pattern-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.daw-pattern-row {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.daw-pattern-row-label {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--text) 52%, transparent);
+  text-transform: uppercase;
+}
+
+.daw-pattern-steps {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.daw-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 18px;
+  font-size: 10px;
+  line-height: 1;
+  border-radius: 3px;
+  color: color-mix(in srgb, var(--text) 28%, transparent);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid transparent;
+  transition:
+    background 60ms ease,
+    border-color 60ms ease,
+    color 60ms ease;
+}
+
+.daw-step.tall {
+  height: 26px;
+}
+
+.daw-step-tok {
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+.daw-step-note {
+  font-size: 7.5px;
+  line-height: 1;
+  opacity: 0.78;
+}
+
+.daw-step.beat {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.daw-step.hit {
+  color: #2df0c8;
+  background: color-mix(in srgb, #2df0c8 16%, #0c0a1a);
+  border-color: color-mix(in srgb, #2df0c8 36%, transparent);
+  font-weight: 600;
+}
+
+.daw-step.hit.accent {
+  color: #fff;
+  background: color-mix(in srgb, #ff3b9a 34%, #130b24);
+  border-color: color-mix(in srgb, #ff3b9a 72%, transparent);
+}
+
+.daw-step.hit.soft {
+  color: color-mix(in srgb, #2df0c8 68%, transparent);
+  background: color-mix(in srgb, #2df0c8 8%, #0c0a1a);
+  border-color: color-mix(in srgb, #2df0c8 20%, transparent);
+  font-weight: 400;
+}
+
+.daw-step.thinned {
+  opacity: 0.34;
+  border-style: dashed;
+  text-decoration: line-through;
+}
+
+.daw-step.sustain {
+  color: color-mix(in srgb, #2df0c8 55%, transparent);
+  background: color-mix(in srgb, #2df0c8 9%, #0a0816);
+}
+
+.daw-step.slide {
+  color: #c084fc;
+  background: color-mix(in srgb, #c084fc 16%, #0a0816);
+}
+
+.daw-step.now {
+  border-color: #fde68a;
+  box-shadow: 0 0 8px rgba(253, 230, 138, 0.45);
+}
+
+.daw-step.now.hit:not(.thinned) {
+  background: linear-gradient(180deg, #2df0c8 0%, #ff3b9a 100%);
+  color: #07060f;
+}
+
+.daw-gen-pitch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.daw-gen-deg-map {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.daw-deg-pill {
+  font-size: 9.5px;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--line) 36%, transparent);
+}
+
+.daw-deg-pill strong {
+  color: #2df0c8;
+  font-weight: 600;
+}
+
+.daw-gen-sounding {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #ff69b4;
+  background: color-mix(in srgb, #ff3b9a 14%, #07060f);
+  border: 1px solid color-mix(in srgb, #ff3b9a 52%, transparent);
+}
+
+.daw-gen-sounding span {
+  font-size: 8.5px;
+  opacity: 0.72;
+  letter-spacing: 0.08em;
+}
+
+.daw-gen-sounding strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.daw-gen-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 28%, transparent);
+}
+
+.daw-gen-moods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: color-mix(in srgb, var(--text) 52%, transparent);
+}
+
+.daw-gen-moods strong {
+  color: color-mix(in srgb, var(--text) 86%, transparent);
+  font-weight: 600;
+}
+
+.daw-gen-pool {
+  margin-left: auto;
+  color: #c084fc;
+}
+
+.daw-gen-directives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.daw-gen-dir {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.daw-gen-dir.mint {
+  color: #2df0c8;
+  border-color: color-mix(in srgb, #2df0c8 40%, transparent);
+  background: color-mix(in srgb, #2df0c8 10%, #07060f);
+}
+
+.daw-gen-dir.pink {
+  color: #ff69b4;
+  border-color: color-mix(in srgb, #ff3b9a 48%, transparent);
+  background: color-mix(in srgb, #ff3b9a 12%, #07060f);
+}
+
+.daw-gen-dir.amber {
+  color: #fde68a;
+  border-color: color-mix(in srgb, #f5b841 48%, transparent);
+  background: color-mix(in srgb, #f5b841 12%, #07060f);
+}
+
+.daw-gen-dir.violet {
+  color: #ddd6fe;
+  border-color: color-mix(in srgb, #a855f7 48%, transparent);
+  background: color-mix(in srgb, #a855f7 14%, #07060f);
+}
+
 /* --- Live Mini Keyboard --- */
 .daw-kbd {
   position: relative;
@@ -242,6 +690,7 @@
 }
 
 .daw-key-white {
+  position: relative;
   flex: 1;
   height: 100%;
   border-right: 1px solid rgba(7, 6, 15, 0.85);
@@ -251,6 +700,10 @@
     box-shadow 60ms ease;
 }
 
+.daw-key-white.in-range {
+  border-top: 2px solid color-mix(in srgb, #2df0c8 55%, transparent);
+}
+
 .daw-key-white:last-child {
   border-right: none;
 }
@@ -258,6 +711,46 @@
 .daw-key-white.lit {
   background: linear-gradient(180deg, #2df0c8 0%, #ff3b9a 100%);
   box-shadow: 0 0 12px rgba(45, 240, 200, 0.7);
+}
+
+.daw-key-oct {
+  position: absolute;
+  left: 50%;
+  bottom: 11px;
+  transform: translateX(-50%);
+  font-size: 8px;
+  color: color-mix(in srgb, var(--text) 38%, transparent);
+  pointer-events: none;
+}
+
+.daw-key-white.lit .daw-key-oct {
+  color: #07060f;
+}
+
+.daw-key-guide {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: rgba(222, 213, 243, 0.24);
+  pointer-events: none;
+}
+
+.daw-key-white.in-chord .daw-key-guide,
+.daw-key-black.in-chord .daw-key-guide {
+  background: #f5b841;
+  box-shadow: 0 0 4px rgba(245, 184, 65, 0.65);
+}
+
+.daw-key-white.chord-root .daw-key-guide,
+.daw-key-black.chord-root .daw-key-guide {
+  width: 5px;
+  height: 5px;
+  background: #2df0c8;
+  box-shadow: 0 0 6px rgba(45, 240, 200, 0.85);
 }
 
 .daw-kbd-blacks {
@@ -279,6 +772,16 @@
   transition:
     background 60ms ease,
     box-shadow 60ms ease;
+}
+
+.daw-key-black.in-range {
+  border-top: 2px solid color-mix(in srgb, #2df0c8 55%, transparent);
+}
+
+.daw-key-black .daw-key-guide {
+  bottom: 3px;
+  width: 3px;
+  height: 3px;
 }
 
 .daw-key-black.lit {

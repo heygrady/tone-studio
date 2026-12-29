@@ -25,9 +25,12 @@ export interface TransportBarProps {
   readonly engineMode: DjEngineMode
   readonly visualSync: DjVisualSync
   readonly wasmStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
+  readonly needsAudioGesture?: boolean | undefined
+  readonly reconnecting?: boolean | undefined
   readonly telemetryCount: number
   readonly telemetryEvents: readonly DjTelemetryEvent[]
   readonly onTogglePlay: () => void
+  readonly onResumeAudio?: (() => void) | undefined
   readonly onNextTrack: () => void
   readonly onSelectStation: (id: DjStationId) => void
   readonly onToggleAutoRotate: () => void
@@ -327,6 +330,26 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
               }
             />
           </label>
+
+          <Show when={props.reconnecting}>
+            <span
+              class="dj-sync-badge dj-mono"
+              title="Dev server is applying an update — playback state is saved and will resume automatically"
+            >
+              Syncing update…
+            </span>
+          </Show>
+
+          <Show when={props.needsAudioGesture}>
+            <button
+              type="button"
+              class="dj-resume-btn"
+              title="Browser paused audio after reload — click or press any key to resume"
+              onClick={() => props.onResumeAudio?.()}
+            >
+              Click to resume audio
+            </button>
+          </Show>
 
           <span
             class={{
