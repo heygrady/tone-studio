@@ -13,6 +13,7 @@ import {
 import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import { type Part, PARTS } from '@heygrady/tone-midi'
 import {
+  AutoWah,
   Channel,
   Console,
   ConsoleEq,
@@ -20,10 +21,15 @@ import {
   Ducker,
   Group,
   Master,
+  Overdrive,
   ParallelCrush,
   ParallelGrit,
+  Phaser,
   PreDelay,
   Return,
+  Rotary,
+  TapeDelay,
+  Tremolo,
 } from '@heygrady/tone-mixer'
 import {
   createEffects,
@@ -102,15 +108,17 @@ function sameInserts(
 }
 
 /**
- * Permanent fixed-slot channel pedalboard (`HPF → LPF → Chorus`).
- * Unused slots sit transparently bypassed (`20 Hz`, `20 kHz`, `wet: 0`) so
- * rig swaps that add, remove, or reorder inserts NEVER unmount the channel's
- * instrument or WASM `AudioWorkletNode`.
+ * Permanent fixed-slot channel pedalboard:
+ * `Instrument → AutoWah → Overdrive → Phaser → Chorus → Rotary → Tremolo → TapeDelay → LPF → HPF → ConsoleEq`.
+ * Heavy stompbox slots only mount when present on the initial rig so standard
+ * synthwave strips pay zero extra DSP cost, while pedal-equipped strips keep
+ * permanent zero-churn nodes across parameter updates.
  */
 function ChannelFxRack(props: {
   inserts: readonly ChannelInsert[] | undefined
   eq?: ConsoleEqSettings | undefined
   allowChorus?: boolean | undefined
+  tempo?: number | undefined
   children: JSX.Element
 }): JSX.Element {
   const hpf = createMemo(() =>
@@ -122,8 +130,133 @@ function ChannelFxRack(props: {
   const chorus = createMemo(() =>
     props.inserts?.find((ins) => ins.type === 'chorus')
   )
+  const overdrive = createMemo(() =>
+    props.inserts?.find(
+      (ins) => ins.type === 'overdrive' || ins.type === 'distortion'
+    )
+  )
+  const phaser = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'phaser')
+  )
+  const rotary = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'rotary')
+  )
+  const autowah = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'autowah')
+  )
+  const tremolo = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'tremolo')
+  )
+  const tapedelay = createMemo(() =>
+    props.inserts?.find((ins) => ins.type === 'tapedelay')
+  )
+
   const hasChorus = untrack(
     () => (props.allowChorus ?? false) || chorus() !== undefined
+  )
+  const hasOverdrive = untrack(() => overdrive() !== undefined)
+  const hasPhaser = untrack(() => phaser() !== undefined)
+  const hasRotary = untrack(() => rotary() !== undefined)
+  const hasAutoWah = untrack(() => autowah() !== undefined)
+  const hasTremolo = untrack(() => tremolo() !== undefined)
+  const hasTapeDelay = untrack(() => tapedelay() !== undefined)
+
+  const withAutoWah = () => (
+    <Show when={hasAutoWah} fallback={props.children}>
+      <AutoWah
+        sensitivity={autowah()?.sensitivity ?? 0.65}
+        baseFrequency={autowah()?.baseFrequency ?? 260}
+        q={autowah()?.Q ?? 3.2}
+        wet={autowah()?.wet ?? 0}
+      >
+        {props.children}
+      </AutoWah>
+    </Show>
+  )
+
+  const withOverdrive = () => (
+    <Show when={hasOverdrive} fallback={withAutoWah()}>
+      <Overdrive
+        mode={overdrive()?.mode ?? 'ts'}
+        drive={
+          overdrive()?.type === 'distortion'
+            ? (overdrive()?.drive ??
+              (overdrive() as { distortion?: number }).distortion ??
+              0.35)
+            : (overdrive()?.drive ?? 0.35)
+        }
+        tone={overdrive()?.tone ?? 0.5}
+        wet={overdrive()?.wet ?? 0}
+      >
+        {withAutoWah()}
+      </Overdrive>
+    </Show>
+  )
+
+  const withPhaser = () => (
+    <Show when={hasPhaser} fallback={withOverdrive()}>
+      <Phaser
+        rate={phaser()?.frequency ?? 0.4}
+        depth={Math.min(1, (phaser()?.octaves ?? 3) / 4)}
+        feedback={phaser()?.feedback ?? 0.35}
+        baseFrequency={phaser()?.baseFrequency ?? 350}
+        wet={phaser()?.wet ?? 0}
+      >
+        {withOverdrive()}
+      </Phaser>
+    </Show>
+  )
+
+  const withChorus = () => (
+    <Show when={hasChorus} fallback={withPhaser()}>
+      <Chorus
+        frequency={chorus()?.frequency ?? 1.2}
+        delayTime={chorus()?.delayTime ?? 3.5}
+        depth={chorus()?.depth ?? 0.5}
+        wet={chorus()?.wet ?? 0}
+      >
+        {withPhaser()}
+      </Chorus>
+    </Show>
+  )
+
+  const withRotary = () => (
+    <Show when={hasRotary} fallback={withChorus()}>
+      <Rotary
+        speed={rotary()?.speed === 'fast' ? 'fast' : 'slow'}
+        depth={rotary()?.depth ?? 0.75}
+        wet={rotary()?.wet ?? 0}
+      >
+        {withChorus()}
+      </Rotary>
+    </Show>
+  )
+
+  const withTremolo = () => (
+    <Show when={hasTremolo} fallback={withRotary()}>
+      <Tremolo
+        rate={tremolo()?.frequency ?? 4.5}
+        depth={tremolo()?.depth ?? 0.55}
+        stereo={tremolo()?.stereo ?? true}
+        wet={tremolo()?.wet ?? 0}
+      >
+        {withRotary()}
+      </Tremolo>
+    </Show>
+  )
+
+  const withTapeDelay = () => (
+    <Show when={hasTapeDelay} fallback={withTremolo()}>
+      <TapeDelay
+        tempo={props.tempo ?? 120}
+        subdivision={tapedelay()?.subdivision ?? '8n.'}
+        feedback={tapedelay()?.feedback ?? 0.42}
+        toneHz={tapedelay()?.toneHz ?? 2800}
+        wet={tapedelay()?.wet ?? 0}
+      >
+        {withTremolo()}
+      </TapeDelay>
+    </Show>
   )
 
   return (
@@ -138,16 +271,7 @@ function ChannelFxRack(props: {
           frequency={lpf()?.frequency ?? 20_000}
           Q={lpf()?.Q ?? 0.7}
         >
-          <Show when={hasChorus} fallback={props.children}>
-            <Chorus
-              frequency={chorus()?.frequency ?? 1.2}
-              delayTime={chorus()?.delayTime ?? 3.5}
-              depth={chorus()?.depth ?? 0.5}
-              wet={chorus()?.wet ?? 0}
-            >
-              {props.children}
-            </Chorus>
-          </Show>
+          {withTapeDelay()}
         </Filter>
       </Filter>
     </ConsoleEq>
@@ -527,6 +651,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             inserts={inserts()}
             eq={eq()}
             allowChorus={own.part === 'chords'}
+            tempo={props.tempo}
           >
             <Show when={part().profile}>
               {(profile) => (
@@ -605,6 +730,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             inserts={inserts()}
             eq={eq()}
             allowChorus={layer().role === 'chords'}
+            tempo={props.tempo}
           >
             <Show when={layer().profile}>
               {(profile) => (
