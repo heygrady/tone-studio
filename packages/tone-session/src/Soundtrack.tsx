@@ -39,7 +39,7 @@ import {
   phrasePhaseAt,
 } from './mixEngineer.js'
 import {
-  BACKBEAT_DELAY_MS,
+  backbeatDelayForStyle,
   chordStrumForStyle,
   grooveForStyle,
   type ProductionMode,
@@ -53,6 +53,9 @@ import { mutateRig } from './timbreDna.js'
 
 export { DjSoundtrack, type DjSoundtrackProps } from './DjSoundtrack.js'
 export {
+  backbeatDelayForStyle,
+  chordStrumForStyle,
+  grooveForStyle,
   type ProductionMode,
   type ProductionOptions,
   type ResolvedProduction,
@@ -82,13 +85,20 @@ export interface SoundtrackStatus {
 }
 
 function spotlightFromPlan(
-  plan: BarInspection | undefined
+  plan: BarInspection | undefined,
+  barFrac = 0
 ): MixSpotlight | undefined {
   if (plan === undefined) return undefined
   const leadActive = plan.patterns.lead !== undefined
   const bassActive = plan.patterns.bass !== undefined
   const chordsActive = plan.patterns.chords !== undefined
   const drumsActive = plan.patterns.drums !== undefined
+  const isBuild = plan.sectionRole === 'build'
+  const buildPos = plan.barInSection + barFrac
+  const buildTension =
+    isBuild && plan.sectionBars >= 2 && buildPos >= plan.sectionBars - 2
+      ? Math.min(1, Math.max(0, (buildPos - (plan.sectionBars - 2)) / 2))
+      : undefined
   return {
     leadActive,
     bassSolo: bassActive && !leadActive && !chordsActive,
@@ -96,6 +106,7 @@ function spotlightFromPlan(
     ...(plan.sectionRole !== undefined && {
       sectionKind: plan.sectionRole,
     }),
+    ...(buildTension !== undefined && { buildTension }),
   }
 }
 
@@ -291,8 +302,9 @@ function SoundtrackRoom(props: {
   dnaStrength: number
   mixEngineer: MixEngineer
   synthFactory?: SynthInstrumentFactory | undefined
-  backbeatDelayMs: number
-  chordStrumMs: number
+  humanizeEnabled: boolean
+  autoGroove: boolean
+  styleOverride?: string | undefined
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -390,14 +402,30 @@ function SoundtrackRoom(props: {
     }
   )
 
+  const resolveFeelAt = (bar: number) => {
+    if (!props.humanizeEnabled) {
+      return { backbeatDelayMs: 0, chordStrumMs: 0, style: undefined }
+    }
+    const sheet = props.window.findSheet(bar)
+    const style = props.styleOverride ?? sheet.style
+    return {
+      backbeatDelayMs: backbeatDelayForStyle(style, sheet.tempo),
+      chordStrumMs: chordStrumForStyle(style),
+      style,
+    }
+  }
+
+  let lastGrooveStyle = untrack(() => resolveFeelAt(0).style)
+
   // Warm the first window immediately so the very first step has notes ready.
   const initial = untrack(() => props.window).advance(0, latestMoods)
   if (initial.changed) {
+    const initialFeel = untrack(() => resolveFeelAt(initial.from))
     sequencer.load(initial.clips, {
       loop: false,
       from: initial.from,
-      backbeatDelayMs: untrack(() => props.backbeatDelayMs),
-      chordStrumMs: untrack(() => props.chordStrumMs),
+      backbeatDelayMs: initialFeel.backbeatDelayMs,
+      chordStrumMs: initialFeel.chordStrumMs,
     })
   }
 
@@ -450,16 +478,21 @@ function SoundtrackRoom(props: {
   const leave = clock.listen({
     onStep({ index }) {
       props.onStepIndex(index)
+      const bar = Math.floor(index / STEPS_PER_BAR)
+      const feel = resolveFeelAt(bar)
+      if (props.autoGroove && feel.style !== lastGrooveStyle) {
+        lastGrooveStyle = feel.style
+        props.window.setOptions({ humanize: grooveForStyle(feel.style) })
+      }
       const update = props.window.advance(index, latestMoods)
       if (update.changed) {
         sequencer.load(update.clips, {
           loop: false,
           from: update.from,
-          backbeatDelayMs: props.backbeatDelayMs,
-          chordStrumMs: props.chordStrumMs,
+          backbeatDelayMs: feel.backbeatDelayMs,
+          chordStrumMs: feel.chordStrumMs,
         })
       }
-      const bar = Math.floor(index / STEPS_PER_BAR)
       if (bar !== lastReportedBar) {
         lastReportedBar = bar
         emitKey(bar)
@@ -586,11 +619,16 @@ function SoundtrackRoom(props: {
           }
         : undefined
     const barIndex = Math.floor(bar)
+    const barFrac = bar - barIndex
     const plan = props.window.findPlan(barIndex)
-    const spotlight = spotlightFromPlan(plan)
+    const spotlight = spotlightFromPlan(plan, barFrac)
+    const phraseBars =
+      plan !== undefined && plan.sectionBars > 0 && plan.sectionBars <= 4
+        ? 4
+        : 8
     return props.mixEngineer(dnaRig(), {
       moods: effectiveMoods(),
-      phrasePhase: phrasePhaseAt(mixStep()),
+      phrasePhase: phrasePhaseAt(mixStep(), phraseBars),
       ...(transition !== undefined && { transition }),
       ...(spotlight !== undefined && { spotlight }),
     })
@@ -624,7 +662,8 @@ function SoundtrackPlayer(props: {
   target?: SongSheet | undefined
   tempoBars?: number | undefined
   transitionStyle?: DjTransitionStyle | undefined
-  styleName?: string | undefined
+  styleOverride?: string | undefined
+  autoGroove: boolean
   library: Library
   seed: Seed
   playing: boolean
@@ -763,14 +802,9 @@ function SoundtrackPlayer(props: {
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
           synthFactory={props.synthFactory}
-          backbeatDelayMs={
-            props.production.humanize === undefined ? 0 : BACKBEAT_DELAY_MS
-          }
-          chordStrumMs={
-            props.production.humanize === undefined
-              ? 0
-              : chordStrumForStyle(props.styleName)
-          }
+          humanizeEnabled={props.production.humanize !== undefined}
+          autoGroove={props.autoGroove}
+          styleOverride={props.styleOverride}
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
@@ -831,10 +865,11 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         target={playlist().target}
         tempoBars={props.tempoBars}
         transitionStyle={props.transitionStyle}
-        styleName={
-          typeof props.style === 'string'
-            ? props.style
-            : playlist().sheets[0]?.style
+        styleOverride={
+          typeof props.style === 'string' ? props.style : undefined
+        }
+        autoGroove={
+          props.production === undefined || props.production === 'studio'
         }
         library={resolvedLibrary()}
         seed={seed()}

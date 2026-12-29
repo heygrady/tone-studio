@@ -11,6 +11,30 @@ export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
 export const BACKBEAT_DELAY_MS = 5.5
 
 /**
+ * Tempo-proportional and style-aware backbeat pocket delay on beats 2 & 4, in ms.
+ * - Warm/dreamy styles (`nightdrive`, `dreamwave`, `starlight`, `ambient`) lay
+ *   the backbeat back by ~`1.1%` of a beat (~`5.5ms` at 120 BPM).
+ * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock dead-on at `0ms`.
+ */
+export function backbeatDelayForStyle(style?: string, tempo = 120): number {
+  switch (style) {
+    case 'dreamwave':
+    case 'nightdrive':
+    case 'starlight':
+    case 'ambient': {
+      const bpm = Math.max(40, Math.min(240, tempo))
+      const beatMs = 60_000 / bpm
+      return Math.round(beatMs * 0.011 * 10) / 10
+    }
+    case 'grid':
+    case 'darksynth':
+    case 'outrun':
+    default:
+      return 0
+  }
+}
+
+/**
  * Style-aware ascending micro-strum roll between simultaneous chord tones, in ms.
  * - Warm/dreamy styles (`dreamwave`, `nightdrive`, `starlight`, `ambient`) get
  *   a gentle `6..9ms` roll so keys and pads feel played instead of block-stamped.

@@ -20,7 +20,8 @@ const PHRASE_END_THRESHOLD = 0.875
  * for performed filter sweeps and phrase-end reverb/delay throws.
  */
 export const phrasePhaseAt = (step: number, phraseBars = 8): number => {
-  const span = phraseBars * STEPS_PER_BAR
+  const bars = phraseBars > 0 ? phraseBars : 8
+  const span = bars * STEPS_PER_BAR
   return (((step % span) + span) % span) / span
 }
 
@@ -95,6 +96,8 @@ export interface MixSpotlight {
   readonly bassSolo: boolean
   readonly drumBreak: boolean
   readonly sectionKind?: string | undefined
+  /** Normalized `0..1` tension ramp across the final 2 bars of a build section. */
+  readonly buildTension?: number | undefined
 }
 
 /** Context passed to a `MixEngineer` on every step. */
@@ -189,6 +192,10 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const isTensionSection =
       sectionKind === 'pre-chorus' || sectionKind === 'build'
     const isBloomSection = sectionKind === 'chorus' || sectionKind === 'peak'
+    const buildTension =
+      isTensionSection && spotlight?.buildTension !== undefined
+        ? between0And1(spotlight.buildTension)
+        : 0
 
     const tProg =
       transition === undefined ? 0 : between0And1(transition.progress)
@@ -276,6 +283,22 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           nextEq = {
             ...nextEq,
             lowDb: clamp((nextEq?.lowDb ?? 0) - 1.5, -12, 12),
+          }
+        }
+        // Intra-song pre-drop HPF + wash tension sweep across the final 2 build bars.
+        if (buildTension > 0 && !(tStyle === 'riser-drop' && tProg > 0)) {
+          if (!isBass) {
+            partReverbSend += 2.5 * buildTension
+          }
+          if (part === 'drums') {
+            const sweepHz = Math.round(20 * 14 ** buildTension)
+            const rest = (nextInserts ?? []).filter(
+              (ins) => ins.type !== 'highpass'
+            )
+            nextInserts = [
+              ...rest,
+              { type: 'highpass', frequency: sweepHz, Q: 0.85 },
+            ]
           }
         }
       } else if (isBloomSection) {
