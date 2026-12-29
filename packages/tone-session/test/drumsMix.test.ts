@@ -116,4 +116,19 @@ describe('drums groove pocket, room archetypes, and chorus/riser mix', () => {
     )
     expect(hpf?.type === 'highpass' && hpf.frequency).toBeGreaterThan(150)
   })
+
+  it('keeps drum energy curve studio-balanced across 0.25..1.0 while withdrawing drums below 0.15', () => {
+    const baseLevel = nightdrive.parts.drums?.channel.level ?? 0
+    const at = (energy: number) =>
+      (defaultMixEngineer(nightdrive, {
+        moods: { energy, brightness: 0.5, space: 0.5 },
+      }).parts.drums?.channel.level ?? 0) - baseLevel
+
+    expect(at(0.0)).toBeCloseTo(-18, 5)
+    expect(at(0.1)).toBeLessThan(-10)
+    expect(at(0.25)).toBeCloseTo(-3.5, 5)
+    expect(at(0.35)).toBeCloseTo(-2.0, 5)
+    expect(at(0.5)).toBe(0)
+    expect(at(1.0)).toBeCloseTo(0.5, 5)
+  })
 })

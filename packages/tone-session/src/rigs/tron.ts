@@ -11,7 +11,7 @@ export const tron: Rig = {
       profile: 'cinema-drums',
       knobs: { tone: 0.62, decay: 0.56, color: 0.14, space: 1 },
       channel: {
-        level: -5.5,
+        level: -7,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -39,7 +39,7 @@ export const tron: Rig = {
       profile: 'hybrid-strings',
       knobs: { tone: 0.52, decay: 0.62, color: 0.05, space: 1 },
       channel: {
-        level: -5.5,
+        level: -3.5,
         pan: 0,
         mute: false,
         duck: 7,
@@ -62,7 +62,7 @@ export const tron: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.62, decay: 0.46, color: 0.14, space: 0.9 },
       channel: {
-        level: -2,
+        level: 0.5,
         pan: -0.56,
         mute: false,
         duck: 3,
@@ -75,7 +75,7 @@ export const tron: Rig = {
       profile: 'analog-brass',
       knobs: { tone: 0.6, decay: 0.58, color: 0.2, space: 0.78 },
       channel: {
-        level: -1,
+        level: 0,
         pan: 0.24,
         mute: false,
         duck: 2,
@@ -108,7 +108,7 @@ export const tron: Rig = {
         pan: 0,
         mute: false,
         group: 'rhythm',
-        duck: 5.5,
+        duck: 7,
         eq: { midDb: -2.5, midHz: 300, highDb: 1 },
         inserts: [{ type: 'highpass', frequency: 95, Q: 0.7 }],
         sends: {},
@@ -120,5 +120,5 @@ export const tron: Rig = {
     reverb: { level: 0, decay: 3.8 },
     delay: { level: 0, steps: 3, feedback: 0.36, reverb: -10 },
   },
-  master: { level: -2 },
+  master: { level: -2.5 },
 }

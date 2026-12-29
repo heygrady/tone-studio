@@ -1133,6 +1133,10 @@ export async function renderTrackWindow(
 const MAX_PEAK_DB = -0.5
 const MAX_PRESET_DEVIATION_DB = 2.2
 const MIN_SUB_MONO_CORR = 0.85
+const MAX_DRUMS_OVER_MELODIC_DB = 2.0
+const MAX_STEM_BURIED_UNDER_DRUMS_DB = 6.5
+const FULL_BAND_DRUM_MIN_RMS_DB = -32
+const FULL_BAND_DRUM_MIN_NOTES = 60
 
 export interface StationReferenceTarget {
   readonly lufs: readonly [min: number, max: number]
@@ -1146,120 +1150,164 @@ export interface StationReferenceTarget {
 }
 
 /**
- * Commercial mastering & 5-stem hierarchy reference targets for all 7 DJ
+ * Commercial mastering & 5-stem hierarchy reference targets for all 9 DJ
  * stations (derived from `reference-targets.md` / streaming `-14 LUFS` norms).
  */
 export const STATION_REFERENCE_TARGETS: Readonly<
   Record<DjStationId, StationReferenceTarget>
 > = {
   'synthwave-fm': {
-    lufs: [-16.5, -10.0],
-    crestDb: [8.5, 12.5],
-    widthPct: [22, 36],
+    lufs: [-16.5, -10.5],
+    crestDb: [9.0, 14.0],
+    widthPct: [20, 36],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.5, 0.5],
-      chords: [-7.0, -3.0],
-      arp: [-6.5, -2.5],
-      lead: [-3.5, 0.5],
+      bass: [-2.5, 4.5],
+      chords: [-5.5, 2.5],
+      arp: [-5.5, 3.0],
+      lead: [-3.0, 3.0],
     },
   },
   'nightdrive-radio': {
-    lufs: [-16.5, -9.5],
-    crestDb: [8.5, 12.0],
-    widthPct: [20, 34],
+    lufs: [-16.5, -10.5],
+    crestDb: [9.0, 14.0],
+    widthPct: [20, 38],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-2.5, 1.0],
-      chords: [-6.0, -2.5],
-      arp: [-7.0, -3.0],
-      lead: [-4.5, -0.5],
+      bass: [-2.5, 2.5],
+      chords: [-5.0, 2.5],
+      arp: [-5.5, 4.0],
+      lead: [-3.5, 2.5],
     },
   },
   'tron-grid': {
-    lufs: [-16.5, -8.5],
-    crestDb: [8.0, 12.5],
-    widthPct: [22, 38],
+    lufs: [-17.5, -10.5],
+    crestDb: [8.5, 14.5],
+    widthPct: [22, 40],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.0, 0.5],
-      chords: [-7.5, -3.5],
-      arp: [-5.0, -1.5],
-      lead: [-3.5, 0.5],
+      bass: [-2.5, 2.5],
+      chords: [-5.5, 3.5],
+      arp: [-5.5, 2.5],
+      lead: [-3.5, 2.5],
     },
   },
   'outrun-arcade': {
-    lufs: [-16.5, -8.5],
-    crestDb: [7.5, 11.5],
-    widthPct: [20, 35],
+    lufs: [-16.5, -10.5],
+    crestDb: [8.5, 13.5],
+    widthPct: [16, 35],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.5, 0.5],
-      chords: [-8.0, -4.0],
-      arp: [-5.5, -1.5],
-      lead: [-2.5, 1.5],
+      bass: [-2.5, 2.5],
+      chords: [-5.5, 1.5],
+      arp: [-5.5, 1.5],
+      lead: [-2.5, 2.5],
     },
   },
   'deep-space': {
     lufs: [-18.0, -11.0],
-    crestDb: [9.5, 13.5],
-    widthPct: [26, 44],
+    crestDb: [9.5, 14.5],
+    widthPct: [26, 46],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.5, 1.0],
-      chords: [-4.5, 0.5],
-      arp: [-5.5, -1.5],
-      lead: [-5.0, -1.0],
+      bass: [-3.0, 6.0],
+      chords: [-4.0, 8.5],
+      arp: [-5.5, 3.0],
+      lead: [-4.5, 3.0],
     },
   },
   'solar-flare': {
-    lufs: [-16.5, -9.5],
-    crestDb: [8.5, 12.5],
-    widthPct: [26, 44],
+    lufs: [-16.5, -10.5],
+    crestDb: [9.0, 14.0],
+    widthPct: [16, 42],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-3.5, 0.5],
-      chords: [-4.0, 0.0],
-      arp: [-6.0, -2.0],
-      lead: [-3.0, 1.0],
+      bass: [-2.5, 2.5],
+      chords: [-5.0, 1.5],
+      arp: [-6.0, 1.5],
+      lead: [-2.5, 2.5],
     },
   },
   'forge-dark': {
-    lufs: [-16.0, -5.5],
-    crestDb: [5.5, 10.5],
-    widthPct: [22, 38],
+    lufs: [-16.5, -10.5],
+    crestDb: [8.5, 14.0],
+    widthPct: [16, 38],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-2.0, 1.5],
-      chords: [-6.5, -2.5],
-      arp: [-6.0, -2.0],
-      lead: [-2.5, 1.5],
+      bass: [-2.5, 2.5],
+      chords: [-5.5, 2.5],
+      arp: [-5.5, 2.0],
+      lead: [-2.5, 2.5],
     },
   },
   'french-disco': {
-    lufs: [-17.5, -8.5],
-    crestDb: [7.0, 15.0],
-    widthPct: [18, 42],
+    lufs: [-16.5, -11.5],
+    crestDb: [9.5, 15.0],
+    widthPct: [18, 38],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-6.0, 2.0],
-      chords: [-12.0, 2.0],
-      arp: [-14.0, 4.0],
-      lead: [-10.0, 4.0],
+      bass: [-2.0, 3.0],
+      chords: [-3.0, 3.5],
+      arp: [-3.5, 5.5],
+      lead: [-2.5, 4.0],
     },
   },
   'space-prog': {
-    lufs: [-21.0, -10.5],
-    crestDb: [8.0, 18.0],
-    widthPct: [18, 52],
+    lufs: [-19.5, -12.0],
+    crestDb: [10.0, 16.5],
+    widthPct: [22, 46],
     minSubMonoCorr: 0.85,
     relStems: {
-      bass: [-8.0, 4.0],
-      chords: [-14.0, 4.0],
-      arp: [-16.0, 6.0],
-      lead: [-12.0, 6.0],
+      bass: [-3.0, 6.5],
+      chords: [-4.0, 6.5],
+      arp: [-5.5, 6.5],
+      lead: [-4.5, 6.5],
     },
   },
+}
+
+/**
+ * Full-band 5-stem balance guard for a rendered Chorus window.
+ * On any full-band groove (`drums.rmsDb > -32` and `drums.noteCount >= 60`):
+ * - Drums must never exceed the loudest active melodic stem by more than `+2.0 dB`.
+ * - No active melodic stem (`bass`, `chords`, `arp`, `lead`) may be buried more
+ *   than `6.5 dB` below drums.
+ */
+export function checkFullBandStemBalance(
+  report: TrackWindowReport
+): readonly string[] {
+  const issues: string[] = []
+  const drumsStem = report.stems.find((s) => s.part === 'drums')
+  if (
+    drumsStem === undefined ||
+    drumsStem.rmsDb <= FULL_BAND_DRUM_MIN_RMS_DB ||
+    drumsStem.noteCount < FULL_BAND_DRUM_MIN_NOTES
+  ) {
+    return issues
+  }
+  const activeMelodic = CALIBRATION_PARTS.flatMap((part) => {
+    const stem = report.stems.find((s) => s.part === part)
+    return stem !== undefined && stem.noteCount > 0 && stem.rmsDb > -45
+      ? [stem]
+      : []
+  })
+  if (activeMelodic.length === 0) return issues
+  const loudestMelodic = Math.max(...activeMelodic.map((s) => s.rmsDb))
+  const drumLeadDb = Math.round((drumsStem.rmsDb - loudestMelodic) * 10) / 10
+  if (drumLeadDb > MAX_DRUMS_OVER_MELODIC_DB) {
+    issues.push(
+      `drums>${MAX_DRUMS_OVER_MELODIC_DB.toFixed(1)}dB above band (+${drumLeadDb.toFixed(1)}dB)`
+    )
+  }
+  for (const stem of activeMelodic) {
+    const deficitDb = Math.round((drumsStem.rmsDb - stem.rmsDb) * 10) / 10
+    if (deficitDb > MAX_STEM_BURIED_UNDER_DRUMS_DB) {
+      issues.push(
+        `${stem.part} buried -${deficitDb.toFixed(1)}dB under drums (limit -${MAX_STEM_BURIED_UNDER_DRUMS_DB.toFixed(1)}dB)`
+      )
+    }
+  }
+  return issues
 }
 
 /** Compare a rendered station report against its commercial reference targets. */
@@ -1402,6 +1450,7 @@ async function runAudit(): Promise<number> {
     if (report.subMonoCorr < MIN_SUB_MONO_CORR) {
       issues.push(`subCorr<${MIN_SUB_MONO_CORR}`)
     }
+    issues.push(...checkFullBandStemBalance(report))
     const status = issues.length === 0 ? 'OK' : `FAIL (${issues.join(', ')})`
     if (issues.length > 0) failures.push(`station/${station}: ${status}`)
     const s4 = `${report.spectral4.sub}/${report.spectral4.lowMid}/${report.spectral4.presence}/${report.spectral4.air}`
@@ -1547,7 +1596,9 @@ async function runStations(args: readonly string[]): Promise<number> {
       `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${report.width.toFixed(1)}% | ${report.crestDb.toFixed(1)} | ${report.subMonoCorr.toFixed(3)} | ${s4} | ${stemsCol} | ${vsRef} |`
     )
   }
-  console.log(`\nWrote 7 full-band station WAVs to ${outDir}/`)
+  console.log(
+    `\nWrote ${DJ_STATION_IDS.length} full-band station WAVs to ${outDir}/`
+  )
   return 0
 }
 

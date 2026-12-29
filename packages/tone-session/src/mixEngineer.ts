@@ -91,17 +91,35 @@ function curve(
 }
 
 /**
+ * Dedicated drum energy curve (0 dB at 0.5):
+ * - Below 0.15: steep ambient/menu withdrawal (`-18 dB` at 0, `-11 dB` at 0.10, `-7.5 dB` at 0.15).
+ * - Musical range 0.25..1.0: tight studio-realistic dynamics (`-3.5 dB` at 0.25,
+ *   `-2.0 dB` at 0.35, `0 dB` at 0.50, `+0.5 dB` at 1.0) so drums stay locked
+ *   with the band on low-energy warmups/space-prog and never drown melodic stems
+ *   on high-energy peak/disco/outrun sections.
+ */
+function drumsCurve(energy: number): number {
+  const e = between0And1(energy)
+  if (e === 0.5) return 0
+  if (e < 0.15) return -18 + (10.5 * e) / 0.15
+  if (e < 0.25) return -7.5 + (4.0 * (e - 0.15)) / 0.1
+  if (e < 0.35) return -3.5 + (1.5 * (e - 0.25)) / 0.1
+  if (e < 0.5) return -2.0 * ((0.5 - e) / 0.15)
+  return 0.5 * ((e - 0.5) / 0.5)
+}
+
+/**
  * Vertical stem layering in dB as a function of `energy` (0 dB at 0.5).
  *
- * - Low energy (0–0.35): withdraws heavy drums while keeping chords, sub-bass
- *   and gentle arp warm and present.
- * - Medium energy (0.35–0.65): brings arp and bass forward with rhythmic pulse.
- * - High energy (0.65–1.0): surges drums, lead and brass in full force.
+ * - Ambient/menu (0–0.15): withdraws drums while keeping chords, sub-bass and
+ *   gentle arp warm and present.
+ * - Musical range (0.25–1.0): keeps drums locked in the pocket (`-3.5..+0.5 dB`)
+ *   while bringing lead, arp, and bass forward with energy.
  */
 function stemOffsetDb(part: Part, energy: number): number {
   switch (part) {
     case 'drums':
-      return curve(energy, -18, -7, 2.5)
+      return drumsCurve(energy)
     case 'lead':
       return curve(energy, -6, -2.5, 2)
     case 'arp':

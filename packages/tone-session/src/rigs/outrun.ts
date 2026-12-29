@@ -10,7 +10,7 @@ export const outrun: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.58, decay: 0.5, color: 0, space: 1 },
       channel: {
-        level: -5.5,
+        level: -7.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -38,7 +38,7 @@ export const outrun: Rig = {
       profile: 'warm-pad',
       knobs: { tone: 0.52, decay: 0.5, color: 0, space: 1 },
       channel: {
-        level: -6,
+        level: -3,
         pan: 0,
         mute: false,
         duck: 8,
@@ -61,7 +61,7 @@ export const outrun: Rig = {
       profile: 'glass-pluck',
       knobs: { tone: 0.62, decay: 0.5, color: 0, space: 0.9 },
       channel: {
-        level: -1.5,
+        level: 0.5,
         pan: -0.55,
         mute: false,
         duck: 3,
@@ -74,7 +74,7 @@ export const outrun: Rig = {
       profile: 'neon-lead',
       knobs: { tone: 0.62, decay: 0.5, color: 0.25, space: 0.72 },
       channel: {
-        level: -0.5,
+        level: 0.5,
         pan: 0.26,
         mute: false,
         duck: 0,
@@ -101,5 +101,5 @@ export const outrun: Rig = {
     reverb: { level: 0, decay: 2.6 },
     delay: { level: 0, steps: 3, feedback: 0.32, reverb: -11 },
   },
-  master: { level: -2 },
+  master: { level: -1.5 },
 }

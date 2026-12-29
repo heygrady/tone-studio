@@ -247,11 +247,11 @@ export function renderDrumStem(options: RenderDrumStemOptions): {
     const count = hitCounts.get(hit.voice) ?? 0
     hitCounts.set(hit.voice, count + 1)
     const rrSlot = useRr ? count % RR_RATE.length : 0
-    const velNorm = Math.min(1, Math.max(0, hit.loudness / 110))
+    const velNorm = Math.min(1, Math.max(0, hit.loudness / 127))
     const velTilt = useRr ? 0.96 + 0.04 * velNorm : 1
     const playbackRate = (useRr ? (RR_RATE[rrSlot] ?? 1) : 1) * velTilt
     const rrGain = useRr ? (RR_GAIN[rrSlot] ?? 1) : 1
-    const hitGain = (hit.loudness / 110) ** 1.6 * rrGain * kitGain
+    const hitGain = (hit.loudness / 127) ** 1.6 * rrGain * kitGain
 
     const pan = Math.max(
       -1,
