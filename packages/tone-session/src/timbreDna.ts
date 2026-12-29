@@ -1,25 +1,65 @@
 import { Rng } from '@heygrady/tone-math'
+import { CAST_POOLS } from '@heygrady/tone-rack/profiles'
 import type { Seed } from '@heygrady/tone-song'
 import type { Rig } from './session.js'
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value))
 
-/** Compatible synth cast pools rotated deterministically per song seed. */
-const CAST_POOLS = {
-  bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
-  chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
-  arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
-  lead: ['analog-brass', 'neon-lead', 'dream-bell'],
-} as const
+/** Deterministic per-song drum room character presets. */
+export const DRUM_ROOM_ARCHETYPES = [
+  'dry-tight',
+  'vintage-plate',
+  'big-80s-hall',
+] as const
+export type DrumRoomArchetype = (typeof DRUM_ROOM_ARCHETYPES)[number]
+
+/** Select a deterministic drum room archetype from a song seed. */
+export function selectDrumRoom(seed: Seed): DrumRoomArchetype {
+  const rng = new Rng(`drum-room:${seed}`)
+  return (
+    DRUM_ROOM_ARCHETYPES[
+      Math.floor(rng.next() * DRUM_ROOM_ARCHETYPES.length)
+    ] ?? 'vintage-plate'
+  )
+}
 
 type CastPart = keyof typeof CAST_POOLS
 
-function maybeRotateProfile<
-  T extends NonNullable<Rig['parts'][keyof Rig['parts']]>,
->(part: CastPart, own: T | undefined, rng: Rng, scale: number): T | undefined {
+const GENRE_CAST_POOLS: readonly Readonly<
+  Record<CastPart, readonly string[]>
+>[] = [
+  {
+    drums: ['linndrum', 'tr-909'],
+    bass: ['slap-bass', 'moog-bass'],
+    chords: ['rhodes-suitcase', 'cinema-strings'],
+    arp: ['funk-strat', 'funk-clav'],
+    lead: ['disco-organ', 'analog-brass'],
+  },
+  {
+    drums: ['cinema-drums', 'gated-80s'],
+    bass: ['moog-bass', 'sub-drone'],
+    chords: ['hammond-b3', 'farfisa-prog', 'hybrid-strings'],
+    arp: ['pink-arp-guitar', 'nylon-pluck'],
+    lead: ['gilmour-lead', 'cs80-sweep'],
+  },
+]
+
+function resolveCastPool(part: CastPart, profile: string): readonly string[] {
+  for (const genrePool of GENRE_CAST_POOLS) {
+    if (genrePool[part].includes(profile)) return genrePool[part]
+  }
+  return CAST_POOLS[part]
+}
+
+function maybeRotateProfile<T extends { profile: string }>(
+  part: CastPart,
+  own: T | undefined,
+  rng: Rng,
+  scale: number
+): T | undefined {
   if (own === undefined) return undefined
-  const pool: readonly string[] = CAST_POOLS[part]
+  const pool = resolveCastPool(part, own.profile)
   if (scale < 0.65 || !pool.includes(own.profile)) return own
   // ~50% of seeds deterministically cast a sibling voice for variety while
   // keeping channel level, inserts, and panning strictly intact.
@@ -29,7 +69,7 @@ function maybeRotateProfile<
   const siblings = pool.filter((name) => name !== own.profile)
   const chosen = siblings[Math.floor(pickRoll * siblings.length)]
   if (chosen === undefined) return own
-  return { ...own, profile: chosen } as T
+  return { ...own, profile: chosen }
 }
 
 /**
@@ -48,8 +88,18 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
 
   const rng = new Rng(`timbre-dna:${seed}`)
   const jitter = (reach: number) => (rng.next() * 2 - 1) * reach * scale
+  const stageRng = new Rng(`stereo-stage:${seed}`)
+  const rawLeadPan = rig.parts.lead?.channel.pan ?? 0
+  const leadStagePan = clamp(
+    rawLeadPan * (1 - scale) + (stageRng.next() * 2 - 1) * 0.28 * scale,
+    -0.28,
+    0.28
+  )
 
-  type PartConfig = NonNullable<Rig['parts'][keyof Rig['parts']]>
+  type PartConfig = Pick<
+    NonNullable<Rig['parts'][keyof Rig['parts']]>,
+    'knobs' | 'channel'
+  >
 
   const mutatePart = <T extends PartConfig>(
     name: keyof Rig['parts'],
@@ -59,13 +109,54 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
     const { knobs, channel } = own
     const { reverb, plate, delay } = channel.sends
 
-    const panReach = name === 'arp' ? 0.12 : name === 'lead' ? 0.08 : 0
-    const nextPan =
-      panReach > 0 ? clamp(channel.pan + jitter(panReach), -1, 1) : channel.pan
+    // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28),
+    // counter-pan arp onto the opposite side (0.46..0.64), and gently counter-stage
+    // chords (±0.08) unless rig.mixPolicy opts out (`counterPanArp: false`).
+    const counterPanArp = rig.mixPolicy?.counterPanArp ?? true
+    const dryBass = rig.mixPolicy?.dryBass ?? true
+    let nextPan = channel.pan
+    if (name === 'arp' && counterPanArp) {
+      const arpSide = leadStagePan < 0 ? 1 : -1
+      const arpMag = clamp(
+        Math.abs(channel.pan || 0.55) + jitter(0.12),
+        0.46,
+        0.64
+      )
+      nextPan = arpSide * arpMag
+    } else if (name === 'lead') {
+      nextPan = leadStagePan
+    } else if (name === 'chords') {
+      nextPan = clamp(channel.pan + jitter(0.08), -0.12, 0.12)
+    }
+
+    const nextInserts =
+      name === 'chords' && channel.inserts !== undefined
+        ? channel.inserts.map((ins) =>
+            ins.type === 'chorus'
+              ? { ...ins, wet: clamp(ins.wet + jitter(0.05), 0.05, 0.45) }
+              : ins
+          )
+        : channel.inserts
 
     // Complementary Hall <-> Plate shift per song seed so room feel breathes
-    // smoothly with zero ConvolverNode rebuilds.
-    const roomShift = reverb !== undefined ? jitter(2.0) : 0
+    // smoothly with zero ConvolverNode rebuilds (broader range for lead/drums).
+    const roomReach = name === 'drums' ? 3.5 : name === 'lead' ? 3.0 : 2.0
+    const delayReach = name === 'lead' ? 2.5 : 1.5
+    let reverbShift = reverb !== undefined ? jitter(roomReach) : 0
+    let plateShift = -reverbShift
+    if (name === 'drums' && reverb !== undefined) {
+      const archetype = selectDrumRoom(seed)
+      if (archetype === 'dry-tight') {
+        reverbShift = -3.5 * scale
+        plateShift = -2.5 * scale
+      } else if (archetype === 'vintage-plate') {
+        reverbShift = -2.0 * scale
+        plateShift = 3.0 * scale
+      } else {
+        reverbShift = 3.5 * scale
+        plateShift = -1.5 * scale
+      }
+    }
 
     return {
       ...own,
@@ -77,20 +168,25 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
       },
       channel: {
         ...channel,
+        ...(nextInserts !== undefined && { inserts: nextInserts }),
         pan: nextPan,
-        sends: {
-          ...(reverb !== undefined && {
-            reverb: clamp(reverb + roomShift, -60, 12),
-            plate: clamp((plate ?? reverb - 4) - roomShift, -60, 12),
-          }),
-          ...(reverb === undefined &&
-            plate !== undefined && {
-              plate: clamp(plate + jitter(1.5), -60, 12),
-            }),
-          ...(delay !== undefined && {
-            delay: clamp(delay + jitter(1.5), -60, 12),
-          }),
-        },
+        // Keep bass bone-dry unless rig.mixPolicy opts out (`dryBass: false`).
+        sends:
+          name === 'bass' && dryBass
+            ? {}
+            : {
+                ...(reverb !== undefined && {
+                  reverb: clamp(reverb + reverbShift, -60, 12),
+                  plate: clamp((plate ?? reverb - 4) + plateShift, -60, 12),
+                }),
+                ...(reverb === undefined &&
+                  plate !== undefined && {
+                    plate: clamp(plate + jitter(1.5), -60, 12),
+                  }),
+                ...(delay !== undefined && {
+                  delay: clamp(delay + jitter(delayReach), -60, 12),
+                }),
+              },
       },
     }
   }
@@ -111,13 +207,18 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
             .toSorted(([a], [b]) => a.localeCompare(b))
             .flatMap(([name, layer]) => {
               const mutated = mutatePart(layer.role, layer)
-              return mutated === undefined ? [] : [[name, mutated]]
+              if (mutated === undefined) return []
+              const rotated =
+                layer.role === 'effects'
+                  ? mutated
+                  : maybeRotateProfile(layer.role, mutated, castRng, scale)
+              return rotated === undefined ? [] : [[name, rotated]]
             })
         )
   return {
     ...rig,
     parts: {
-      drums: mutatedDrums,
+      drums: maybeRotateProfile('drums', mutatedDrums, castRng, scale),
       bass: maybeRotateProfile('bass', mutatedBass, castRng, scale),
       chords: maybeRotateProfile('chords', mutatedChords, castRng, scale),
       arp: maybeRotateProfile('arp', mutatedArp, castRng, scale),

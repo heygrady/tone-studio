@@ -1,12 +1,16 @@
 import { Rng } from '@heygrady/tone-math'
+import { buildArrangement, deriveCueSheet } from './arrangement.js'
 import { STYLE_BLUEPRINTS, type StyleBlueprint } from './blueprints.js'
 import {
   FORM_NAMES,
+  type FormBlueprint,
   type FormName,
   FORMS,
   type HarmonyRole,
   pickFormForStyle,
 } from './forms.js'
+import { discoLibrary } from './genre/discoLibrary.js'
+import { spaceProgLibrary } from './genre/spaceProgLibrary.js'
 import { keyOf } from './harmony/key.js'
 import { findPattern } from './makeLibrary.js'
 import type { GenrePack } from './pack.js'
@@ -35,6 +39,8 @@ export interface AssembleOptions {
   pack?: GenrePack
   /** Macro-form blueprint (`'progressive'`, `'verse-chorus'`, `'ambient-drift'`, `'driving-opener'`). */
   form?: FormName
+  /** Optional variable-length arrangement target in bars (`32 | 48 | 64 | 80 | 96`). Used when `form` is omitted. */
+  targetBars?: number
   /** Override the sheet name (`[a-z0-9-]+`). Defaults to `gen-<style>-<seed>`. */
   name?: string
   /** Override the key, such as `'A minor'` or `'D dorian'`. */
@@ -237,32 +243,58 @@ export function resolveSongForm(
   return pickFormForStyle(style, rng)
 }
 
+/**
+ * Merge a genre-specific dedicated library (`discoLibrary` / `spaceProgLibrary`)
+ * into `baseLibrary` when assembling `'disco'` or `'space-prog'` against a generic
+ * catalog such as `outrunPack.library`.
+ */
+export function resolveLibraryForStyle(
+  baseLibrary: Library,
+  style: StyleName
+): Library {
+  const extra =
+    style === 'disco'
+      ? discoLibrary
+      : style === 'space-prog'
+        ? spaceProgLibrary
+        : undefined
+  if (!extra) return baseLibrary
+  return {
+    patterns: { ...extra.patterns, ...baseLibrary.patterns },
+    progressions: { ...extra.progressions, ...baseLibrary.progressions },
+  }
+}
+
 export function assembleSong(
   source: Library | GenrePack,
   options: AssembleOptions | undefined,
   seed: Seed
 ): SongSheet {
-  const library: Library = isGenrePack(source) ? source.library : source
+  const rawLibrary: Library = isGenrePack(source) ? source.library : source
   const pack = options?.pack ?? (isGenrePack(source) ? source : undefined)
   const style: StyleName =
     options?.style && STYLE_NAMES.includes(options.style)
       ? options.style
       : (pack?.defaultStyle ?? 'nightdrive')
+  const library: Library = resolveLibraryForStyle(rawLibrary, style)
   const blueprint: StyleBlueprint = pack?.blueprint ?? STYLE_BLUEPRINTS[style]
   const seedText = sanitizeToken(String(seed))
   const rng = new Rng(`assemble/${style}/${seedText}`)
   const preferred = new Set(options?.preferredPatterns ?? [])
   const avoided = new Set(options?.avoidPatterns ?? [])
   const packForms = pack?.forms
-  const formName: FormName =
+  const form: FormBlueprint =
     options?.form && FORM_NAMES.includes(options.form)
-      ? options.form
-      : packForms && packForms.length > 0
-        ? (packForms[Math.floor(rng.next() * packForms.length)] ??
-          packForms[0] ??
-          pickFormForStyle(style, rng))
-        : pickFormForStyle(style, rng)
-  const form = FORMS[formName]
+      ? FORMS[options.form]
+      : options?.targetBars !== undefined
+        ? buildArrangement(style, options.targetBars, rng)
+        : FORMS[
+            packForms && packForms.length > 0
+              ? (packForms[Math.floor(rng.next() * packForms.length)] ??
+                packForms[0] ??
+                pickFormForStyle(style, rng))
+              : pickFormForStyle(style, rng)
+          ]
 
   const pickedKey =
     options?.key ??
@@ -302,15 +334,56 @@ export function assembleSong(
         avoided
       )
     : []
-  const fills = blueprint.hasDrums
+  const allDrumCandidates = availableFor(
+    library,
+    'drums',
+    blueprint.drums,
+    form.phrase
+  )
+  const isTightGroove = (name: string): boolean => {
+    const pattern = findPattern(library, name)
+    if (!pattern) return false
+    return !pattern.bars.some((b) =>
+      Object.entries(b).some(
+        ([voice, row]) =>
+          (voice === 'open' || voice === 'ride') && /[xXo]/.test(row)
+      )
+    )
+  }
+  const versePool = allDrumCandidates.filter(isTightGroove)
+  const chorusPool = allDrumCandidates.filter((name) => !isTightGroove(name))
+  const verseDrums = blueprint.hasDrums
     ? pickMany(
         rng,
-        availableFor(library, 'fill', blueprint.fills, form.phrase),
+        versePool.length > 0
+          ? versePool
+          : calmDrums.length > 0
+            ? calmDrums
+            : coreDrums,
+        2,
+        preferred,
+        avoided
+      )
+    : []
+  const chorusDrums = blueprint.hasDrums
+    ? pickMany(
+        rng,
+        chorusPool.length > 0 ? chorusPool : coreDrums,
         3,
         preferred,
         avoided
       )
     : []
+  const allFills = blueprint.hasDrums
+    ? availableFor(library, 'fill', blueprint.fills, form.phrase)
+    : []
+  const fills = blueprint.hasDrums
+    ? pickMany(rng, allFills, 6, preferred, avoided)
+    : []
+  const turnaroundFills = fills.filter((name) => {
+    const p = findPattern(library, name)
+    return p !== undefined && p.bars.length === 1
+  })
 
   const coreBass = pickMany(
     rng,
@@ -322,6 +395,42 @@ export function assembleSong(
   const introBass = pickMany(
     rng,
     availableFor(library, 'bass', blueprint.introBass, form.phrase),
+    2,
+    preferred,
+    avoided
+  )
+  const allBassCandidates = availableFor(
+    library,
+    'bass',
+    blueprint.bass,
+    form.phrase
+  )
+  const isDrivingBass = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.notes ?? '').match(/[1-9]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 6
+  }
+  const drivingBassPool = allBassCandidates.filter(isDrivingBass)
+  const verseBassPool = allBassCandidates.filter((n) => !isDrivingBass(n))
+  const bassTierRng = new Rng(`assemble-bass-tiers/${style}/${seedText}`)
+  const chorusBass = pickMany(
+    bassTierRng,
+    drivingBassPool.length > 0 ? drivingBassPool : coreBass,
+    3,
+    preferred,
+    avoided
+  )
+  const verseBass = pickMany(
+    bassTierRng,
+    verseBassPool.length > 0
+      ? verseBassPool
+      : introBass.length > 0
+        ? introBass
+        : coreBass,
     2,
     preferred,
     avoided
@@ -340,6 +449,42 @@ export function assembleSong(
     preferred,
     avoided
   )
+  const allChordCandidates = availableFor(
+    library,
+    'chords',
+    blueprint.chords,
+    form.phrase
+  )
+  const isRhythmicChord = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.chord ?? '').match(/[xXo]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 2
+  }
+  const chorusChordPool = allChordCandidates.filter(isRhythmicChord)
+  const verseChordPool = allChordCandidates.filter((n) => !isRhythmicChord(n))
+  const chordTierRng = new Rng(`assemble-chord-tiers/${style}/${seedText}`)
+  const chorusChords = pickMany(
+    chordTierRng,
+    chorusChordPool.length > 0 ? chorusChordPool : coreChords,
+    3,
+    preferred,
+    avoided
+  )
+  const verseChords = pickMany(
+    chordTierRng,
+    verseChordPool.length > 0
+      ? verseChordPool
+      : introChords.length > 0
+        ? introChords
+        : coreChords,
+    2,
+    preferred,
+    avoided
+  )
   const coreArp = pickMany(
     rng,
     availableFor(library, 'arp', blueprint.arp, form.phrase),
@@ -350,6 +495,42 @@ export function assembleSong(
   const introArp = pickMany(
     rng,
     availableFor(library, 'arp', blueprint.introArp, form.phrase),
+    2,
+    preferred,
+    avoided
+  )
+  const allArpCandidates = availableFor(
+    library,
+    'arp',
+    blueprint.arp,
+    form.phrase
+  )
+  const isDrivingArp = (name: string): boolean => {
+    const p = findPattern(library, name)
+    if (!p) return false
+    const totalHits = p.bars.reduce(
+      (sum, b) => sum + ((b.notes ?? '').match(/[1-9]/g)?.length ?? 0),
+      0
+    )
+    return totalHits / Math.max(1, p.bars.length) >= 10
+  }
+  const chorusArpPool = allArpCandidates.filter(isDrivingArp)
+  const verseArpPool = allArpCandidates.filter((n) => !isDrivingArp(n))
+  const arpTierRng = new Rng(`assemble-arp-tiers/${style}/${seedText}`)
+  const chorusArp = pickMany(
+    arpTierRng,
+    chorusArpPool.length > 0 ? chorusArpPool : coreArp,
+    3,
+    preferred,
+    avoided
+  )
+  const verseArp = pickMany(
+    arpTierRng,
+    verseArpPool.length > 0
+      ? verseArpPool
+      : introArp.length > 0
+        ? introArp
+        : coreArp,
     2,
     preferred,
     avoided
@@ -398,14 +579,24 @@ export function assembleSong(
       ? Math.max(2, spec.bars - spec.drumBreathBars)
       : undefined
     const drumPool =
-      spec.drums === 'core' ? coreDrums : spec.drums === 'calm' ? calmDrums : []
+      spec.drums === 'chorus'
+        ? chorusDrums
+        : spec.drums === 'verse'
+          ? verseDrums
+          : spec.drums === 'build' || spec.drums === 'core'
+            ? coreDrums
+            : spec.drums === 'calm'
+              ? calmDrums
+              : []
     const fillPool =
       spec.fill === 'full'
         ? fills
         : spec.fill === 'break'
-          ? fills.slice(0, 2)
+          ? turnaroundFills.length > 0
+            ? turnaroundFills.slice(0, 3)
+            : fills.slice(0, 3)
           : spec.fill === 'intro'
-            ? fills.slice(0, 1)
+            ? fills.slice(0, 2)
             : []
     const bassRange =
       spec.bass === 'intro-late'
@@ -436,10 +627,21 @@ export function assembleSong(
       variation: spec.moods.variation,
     }
 
+    const isBassSolo = spec.moment === 'bass-solo'
+    const isDrumBreak = spec.moment === 'drum-break'
+    const bassSoloPatterns = [
+      'bass-solo-octave-1',
+      'bass-solo-acid-1',
+      'bass-solo-funk-1',
+      'bass-solo-dark-1',
+    ].filter((patternName) => library.patterns[patternName]?.part === 'bass')
+
     return {
       name: spec.name,
       role: spec.role,
+      ...(spec.moment !== undefined ? { moment: spec.moment } : {}),
       ...(harmonicPush ? { harmonicPush: true } : {}),
+      ...(spec.preDropRoll ? { preDropRoll: true } : {}),
       bars: spec.bars,
       harmony,
       layers: buildLayers({
@@ -450,10 +652,45 @@ export function assembleSong(
             : undefined
         ),
         fill: layerOf(fillPool),
-        bass: layerOf(spec.bass === 'core' ? coreBass : introBass, bassRange),
-        chords: layerOf(spec.chords === 'core' ? coreChords : introChords),
-        arp: layerOf(spec.arp === 'core' ? coreArp : introArp, arpRange),
-        lead: layerOf(leadPatterns),
+        bass: isDrumBreak
+          ? undefined
+          : layerOf(
+              isBassSolo && bassSoloPatterns.length > 0
+                ? bassSoloPatterns
+                : spec.bass === 'chorus'
+                  ? chorusBass
+                  : spec.bass === 'verse'
+                    ? verseBass
+                    : spec.bass === 'core'
+                      ? coreBass
+                      : introBass,
+              bassRange
+            ),
+        chords:
+          isBassSolo || isDrumBreak
+            ? undefined
+            : layerOf(
+                spec.chords === 'chorus'
+                  ? chorusChords
+                  : spec.chords === 'verse'
+                    ? verseChords
+                    : spec.chords === 'core'
+                      ? coreChords
+                      : introChords
+              ),
+        arp: isDrumBreak
+          ? undefined
+          : layerOf(
+              spec.arp === 'chorus'
+                ? chorusArp
+                : spec.arp === 'verse'
+                  ? verseArp
+                  : spec.arp === 'core'
+                    ? coreArp
+                    : introArp,
+              arpRange
+            ),
+        lead: isBassSolo || isDrumBreak ? undefined : layerOf(leadPatterns),
       }),
       moods,
     }
@@ -472,12 +709,60 @@ export function assembleSong(
     sections,
   }
 
-  // Apply style mood/envelope shaping without overwriting chosen key/tempo.
+  // Apply style mood/envelope shaping without overwriting chosen key/tempo or
+  // clobbering curated verse/chorus tier picks and producer moments.
   const shaped = reinterpretSheet(assembled, style, {
     library,
     name,
     transpose: 0,
     seed: seedText,
+    preservePatterns: true,
   })
-  return { ...shaped, tempo }
+  // Attach any genre-specific patterns/progressions (from disco/space-prog or
+  // missing from `rawLibrary`) so the returned sheet is always self-contained
+  // across multi-genre DJ playlists played against any pack.
+  const genreExtra =
+    style === 'disco'
+      ? discoLibrary
+      : style === 'space-prog'
+        ? spaceProgLibrary
+        : undefined
+  const extraPatterns: Record<string, (typeof library.patterns)[string]> = {}
+  const extraProgs: Record<string, Progression> = {}
+  for (const section of shaped.sections) {
+    if (
+      typeof section.harmony === 'string' &&
+      (!rawLibrary.progressions[section.harmony] ||
+        genreExtra?.progressions[section.harmony]) &&
+      library.progressions[section.harmony]
+    ) {
+      const prog = library.progressions[section.harmony]
+      if (prog) extraProgs[section.harmony] = prog
+    }
+    for (const layer of Object.values(section.layers)) {
+      for (const pName of layer?.patterns ?? []) {
+        if (
+          (!rawLibrary.patterns[pName] || genreExtra?.patterns[pName]) &&
+          library.patterns[pName]
+        ) {
+          const pat = library.patterns[pName]
+          if (pat) extraPatterns[pName] = pat
+        }
+      }
+    }
+  }
+  const hasExtraPatterns = Object.keys(extraPatterns).length > 0
+  const hasExtraProgs = Object.keys(extraProgs).length > 0
+  const finalSheet: SongSheet = {
+    ...shaped,
+    tempo,
+    ...(hasExtraPatterns
+      ? { patterns: { ...shaped.patterns, ...extraPatterns } }
+      : {}),
+    ...(hasExtraProgs
+      ? { progressions: { ...shaped.progressions, ...extraProgs } }
+      : {}),
+    cueSheet: deriveCueSheet(shaped),
+  }
+  return finalSheet
 }

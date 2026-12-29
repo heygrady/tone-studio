@@ -16,6 +16,26 @@ import type { Change } from './varies.js'
 export const SLIDE_OVERLAP = 0.5
 
 /** Bass, arp or lead: one time through a pattern, in steps of the section. */
+/**
+ * Finalize `arp` note articulations (`staccato` / `accent`) from final
+ * loudness values so lead-ducked arp notes never retain stale `'accent'` tags.
+ */
+export function applyArpArticulation(notes: readonly ClipNote[]): ClipNote[] {
+  return notes.map((note) => {
+    if (note.length === 1 && note.loudness < 88) {
+      return { ...note, articulation: 'staccato' as const }
+    }
+    if (note.loudness >= 88) {
+      return { ...note, articulation: 'accent' as const }
+    }
+    if (note.articulation !== undefined) {
+      const { articulation: _, ...rest } = note
+      return rest
+    }
+    return note
+  })
+}
+
 export function composeTune(
   part: TunePart,
   pattern: Pattern,
@@ -24,7 +44,8 @@ export function composeTune(
   heard: BarRange,
   spans: readonly ChordSpan[],
   key: Key,
-  change: Change | undefined
+  change: Change | undefined,
+  expressive = false
 ): ClipNote[] {
   const start = pass.from * STEPS_PER_BAR
   const end = pass.to * STEPS_PER_BAR
@@ -81,6 +102,50 @@ export function composeTune(
       }
     }
     if (last && stroke.slides && begins.has(to)) last.length += SLIDE_OVERLAP
+  }
+  if ((part === 'lead' || part === 'bass') && notes.length > 1) {
+    // Tag connected stepwise slurs (plus octave slides for bass) so the sequencer
+    // emits overlapping on-before-off and mono synths perform fingered portamento.
+    for (let i = 0; i < notes.length - 1; i++) {
+      const current = notes[i]
+      const next = notes[i + 1]
+      if (current === undefined || next === undefined) continue
+      const interval = Math.abs(next.note - current.note)
+      const isSlideInterval =
+        (interval >= 1 && interval <= 5) || (part === 'bass' && interval === 12)
+      const isSlideTarget = part === 'bass' || next.length >= 4
+      if (
+        Math.floor(current.step / STEPS_PER_BAR) ===
+          Math.floor(next.step / STEPS_PER_BAR) &&
+        next.step === current.step + current.length &&
+        isSlideInterval &&
+        isSlideTarget
+      ) {
+        current.legato = true
+      }
+    }
+  }
+  if (expressive && part === 'bass') {
+    for (const note of notes) {
+      if (note.length === 1 && note.step % 4 !== 0) {
+        note.articulation = 'staccato'
+      } else if (note.step % STEPS_PER_BAR === 0 && note.loudness >= 88) {
+        note.articulation = 'accent'
+      }
+    }
+  }
+  if (expressive && part === 'arp') {
+    const isDenseRun = notes.length >= 10
+    for (const note of notes) {
+      if (isDenseRun && note.step % 3 === 0) {
+        note.loudness = Math.min(127, note.loudness + 5)
+      }
+      if (note.length === 1 && note.loudness < 88) {
+        note.articulation = 'staccato'
+      } else if (note.loudness >= 88) {
+        note.articulation = 'accent'
+      }
+    }
   }
   return notes
 }

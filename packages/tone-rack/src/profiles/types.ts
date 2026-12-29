@@ -48,6 +48,13 @@ export interface SynthProfile extends AnyProfile {
   shimmer?: number
   /** Seconds to slide to the next note, when the last one is still held */
   glide?: number
+  /** Optional fast pitch-attack transient (lip-bite / zap) in semitones & seconds. */
+  pitchEnv?: {
+    /** Starting pitch offset in semitones (e.g. `+2`). */
+    amount: number
+    /** Exponential decay time back to target pitch in seconds (e.g. `0.035`). */
+    decay: number
+  }
   /** 0..1: scales filter envelope octave reach by MIDI velocity */
   velocityFilter?: number
   /** Subtle slow LFO pitch drift (analog warmth) */

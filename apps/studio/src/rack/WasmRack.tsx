@@ -1,5 +1,6 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import {
+  WASM_SYNTH_BUNDLE_LABEL,
   WASM_SYNTH_CORE_ID,
   WASM_SYNTH_CORES,
   WASM_SYNTH_PARAMS,
@@ -25,6 +26,18 @@ const CORE_LABELS: Readonly<
   'mono-bass': {
     label: 'Mono Bass',
     detail: 'Analog ladder mono bass',
+  },
+  'mono-lead': {
+    label: 'Mono Lead',
+    detail: 'Legato PWM / saw / hard-sync lead',
+  },
+  'plucked-string': {
+    label: 'Plucked String',
+    detail: 'Karplus-Strong waveguide guitar, clav & harp',
+  },
+  'drawbar-organ': {
+    label: 'Drawbar Organ',
+    detail: '9-drawbar Hammond B3 / Farfisa tonewheel bank',
   },
 }
 
@@ -62,11 +75,17 @@ const INITIAL_PARAMS: Record<WasmSynthParam, number> = {
   sustain: 0.62,
   filterEnv: 0.45,
   glide: 0.0,
+  vibrato: 0.35,
+  vibratoDelay: 0.35,
+  velocityFilter: 0.5,
+  pitchEnv: 0.08,
+  drift: 0.25,
 }
 
 /**
- * Interactive audition panel for the 8.2 KB Rust/WASM `AudioWorklet` synth
- * cores (`va-supersaw`, `fm-dx`, `wavetable`).
+ * Interactive audition panel for the 15.0 KB (4.9 KB gz) Rust/WASM
+ * `AudioWorklet` synth cores (`va-supersaw`, `fm-dx`, `wavetable`,
+ * `mono-bass`, `mono-lead`).
  */
 export function WasmRack(): JSX.Element {
   const startAudio = useStartAudio()
@@ -326,14 +345,16 @@ export function WasmRack(): JSX.Element {
     <section class="wasm-rack" aria-label="WASM Synth Cores">
       <header class="wasm-rack-header">
         <div class="wasm-rack-title">
-          <h2>WASM Synth Cores (8.2 KB Rust AudioWorklet)</h2>
+          <h2>
+            WASM Synth Cores ({WASM_SYNTH_BUNDLE_LABEL} Rust AudioWorklet)
+          </h2>
           <p>
             Zero-dependency <code>no_std</code> DSP running in a single
             AudioWorkletNode with 16-voice polyphony.
           </p>
         </div>
         <div class="wasm-badges">
-          <span class="wasm-badge">8.2 KB WASM</span>
+          <span class="wasm-badge">{WASM_SYNTH_BUNDLE_LABEL} WASM</span>
           <span class="wasm-badge">Core ID: {WASM_SYNTH_CORE_ID[core()]}</span>
           <span class="wasm-badge">Active Voices: {activeVoices()}</span>
         </div>

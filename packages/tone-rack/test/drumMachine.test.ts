@@ -139,4 +139,27 @@ describe('ToneBufferSource leak prevention', () => {
     })
     expect(playOk).toBe(true)
   })
+
+  it('releases kick sidechain trigger cleanly within ~200ms so 120 BPM four-on-the-floor breathes', async () => {
+    const [triggerChannel] = await renderChannels(0.45, (speakers) => {
+      const drums = createDrumMachine(gated80s)
+      drums.trigger.connect(speakers)
+      drums.play({
+        kind: 'on',
+        part: 'drums',
+        note: DRUM_NOTES.kick,
+        at: 0.02,
+        loudness: 110,
+      })
+    })
+    expect(triggerChannel).toBeDefined()
+    if (!triggerChannel) return
+    const sr = Math.round(triggerChannel.length / 0.45)
+    // Peak shortly after kick attack (~30ms) should be near 1.0.
+    const attackPeak = triggerChannel[Math.round(0.03 * sr)] ?? 0
+    // By 260ms (the upbeat at 120 BPM), trigger must have snapped back near 0.
+    const upbeatLevel = triggerChannel[Math.round(0.26 * sr)] ?? 1
+    expect(attackPeak).toBeGreaterThan(0.5)
+    expect(upbeatLevel).toBeLessThan(0.05)
+  })
 })

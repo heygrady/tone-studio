@@ -20,7 +20,8 @@ describe('Camelot harmonic mixing', () => {
     )
     expect(classifyHarmonicRelation('A minor', 'E minor')).toBe('+5th Lift')
     expect(classifyHarmonicRelation('A minor', 'D minor')).toBe('-5th Warm')
-    expect(classifyHarmonicRelation('A minor', 'A dorian')).toBe('Modal Shift')
+    expect(classifyHarmonicRelation('A minor', 'A dorian')).toBe('+5th Lift')
+    expect(classifyHarmonicRelation('A minor', 'D dorian')).toBe('Modal Shift')
     expect(classifyHarmonicRelation('A minor', 'F minor')).toBe('Modal Shift')
   })
 
@@ -45,7 +46,7 @@ describe('Camelot harmonic mixing', () => {
 })
 
 describe('DJ stations', () => {
-  it('defines all 7 stations with 6-step journey arcs and valid tempo windows', () => {
+  it('defines all 9 stations with 6-step journey arcs and valid tempo windows', () => {
     expect(DJ_STATION_IDS).toEqual([
       'synthwave-fm',
       'nightdrive-radio',
@@ -54,6 +55,8 @@ describe('DJ stations', () => {
       'deep-space',
       'solar-flare',
       'forge-dark',
+      'french-disco',
+      'space-prog',
     ])
     for (const id of DJ_STATION_IDS) {
       const station = DJ_STATIONS[id]
@@ -135,6 +138,8 @@ describe('createDj', () => {
         expect(['ambient-bridge', 'filter-wash']).toContain(
           curr.transitionStyle
         )
+      } else if (curr.rigId !== prev.rigId) {
+        expect(['filter-wash', 'riser-drop']).toContain(curr.transitionStyle)
       } else {
         expect(['bass-swap', 'filter-wash']).toContain(curr.transitionStyle)
       }
@@ -150,7 +155,7 @@ describe('createDj', () => {
     expect(firstSix).not.toBe(nextSix)
   })
 
-  it('triggers automatic handoff at barsPerTrack - 4', () => {
+  it('cues handoff at barsPerTrack - 4 without flipping current, then commits at switchBar', () => {
     const dj = createDj({
       station: 'nightdrive-radio',
       seed: 'handoff-test',
@@ -164,10 +169,21 @@ describe('createDj', () => {
     expect(dj.onBar(27)).toBe(false)
     expect(dj.snapshot().barsRemaining).toBe(5)
 
+    // Bar 28 cues handoff while keeping Track 1 active during lead-out bars 28..31.
     expect(dj.onBar(28)).toBe(true)
+    const cued = dj.snapshot()
+    expect(cued.current.index).toBe(1)
+    expect(cued.handoffTriggered).toBe(true)
+    expect(cued.pendingHandoff?.switchBar).toBe(32)
+    expect(cued.pendingHandoff?.target.index).toBe(2)
+
+    // Bar 32 commits Deck B cleanly.
+    expect(dj.onBar(32)).toBe(false)
     const after = dj.snapshot()
     expect(after.current.index).toBe(2)
     expect(after.next.index).toBe(3)
+    expect(after.handoffTriggered).toBe(false)
+    expect(after.pendingHandoff).toBeUndefined()
     expect(after.history[0]?.index).toBe(1)
   })
 
@@ -208,5 +224,92 @@ describe('createDj', () => {
       energy: 0.72,
       activeRig: snap.current.rigId,
     })
+  })
+
+  it('auto-rotates stations every everyTracks tracks, resets on setStation, and locks when disabled', () => {
+    const dj = createDj({
+      station: 'synthwave-fm',
+      seed: 'drift-test',
+      autoRotate: { enabled: true, everyTracks: 3 },
+    })
+    expect(dj.snapshot().autoRotate).toEqual({
+      enabled: true,
+      everyTracks: 3,
+      tracksRemaining: 2,
+    })
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().next.stationId).toBe('synthwave-fm')
+
+    // Track 2: still on synthwave-fm, remaining = 1
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(1)
+
+    // Track 3: still on synthwave-fm, Deck B queued for a NEW station!
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(0)
+    const driftTarget = dj.snapshot().next.stationId
+    expect(driftTarget).not.toBe('synthwave-fm')
+
+    // Track 4: promotes Deck B and switches snapshot.stationId
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe(driftTarget)
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(2)
+
+    // Manual setStation resets counter and eventually drifts off tron-grid after 3 tracks
+    dj.setStation('tron-grid')
+    expect(dj.snapshot().stationId).toBe('tron-grid')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(2)
+    dj.skipNext()
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('tron-grid')
+    expect(dj.snapshot().next.stationId).not.toBe('tron-grid')
+
+    // Disabling autoRotate locks onto the current station indefinitely
+    dj.setAutoRotate(false)
+    expect(dj.snapshot().autoRotate.enabled).toBe(false)
+    expect(dj.snapshot().next.stationId).toBe('tron-grid')
+    for (let i = 0; i < 6; i++) {
+      expect(dj.skipNext().stationId).toBe('tron-grid')
+    }
+  })
+
+  it('varies phrase-locked track lengths deterministically when variableTrackLength is true', () => {
+    const fixed = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+    })
+    for (let i = 0; i < 8; i++) {
+      expect(fixed.snapshot().barsPerTrack).toBe(48)
+      fixed.skipNext()
+    }
+
+    const djA = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+      variableTrackLength: true,
+    })
+    const djB = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+      variableTrackLength: true,
+    })
+    const lengthsA: number[] = []
+    const lengthsB: number[] = []
+    for (let i = 0; i < 12; i++) {
+      const lenA = djA.snapshot().barsPerTrack
+      const lenB = djB.snapshot().barsPerTrack
+      expect([32, 40, 48, 56, 64]).toContain(lenA)
+      expect(lenA).toBe(lenB)
+      lengthsA.push(lenA)
+      lengthsB.push(lenB)
+      djA.skipNext()
+      djB.skipNext()
+    }
+    expect(new Set(lengthsA).size).toBeGreaterThanOrEqual(2)
   })
 })

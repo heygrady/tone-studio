@@ -3,13 +3,14 @@ import {
   assembleSongWithMotifs,
   DJ_TRANSITION_STYLES,
   type DjTransitionStyle,
-  FORM_NAMES,
   type FormName,
+  type GenrePack,
   type Moods,
+  pickFormForStyle,
   type SongSheet,
   type StyleName,
 } from '@heygrady/tone-song'
-import { outrunPack } from '@heygrady/tone-song/packs'
+import { outrunPack, PACKS, type PackName } from '@heygrady/tone-song/packs'
 import {
   formatCamelot,
   type HarmonicRelation,
@@ -17,6 +18,7 @@ import {
   pickNextHarmonicKey,
 } from './camelot.js'
 import {
+  DJ_STATION_IDS,
   DJ_STATIONS,
   type DjRigId,
   type DjStation,
@@ -30,6 +32,7 @@ export { DJ_TRANSITION_STYLES, type DjTransitionStyle }
 export interface DjTrack {
   readonly index: number
   readonly seed: string
+  readonly stationId: DjStationId
   readonly sheet: SongSheet
   readonly style: StyleName
   readonly form: FormName
@@ -41,17 +44,35 @@ export interface DjTrack {
   readonly tempoDelta: number
   readonly arcStep: JourneyStep
   readonly transitionStyle: DjTransitionStyle
+  /** Chosen phrase-locked track length in bars when `variableTrackLength: true`. */
+  readonly targetBars?: number | undefined
+}
+
+export interface DjAutoRotateSnapshot {
+  readonly enabled: boolean
+  readonly everyTracks: number
+  readonly tracksRemaining: number
+}
+
+/** Queued track handoff cued ahead of the actual phrase cutover (`switchBar`). */
+export interface DjPendingHandoff {
+  readonly switchBar: number
+  readonly target: DjTrack
 }
 
 /** Structured read-only snapshot of the live DJ state. */
 export interface DjSnapshot {
+  readonly baseSeed: string
   readonly stationId: DjStationId
   readonly station: DjStation
+  readonly autoRotate: DjAutoRotateSnapshot
   readonly barsPerTrack: number
   readonly bar: number
   readonly trackBarsPlayed: number
   readonly barsRemaining: number
   readonly handoffTriggered: boolean
+  /** Active cued handoff while Deck A finishes its lead-out bars before `switchBar`. */
+  readonly pendingHandoff: DjPendingHandoff | undefined
   readonly current: DjTrack
   readonly next: DjTrack
   readonly history: readonly Pick<
@@ -64,6 +85,7 @@ export interface DjTelemetryEvent {
   readonly id: string
   readonly at: string
   readonly kind: 'sounds-bad' | 'sounds-good'
+  readonly baseSeed: string
   readonly tag?: string | undefined
   readonly note?: string | undefined
   readonly url?: string | undefined
@@ -99,19 +121,49 @@ export interface DjTelemetryEvent {
 export interface CreateDjOptions {
   /** Initial station ID. Default `'synthwave-fm'`. */
   station?: DjStationId | undefined
+  /** Optional custom stations merged with built-in `DJ_STATIONS` for multi-genre packs. */
+  stations?: Readonly<Record<string, DjStation>> | undefined
+  /** Optional custom genre packs merged with built-in `PACKS` keyed by style name. */
+  packs?: Readonly<Record<string, GenrePack>> | undefined
+  /**
+   * When `true`, cue track handoffs from `current.sheet.cueSheet.mixOutStartBar`
+   * if present instead of cutting at `barsPerTrack`. Default `false`.
+   */
+  useNaturalCueOut?: boolean | undefined
   /** Base seed driving the infinite deterministic sequence of tracks. */
   seed?: string | number | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   barsPerTrack?: number | undefined
+  /**
+   * When `true`, deterministically choose phrase-locked track lengths (`32`, `40`,
+   * `48`, `56`, `64` bars — weighted around `barsPerTrack` and journey energy) per
+   * track so long sessions breathe organically. Default `false`.
+   */
+  variableTrackLength?: boolean | undefined
+  /**
+   * Automatically drift to a new station every `everyTracks` tracks (default `3`).
+   * Disabled by default so game/planet stations stay locked unless opted in.
+   */
+  autoRotate?:
+    | boolean
+    | {
+        readonly enabled: boolean
+        readonly everyTracks?: number | undefined
+      }
+    | undefined
 }
 
 export interface DjControl {
-  /** Notify the DJ that playback advanced to `bar`; triggers handoff near `barsPerTrack`. */
+  /** Notify the DJ that playback advanced to `bar`; cues handoff at `barsPerTrack - 4` and commits at `switchBar`. */
   onBar: (bar: number) => boolean
+  /** Explicitly commit a cued handoff when the audio engine reports cutover to Deck B. */
+  commitHandoff: (bar?: number) => DjSnapshot
   /** Immediately promote Deck B to Deck A (caller transitions `<Soundtrack>` at next phrase). */
   skipNext: () => DjSnapshot
-  /** Switch station (updates upcoming Deck B immediately). */
+  /** Switch station (updates upcoming Deck B immediately and resets drift counter). */
   setStation: (id: DjStationId) => DjSnapshot
+  /** Enable/disable automatic station rotation and optionally change interval (tracks). */
+  setAutoRotate: (enabled: boolean, everyTracks?: number) => DjSnapshot
   /** Update target track length in bars (clamped `16..128`). */
   setBarsPerTrack: (bars: number) => DjSnapshot
   /** Return the current full snapshot for UI & telemetry. */
@@ -168,7 +220,8 @@ function pickTransitionStyle(
   from: DjStation,
   prevStep: JourneyStep | undefined,
   arcStep: JourneyStep,
-  _nextRig: DjRigId,
+  prevRig: DjRigId | undefined,
+  nextRig: DjRigId,
   rng: Rng
 ): DjTransitionStyle {
   if (from.id === 'deep-space') {
@@ -181,6 +234,10 @@ function pickTransitionStyle(
   }
   if (delta >= 0.2) {
     return 'riser-drop'
+  }
+  // Cross-rig jumps favor dramatic filter-wash or riser-drop over tight bass-swap.
+  if (prevRig !== undefined && prevRig !== nextRig) {
+    return rng.next() < 0.7 ? 'filter-wash' : 'riser-drop'
   }
   return rng.next() < 0.55 ? 'bass-swap' : 'filter-wash'
 }
@@ -236,11 +293,36 @@ function cueInSheetForTransition(
   return sheet
 }
 
+const VARIABLE_BAR_BUCKETS = [32, 40, 48, 56, 64] as const
+
+/** Deterministically pick a phrase-locked track length weighted by `baseBars` and arc energy. */
+function pickVariableTrackBars(
+  baseBars: number,
+  arcStep: JourneyStep,
+  rng: Rng
+): number {
+  const energy = energyOf(arcStep)
+  const preferred: readonly number[] =
+    energy < 0.5 ? [32, 40, 48] : energy < 0.78 ? [40, 48, 56] : [48, 56, 64]
+  const minAllowed = Math.max(32, baseBars - 16)
+  const maxAllowed = Math.min(64, baseBars + 16)
+  const bounded = preferred.filter((b) => b >= minAllowed && b <= maxAllowed)
+  const pool =
+    bounded.length > 0
+      ? bounded
+      : VARIABLE_BAR_BUCKETS.filter((b) => b >= minAllowed && b <= maxAllowed)
+  const finalPool = pool.length > 0 ? pool : VARIABLE_BAR_BUCKETS
+  return finalPool[Math.floor(rng.next() * finalPool.length)] ?? 48
+}
+
 function generateTrack(
   index: number,
   baseSeed: string,
   station: DjStation,
-  prev: DjTrack | undefined
+  prev: DjTrack | undefined,
+  baseBarsPerTrack: number,
+  customPacks?: Readonly<Record<string, GenrePack>>,
+  variableTrackLength = false
 ): DjTrack {
   const trackSeed = `${baseSeed}-track-${index}`
   const rng = new Rng(trackSeed)
@@ -259,7 +341,7 @@ function generateTrack(
     prev !== undefined && station.styles.length > 1
       ? station.styles.filter((s) => s !== prev.style)
       : station.styles
-  const style =
+  const style: StyleName =
     styleChoices[Math.floor(rng.next() * styleChoices.length)] ??
     station.styles[0] ??
     'nightdrive'
@@ -273,14 +355,19 @@ function generateTrack(
     station.rigs[0] ??
     'nightdrive'
 
-  const formChoices =
-    prev !== undefined && FORM_NAMES.length > 1
-      ? FORM_NAMES.filter((f) => f !== prev.form)
-      : FORM_NAMES
-  const form =
-    formChoices[Math.floor(rng.next() * formChoices.length)] ?? 'progressive'
+  let form = pickFormForStyle(style, rng)
+  for (
+    let tries = 0;
+    prev !== undefined && form === prev.form && tries < 8;
+    tries++
+  ) {
+    form = pickFormForStyle(style, rng)
+  }
 
-  const startKey = station.keys[0] ?? 'A minor'
+  const startKey =
+    station.keys[Math.floor(rng.next() * station.keys.length)] ??
+    station.keys[0] ??
+    'A minor'
   const harmonic =
     prev === undefined
       ? {
@@ -313,18 +400,32 @@ function generateTrack(
     station,
     prev?.arcStep,
     arcStep,
+    prev?.rigId,
     rigId,
     rng
   )
 
+  const pack =
+    customPacks?.[style] ??
+    (style in PACKS ? PACKS[style as PackName] : outrunPack)
+
+  const targetBars = variableTrackLength
+    ? pickVariableTrackBars(
+        baseBarsPerTrack,
+        arcStep,
+        new Rng(`${trackSeed}-bars`)
+      )
+    : baseBarsPerTrack
+
   const { sheet: rawSheet } = assembleSongWithMotifs(
-    outrunPack,
+    pack,
     {
       name: `dj-${index}-${style}`,
       style,
       form,
       key: harmonic.key,
       tempo,
+      targetBars,
     },
     trackSeed
   )
@@ -337,6 +438,7 @@ function generateTrack(
   return {
     index,
     seed: trackSeed,
+    stationId: station.id,
     sheet,
     style,
     form,
@@ -348,7 +450,21 @@ function generateTrack(
     tempoDelta,
     arcStep,
     transitionStyle,
+    ...(variableTrackLength ? { targetBars } : {}),
   }
+}
+
+function pickNextStation(
+  currentId: DjStationId,
+  rng: Rng,
+  recent: readonly DjStationId[]
+): DjStationId {
+  const others = DJ_STATION_IDS.filter((id) => id !== currentId)
+  if (others.length === 0) return currentId
+  const recentSet = new Set(recent.slice(0, 3))
+  const fresh = others.filter((id) => !recentSet.has(id))
+  const pool = fresh.length > 0 ? fresh : others
+  return pool[Math.floor(rng.next() * pool.length)] ?? others[0] ?? currentId
 }
 
 /**
@@ -356,17 +472,96 @@ function generateTrack(
  * with journey arcs, Deck A / Deck B lookahead, and structured telemetry export.
  */
 export function createDj(options: CreateDjOptions = {}): DjControl {
+  const stationMap: Readonly<Record<string, DjStation>> =
+    options.stations === undefined
+      ? DJ_STATIONS
+      : { ...DJ_STATIONS, ...options.stations }
+  const stationIds = Object.keys(stationMap) as DjStationId[]
+  const getStation = (id: DjStationId): DjStation =>
+    stationMap[id] ?? DJ_STATIONS['synthwave-fm']
+  const customPacks = options.packs
+  const useNaturalCueOut = options.useNaturalCueOut === true
+  const variableTrackLength = options.variableTrackLength === true
+
   let stationId: DjStationId = options.station ?? 'synthwave-fm'
-  let station: DjStation = DJ_STATIONS[stationId]
+  let station: DjStation = getStation(stationId)
   const baseSeed = String(options.seed ?? 'radio-1')
   let barsPerTrack = clamp(Math.round(options.barsPerTrack ?? 48), 16, 128)
+  let autoRotateEnabled =
+    typeof options.autoRotate === 'boolean'
+      ? options.autoRotate
+      : (options.autoRotate?.enabled ?? false)
+  let autoRotateEvery = clamp(
+    Math.round(
+      typeof options.autoRotate === 'object'
+        ? (options.autoRotate.everyTracks ?? 3)
+        : 3
+    ),
+    1,
+    24
+  )
+  let tracksOnStation = 1
+  const recentStations: DjStationId[] = [stationId]
+
+  const recordRecentStation = (id: DjStationId) => {
+    recentStations.unshift(id)
+    if (recentStations.length > MAX_HISTORY) recentStations.length = MAX_HISTORY
+  }
+
+  const pickDeckBStation = (): DjStation => {
+    if (!autoRotateEnabled || tracksOnStation < autoRotateEvery) {
+      return station
+    }
+    const rng = new Rng(`${baseSeed}-drift-${trackIndex}`)
+    const targetId = pickNextStation(stationId, rng, recentStations)
+    return getStation(targetId)
+  }
+
+  const effectiveTrackBars = (track: DjTrack): number => {
+    const fallbackBars =
+      variableTrackLength && track.targetBars !== undefined
+        ? track.targetBars
+        : barsPerTrack
+    if (!useNaturalCueOut) return fallbackBars
+    const maybeCue = (
+      track.sheet as {
+        readonly cueSheet?: { readonly mixOutStartBar?: number } | undefined
+      }
+    ).cueSheet
+    const mixOutStart = maybeCue?.mixOutStartBar
+    if (
+      typeof mixOutStart === 'number' &&
+      Number.isFinite(mixOutStart) &&
+      mixOutStart >= 16
+    ) {
+      return Math.round(mixOutStart + HANDOFF_LEAD_BARS)
+    }
+    return fallbackBars
+  }
 
   let trackIndex = 1
-  let current: DjTrack = generateTrack(trackIndex, baseSeed, station, undefined)
-  let next: DjTrack = generateTrack(trackIndex + 1, baseSeed, station, current)
+  let current: DjTrack = generateTrack(
+    trackIndex,
+    baseSeed,
+    station,
+    undefined,
+    barsPerTrack,
+    customPacks,
+    variableTrackLength
+  )
+  let next: DjTrack = generateTrack(
+    trackIndex + 1,
+    baseSeed,
+    pickDeckBStation(),
+    current,
+    barsPerTrack,
+    customPacks,
+    variableTrackLength
+  )
   let currentBar = 0
   let trackStartBar = 0
   let handoffTriggered = false
+  let pendingHandoff: DjPendingHandoff | undefined
   const history: Array<
     Pick<
       DjTrack,
@@ -391,21 +586,47 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     pushHistory(current)
     trackIndex += 1
     current = next
-    next = generateTrack(trackIndex + 1, baseSeed, station, current)
+    if (current.stationId !== stationId) {
+      stationId = current.stationId
+      station = getStation(stationId)
+      tracksOnStation = 1
+      recordRecentStation(stationId)
+    } else {
+      tracksOnStation += 1
+    }
+    next = generateTrack(
+      trackIndex + 1,
+      baseSeed,
+      pickDeckBStation(),
+      current,
+      barsPerTrack,
+      customPacks,
+      variableTrackLength
+    )
     trackStartBar = bar
     handoffTriggered = false
+    pendingHandoff = undefined
   }
 
   const buildSnapshot = (): DjSnapshot => {
+    const activeTargetBars = effectiveTrackBars(current)
     const trackBarsPlayed = Math.max(0, currentBar - trackStartBar)
+    const tracksRemaining = Math.max(0, autoRotateEvery - tracksOnStation)
     return {
+      baseSeed,
       stationId,
       station,
-      barsPerTrack,
+      autoRotate: {
+        enabled: autoRotateEnabled,
+        everyTracks: autoRotateEvery,
+        tracksRemaining,
+      },
+      barsPerTrack: activeTargetBars,
       bar: currentBar,
       trackBarsPlayed,
-      barsRemaining: Math.max(0, barsPerTrack - trackBarsPlayed),
+      barsRemaining: Math.max(0, activeTargetBars - trackBarsPlayed),
       handoffTriggered,
+      pendingHandoff,
       current,
       next,
       history: [...history],
@@ -415,13 +636,34 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
   return {
     onBar(bar) {
       currentBar = Math.max(0, bar)
+      if (
+        pendingHandoff !== undefined &&
+        currentBar >= pendingHandoff.switchBar
+      ) {
+        promoteDeckB(pendingHandoff.switchBar)
+        return false
+      }
       const played = currentBar - trackStartBar
-      if (!handoffTriggered && played >= barsPerTrack - HANDOFF_LEAD_BARS) {
+      const activeTargetBars = effectiveTrackBars(current)
+      if (
+        pendingHandoff === undefined &&
+        played >= activeTargetBars - HANDOFF_LEAD_BARS
+      ) {
         handoffTriggered = true
-        promoteDeckB(currentBar)
+        pendingHandoff = {
+          switchBar: trackStartBar + activeTargetBars,
+          target: next,
+        }
         return true
       }
       return false
+    },
+
+    commitHandoff(bar = currentBar) {
+      if (pendingHandoff !== undefined) {
+        promoteDeckB(Math.max(0, bar))
+      }
+      return buildSnapshot()
     },
 
     skipNext() {
@@ -430,10 +672,43 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     },
 
     setStation(id) {
-      if (id === stationId) return buildSnapshot()
-      stationId = id
-      station = DJ_STATIONS[id]
-      next = generateTrack(trackIndex + 1, baseSeed, station, current)
+      tracksOnStation = 1
+      if (id !== stationId && stationIds.includes(id)) {
+        stationId = id
+        station = getStation(id)
+        recordRecentStation(id)
+      }
+      next = generateTrack(
+        trackIndex + 1,
+        baseSeed,
+        pickDeckBStation(),
+        current,
+        barsPerTrack,
+        customPacks,
+        variableTrackLength
+      )
+      if (pendingHandoff !== undefined) {
+        pendingHandoff = { ...pendingHandoff, target: next }
+      }
+      return buildSnapshot()
+    },
+
+    setAutoRotate(enabled, everyTracks) {
+      autoRotateEnabled = enabled
+      if (everyTracks !== undefined) {
+        autoRotateEvery = clamp(Math.round(everyTracks), 1, 24)
+      }
+      const targetStation = pickDeckBStation()
+      if (targetStation.id !== next.stationId) {
+        next = generateTrack(
+          trackIndex + 1,
+          baseSeed,
+          targetStation,
+          current,
+          barsPerTrack,
+          customPacks
+        )
+      }
       return buildSnapshot()
     },
 
@@ -463,6 +738,7 @@ export function createTelemetryEvent(
     id: `${Date.now().toString(36)}-${snapshot.current.index}`,
     at: new Date().toISOString(),
     kind: input.kind,
+    baseSeed: snapshot.baseSeed,
     ...(input.tag !== undefined && { tag: input.tag }),
     ...(input.note !== undefined && { note: input.note }),
     ...(input.url !== undefined && { url: input.url }),

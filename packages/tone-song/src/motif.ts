@@ -1,11 +1,15 @@
 import { Rng } from '@heygrady/tone-math'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { buildArrangement } from './arrangement.js'
 import {
   type AssembleOptions,
   assembleSong,
+  resolveLibraryForStyle,
   resolveSongForm,
 } from './assembleSong.js'
 import { FORMS } from './forms.js'
+import { keyOf } from './harmony/key.js'
+import { layChords } from './harmony/layChords.js'
 import type { GenrePack } from './pack.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { Library, Pattern, PatternBar, Seed, SongSheet } from './types.js'
@@ -44,6 +48,35 @@ export type MotifTransform =
   | 'sequence'
   | 'octaveLift'
   | 'push'
+  | 'truncate'
+  | 'augment'
+
+/** Built-in 8-bar melodic macro-structures replacing a single fixed A/B skeleton. */
+export const LEAD_STRUCTURES = [
+  'period',
+  'sentence',
+  'call-rest-soar',
+  'a-a-b-cadence',
+  'hook-and-answer',
+] as const
+
+export type LeadStructure = (typeof LEAD_STRUCTURES)[number]
+
+/** Optional chord-awareness & role shaping for `generateMotif`. */
+export interface GenerateMotifOptions {
+  /** Return active diatonic chord degrees (`1..9`) at a motif-local step (`0..31`). */
+  readonly chordDegreesAtStep?: (step: number) => readonly number[]
+  /** Structural register/density role (`'verse'` sparse mid-register, `'chorus'` soaring lift). */
+  readonly role?: 'verse' | 'chorus'
+}
+
+/** Optional structure, chord-awareness, phrase length, and role shaping for `synthesizeLeadPattern`. */
+export interface SynthesizeLeadOptions extends GenerateMotifOptions {
+  /** Override the melodic macro-structure. */
+  readonly structure?: LeadStructure
+  /** Native phrase length in bars (`4` = 2+2 call/cadence, `8` = full 4-block arc). Defaults to `8`. */
+  readonly bars?: 4 | 8
+}
 
 interface PhraseSlot {
   step: number
@@ -164,6 +197,46 @@ const PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
   ],
 ]
 
+/** Dedicated 5-template spacious/dreamy pool for `ambient` and `dreamwave` leads. */
+const AMBIENT_PHRASE_TEMPLATES: readonly (readonly PhraseSlot[])[] = [
+  // A1: Wide atmospheric call with spacious silences.
+  [
+    { step: 0, length: 8, mark: 'loud' },
+    { step: 10, length: 2, mark: 'soft' },
+    { step: 12, length: 4, mark: 'normal' },
+    { step: 16, length: 4, mark: 'normal' },
+    { step: 22, length: 6, mark: 'soft' },
+  ],
+  // A2: Floating late entry dissolving into a long bar-2 horizon hold.
+  [
+    { step: 4, length: 6, mark: 'soft' },
+    { step: 12, length: 4, mark: 'normal' },
+    { step: 16, length: 10, mark: 'loud' },
+    { step: 28, length: 4, mark: 'soft' },
+  ],
+  // A3: Gentle bell-like echo pairs with full beat breaths.
+  [
+    { step: 0, length: 4, mark: 'normal' },
+    { step: 6, length: 4, mark: 'soft' },
+    { step: 14, length: 2, mark: 'soft' },
+    { step: 16, length: 8, mark: 'normal' },
+    { step: 26, length: 4, mark: 'soft' },
+  ],
+  // A4: Sparse question leaving the back half of bar 2 open for pads.
+  [
+    { step: 0, length: 10, mark: 'loud' },
+    { step: 12, length: 4, mark: 'soft' },
+    { step: 18, length: 6, mark: 'normal' },
+  ],
+  // A5: Slow anacrusis sigh into tender suspended resolution.
+  [
+    { step: 2, length: 6, mark: 'soft' },
+    { step: 10, length: 6, mark: 'normal' },
+    { step: 18, length: 4, mark: 'soft' },
+    { step: 24, length: 8, mark: 'loud' },
+  ],
+]
+
 /** Tendency-tone suspension preparing each stable answer resolution downward by step. */
 const SUSPENSION_FOR: Partial<Record<number, number>> = {
   3: 4, // 4 -> 3
@@ -185,6 +258,8 @@ const START_DEGREES: Record<StyleName, readonly number[]> = {
   dreamwave: [5, 3, 6],
   darksynth: [8, 5, 1],
   starlight: [1, 3, 5, 8],
+  disco: [5, 1, 3, 8],
+  'space-prog': [5, 8, 3, 1],
 }
 
 const TRANSITIONS: Readonly<Record<number, readonly number[]>> = {
@@ -258,14 +333,34 @@ function nearestStable(digit: number): number {
   return best
 }
 
+function snapToNearestChordDegree(
+  desired: number,
+  chordDegrees: readonly number[]
+): number {
+  let best = chordDegrees[0] ?? desired
+  let bestDist = Infinity
+  for (const degree of chordDegrees) {
+    const normalized =
+      degree > 9 ? degree - 7 : degree < 1 ? degree + 7 : degree
+    const dist = Math.abs(normalized - desired)
+    if (dist < bestDist) {
+      best = normalized
+      bestDist = dist
+    }
+  }
+  return best
+}
+
 /**
  * Generate a deterministic 2-bar melodic motif shaped by synthwave phrasing:
- * real rests, singing holds, accented downbeats, legato slides, and an open
- * "question" cadence ready for call-and-response development.
+ * real rests, singing holds, accented downbeats, legato slides, optional
+ * chord-tone targeting on strong beats, and an open "question" cadence ready
+ * for call-and-response development.
  */
 export function generateMotif(
   seed: Seed,
-  style: StyleName = 'nightdrive'
+  style: StyleName = 'nightdrive',
+  options?: GenerateMotifOptions
 ): Motif {
   const rng = new Rng(`motif/${style}/${String(seed)}`)
   const fallbackTemplate = PHRASE_TEMPLATES[0]
@@ -273,17 +368,23 @@ export function generateMotif(
     throw new Error('No phrase templates available')
   }
   const template =
-    style === 'ambient' || style === 'dreamwave'
-      ? (PHRASE_TEMPLATES[2] ?? fallbackTemplate)
-      : pickFrom(rng, PHRASE_TEMPLATES)
+    style === 'ambient' || style === 'dreamwave' || style === 'space-prog'
+      ? pickFrom(rng, AMBIENT_PHRASE_TEMPLATES)
+      : options?.role === 'verse'
+        ? pickFrom(rng, PHRASE_TEMPLATES.slice(0, 7))
+        : options?.role === 'chorus'
+          ? pickFrom(rng, PHRASE_TEMPLATES.slice(7))
+          : pickFrom(rng, PHRASE_TEMPLATES)
 
   const starts = START_DEGREES[style]
   let current = pickFrom(rng, starts)
   let lastJump = 0
   const raw: MotifNote[] = []
+  const chordAt = options?.chordDegreesAtStep
 
   for (const [index, slot] of template.entries()) {
     const isLast = index === template.length - 1
+    const isStrongBeat = slot.step % 8 === 0
     if (index > 0) {
       const nextPool = TRANSITIONS[current] ?? [1, 3, 5]
       // Gap-fill principle: reverse stepwise after a large leap.
@@ -300,14 +401,27 @@ export function generateMotif(
         current = pickFrom(rng, QUESTION_DEGREES)
       }
     }
+    // Chord-aware targeting: strong beats (1 & 3) prefer active chord tones.
+    if (chordAt && isStrongBeat) {
+      const degrees = chordAt(slot.step)
+      if (degrees.length > 0 && rng.next() < 0.85) {
+        current = snapToNearestChordDegree(current, degrees)
+      }
+    }
     const prev = raw.at(-1)
     lastJump = prev ? current - prev.digit : 0
     const octave =
-      style === 'ambient' && current >= 8
-        ? 0
-        : current >= 9 && rng.next() < 0.35
+      options?.role === 'chorus'
+        ? slot.mark === 'loud' || current >= 7
           ? 1
           : 0
+        : options?.role === 'verse'
+          ? 0
+          : style === 'ambient' && current >= 8
+            ? 0
+            : current >= 9 && rng.next() < 0.35
+              ? 1
+              : 0
     const nextSlot = template[index + 1]
     const touchesNext =
       nextSlot !== undefined && slot.step + slot.length === nextSlot.step
@@ -357,6 +471,32 @@ export function generateMotif(
  * or `6 → 5`) on the preceding note for natural harmonic gravity.
  */
 export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
+  if (transform === 'truncate') {
+    const kept = motif.notes.filter((note) => note.step < STEPS_PER_BAR)
+    const fallback = kept.length > 0 ? kept : motif.notes.slice(0, 2)
+    return {
+      ...motif,
+      notes: sanitizeSlides(fallback.map((note) => ({ ...note }))),
+    }
+  }
+  if (transform === 'augment') {
+    const stretched: MotifNote[] = []
+    for (const note of motif.notes) {
+      const step = note.step * 2
+      if (step >= MOTIF_STEPS) break
+      stretched.push({
+        ...note,
+        step,
+        length: Math.min(note.length * 2, MOTIF_STEPS - step),
+        slides: false,
+      })
+    }
+    return {
+      ...motif,
+      notes: sanitizeSlides(stretched),
+    }
+  }
+
   const axis = motif.notes[0]?.digit ?? 5
   const mapped: MotifNote[] = motif.notes.map((note, index) => {
     const isLast = index === motif.notes.length - 1
@@ -376,7 +516,11 @@ export function transformMotif(motif: Motif, transform: MotifTransform): Motif {
       }
       case 'invert': {
         const flipped = clampDegree(axis * 2 - note.digit, note.octave)
-        return { ...note, digit: flipped.digit, octave: flipped.octave }
+        return {
+          ...note,
+          digit: Math.max(1, Math.min(9, flipped.digit)),
+          octave: Math.max(-1, Math.min(1, flipped.octave)),
+        }
       }
       case 'sequence': {
         const shifted = clampDegree(note.digit + 2, note.octave)
@@ -473,22 +617,25 @@ function sanitizePatternName(name: string): string {
 }
 
 /**
- * Synthesize a complete **8-bar A/B singing lead `Pattern`** from a seed and style.
- *
- * Structure:
- * - Bars 1–2: Motif A (statement / question)
- * - Bars 3–4: `answer` (resolving call-and-response)
- * - Bars 5–6: `sequence` / `octaveLift` / `push` (B-section development)
- * - Bars 7–8: `invert` + `answer` (cadential resolution with breathing room)
+ * Synthesize a complete **8-bar A/B singing lead `Pattern`** from a seed and style
+ * using one of 5 melodic macro-structures:
+ * - `'period'`: A -> answer -> A' -> invert+answer
+ * - `'sentence'`: 2+2+4 (A -> sequence -> truncate -> octaveLift answer)
+ * - `'call-rest-soar'`: A -> breathing truncate -> octaveLift -> answer
+ * - `'a-a-b-cadence'`: A -> pushed A -> development B -> answer
+ * - `'hook-and-answer'`: A -> truncated answer -> lifted A -> full answer
  */
 export function synthesizeLeadPattern(
   seed: Seed,
   style: StyleName = 'nightdrive',
-  name = `motif-${String(seed)}`
+  name = `motif-${String(seed)}`,
+  options?: SynthesizeLeadOptions
 ): Pattern {
   const rng = new Rng(`synth-lead/${style}/${String(seed)}`)
-  const motifA = generateMotif(seed, style)
+  const motifA = generateMotif(seed, style, options)
   const replyA = transformMotif(motifA, 'answer')
+  const structure: LeadStructure =
+    options?.structure ?? pickFrom(rng, LEAD_STRUCTURES)
   const devTransform: MotifTransform =
     style === 'darksynth' || style === 'grid'
       ? 'push'
@@ -498,13 +645,71 @@ export function synthesizeLeadPattern(
   const devB = transformMotif(motifA, devTransform)
   const cadenceB = transformMotif(transformMotif(motifA, 'invert'), 'answer')
 
+  const targetBars: 4 | 8 = options?.bars === 4 ? 4 : 8
+  let blocks: readonly Motif[]
+  if (targetBars === 4) {
+    // Native 4-bar call + resolving cadence (no post-hoc `.slice()` truncation).
+    switch (structure) {
+      case 'sentence':
+        blocks = [motifA, transformMotif(replyA, 'octaveLift')]
+        break
+      case 'call-rest-soar':
+        blocks = [motifA, replyA]
+        break
+      case 'a-a-b-cadence':
+        blocks = [transformMotif(motifA, 'push'), replyA]
+        break
+      case 'hook-and-answer':
+        blocks = [motifA, replyA]
+        break
+      case 'period':
+      default:
+        blocks = [motifA, cadenceB]
+        break
+    }
+  } else {
+    switch (structure) {
+      case 'sentence':
+        blocks = [
+          motifA,
+          transformMotif(motifA, 'sequence'),
+          transformMotif(motifA, 'truncate'),
+          transformMotif(replyA, 'octaveLift'),
+        ]
+        break
+      case 'call-rest-soar':
+        blocks = [
+          motifA,
+          transformMotif(motifA, 'truncate'),
+          transformMotif(motifA, 'octaveLift'),
+          replyA,
+        ]
+        break
+      case 'a-a-b-cadence':
+        blocks = [motifA, transformMotif(motifA, 'push'), devB, replyA]
+        break
+      case 'hook-and-answer':
+        blocks = [
+          motifA,
+          transformMotif(replyA, 'truncate'),
+          transformMotif(motifA, 'sequence'),
+          replyA,
+        ]
+        break
+      case 'period':
+      default:
+        blocks = [motifA, replyA, devB, cadenceB]
+        break
+    }
+  }
+
   return {
     kind: 'pattern',
     name: sanitizePatternName(name),
     part: 'lead',
     in: 'key',
-    note: `Synthesized 8-bar A/B ${style} lead motif.`,
-    bars: encodeBars([motifA, replyA, devB, cadenceB]),
+    note: `Synthesized ${targetBars}-bar ${structure} ${style} lead motif.`,
+    bars: encodeBars(blocks),
   }
 }
 
@@ -659,54 +864,48 @@ export function deriveBassAnchor(
   }
 }
 
-const ARP_ECHO_SECTIONS = new Set([
-  'intro',
-  'breakdown',
-  'drift-a',
-  'drift-b',
-  'drop-break',
-  'outro',
-])
-
-const BASS_ANCHOR_SECTIONS = new Set(['verse-a', 'verse-b', 'build', 'cruise'])
-
 /**
- * Assemble a 64-bar `SongSheet` paired with freshly synthesized, self-contained
- * A/B lead motifs, a sparse `arp` echo variant, and a grounded `bass` anchor
- * variant. All generated patterns are attached directly onto `sheet.patterns` and
- * also returned in a cloned `library` for backwards compatibility (leaving the
- * input `library` untouched).
+ * Assemble a `SongSheet` paired with freshly synthesized, self-contained
+ * phrase-native A/B lead motifs (harmonized per section against each section's
+ * real chord progression), a sparse `arp` echo variant, and a grounded `bass`
+ * anchor variant. All generated patterns are attached directly onto
+ * `sheet.patterns` and also returned in a cloned `library` for backwards
+ * compatibility (leaving the input `library` untouched).
  */
 export function assembleSongWithMotifs(
   source: Library | GenrePack,
   options: AssembleOptions | undefined,
   seed: Seed
 ): { sheet: SongSheet; library: Library } {
-  const library: Library = isGenrePack(source) ? source.library : source
+  const baseLibrary: Library = isGenrePack(source) ? source.library : source
   const pack = options?.pack ?? (isGenrePack(source) ? source : undefined)
   const style: StyleName = options?.style ?? pack?.defaultStyle ?? 'nightdrive'
+  const library: Library = resolveLibraryForStyle(baseLibrary, style)
   const seedKey = String(seed)
 
-  const baseMotif = generateMotif(`${seedKey}-a`, style)
-  const rawA = synthesizeLeadPattern(
+  const formBlueprint =
+    options?.targetBars !== undefined && !options?.form
+      ? buildArrangement(
+          style,
+          options.targetBars,
+          new Rng(`assemble/${style}/${seedKey}`)
+        )
+      : FORMS[resolveSongForm(options, pack, style, seed)]
+  const targetPhrase: 4 | 8 = formBlueprint.phrase === 4 ? 4 : 8
+
+  const baseMotif = generateMotif(`${seedKey}-a`, style, { role: 'verse' })
+  const motifA = synthesizeLeadPattern(
     `${seedKey}-a`,
     style,
-    `motif-a-${seedKey}`
+    `motif-a-${seedKey}`,
+    { role: 'verse', bars: targetPhrase }
   )
-  const rawB = synthesizeLeadPattern(
+  const motifB = synthesizeLeadPattern(
     `${seedKey}-b`,
     style,
-    `motif-b-${seedKey}`
+    `motif-b-${seedKey}`,
+    { role: 'chorus', bars: targetPhrase }
   )
-  const formName = resolveSongForm(options, pack, style, seed)
-  const targetPhrase = FORMS[formName].phrase
-  const fitPhrase = (pattern: Pattern): Pattern =>
-    pattern.bars.length > targetPhrase
-      ? { ...pattern, bars: pattern.bars.slice(0, targetPhrase) }
-      : pattern
-
-  const motifA = fitPhrase(rawA)
-  const motifB = fitPhrase(rawB)
   const arpEcho = deriveArpEcho(
     baseMotif,
     style,
@@ -746,51 +945,211 @@ export function assembleSongWithMotifs(
     },
     seed
   )
+
+  // Re-synthesize phrase-native motifs locked to each section's real chord
+  // progression so strong beats always target active chord tones.
+  const songKey = keyOf(sheet)
+  const harmonyKeyOf = (
+    section: SongSheet['sections'][number] | undefined
+  ): string =>
+    section === undefined
+      ? ''
+      : typeof section.harmony === 'string'
+        ? section.harmony
+        : JSON.stringify(section.harmony)
+
+  const buildChordLookup = (
+    section: SongSheet['sections'][number] | undefined
+  ): ((step: number) => readonly number[]) | undefined => {
+    if (section === undefined) return undefined
+    const spans = layChords(section, songKey, library, sheet)
+    if (spans.length === 0) return undefined
+    const scaleOffsets = songKey.scale
+    return (step: number) => {
+      const totalSteps = section.bars * STEPS_PER_BAR
+      const wrapped = totalSteps > 0 ? step % totalSteps : step
+      const span =
+        spans.find((s) => wrapped >= s.from && wrapped < s.to) ?? spans[0]
+      if (span === undefined) return [1, 3, 5]
+      const degrees = span.chord.intervals
+        .map((semi) => {
+          const pc = (((span.chord.root + semi - songKey.root) % 12) + 12) % 12
+          const idx = scaleOffsets.indexOf(pc)
+          return idx >= 0 ? idx + 1 : 0
+        })
+        .filter((d) => d > 0)
+      return degrees.length > 0 ? degrees : [1, 3, 5]
+    }
+  }
+
+  const verseSection =
+    sheet.sections.find((s) => s.role === 'verse' && s.layers.lead) ??
+    sheet.sections.find((s) => s.layers.lead !== undefined)
+  const chorusSection =
+    sheet.sections.find(
+      (s) => s.role === 'peak' && s !== verseSection && s.layers.lead
+    ) ??
+    sheet.sections.find((s) => s.role === 'peak' && s.layers.lead) ??
+    sheet.sections.find((s) => s.layers.lead !== undefined)
+  const verseHarmonyKey = harmonyKeyOf(verseSection)
+  const chorusHarmonyKey = harmonyKeyOf(chorusSection)
+  const verseChords = buildChordLookup(verseSection)
+  const chorusChords = buildChordLookup(chorusSection)
+
+  const lockedA =
+    verseChords !== undefined
+      ? synthesizeLeadPattern(`${seedKey}-a`, style, `motif-a-${seedKey}`, {
+          role: 'verse',
+          bars: targetPhrase,
+          chordDegreesAtStep: verseChords,
+        })
+      : motifA
+  const lockedB =
+    chorusChords !== undefined
+      ? synthesizeLeadPattern(`${seedKey}-b`, style, `motif-b-${seedKey}`, {
+          role: 'chorus',
+          bars: targetPhrase,
+          chordDegreesAtStep: chorusChords,
+        })
+      : motifB
+  localPatterns[lockedA.name] = lockedA
+  localPatterns[lockedB.name] = lockedB
+  extended.patterns[lockedA.name] = lockedA
+  extended.patterns[lockedB.name] = lockedB
+
+  // Cache section-harmonized variants keyed by `(role, harmonyKey)` so sections
+  // with distinct chord progressions get harmony-matched leads without bloat.
+  const sectionLeadCache = new Map<string, string>([
+    [`a:${verseHarmonyKey}`, lockedA.name],
+    [`b:${chorusHarmonyKey}`, lockedB.name],
+  ])
+  const resolveSectionMotif = (
+    variant: 'a' | 'b',
+    section: SongSheet['sections'][number]
+  ): string => {
+    const hKey = harmonyKeyOf(section)
+    const cacheKey = `${variant}:${hKey}`
+    const cached = sectionLeadCache.get(cacheKey)
+    if (cached !== undefined) return cached
+    const chords = buildChordLookup(section)
+    if (chords === undefined) {
+      return variant === 'a' ? lockedA.name : lockedB.name
+    }
+    const pattern = synthesizeLeadPattern(
+      `${seedKey}-${variant}`,
+      style,
+      `motif-${variant}-${seedKey}-${section.name}`,
+      {
+        role: variant === 'a' ? 'verse' : 'chorus',
+        bars: targetPhrase,
+        chordDegreesAtStep: chords,
+      }
+    )
+    localPatterns[pattern.name] = pattern
+    extended.patterns[pattern.name] = pattern
+    sectionLeadCache.set(cacheKey, pattern.name)
+    return pattern.name
+  }
+
   const useBassAnchor =
     new Rng(`motif-bass-enable/${style}/${seedKey}`).next() < 0.35
-  let singleCount = 0
+  const sections = sheet.sections.map((section, idx) => {
+    const nextLayers = { ...section.layers }
+    const lead = nextLayers.lead
+    if (lead) {
+      const formLead = formBlueprint.sections[idx]?.lead
+      if (
+        formLead === 'ab' ||
+        (formLead === undefined && lead.patterns.length >= 2)
+      ) {
+        nextLayers.lead = {
+          patterns: [
+            resolveSectionMotif('a', section),
+            resolveSectionMotif('b', section),
+          ],
+        }
+      } else {
+        // Respect each section's declarative `lead: 'a' | 'b'` intent from the form blueprint.
+        const variant: 'a' | 'b' =
+          formLead === 'b'
+            ? 'b'
+            : formLead === 'a'
+              ? 'a'
+              : section.role === 'peak'
+                ? 'b'
+                : 'a'
+        const chosen = resolveSectionMotif(variant, section)
+        nextLayers.lead = { patterns: [chosen] }
+      }
+    }
+    const wantsArpEcho =
+      section.moment !== 'drum-break' &&
+      (section.role === 'intro' ||
+        section.role === 'breakdown' ||
+        section.role === 'outro')
+    if (wantsArpEcho && nextLayers.arp) {
+      nextLayers.arp = {
+        ...nextLayers.arp,
+        patterns: [arpEcho.name],
+      }
+    }
+    const wantsBassAnchor =
+      section.moment !== 'bass-solo' &&
+      section.moment !== 'drum-break' &&
+      (section.role === 'verse' || section.role === 'build')
+    if (useBassAnchor && wantsBassAnchor && nextLayers.bass) {
+      const existing = nextLayers.bass.patterns
+      if (!existing.includes(bassAnchor.name)) {
+        nextLayers.bass = {
+          ...nextLayers.bass,
+          patterns: [bassAnchor.name, ...existing],
+        }
+      }
+    }
+    return {
+      ...section,
+      layers: nextLayers,
+    }
+  })
+
+  const extraPatterns: Record<string, Pattern> = {}
+  const extraProgs: Record<string, (typeof library.progressions)[string]> = {}
+  const embedAll = style === 'disco' || style === 'space-prog'
+  for (const section of sections) {
+    if (
+      typeof section.harmony === 'string' &&
+      (embedAll || !baseLibrary.progressions[section.harmony]) &&
+      library.progressions[section.harmony]
+    ) {
+      const prog = library.progressions[section.harmony]
+      if (prog) extraProgs[section.harmony] = prog
+    }
+    for (const layer of Object.values(section.layers)) {
+      for (const pName of layer?.patterns ?? []) {
+        if (
+          !localPatterns[pName] &&
+          (embedAll || !baseLibrary.patterns[pName]) &&
+          library.patterns[pName]
+        ) {
+          const pat = library.patterns[pName]
+          if (pat) extraPatterns[pName] = pat
+        }
+      }
+    }
+  }
+  const hasExtraProgs = Object.keys(extraProgs).length > 0
+
   const withMotifs: SongSheet = {
     ...sheet,
     patterns: {
       ...sheet.patterns,
+      ...extraPatterns,
       ...localPatterns,
     },
-    sections: sheet.sections.map((section) => {
-      const nextLayers = { ...section.layers }
-      const lead = nextLayers.lead
-      if (lead) {
-        if (lead.patterns.length >= 2) {
-          nextLayers.lead = { patterns: [motifA.name, motifB.name] }
-        } else {
-          const chosen = singleCount % 2 === 0 ? motifA.name : motifB.name
-          singleCount += 1
-          nextLayers.lead = { patterns: [chosen] }
-        }
-      }
-      if (ARP_ECHO_SECTIONS.has(section.name) && nextLayers.arp) {
-        nextLayers.arp = {
-          ...nextLayers.arp,
-          patterns: [arpEcho.name],
-        }
-      }
-      if (
-        useBassAnchor &&
-        BASS_ANCHOR_SECTIONS.has(section.name) &&
-        nextLayers.bass
-      ) {
-        const existing = nextLayers.bass.patterns
-        if (!existing.includes(bassAnchor.name)) {
-          nextLayers.bass = {
-            ...nextLayers.bass,
-            patterns: [bassAnchor.name, ...existing],
-          }
-        }
-      }
-      return {
-        ...section,
-        layers: nextLayers,
-      }
-    }),
+    ...(hasExtraProgs
+      ? { progressions: { ...sheet.progressions, ...extraProgs } }
+      : {}),
+    sections,
   }
   return { sheet: withMotifs, library: extended }
 }

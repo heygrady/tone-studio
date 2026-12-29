@@ -33,6 +33,10 @@ const ClipSchema = v.strictObject({
       length: v.pipe(v.number(), v.gtValue(0, 'is not longer than 0')),
       note: whole(0, 127),
       loudness: whole(1, 127),
+      legato: v.optional(v.boolean()),
+      articulation: v.optional(
+        v.picklist(['normal', 'staccato', 'tenuto', 'accent'])
+      ),
     })
   ),
 })
@@ -85,7 +89,17 @@ const ChannelInsertSchema = v.variant('type', [
   }),
   v.strictObject({
     type: v.literal('distortion'),
+    mode: v.optional(v.picklist(['ts', 'muff'])),
+    drive: v.optional(between(0, 1)),
     distortion: v.optional(between(0, 1), 0.25),
+    tone: v.optional(between(0, 1)),
+    wet: v.optional(between(0, 1), 0.4),
+  }),
+  v.strictObject({
+    type: v.literal('overdrive'),
+    mode: v.optional(v.picklist(['ts', 'muff']), 'ts'),
+    drive: v.optional(between(0, 1), 0.35),
+    tone: v.optional(between(0, 1), 0.5),
     wet: v.optional(between(0, 1), 0.4),
   }),
   v.strictObject({
@@ -93,7 +107,37 @@ const ChannelInsertSchema = v.variant('type', [
     frequency: v.optional(between(0.05, 20), 0.4),
     octaves: v.optional(between(0.5, 6), 3),
     baseFrequency: v.optional(between(40, 4000), 350),
+    feedback: v.optional(between(0, 0.72)),
     wet: v.optional(between(0, 1), 0.4),
+  }),
+  v.strictObject({
+    type: v.literal('rotary'),
+    speed: v.optional(v.picklist(['slow', 'fast', 'stop']), 'slow'),
+    depth: v.optional(between(0, 1), 0.75),
+    wet: v.optional(between(0, 1), 0.8),
+  }),
+  v.strictObject({
+    type: v.literal('autowah'),
+    mode: v.optional(v.picklist(['lowpass', 'bandpass']), 'bandpass'),
+    baseFrequency: v.optional(between(100, 1200), 260),
+    sensitivity: v.optional(between(0, 1), 0.65),
+    Q: v.optional(between(0.7, 8), 3.2),
+    wet: v.optional(between(0, 1), 0.6),
+  }),
+  v.strictObject({
+    type: v.literal('tremolo'),
+    frequency: v.optional(between(0.5, 16), 4.5),
+    depth: v.optional(between(0, 1), 0.55),
+    stereo: v.optional(v.boolean(), true),
+    wet: v.optional(between(0, 1), 0.7),
+  }),
+  v.strictObject({
+    type: v.literal('tapedelay'),
+    steps: v.optional(between(1, 16), 3),
+    subdivision: v.optional(v.picklist(['8n.', '4n', '8n']), '8n.'),
+    feedback: v.optional(between(0, 0.85), 0.42),
+    toneHz: v.optional(between(1200, 6000), 2800),
+    wet: v.optional(between(0, 1), 0.35),
   }),
   v.strictObject({
     type: v.literal('highpass'),
@@ -109,6 +153,16 @@ const ChannelInsertSchema = v.variant('type', [
 
 /** A data-driven insert effect placed in a channel strip. */
 export type ChannelInsert = v.InferOutput<typeof ChannelInsertSchema>
+
+const ConsoleEqSchema = v.strictObject({
+  lowDb: v.optional(between(-12, 12)),
+  midDb: v.optional(between(-12, 12)),
+  midHz: v.optional(between(300, 3000)),
+  highDb: v.optional(between(-12, 12)),
+})
+
+/** Per-channel 3-band console EQ settings. */
+export type ConsoleEq = v.InferOutput<typeof ConsoleEqSchema>
 
 const settings = {
   knobs: v.optional(
@@ -129,6 +183,12 @@ const settings = {
       group: v.optional(v.string()),
       /** How far each kick pushes it down, in dB */
       duck: v.optional(between(0, 24), 0),
+      /** Optional 3-band console EQ */
+      eq: v.optional(ConsoleEqSchema),
+      /** Optional parallel bass upper-harmonic saturation (`0..1`). */
+      grit: v.optional(between(0, 1)),
+      /** Optional parallel drum bus NY compression blend (`0..1`). */
+      crush: v.optional(between(0, 1)),
       /** Optional insert effect chain placed before the channel fader */
       inserts: v.optional(v.array(ChannelInsertSchema)),
       /** How much goes to each return, in dB */
@@ -165,6 +225,34 @@ const LayerTrackSchema = v.strictObject({
 /** An extra role-based instrument layer routed from a musical part. */
 export type LayerTrack = v.InferOutput<typeof LayerTrackSchema>
 
+const MasterCompressorSchema = v.strictObject({
+  thresholdDb: between(-60, 0),
+  ratio: between(1, 20),
+  attackSec: between(0.001, 1),
+  releaseSec: between(0.01, 2),
+})
+
+const MasterProfileSchema = v.strictObject({
+  tapeDrive: v.optional(between(0, 1)),
+  warmthLowpassHz: v.optional(v.nullable(between(1000, 22_000))),
+  compressor: v.optional(v.nullable(MasterCompressorSchema)),
+  reverbHighpassHz: v.optional(between(20, 1000)),
+  ceilingDb: v.optional(between(-12, 0)),
+})
+
+/** Per-rig mastering bus profile overriding synthwave defaults for new genres. */
+export type MasterProfile = v.InferOutput<typeof MasterProfileSchema>
+
+const MixPolicySchema = v.strictObject({
+  allowBuildHpfSweep: v.optional(v.boolean()),
+  allowTransitionFx: v.optional(v.boolean()),
+  dryBass: v.optional(v.boolean()),
+  counterPanArp: v.optional(v.boolean()),
+})
+
+/** Per-rig mix-automation and Timbral DNA policy flags. */
+export type MixPolicy = v.InferOutput<typeof MixPolicySchema>
+
 const RigSchema = v.strictObject({
   parts: v.strictObject({
     drums: v.optional(DrumsSchema),
@@ -179,6 +267,10 @@ const RigSchema = v.strictObject({
   groups: v.optional(v.record(v.string(), v.strictObject({ level })), {}),
   returns: v.optional(ReturnsSchema, {}),
   master: v.optional(v.strictObject({ level }), {}),
+  /** Optional genre-specific master bus voicing (defaults to calibrated synthwave profile). */
+  masterProfile: v.optional(MasterProfileSchema),
+  /** Optional mix-engineer & Timbral DNA policy overrides (defaults to synthwave policies). */
+  mixPolicy: v.optional(MixPolicySchema),
 })
 
 const mood = between(0, 1)

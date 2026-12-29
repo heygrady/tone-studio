@@ -5,86 +5,54 @@
  * @packageDocumentation
  */
 
-import { DRUM_NOTES } from '@heygrady/tone-midi'
-import { analogBrass } from './analogBrass.js'
-import { cinemaDrums } from './cinemaDrums.js'
-import { cinemaStrings } from './cinemaStrings.js'
-import { dreamBell } from './dreamBell.js'
-import { fmBass } from './fmBass.js'
-import { gated80s } from './gated80s.js'
-import { glassPluck } from './glassPluck.js'
-import { hybridStrings } from './hybridStrings.js'
-import { modularArp } from './modularArp.js'
-import { moogBass } from './moogBass.js'
-import { neonLead } from './neonLead.js'
-import { EFFECT_NOTES, riserFx } from './riserFx.js'
-import { rollingSaw } from './rollingSaw.js'
-import { sh101Bass } from './sh101Bass.js'
-import { slapBass } from './slapBass.js'
-import { subDrone } from './subDrone.js'
-import type {
+export {
+  DEFAULT_WEB_AUDIO_BUDGET,
+  type EnsembleMode,
+  type ResolvedVoicePlan,
+  resolveVoiceBudget,
+  type SoundEngineBudget,
+  type VoiceIntent,
+} from '../engineBudget.js'
+export { type Knob, KNOBS, type Knobs, PLAIN_KNOBS } from '../knobs.js'
+export {
+  ENGINE_TIER_BUDGETS,
+  ENGINE_TIERS,
+  type EngineTier,
+  resolvePlatformBudget,
+  SYNTH_PLATFORM_NAMES,
+  SYNTH_PLATFORMS,
+  type SynthPlatform,
+  type SynthPlatformName,
+  type VoiceStealingPolicy,
+} from '../platforms.js'
+export {
+  CAST_POOLS,
+  INSTRUMENT_CATALOG,
+  type InstrumentDescriptor,
+  type InstrumentPartRole,
+  type SynthPartRole,
+  type WasmCoreHint,
+} from './catalog.js'
+export {
+  canPlay,
+  DRUM_MACHINES,
+  type DrumMachineName,
+  EFFECTS,
+  type EffectsName,
+  isDrumMachine,
+  isEffects,
+  PROFILES,
+  type ProfileName,
+  SYNTHS,
+  type SynthName,
+} from './registry.js'
+export { EFFECT_NOTES, type EffectVoice, riserFx } from './riserFx.js'
+export type {
+  Drum,
+  DrumLayer,
   DrumProfile,
   EffectsProfile,
+  Envelope,
   Profile,
   SynthProfile,
 } from './types.js'
-import { warmPad } from './warmPad.js'
-
-export * from '../engineBudget.js'
-export * from '../knobs.js'
-export * from '../platforms.js'
-export { EFFECT_NOTES, type EffectVoice, riserFx } from './riserFx.js'
-export type * from './types.js'
-
-/** Every synth by its name. */
-export const SYNTHS = {
-  'rolling-saw': rollingSaw,
-  'warm-pad': warmPad,
-  'glass-pluck': glassPluck,
-  'neon-lead': neonLead,
-  'sub-drone': subDrone,
-  'modular-arp': modularArp,
-  'analog-brass': analogBrass,
-  'cinema-strings': cinemaStrings,
-  'hybrid-strings': hybridStrings,
-  'fm-bass': fmBass,
-  'moog-bass': moogBass,
-  'sh101-bass': sh101Bass,
-  'slap-bass': slapBass,
-  'dream-bell': dreamBell,
-} as const satisfies Record<string, SynthProfile>
-
-/** Every drum machine by its name. */
-export const DRUM_MACHINES = {
-  'gated-80s': gated80s,
-  'cinema-drums': cinemaDrums,
-} as const satisfies Record<string, DrumProfile>
-
-/** Every cinematic transition FX rack by its name. */
-export const EFFECTS = {
-  'riser-fx': riserFx,
-} as const satisfies Record<string, EffectsProfile>
-
-/** Every profile by its name. */
-export const PROFILES = { ...SYNTHS, ...DRUM_MACHINES, ...EFFECTS }
-
-export type SynthName = keyof typeof SYNTHS
-export type DrumMachineName = keyof typeof DRUM_MACHINES
-export type EffectsName = keyof typeof EFFECTS
-export type ProfileName = keyof typeof PROFILES
-
-export const isDrumMachine = (name: ProfileName): name is DrumMachineName =>
-  Object.hasOwn(DRUM_MACHINES, name)
-
-export const isEffects = (name: string): name is EffectsName =>
-  Object.hasOwn(EFFECTS, name)
-
-const DRUMS = new Set<number>(Object.values(DRUM_NOTES))
-const FX_NOTES = new Set<number>(Object.values(EFFECT_NOTES))
-
-/** Whether an instrument makes a sound for a MIDI note. */
-export const canPlay = ({ kind, range }: Profile, note: number): boolean =>
-  note >= range[0] &&
-  note <= range[1] &&
-  (kind === 'synth' ||
-    (kind === 'drums' ? DRUMS.has(note) : FX_NOTES.has(note)))

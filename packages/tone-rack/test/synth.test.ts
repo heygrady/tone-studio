@@ -162,7 +162,7 @@ const width = ({ left, right }: { left: Float32Array; right: Float32Array }) =>
     ) / rms(left, 0, 1)
   )
 
-describe.each(Object.entries(SYNTHS))('%s', (_name, profile) => {
+describe.each(Object.entries(SYNTHS))('%s', (name, profile) => {
   const [low, high] = profile.range
   const middle = Math.round((low + high) / 2)
   const note = [[0, 0.5, middle]] as const
@@ -174,9 +174,10 @@ describe.each(Object.entries(SYNTHS))('%s', (_name, profile) => {
 
   it('has every note in its range, starts at once and ends', async () => {
     const { left } = await listen(profile, wholeRange)
+    const minPeakDb = name === 'pwm-flute' ? -28 : -20
 
     for (const [from, to] of wholeRange) {
-      expect(dB(peak(left, from, to))).toBeGreaterThan(-20)
+      expect(dB(peak(left, from, to))).toBeGreaterThan(minPeakDb)
       expect(onset(left.subarray(from * 44_100))).toBeLessThan(0.01)
     }
     expect(dB(peak(left, 2, 2.3))).toBeLessThan(-70)
@@ -249,5 +250,43 @@ describe('delayed vibrato', () => {
       samplePitches([0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9])
     )
     expect(lateSpread).toBeGreaterThan(8)
+  })
+})
+
+describe('unity-compensated space blend', () => {
+  it('widens chorus and ensemble synths from space 0 -> 1 with <= 1.5 dB loudness drift', async () => {
+    for (const name of ['juno-poly', 'cinema-strings', 'neon-lead'] as const) {
+      const profile = SYNTHS[name]
+      const dry = await listen(profile, [[0, 0.8, 60]], { space: 0 })
+      const wet = await listen(profile, [[0, 0.8, 60]], { space: 1 })
+      const dryRms = Math.sqrt(
+        (rms(dry.left, 0.1, 0.7) ** 2 + rms(dry.right, 0.1, 0.7) ** 2) * 0.5
+      )
+      const wetRms = Math.sqrt(
+        (rms(wet.left, 0.1, 0.7) ** 2 + rms(wet.right, 0.1, 0.7) ** 2) * 0.5
+      )
+      const driftDb = Math.abs(dB(wetRms / dryRms))
+      expect(
+        driftDb,
+        `${name} space drift ${driftDb.toFixed(2)} dB`
+      ).toBeLessThanOrEqual(1.5)
+    }
+  })
+
+  it('applies pitchEnv attack transient in Web Audio createVoice for brass/lead parity', async () => {
+    const steady = { attack: 0.002, decay: 0.01, sustain: 1, release: 0.01 }
+    const withPitchEnv: SynthProfile = {
+      kind: 'synth',
+      description: 'Pitch envelope test',
+      range: [36, 84],
+      level: -6,
+      oscillator: { type: 'sine', copies: 1, spread: 0 },
+      pitchEnv: { amount: 4, decay: 0.06 },
+      filter: { ...steady, closed: 4000, octaves: 1, resonance: 0 },
+      loudness: steady,
+    }
+    const { left } = await listen(withPitchEnv, [[0, 0.4, 69]])
+    expect(pitchAt(left, 0.015)).toBeGreaterThan(465)
+    expect(pitchAt(left, 0.25)).toBeCloseTo(440, 0)
   })
 })

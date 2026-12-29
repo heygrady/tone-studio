@@ -28,7 +28,14 @@ export function Sequencer(props: SequencerProps): JSX.Element {
   )
   onCleanup(() => sequencer.dispose())
   createAudioEffect(
-    () => ({ clips: copy(props.clips), loop: props.loop, from: props.from }),
+    () => ({
+      clips: copy(props.clips),
+      loop: props.loop,
+      from: props.from,
+      backbeatDelayMs: props.backbeatDelayMs,
+      chordStrumMs: props.chordStrumMs,
+      meter: props.meter,
+    }),
     ({ clips, ...options }) => sequencer.load(clips, options)
   )
   return null

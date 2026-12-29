@@ -4,7 +4,7 @@ export const glassPluck: SynthProfile = {
   kind: 'synth',
   description: 'Short and bright, for notes that run',
   range: [36, 108],
-  level: -6,
+  level: -5,
   oscillator: { type: 'square', copies: 2, spread: 10 },
   glide: 0.03,
   highpass: 220,

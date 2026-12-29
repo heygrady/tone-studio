@@ -123,17 +123,50 @@ export function createSongWindow(
   )
   let chunks: Chunk[] = []
   let composedTo = 0
+  let lastBar = 0
 
-  const composeChunk = (fromBar: number, moods?: Partial<Moods>): Chunk => {
-    const clips = song.compose(
-      { from: fromBar, to: fromBar + CHUNK_BARS },
-      moods
-    )
-    return { from: fromBar, bars: CHUNK_BARS, clips }
+  const composeRange = (
+    fromBar: number,
+    bars: number,
+    moods?: Partial<Moods>
+  ): Chunk => {
+    const clips = song.compose({ from: fromBar, to: fromBar + bars }, moods)
+    return { from: fromBar, bars, clips }
+  }
+
+  /**
+   * Drop or trim already-composed future bars starting at `recomposeFrom` so
+   * a newly queued transition (riser, `isPreSwitch` muting, `V7` turnaround)
+   * is immediately recomposed before playback reaches those bars.
+   */
+  const invalidateFrom = (recomposeFrom: number): void => {
+    if (composedTo <= recomposeFrom) return
+    const nextChunks: Chunk[] = []
+    for (const chunk of chunks) {
+      const chunkEnd = chunk.from + chunk.bars
+      if (chunkEnd <= recomposeFrom) {
+        nextChunks.push(chunk)
+      } else if (chunk.from < recomposeFrom) {
+        const keepBars = recomposeFrom - chunk.from
+        const keepSteps = keepBars * STEPS_PER_BAR
+        nextChunks.push({
+          from: chunk.from,
+          bars: keepBars,
+          clips: chunk.clips.map((clip) => ({
+            ...clip,
+            bars: keepBars,
+            notes: clip.notes.filter((note) => note.step < keepSteps),
+          })),
+        })
+      }
+    }
+    chunks = nextChunks
+    composedTo = recomposeFrom
   }
 
   const advance = (stepIndex: number, moods?: Partial<Moods>): WindowUpdate => {
     const currentBar = Math.floor(Math.max(0, stepIndex) / STEPS_PER_BAR)
+    lastBar = currentBar
     let changed = false
 
     const first = chunks[0]
@@ -143,7 +176,7 @@ export function createSongWindow(
       currentBar >= composedTo
     ) {
       const aligned = Math.floor(currentBar / CHUNK_BARS) * CHUNK_BARS
-      chunks = [composeChunk(aligned, moods)]
+      chunks = [composeRange(aligned, CHUNK_BARS, moods)]
       composedTo = aligned + CHUNK_BARS
       changed = true
     }
@@ -156,8 +189,12 @@ export function createSongWindow(
     }
 
     while (currentBar >= composedTo - LOOKAHEAD_BARS) {
-      chunks.push(composeChunk(composedTo, moods))
-      composedTo += CHUNK_BARS
+      // If `composedTo` was rolled back to a non-aligned bar inside a chunk,
+      // compose the exact remaining bars to re-align on the next CHUNK_BARS boundary.
+      const remainder = composedTo % CHUNK_BARS
+      const span = remainder === 0 ? CHUNK_BARS : CHUNK_BARS - remainder
+      chunks.push(composeRange(composedTo, span, moods))
+      composedTo += span
       changed = true
     }
 
@@ -168,8 +205,18 @@ export function createSongWindow(
 
   return {
     advance,
-    transitionTo: (target, options) => song.transitionTo(target, options),
-    setSheets: (sheets, options) => song.setSheets(sheets, options),
+    transitionTo: (target, transitionOptions) => {
+      const switchBar = song.transitionTo(target, transitionOptions)
+      const recomposeFrom = Math.max(lastBar + 1, switchBar - CHUNK_BARS)
+      invalidateFrom(recomposeFrom)
+      return switchBar
+    },
+    setSheets: (sheets, transitionOptions) => {
+      const switchBar = song.setSheets(sheets, transitionOptions)
+      const recomposeFrom = Math.max(lastBar + 1, switchBar - CHUNK_BARS)
+      invalidateFrom(recomposeFrom)
+      return switchBar
+    },
     findMoods: (bar) => song.findMoods(Math.max(0, bar)),
     findTempo: (bar) => song.findTempo(Math.max(0, bar)),
     findSheet: (bar) => song.findSheet(Math.max(0, bar)),

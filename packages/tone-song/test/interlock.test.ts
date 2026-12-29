@@ -28,18 +28,22 @@ describe('structural interlocking', () => {
     expect(result[0]?.note).toBeGreaterThan(RANGES.bass.high)
   })
 
-  it('suppresses arp attacks colliding with lead onsets (hocket)', () => {
+  it('keeps arp flowing around lead, dropping <=2st rubs and ducking <=7st proximity', () => {
     const lead = [
       { step: 0, length: 4, note: 69, loudness: 100 },
       { step: 8, length: 4, note: 72, loudness: 100 },
     ]
     const arp = [
-      { step: 0, length: 1, note: 60, loudness: 90 }, // collides -> drop
-      { step: 2, length: 1, note: 64, loudness: 90 }, // gap -> keep
-      { step: 8, length: 1, note: 60, loudness: 90 }, // collides -> drop
-      { step: 10, length: 1, note: 67, loudness: 90 }, // gap -> keep
+      { step: 0, length: 1, note: 68, loudness: 90 }, // 1st rub on onset -> drop
+      { step: 2, length: 1, note: 64, loudness: 90 }, // 5st active -> duck
+      { step: 8, length: 1, note: 60, loudness: 90 }, // 12st distant -> keep full
+      { step: 10, length: 1, note: 67, loudness: 90 }, // 5st active -> duck
     ]
-    expect(hocketArpAroundLead(arp, lead).map((n) => n.step)).toEqual([2, 10])
+    const result = hocketArpAroundLead(arp, lead)
+    expect(result.map((n) => n.step)).toEqual([2, 8, 10])
+    expect(result[0]?.loudness).toBe(Math.round(90 * 0.72))
+    expect(result[1]?.loudness).toBe(90)
+    expect(result[2]?.loudness).toBe(Math.round(90 * 0.72))
   })
 
   it('boosts bass unison hits with kick and trims overlapping tails', () => {
@@ -72,13 +76,14 @@ describe('structural interlocking', () => {
       { from: 40, to: 56 },
       { interlock: true }
     )
-    const leadOnsets = new Set(
-      clips.find((c) => c.part === 'lead')?.notes.map((n) => n.step) ?? []
-    )
-    const arpOnsets =
-      clips.find((c) => c.part === 'arp')?.notes.map((n) => n.step) ?? []
-    for (const step of arpOnsets) {
-      expect(leadOnsets.has(step)).toBe(false)
+    const leadNotes = clips.find((c) => c.part === 'lead')?.notes ?? []
+    const arpNotes = clips.find((c) => c.part === 'arp')?.notes ?? []
+    for (const arp of arpNotes) {
+      for (const lead of leadNotes) {
+        if (arp.step === lead.step) {
+          expect(Math.abs(arp.note - lead.note)).toBeGreaterThan(2)
+        }
+      }
     }
 
     const run = () =>

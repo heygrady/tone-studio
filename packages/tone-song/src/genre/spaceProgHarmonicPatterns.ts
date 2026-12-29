@@ -1,0 +1,210 @@
+import type { Pattern } from '../types.js'
+
+/** 80s Pink Floyd / Space-Prog organ/string swells, echoing arpeggios, and Gilmour leads. */
+export const SPACE_PROG_HARMONIC_PATTERNS: readonly Pattern[] = [
+  // --- Chords: lush Hammond B3 / Farfisa / hybrid-string swells ---
+  {
+    kind: 'pattern',
+    name: 'prog-chords-organ',
+    part: 'chords',
+    note: 'Sustained Hammond B3 / Leslie organ swell holding across barlines.',
+    bars: [{ chord: 'x---------------' }, { chord: 'o---------------' }],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-chords-breathe',
+    part: 'chords',
+    note: 'Slow breathing organ chord pulse with gentle half-bar swell.',
+    bars: [{ chord: 'x-------o-------' }, { chord: 'x---------------' }],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-chords-hammond-swell',
+    part: 'chords',
+    note: 'Hammond B3 slow Leslie swell blooming softly into the second bar.',
+    bars: [{ chord: 'o---------------' }, { chord: 'x-----------o---' }],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-chords-farfisa-ostinato',
+    part: 'chords',
+    note: 'Hypnotic Farfisa prog ostinato with measured quarter and dotted-eighth breathing gaps.',
+    bars: [{ chord: 'x---o---x---....' }, { chord: 'x---..o-x-------' }],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-chords-hybrid-strings',
+    part: 'chords',
+    note: 'Lush sustained hybrid-string cinematic bed floating across two full bars.',
+    bars: [{ chord: 'x---------------' }, { chord: 'x-------o-------' }],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-chords-waltz-swell',
+    part: 'chords',
+    note: 'Compound 6/8 rolling organ and string ballad swell locking with the waltz groove.',
+    bars: [{ chord: 'X-----o-----x---' }, { chord: 'x-----o---------' }],
+  },
+  // --- Arp / Clean Guitar & Nylon Pluck: Shine On / Echoes / Division Bell ---
+  {
+    kind: 'pattern',
+    name: 'prog-arp-shine',
+    part: 'arp',
+    in: 'chord',
+    note: 'Wide echoing clean-guitar broken chord (1 - 5 - 9 - 3) with generous space.',
+    bars: [
+      {
+        notes: '1---5---9---3---',
+        octave: '........^.......',
+        loud: '....o...X...o...',
+      },
+      { notes: '5---3---1-------', loud: '....o...o.......' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-echoes',
+    part: 'arp',
+    in: 'chord',
+    note: 'Floating dotted-feel echoing guitar arpeggio leaving wide open silence.',
+    bars: [
+      { notes: '1-----5-----3---', loud: '......o.....o...' },
+      {
+        notes: '5-----9---------',
+        octave: '......^.........',
+        loud: '......o.........',
+      },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-gilmour-dotted',
+    part: 'arp',
+    in: 'chord',
+    note: 'Dotted-eighth Gilmour delay-style clean guitar arpeggio with spacious decay.',
+    bars: [
+      { notes: '1--5--3--5--1---', loud: 'X..o..o..o..o...' },
+      { notes: '3--5--7---------', loud: 'X..o..o.........' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-nylon-waltz',
+    part: 'arp',
+    in: 'chord',
+    note: 'Wish You Were Here / High Hopes nylon-pluck compound arpeggio with warm breathing rests.',
+    bars: [
+      { notes: '1--3--5--3--5---', loud: 'X..o..o..o..o...' },
+      { notes: '1--5--9-----5---', loud: 'X..o..o.....o...' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-division-chime',
+    part: 'arp',
+    in: 'chord',
+    note: 'Division Bell open-fifth and ninth clean guitar chime floating over hall reverb.',
+    bars: [
+      { notes: '1---..5---..9---', loud: 'X.....o.....o...' },
+      { notes: '5---..3---------', loud: 'o.....o.........' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-darkside-pulse',
+    part: 'arp',
+    in: 'chord',
+    note: 'Subdued Dark Side synth-guitar eighth pulse with open fourth-beat breathing room.',
+    bars: [
+      { notes: '1.5.3.5.1.5.....', loud: 'X.o.o.o.o.o.....' },
+      { notes: '1.5.7.5.3-------', loud: 'X.o.X.o.o.......' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-arp-intro',
+    part: 'arp',
+    in: 'chord',
+    note: 'Sparse atmospheric guitar chime for intros and outros.',
+    bars: [{ notes: '1-------5-------', loud: 'o.......o.......' }],
+  },
+  // --- Leads: slow, soaring, vocal David Gilmour phrases (40-55% breathing space) ---
+  {
+    kind: 'pattern',
+    name: 'prog-lead-gilmour',
+    part: 'lead',
+    in: 'key',
+    note: 'Soaring vocal Gilmour phrase with long holds and generous breathing space.',
+    bars: [
+      { notes: '....5-------8---', loud: '............X...' },
+      { notes: '7---5-----------', loud: '....o...........' },
+      { notes: '........3---5---', loud: '........o.......' },
+      { notes: '1---------------', loud: 'X...............' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-lead-horizon',
+    part: 'lead',
+    in: 'key',
+    note: 'Expressive Dorian pentatonic climb with lingering singing sustain.',
+    bars: [
+      { notes: '1---....3---5---', loud: '........o...X...' },
+      { notes: '6-------5-------', loud: 'X.......o.......' },
+      { notes: '....8-------6---', loud: '....X.......o...' },
+      { notes: '5---------------', loud: 'X...............' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-lead-comfortably',
+    part: 'lead',
+    in: 'key',
+    note: 'Comfortably Numb soaring slow-bend phrase with dramatic octave leap and open silence.',
+    bars: [
+      { notes: '........5~8-----', loud: '........o.X.....' },
+      { notes: '7---5-----------', loud: 'o...o...........' },
+      { notes: '....3~5-----6---', loud: '....o.X.....o...' },
+      { notes: '5---------------', loud: 'X...............' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-lead-shine-four',
+    part: 'lead',
+    in: 'key',
+    note: 'Shine On iconic four-note suspended-air motif hanging in wide atmospheric space.',
+    bars: [
+      { notes: '5-------........', loud: 'X...............' },
+      { notes: '....3-------....', loud: '....o...........' },
+      { notes: '........1-------', loud: '........X.......' },
+      { notes: '....6-----------', loud: '....o...........' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-lead-division-soar',
+    part: 'lead',
+    in: 'key',
+    note: 'Division Bell lyrical slow-bend melodic arc climbing to the octave and sighing home.',
+    bars: [
+      { notes: '....3---5~6-----', loud: '....o...o.X.....' },
+      { notes: '8-----------7-6-', loud: 'X...........o.o.' },
+      { notes: '5-------....3---', loud: 'X...........o...' },
+      { notes: '1---------------', loud: 'o...............' },
+    ],
+  },
+  {
+    kind: 'pattern',
+    name: 'prog-lead-echoes-cry',
+    part: 'lead',
+    in: 'key',
+    note: 'Echoes / Wish You Were Here plaintive Dorian vocal bend lament with wide cinematic rests.',
+    bars: [
+      { notes: '5~6-----5-------', loud: 'o.X.....o.......' },
+      { notes: '........3~1-----', loud: '........o.o.....' },
+      { notes: '....5---7---8---', loud: '....o...o...X...' },
+      { notes: '6---5-----------', loud: 'o...o...........' },
+    ],
+  },
+]

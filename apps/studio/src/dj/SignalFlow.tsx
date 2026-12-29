@@ -1,9 +1,9 @@
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
-import { createMemo, For } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { formatDb } from '../shared/format.js'
-import { type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
+import { DJ_STATIONS, type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
 
 export interface SignalFlowProps {
   readonly snapshot: DjSnapshot
@@ -85,14 +85,28 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   {props.snapshot.current.rigId}
                 </span>
               </div>
-              <div class="dj-deck-title">
+              <div
+                class="dj-deck-title"
+                title={`Track #${props.snapshot.current.index} · ${props.snapshot.current.sheet.name}`}
+              >
                 Track #{props.snapshot.current.index} ·{' '}
                 {props.snapshot.current.sheet.name}
               </div>
-              <div class="dj-deck-sub dj-mono">
+              <div
+                class="dj-deck-sub dj-mono"
+                title={`${props.snapshot.current.style} · ${props.snapshot.current.form} · ${props.snapshot.current.key} · ${props.snapshot.current.tempo} BPM`}
+              >
                 {props.snapshot.current.style} · {props.snapshot.current.form} ·{' '}
                 {props.snapshot.current.key} · {props.snapshot.current.tempo}{' '}
                 BPM
+              </div>
+              <div class="dj-deck-badges">
+                <span class="dj-badge cyan">
+                  {props.snapshot.station.shortLabel}
+                </span>
+                <span class="dj-badge violet">
+                  {props.snapshot.current.camelot}
+                </span>
               </div>
             </article>
 
@@ -103,16 +117,22 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   {TRANSITION_LABELS[props.snapshot.next.transitionStyle]}
                 </span>
               </div>
-              <div class="dj-deck-title">
+              <div
+                class="dj-deck-title"
+                title={`Track #${props.snapshot.next.index} · ${props.snapshot.next.sheet.name}`}
+              >
                 Track #{props.snapshot.next.index} ·{' '}
                 {props.snapshot.next.sheet.name}
               </div>
-              <div class="dj-deck-sub dj-mono">
+              <div
+                class="dj-deck-sub dj-mono"
+                title={`${props.snapshot.next.style} · ${props.snapshot.next.key} · ${props.snapshot.next.tempo} BPM (${formatBpmDelta(props.snapshot.next.bpmDelta)})`}
+              >
                 {props.snapshot.next.style} · {props.snapshot.next.key} ·{' '}
                 {props.snapshot.next.tempo} BPM (
                 {formatBpmDelta(props.snapshot.next.bpmDelta)})
               </div>
-              <div class="pill-row wrap">
+              <div class="dj-deck-badges">
                 <span class="dj-badge violet">
                   {props.snapshot.next.keyRelation}
                 </span>
@@ -122,6 +142,18 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                 <span class="dj-badge pink">
                   In {props.snapshot.barsToTransition}b
                 </span>
+                <Show
+                  when={
+                    props.snapshot.next.stationId !== props.snapshot.station.id
+                  }
+                >
+                  <span class="dj-badge amber">
+                    →{' '}
+                    {DJ_STATIONS.find(
+                      (s) => s.id === props.snapshot.next.stationId
+                    )?.shortLabel ?? props.snapshot.next.stationId}
+                  </span>
+                </Show>
               </div>
             </article>
           </div>

@@ -194,3 +194,80 @@ export function measure(sound: Sound, sampleRate: number): Measures {
     Object.entries(all).map(([name, value]) => [name, rounded(value)])
   ) as unknown as Measures
 }
+
+/** Four-band spectral energy balance relative to total power (in dB). */
+export interface Spectral4 {
+  readonly sub: number
+  readonly lowMid: number
+  readonly presence: number
+  readonly air: number
+}
+
+/** Measure 4-band spectral balance: sub (<120Hz), lowMid (120-500Hz), presence (500-5kHz), air (>5kHz). */
+export function spectral4Of(sound: Sound, sampleRate: number): Spectral4 {
+  const size = 8192
+  const spectrum = createSpectrum(size)
+  const sums = { sub: 0, lowMid: 0, presence: 0, air: 0 }
+  for (let from = 0; from < sound.left.length; from += size / 2) {
+    spectrum(sound, from).forEach((strength, i) => {
+      const hz = (i * sampleRate) / size
+      const band =
+        hz < 120 ? 'sub' : hz < 500 ? 'lowMid' : hz < 5000 ? 'presence' : 'air'
+      sums[band] += strength * strength
+    })
+  }
+  const all = sums.sub + sums.lowMid + sums.presence + sums.air
+  const share = (sum: number) => (all === 0 ? SILENCE : rounded(dB(sum / all)))
+  return {
+    sub: share(sums.sub),
+    lowMid: share(sums.lowMid),
+    presence: share(sums.presence),
+    air: share(sums.air),
+  }
+}
+
+function lowpass120(sampleRate: number): Filter {
+  const k = Math.tan((Math.PI * 120) / sampleRate)
+  const q = Math.SQRT1_2
+  const a0 = 1 + k / q + k * k
+  const k2 = k * k
+  return [
+    k2 / a0,
+    (2 * k2) / a0,
+    k2 / a0,
+    (2 * (k2 - 1)) / a0,
+    (1 - k / q + k2) / a0,
+  ]
+}
+
+/**
+ * Stereo L/R correlation strictly below 120 Hz (`-1` inverted, `0` uncorrelated/silent, `+1` mono).
+ */
+export function subMonoCorrOf(
+  { left, right }: Sound,
+  sampleRate: number
+): number {
+  const filter = lowpass120(sampleRate)
+  const subL = applyFilter(left, filter)
+  const subR = applyFilter(right, filter)
+  let sumLR = 0
+  let sumLL = 0
+  let sumRR = 0
+  for (let i = 0; i < subL.length; i++) {
+    const l = subL[i] ?? 0
+    const r = subR[i] ?? 0
+    sumLR += l * r
+    sumLL += l * l
+    sumRR += r * r
+  }
+  const denom = Math.sqrt(sumLL * sumRR)
+  if (denom <= 1e-12) return 0
+  return Math.round((sumLR / denom) * 1000) / 1000
+}
+
+/** Crest factor estimate (`truePeakOf - integrated loudness`), in dB. */
+export function crestDbOf(sound: Sound, sampleRate: number): number {
+  const tp = truePeakOf(sound)
+  const lufs = Math.max(SILENCE, integrated(blocks(sound, sampleRate)))
+  return rounded(tp - lufs)
+}

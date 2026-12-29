@@ -10,14 +10,20 @@
  */
 
 export {
+  computeWasmVoiceNormDb,
   type CreateWasmSynthOptions,
   createWasmSynth,
+  isMonoWasmCore,
   prepareWasmSynthEngine,
   type PrepareWasmSynthEngineOptions,
+  resolveWasmKnobValue,
+  resolveWasmMaxVoices,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_CORE_PROFILE_MAP,
   WASM_PROFILE_PRESETS,
+  WASM_SYNTH_BUNDLE_BYTES,
+  WASM_SYNTH_BUNDLE_LABEL,
   type WasmInstrument,
   type WasmKnob,
   type WasmMidiEvent,

@@ -4,10 +4,16 @@ import {
 } from '@heygrady/solid-tone/primitives'
 import {
   type AudioHealthEvent,
+  type AudioHealthSnapshot,
   createAudioMonitor,
   safeRamp,
 } from '@heygrady/tone-core/nodes'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import {
+  computeDeckTransition,
+  type DeckState,
+  DEFAULT_DECK_STATE,
+} from '@heygrady/tone-mixer'
 import {
   Clock,
   createPatchBay,
@@ -35,9 +41,15 @@ import { cueMoods, type MusicCue } from './director.js'
 import {
   defaultMixEngineer,
   type MixEngineer,
-  phrasePhaseAt,
+  type MixSpotlight,
+  resolveBarMixState,
+  spotlightFromPlan,
+  tonicSubHzFromKey,
 } from './mixEngineer.js'
 import {
+  backbeatDelayForStyle,
+  chordStrumForStyle,
+  grooveForStyle,
   type ProductionMode,
   type ResolvedProduction,
   resolveProduction,
@@ -47,8 +59,15 @@ import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
 import { mutateRig } from './timbreDna.js'
 
-export { DjSoundtrack, type DjSoundtrackProps } from './DjSoundtrack.js'
 export {
+  type DjController,
+  DjSoundtrack,
+  type DjSoundtrackProps,
+} from './DjSoundtrack.js'
+export {
+  backbeatDelayForStyle,
+  chordStrumForStyle,
+  grooveForStyle,
   type ProductionMode,
   type ProductionOptions,
   type ResolvedProduction,
@@ -74,6 +93,33 @@ export interface SoundtrackStatus {
   pendingSheet?: string | undefined
   switchBar?: number | undefined
   plan?: BarInspection | undefined
+  spotlight?: MixSpotlight | undefined
+}
+
+/** Resolve explicit 4-tier mood precedence (`base < cue < explicit`), ignoring undefined fields. */
+function mergeMoodTiers(
+  base: Partial<Moods> | undefined,
+  fromCue: Partial<Moods> | undefined,
+  explicit: Partial<Moods> | undefined
+): Partial<Moods> | undefined {
+  if (base === undefined && fromCue === undefined && explicit === undefined) {
+    return undefined
+  }
+  const energy = explicit?.energy ?? fromCue?.energy ?? base?.energy
+  const brightness =
+    explicit?.brightness ?? fromCue?.brightness ?? base?.brightness
+  const space = explicit?.space ?? fromCue?.space ?? base?.space
+  const density = explicit?.density ?? fromCue?.density ?? base?.density
+  const tension = explicit?.tension ?? fromCue?.tension ?? base?.tension
+  const variation = explicit?.variation ?? fromCue?.variation ?? base?.variation
+  return {
+    ...(energy !== undefined && { energy }),
+    ...(brightness !== undefined && { brightness }),
+    ...(space !== undefined && { space }),
+    ...(density !== undefined && { density }),
+    ...(tension !== undefined && { tension }),
+    ...(variation !== undefined && { variation }),
+  }
 }
 
 export interface SoundtrackProps {
@@ -123,8 +169,13 @@ export interface SoundtrackProps {
   /** Output volume in dB. Smoothly ramped. Default 0. */
   volume?: number | undefined
   /**
+   * Optional base/journey moods merged above `sheetMoods` and strictly beneath
+   * `cue` and explicit `moods` (`sheetMoods < baseMoods < cue < moods`).
+   */
+  baseMoods?: Partial<Moods> | undefined
+  /**
    * Semantic game-state cue (`'calm' | 'cruise' | 'build' | 'peak' | 'breather' | 'tension'`).
-   * Merged beneath explicit `moods` overrides.
+   * Merged above `baseMoods` and beneath explicit `moods` overrides.
    */
   cue?: MusicCue | undefined
   /**
@@ -148,6 +199,10 @@ export interface SoundtrackProps {
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
   fade?: number | undefined
+  /** Optional set of muted musical roles (`drums`, `bass`, `chords`, `arp`, `lead`, `effects`). */
+  mutedParts?: ReadonlySet<string> | undefined
+  /** Optional soloed musical role (wired natively via `<Channel solo>` across parts & layers). */
+  soloPart?: string | null | undefined
   /**
    * Optional factory to swap in custom synth `Instrument` implementations (e.g.
    * Rust/WASM `AudioWorklet` synths) for matching profiles.
@@ -175,6 +230,11 @@ export interface SoundtrackProps {
    * and `recovered` events from the master output monitor.
    */
   onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  /**
+   * Optional periodic + event-driven snapshot callback from the built-in
+   * `AudioMonitor`, eliminating host polling of `window.__toneAudioMonitor`.
+   */
+  onHealthSnapshot?: ((snapshot: AudioHealthSnapshot) => void) | undefined
 }
 
 function baseSheets(
@@ -263,11 +323,17 @@ function SoundtrackRoom(props: {
   tempoBars?: number | undefined
   transitionStyle?: DjTransitionStyle | undefined
   seed: Seed
+  baseMoods?: Partial<Moods> | undefined
   cue?: MusicCue | undefined
   moods?: Partial<Moods> | undefined
   dnaStrength: number
   mixEngineer: MixEngineer
+  mutedParts?: ReadonlySet<string> | undefined
+  soloPart?: string | null | undefined
   synthFactory?: SynthInstrumentFactory | undefined
+  humanizeEnabled: boolean
+  autoGroove: boolean
+  styleOverride?: string | undefined
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -340,15 +406,16 @@ function SoundtrackRoom(props: {
   let currentCueMoods: Partial<Moods> | undefined = untrack(() =>
     props.cue === undefined ? undefined : cueMoods(props.cue)
   )
-  let latestMoods: Partial<Moods> | undefined = untrack(() => {
-    const explicit = props.moods
-    if (currentCueMoods === undefined) return explicit
-    if (explicit === undefined) return currentCueMoods
-    return { ...currentCueMoods, ...explicit }
-  })
+  let latestMoods: Partial<Moods> | undefined = untrack(() =>
+    mergeMoodTiers(props.baseMoods, currentCueMoods, props.moods)
+  )
   createAudioEffect(
-    () => ({ cue: props.cue, moods: props.moods }),
-    ({ cue, moods }) => {
+    () => ({
+      baseMoods: props.baseMoods,
+      cue: props.cue,
+      moods: props.moods,
+    }),
+    ({ baseMoods, cue, moods }) => {
       const target = cue === undefined ? undefined : cueMoods(cue)
       currentCueMoods =
         target === undefined
@@ -356,25 +423,46 @@ function SoundtrackRoom(props: {
           : currentCueMoods === undefined
             ? target
             : currentCueMoods
-      latestMoods =
-        currentCueMoods === undefined
-          ? moods
-          : moods === undefined
-            ? currentCueMoods
-            : { ...currentCueMoods, ...moods }
+      latestMoods = mergeMoodTiers(baseMoods, currentCueMoods, moods)
     }
   )
+
+  const resolveFeelAt = (bar: number) => {
+    if (!props.humanizeEnabled) {
+      return { backbeatDelayMs: 0, chordStrumMs: 0, style: undefined }
+    }
+    const sheet = props.window.findSheet(bar)
+    const style = props.styleOverride ?? sheet.style
+    return {
+      backbeatDelayMs: backbeatDelayForStyle(style, sheet.tempo),
+      chordStrumMs: chordStrumForStyle(style),
+      style,
+    }
+  }
+
+  let lastGrooveStyle = untrack(() => resolveFeelAt(0).style)
 
   // Warm the first window immediately so the very first step has notes ready.
   const initial = untrack(() => props.window).advance(0, latestMoods)
   if (initial.changed) {
-    sequencer.load(initial.clips, { loop: false, from: initial.from })
+    const initialFeel = untrack(() => resolveFeelAt(initial.from))
+    sequencer.load(initial.clips, {
+      loop: false,
+      from: initial.from,
+      backbeatDelayMs: initialFeel.backbeatDelayMs,
+      chordStrumMs: initialFeel.chordStrumMs,
+    })
   }
 
   // Advance the rolling window as the clock ticks.
   let lastReportedBar = -1
   let lastReportedKey: string | undefined
-  let pending: { sheet: string; switchBar: number } | undefined
+  let pending:
+    | { sheet: string; switchBar: number; style: DjTransitionStyle }
+    | undefined
+  let releasing:
+    | { style: DjTransitionStyle; releaseStartBar: number }
+    | undefined
 
   const emitKey = (bar: number) => {
     const { root, mode } = props.window.findKey(bar)
@@ -400,14 +488,25 @@ function SoundtrackRoom(props: {
 
   const emitStatus = (bar: number) => {
     if (pending !== undefined && bar >= pending.switchBar) {
+      if (pending.style !== 'riser-drop') {
+        releasing = {
+          style: pending.style,
+          releaseStartBar: pending.switchBar,
+        }
+      }
       pending = undefined
+    }
+    if (releasing !== undefined && bar >= releasing.releaseStartBar + 1) {
+      releasing = undefined
     }
     const activeSheet = props.window.findSheet(bar).name
     const plan = props.window.findPlan(bar)
+    const spotlight = spotlightFromPlan(plan)
     props.onStatus?.({
       bar,
       activeSheet,
       ...(plan !== undefined && { plan }),
+      ...(spotlight !== undefined && { spotlight }),
       ...(pending !== undefined && {
         pendingSheet: pending.sheet,
         switchBar: pending.switchBar,
@@ -418,11 +517,21 @@ function SoundtrackRoom(props: {
   const leave = clock.listen({
     onStep({ index }) {
       props.onStepIndex(index)
+      const bar = Math.floor(index / STEPS_PER_BAR)
+      const feel = resolveFeelAt(bar)
+      if (props.autoGroove && feel.style !== lastGrooveStyle) {
+        lastGrooveStyle = feel.style
+        props.window.setOptions({ humanize: grooveForStyle(feel.style) })
+      }
       const update = props.window.advance(index, latestMoods)
       if (update.changed) {
-        sequencer.load(update.clips, { loop: false, from: update.from })
+        sequencer.load(update.clips, {
+          loop: false,
+          from: update.from,
+          backbeatDelayMs: feel.backbeatDelayMs,
+          chordStrumMs: feel.chordStrumMs,
+        })
       }
-      const bar = Math.floor(index / STEPS_PER_BAR)
       if (bar !== lastReportedBar) {
         lastReportedBar = bar
         emitKey(bar)
@@ -457,7 +566,11 @@ function SoundtrackRoom(props: {
         activeTarget = target
         activeSheets = sheets
         const switchBar = props.window.transitionTo(target, options)
-        pending = { sheet: target.name, switchBar }
+        pending = {
+          sheet: target.name,
+          switchBar,
+          style: transitionStyle ?? 'riser-drop',
+        }
         emitStatus(Math.max(0, lastReportedBar))
         return
       }
@@ -467,17 +580,58 @@ function SoundtrackRoom(props: {
         const switchBar = props.window.setSheets(sheets, options)
         const nextName = sheets[0]?.name
         if (nextName !== undefined) {
-          pending = { sheet: nextName, switchBar }
+          pending = {
+            sheet: nextName,
+            switchBar,
+            style: transitionStyle ?? 'riser-drop',
+          }
           emitStatus(Math.max(0, lastReportedBar))
         }
       }
     }
   )
 
-  // Lock delay sync to the active sheet's target tempo rather than the bar-by-bar
-  // tempo glide so PingPongDelay never pitch-warbles across transitions.
-  const delayTempo = createMemo(
-    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).tempo
+  // Lock delay sync to the active track's target tempo and duck delay return +
+  // feedback briefly (~120ms) before retiming so Track A's ringing tail never pitch-warps.
+  const [delayTempo, setDelayTempo] = createSignal(
+    untrack(() => props.window.findSheet(0).tempo)
+  )
+  const [delayDuck, setDelayDuck] = createSignal(false)
+  let lastDelaySheet = untrack(() => props.window.findSheet(0).name)
+  let delayRetimeTimer: number | undefined
+  let delayReleaseTimer: number | undefined
+  const clearDelayTimers = () => {
+    if (delayRetimeTimer !== undefined) {
+      Tone.getContext().clearTimeout(delayRetimeTimer)
+      delayRetimeTimer = undefined
+    }
+    if (delayReleaseTimer !== undefined) {
+      Tone.getContext().clearTimeout(delayReleaseTimer)
+      delayReleaseTimer = undefined
+    }
+  }
+  onCleanup(clearDelayTimers)
+  createAudioEffect(
+    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)),
+    (sheet) => {
+      if (sheet.name === lastDelaySheet) return
+      lastDelaySheet = sheet.name
+      if (sheet.tempo === untrack(delayTempo)) return
+      clearDelayTimers()
+      if (Tone.getContext().isOffline) {
+        setDelayTempo(sheet.tempo)
+        return
+      }
+      setDelayDuck(true)
+      delayRetimeTimer = Tone.getContext().setTimeout(() => {
+        delayRetimeTimer = undefined
+        setDelayTempo(sheet.tempo)
+        delayReleaseTimer = Tone.getContext().setTimeout(() => {
+          delayReleaseTimer = undefined
+          setDelayDuck(false)
+        }, 0.04)
+      }, 0.12)
+    }
   )
 
   // Quantize mix-engineer updates to beat boundaries (every 4 sixteenth steps)
@@ -488,23 +642,43 @@ function SoundtrackRoom(props: {
     mixStep()
     const target = props.cue === undefined ? undefined : cueMoods(props.cue)
     currentCueMoods = slewCue(currentCueMoods, target)
+    // Keep latestMoods synchronized with slewed cue values so cue-only callers
+    // feed live density/tension/energy into upcoming phrase composition.
+    latestMoods = mergeMoodTiers(props.baseMoods, currentCueMoods, props.moods)
     return currentCueMoods
   })
 
   const effectiveMoods = createMemo((): SoundMoods => {
     const sheetMoods = props.window.findMoods(mixStep() / STEPS_PER_BAR)
+    const base = props.baseMoods
     const fromCue = slewedCueMoods()
     const override = props.moods
     return {
-      energy: override?.energy ?? fromCue?.energy ?? sheetMoods.energy,
+      energy:
+        override?.energy ??
+        fromCue?.energy ??
+        base?.energy ??
+        sheetMoods.energy,
       brightness:
-        override?.brightness ?? fromCue?.brightness ?? sheetMoods.brightness,
-      space: override?.space ?? fromCue?.space ?? sheetMoods.space,
+        override?.brightness ??
+        fromCue?.brightness ??
+        base?.brightness ??
+        sheetMoods.brightness,
+      space:
+        override?.space ?? fromCue?.space ?? base?.space ?? sheetMoods.space,
     }
   })
 
-  const activeSheetName = createMemo(
-    () => props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name
+  const activeIdentity = createMemo(() => ({
+    sheetName: props.window.findSheet(Math.floor(step() / STEPS_PER_BAR)).name,
+    seed: props.seed,
+    rig: props.rig,
+  }))
+
+  const activeTonic = createMemo(() =>
+    tonicSubHzFromKey(
+      props.window.findKey(Math.floor(step() / STEPS_PER_BAR)).root
+    )
   )
 
   let readyFired = false
@@ -514,37 +688,97 @@ function SoundtrackRoom(props: {
     props.onReady?.()
   }
 
-  // Apply per-song Timbral DNA in-place from the actually playing sheet
-  // so switching songs or rigs glides knobs smoothly on the permanent console.
-  const dnaRig = createMemo(() =>
-    props.dnaStrength > 0
-      ? mutateRig(
-          props.rig,
-          `${activeSheetName()}:${props.seed}`,
-          props.dnaStrength
-        )
-      : props.rig
-  )
+  // Apply per-song Timbral DNA in-place from a single atomic identity tuple
+  // so switching songs/rigs/seeds glides knobs smoothly with zero mismatched frames.
+  const dnaRig = createMemo(() => {
+    const { sheetName, seed, rig } = activeIdentity()
+    return props.dnaStrength > 0
+      ? mutateRig(rig, `${sheetName}:${seed}`, props.dnaStrength)
+      : rig
+  })
   const mixedRig = createMemo(() => {
+    const currentStep = mixStep()
+    const bar = currentStep / STEPS_PER_BAR
+    const activePending = pending
+    const activeReleasing = releasing
+    const style = props.transitionStyle ?? activePending?.style ?? 'riser-drop'
+    let transition:
+      | { readonly style: DjTransitionStyle; readonly progress: number }
+      | undefined
+    if (activePending !== undefined && bar >= activePending.switchBar - 4) {
+      transition = {
+        style,
+        progress: Math.max(
+          0,
+          Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
+        ),
+      }
+    } else if (
+      activeReleasing !== undefined &&
+      bar >= activeReleasing.releaseStartBar &&
+      bar < activeReleasing.releaseStartBar + 0.25
+    ) {
+      // Smooth 1-beat release of filter-wash / ambient-bridge / bass-swap after cutover.
+      const releaseProgress = 1 - (bar - activeReleasing.releaseStartBar) / 0.25
+      transition = {
+        style: activeReleasing.style,
+        progress: Math.max(0, Math.min(1, releaseProgress)),
+      }
+    }
+    const barIndex = Math.floor(bar)
+    const plan = props.window.findPlan(barIndex)
+    return resolveBarMixState(dnaRig(), {
+      moods: effectiveMoods(),
+      step: currentStep,
+      plan,
+      tonicRoot: props.window.findKey(barIndex).root,
+      ...(transition !== undefined && { transition }),
+      mixEngineer: props.mixEngineer,
+    }).rig
+  })
+
+  // Drive Pioneer DJM-style 3-band Linkwitz-Riley kill EQ & bipolar Color FX
+  // across track-to-track transition windows with zero reverb duplication.
+  let seenDeckTransition = false
+  const deckState = createMemo<DeckState | undefined>(() => {
     const bar = mixStep() / STEPS_PER_BAR
     const activePending = pending
-    const style = untrack(() => props.transitionStyle) ?? 'riser-drop'
-    const transition =
-      activePending !== undefined && bar >= activePending.switchBar - 4
-        ? {
-            style,
-            progress: Math.max(
-              0,
-              Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
-            ),
-          }
-        : undefined
-    return props.mixEngineer(dnaRig(), {
-      moods: effectiveMoods(),
-      phrasePhase: phrasePhaseAt(mixStep()),
-      ...(transition !== undefined && { transition }),
-    })
+    const activeReleasing = releasing
+    if (activePending !== undefined && bar >= activePending.switchBar - 4) {
+      seenDeckTransition = true
+      const style = props.transitionStyle ?? activePending.style
+      const progress = Math.max(
+        0,
+        Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
+      )
+      const { deckA } = computeDeckTransition(style, progress * 0.5)
+      return {
+        ...deckA,
+        gain: Math.max(0.45, deckA.gain),
+      }
+    }
+    if (
+      activeReleasing !== undefined &&
+      bar >= activeReleasing.releaseStartBar &&
+      bar < activeReleasing.releaseStartBar + 1
+    ) {
+      seenDeckTransition = true
+      const inProgress = Math.max(
+        0,
+        Math.min(1, bar - activeReleasing.releaseStartBar)
+      )
+      const { deckB } = computeDeckTransition(
+        activeReleasing.style,
+        0.5 + inProgress * 0.5
+      )
+      return {
+        ...deckB,
+        gain: Math.max(0.55, deckB.gain),
+      }
+    }
+    return seenDeckTransition ? DEFAULT_DECK_STATE : undefined
   })
+
   createAudioEffect(
     () => ({
       rig: mixedRig(),
@@ -561,8 +795,13 @@ function SoundtrackRoom(props: {
     <RigConsole
       rig={mixedRig()}
       tempo={delayTempo()}
+      delayDuck={delayDuck()}
+      rootMidi={activeTonic().rootMidi}
       patchBay={patchBay}
+      mutedParts={props.mutedParts}
+      soloPart={props.soloPart}
       synthFactory={props.synthFactory}
+      deckState={deckState()}
       onReady={handleReady}
     />
   )
@@ -574,16 +813,21 @@ function SoundtrackPlayer(props: {
   target?: SongSheet | undefined
   tempoBars?: number | undefined
   transitionStyle?: DjTransitionStyle | undefined
+  styleOverride?: string | undefined
+  autoGroove: boolean
   library: Library
   seed: Seed
   playing: boolean
   volume: number
+  baseMoods?: Partial<Moods> | undefined
   cue?: MusicCue | undefined
   moods?: Partial<Moods> | undefined
   production: ResolvedProduction
   mixEngineer: MixEngineer
   ahead: number
   fade: number
+  mutedParts?: ReadonlySet<string> | undefined
+  soloPart?: string | null | undefined
   synthFactory?: SynthInstrumentFactory | undefined
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
@@ -591,6 +835,7 @@ function SoundtrackPlayer(props: {
   onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
   onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
   onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  onHealthSnapshot?: ((snapshot: AudioHealthSnapshot) => void) | undefined
 }): JSX.Element {
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
@@ -606,11 +851,26 @@ function SoundtrackPlayer(props: {
       healthListener = fn
     }
   )
+  let snapshotListener = untrack(() => props.onHealthSnapshot)
+  createAudioEffect(
+    () => props.onHealthSnapshot,
+    (fn) => {
+      snapshotListener = fn
+    }
+  )
   if (monitor !== undefined) {
     const offHealth = monitor.onEvent((event) => {
+      snapshotListener?.(monitor.snapshot())
       healthListener?.(event)
     })
+    const snapshotTimer =
+      typeof setInterval === 'function'
+        ? setInterval(() => {
+            snapshotListener?.(monitor.snapshot())
+          }, 1000)
+        : undefined
     onCleanup(() => {
+      if (snapshotTimer !== undefined) clearInterval(snapshotTimer)
       offHealth()
       monitor.dispose()
     })
@@ -647,17 +907,22 @@ function SoundtrackPlayer(props: {
   )
 
   const initialProd = untrack(() => props.production)
+  const initialHumanize = untrack(() =>
+    props.autoGroove
+      ? grooveForStyle(props.styleOverride ?? props.sheets[0]?.style)
+      : initialProd.humanize
+  )
   const songWindow = createSongWindow(
     untrack(() => props.sheets),
     untrack(() => props.library),
     untrack(() => props.seed),
-    initialProd.humanize !== undefined ||
+    initialHumanize !== undefined ||
       initialProd.effects ||
       initialProd.breathe ||
       initialProd.interlock
       ? {
-          ...(initialProd.humanize !== undefined && {
-            humanize: initialProd.humanize,
+          ...(initialHumanize !== undefined && {
+            humanize: initialHumanize,
           }),
           ...(initialProd.effects && { effects: true }),
           ...(initialProd.breathe && { breathe: true }),
@@ -707,11 +972,17 @@ function SoundtrackPlayer(props: {
           tempoBars={props.tempoBars}
           transitionStyle={props.transitionStyle}
           seed={props.seed}
+          baseMoods={props.baseMoods}
           cue={props.cue}
           moods={props.moods}
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
+          mutedParts={props.mutedParts}
+          soloPart={props.soloPart}
           synthFactory={props.synthFactory}
+          humanizeEnabled={props.production.humanize !== undefined}
+          autoGroove={props.autoGroove}
+          styleOverride={props.styleOverride}
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
@@ -752,7 +1023,17 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
   const seed = createMemo(() => props.seed ?? playlist().sheets[0]?.seed ?? 0)
   const wantPlaying = createMemo(() => (props.playing ?? true) && hasSheets())
   const fade = createMemo(() => Math.max(0, props.fade ?? DEFAULT_FADE))
-  const production = createMemo(() => resolveProduction(props.production))
+  const production = createMemo(() => {
+    const resolved = resolveProduction(props.production)
+    if (props.production === undefined || props.production === 'studio') {
+      const styleName =
+        typeof props.style === 'string' ? props.style : undefined
+      return styleName === undefined
+        ? resolved
+        : { ...resolved, humanize: grooveForStyle(styleName) }
+    }
+    return resolved
+  })
 
   return (
     <Show when={hasSheets()}>
@@ -762,16 +1043,25 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         target={playlist().target}
         tempoBars={props.tempoBars}
         transitionStyle={props.transitionStyle}
+        styleOverride={
+          typeof props.style === 'string' ? props.style : undefined
+        }
+        autoGroove={
+          props.production === undefined || props.production === 'studio'
+        }
         library={resolvedLibrary()}
         seed={seed()}
         playing={wantPlaying()}
         volume={props.volume ?? 0}
+        baseMoods={props.baseMoods}
         cue={props.cue}
         moods={props.moods}
         production={production()}
         mixEngineer={props.mixEngineer ?? defaultMixEngineer}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
+        mutedParts={props.mutedParts}
+        soloPart={props.soloPart}
         synthFactory={props.synthFactory}
         onReady={props.onReady}
         onStatus={props.onStatus}
@@ -779,6 +1069,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         onActivity={props.onActivity}
         onLiveRig={props.onLiveRig}
         onHealthEvent={props.onHealthEvent}
+        onHealthSnapshot={props.onHealthSnapshot}
       />
     </Show>
   )

@@ -38,6 +38,37 @@ In the order in which they are done, together with the ones from music.
 | [261226-music-in-hexagonoids](tickets/open/261226-music-in-hexagonoids.md) | 6. The soundtrack in Hexagonoids |
 | [261227-music-hexagonoids-1-0-director](tickets/open/261227-music-hexagonoids-1-0-director.md) | 1.0: Hexagonoids music director consolidation and StingerPlayer deduplication |
 
+## Waves (QC & Musicality Roadmap)
+
+| Wave | Ticket | Summary |
+| --- | --- | --- |
+| 1 | [261229-wave1-gain-staging-parity](tickets/open/261229-wave1-gain-staging-parity.md) | Fix `+11.13 dB` WASM mono bug, sub-mono bass, parallel FX compensation & 30-preset pockets |
+| 1 | [261229-wave1-dj-transitions-dsp](tickets/open/261229-wave1-dj-transitions-dsp.md) | Rebalance rigs (`bass`/`arp`/`chords`), Camelot modal fix, `targetMoods()`, deferred voice retire |
+| 2 | [261229-wave2-band-interaction-groove](tickets/open/261229-wave2-band-interaction-groove.md) | Cross-bar `BandContext`, unified swing, register arbiter & role-based motifs |
+| 2 | [261229-wave2-record-producer-ear-candy](tickets/open/261229-wave2-record-producer-ear-candy.md) | Unified `CueSheet`, zero-churn `EarCandy` FX voice & split `fx-sub`/`fx-air` bus |
+| 3 | [261229-wave3-adaptive-dsp-mixing](tickets/open/261229-wave3-adaptive-dsp-mixing.md) | Key-tracked `ConsoleEq`/HPF, K-weighted PI stem-rider & lead-sidechain unmasking |
+| 3 | [261229-wave3-game-music-director](tickets/open/261229-wave3-game-music-director.md) | Stateful `createMusicDirector`, quantized console-routed stingers & `GameMixBus` |
+| 4 | [261229-wave4-evolutionary-mix-calibration](tickets/open/261229-wave4-evolutionary-mix-calibration.md) | Offline `CMAES` rig/cast calibrator & frozen CPPN macro-expression surfaces |
+
+## Round 1 & Round 2 Burn-Down (Completed on `feat/studio-next`)
+
+| Lane | Ticket | Status | Summary |
+| --- | --- | --- | --- |
+| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/open/261229-r1-lane1-macro-unity-catalog.md) | Done | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor`, `CORE_FM_DX` KLS |
+| 2 | [261229-r1-lane2-band-context-styles](tickets/open/261229-r1-lane2-band-context-styles.md) | Done | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, `SECTION_MOMENTS`, zero orphaned patterns, `RANGES.arp.high = 86` |
+| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/open/261229-r1-lane3-session-wiring-hexagonoids.md) | Done | 4-tier moods, `<DjSoundtrack>` unification, `rig.layers` UI, `<GameMixBus>`, Song/Transition Phase 1 (`f836e26`) |
+| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Active | Feature rollout & adoption tracker (P0/P1/P2 burn-down largely complete) |
+
+## Multi-Genre & Pure-Synthesis Architecture Roadmap (Waves A–C)
+
+| Wave | Ticket | Summary |
+| --- | --- | --- |
+| A | [261229-wave-a-pure-synth-cores-and-pedals](tickets/open/261229-wave-a-pure-synth-cores-and-pedals.md) | Done (`3987668`): Rust/WASM `plucked-string` & `drawbar-organ`, 10 pure-synth profiles, 6-pedal zero-churn Stompbox Board |
+| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/open/261229-wave-b-song-arrangement-cue-sheets.md) | Done (`fa7de23`): Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
+| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/open/261229-wave-b-genre-pack-v2-decoupling.md) | Done (`fa7de23`): `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
+| C | [261229-wave-c-dual-deck-dj-mixer](tickets/open/261229-wave-c-dual-deck-dj-mixer.md) | True Dual-Deck `DeckMixer` (3-band Kill EQ, Color FX, equal-power crossfader, isolated wet tails) |
+| C | [261229-wave-c-genre2-disco-and-genre3-space-prog](tickets/open/261229-wave-c-genre2-disco-and-genre3-space-prog.md) | Genre #2 Disco / French House & Genre #3 80s Pink Floyd / Space-Prog (100% pure synthesis, zero samples) |
+
 ## Parked
 
 | Ticket | Comes back when |

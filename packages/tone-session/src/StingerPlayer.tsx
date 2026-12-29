@@ -35,8 +35,27 @@ export interface StingerPlayerProps {
   volume?: number | undefined
   /** Optional per-kind cooldown overrides, in milliseconds. */
   cooldowns?: Partial<Record<StingerKind, number>> | undefined
+  /** Align stinger onset to the next 8th-note musical subdivision. Default `false`. */
+  beatQuantize?: boolean | undefined
+  /** Tempo in BPM used when `beatQuantize` is true. Default `120`. */
+  tempo?: number | undefined
+  /** Explicit quantization delay override in milliseconds. */
+  quantizeDelayMs?: number | undefined
   /** Optional imperative handle callback. */
   ref?: ((handle: StingerHandle) => void) | undefined
+}
+
+/** Compute onset offset (in seconds) to align `nowSec` to the next 8th-note grid. */
+export function nextSubdivisionOffsetSec(
+  nowSec: number,
+  tempo = 120,
+  minDelaySec = 0.005
+): number {
+  const bpm = Math.max(40, Math.min(240, tempo))
+  const subSec = 60 / bpm / 2
+  const rem = ((nowSec % subSec) + subSec) % subSec
+  const wait = subSec - rem
+  return wait < minDelaySec ? wait + subSec : wait
 }
 
 /**
@@ -80,7 +99,17 @@ export function StingerPlayer(props: StingerPlayerProps): JSX.Element {
 
   const play = (kind: StingerKind): boolean => {
     if (!cooldown.canPlay(kind)) return false
-    const now = Tone.now() + 0.005
+    const nowSec = Tone.now()
+    const explicitMs = untrack(() => props.quantizeDelayMs)
+    const quantize = untrack(() => props.beatQuantize === true)
+    const bpm = untrack(() => props.tempo ?? 120)
+    const offsetSec =
+      explicitMs !== undefined
+        ? Math.max(0.005, explicitMs / 1000)
+        : quantize
+          ? nextSubdivisionOffsetSec(nowSec, bpm)
+          : 0.005
+    const now = nowSec + offsetSec
     for (const note of stingerNotes(kind, currentKey)) {
       synth.triggerAttackRelease(
         midiToFrequency(clampMidiNote(note.midi)),

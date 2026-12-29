@@ -318,3 +318,23 @@ chord   X--- x--- X--- x---
 
 bar 4   1e+a 2e+a 3e+a 4e+a
 chord   X.x. X.x. X--- ----
+
+pattern: ballad-ep-1
+part: chords
+note: Warm rhythmic 80s electric piano comping with tender offbeat echoes.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   x--- --o. x--- ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   x--- ..o. x--- --o.
+
+pattern: neosoul-juno-1
+part: chords
+note: Smooth syncopated neo-soul Juno poly comping leaving open pocket on beats two and four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+chord   X... ..x. .... .o..
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+chord   x--- ..o. ..x. ....

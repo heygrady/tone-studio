@@ -1,8 +1,5 @@
-import { useStartAudio } from '@heygrady/solid-tone/components'
 import {
-  type AudioHealthEvent,
   type AudioHealthSnapshot,
-  type AudioMonitor,
   createHealthLogger,
 } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
@@ -11,39 +8,47 @@ import {
   type WasmSynthFactory,
 } from '@heygrady/tone-rack-wasm'
 import wasmUrl from '@heygrady/tone-rack-wasm/wasm/tone_synth.wasm?url'
-import type { Rig, SoundMoods } from '@heygrady/tone-session'
-import { DJ_STATION_IDS } from '@heygrady/tone-session/dj'
+import type { MixSpotlight, Rig, SoundMoods } from '@heygrady/tone-session'
+import { type DjSnapshot as EngineSnapshot } from '@heygrady/tone-session/dj'
 import {
-  Soundtrack,
+  type DjController,
+  DjSoundtrack,
   type SoundtrackStatus,
   type SynthInstrumentFactory,
 } from '@heygrady/tone-session/soundtrack'
 import type { BarInspection } from '@heygrady/tone-song'
-import { library } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
 import {
+  createEffect,
   createMemo,
   createSignal,
   onCleanup,
   onSettled,
+  Show,
   untrack,
 } from 'solid-js'
 import * as Tone from 'tone'
 import workletUrl from '../audio/tone-synth.worklet.ts?worker&url'
+import { useAudioUnlock } from '../shared/useAudioUnlock.js'
 import './dj.css'
 import { ConsoleStrip } from './ConsoleStrip.js'
 import { DawRack } from './DawRack.js'
 import {
-  createLiveDj,
-  DJ_TRACK_LENGTHS,
-  type DjRigId,
+  buildTelemetryEvent,
+  type DjSnapshot,
   type DjStationId,
   type DjTelemetryEvent,
   type DjTelemetryTag,
   getRig,
   loadTelemetryEvents,
   saveTelemetryEvent,
+  toUiSnapshot,
 } from './djAdapter.js'
+import {
+  readInitialDjState,
+  saveDjSessionState,
+  syncDjUrl,
+} from './djSessionState.js'
 import { SignalFlow } from './SignalFlow.js'
 import {
   type DjEngineMode,
@@ -52,145 +57,67 @@ import {
 } from './TransportBar.js'
 
 const LED_DECAY_MS = 160
-const SYNTH_NOTE_DECAY_MS = 650
+const SYNTH_NOTE_DECAY_MS = 4000
 const DRUM_NOTE_DECAY_MS = 160
 const RIG_CROSSFADE_S = 1.5
-const HMR_KEY = 'tone-studio.dj-hmr.v1'
-
-interface HmrDjState {
-  playing: boolean
-  station: DjStationId
-  seed: string
-  bars: number
-  track: number
-}
-
-function readHmrState(): HmrDjState | undefined {
-  if (typeof window === 'undefined') return undefined
-  try {
-    const raw = window.sessionStorage.getItem(HMR_KEY)
-    if (raw === null) return undefined
-    window.sessionStorage.removeItem(HMR_KEY)
-    const parsed = JSON.parse(raw) as Partial<HmrDjState>
-    if (
-      typeof parsed.playing === 'boolean' &&
-      isStationId(parsed.station ?? null) &&
-      typeof parsed.seed === 'string' &&
-      typeof parsed.bars === 'number' &&
-      typeof parsed.track === 'number'
-    ) {
-      return parsed as HmrDjState
-    }
-  } catch {
-    // Ignore storage failures.
-  }
-  return undefined
-}
-
-function isStationId(value: string | null): value is DjStationId {
-  return value !== null && (DJ_STATION_IDS as readonly string[]).includes(value)
-}
-
-function readInitialUrlParams(): HmrDjState {
-  const restored = readHmrState()
-  if (restored !== undefined) return restored
-  if (typeof window === 'undefined') {
-    return {
-      playing: false,
-      station: 'synthwave-fm',
-      seed: 'radio-1',
-      bars: 48,
-      track: 1,
-    }
-  }
-  const params = new URLSearchParams(window.location.search)
-  const rawStation = params.get('station')
-  const station = isStationId(rawStation) ? rawStation : 'synthwave-fm'
-  const seed = params.get('seed') ?? `radio-${Math.floor(Date.now() % 100_000)}`
-  const rawBars = Number(params.get('bars'))
-  const bars = (DJ_TRACK_LENGTHS as readonly number[]).includes(rawBars)
-    ? rawBars
-    : rawBars >= 16 && rawBars <= 128
-      ? Math.round(rawBars)
-      : 48
-  const rawTrack = Number(params.get('track'))
-  const track =
-    Number.isFinite(rawTrack) && rawTrack >= 1
-      ? Math.min(200, Math.round(rawTrack))
-      : 1
-  return { playing: false, station, seed, bars, track }
-}
-
-function syncUrl(
-  station: DjStationId,
-  seed: string,
-  track: number,
-  bars: number
-): void {
-  if (typeof window === 'undefined') return
-  const params = new URLSearchParams(window.location.search)
-  params.set('station', station)
-  params.set('seed', seed)
-  params.set('track', String(track))
-  params.set('bars', String(bars))
-  const next = `${window.location.pathname}?${params.toString()}`
-  try {
-    window.history.replaceState(null, '', next)
-  } catch {
-    // Ignore history API restrictions.
-  }
-}
+const CLOCK_RUN_UP_S = 0.05
+const SOUNDTRACK_LOOKAHEAD_S = 0.3
 
 /**
  * Default infinite synthwave DJ Radio and live Signal-Flow Patchbay view,
- * backed by `@heygrady/tone-session/dj`, `<Soundtrack>` live hooks, and
- * `Song.findPlan(bar)` introspection.
+ * wrapping `<DjSoundtrack>` directly for atomic ActiveDeck handoffs, native
+ * `<Channel solo>` Mute/Solo, and event-driven AudioHealth snapshots.
  */
 export function DjPlayer(): JSX.Element {
-  const startAudio = useStartAudio()
-  const initial = readInitialUrlParams()
-  const dj = createLiveDj(initial.station, initial.seed, initial.bars)
-  for (let i = 1; i < initial.track; i++) {
-    dj.skipNext()
-  }
-
-  const initialSnap = dj.snapshot()
+  const initial = readInitialDjState()
   const [playing, setPlaying] = createSignal(initial.playing)
-  const [volume, setVolume] = createSignal(-2)
-  const [snapshot, setSnapshot] = createSignal(initialSnap)
-
-  if (import.meta.hot !== undefined) {
-    import.meta.hot.dispose(() => {
-      try {
-        const snap = dj.snapshot()
-        const state: HmrDjState = {
-          playing: untrack(playing),
-          station: snap.station.id,
-          seed: initial.seed,
-          bars: snap.barsPerTrack,
-          track: snap.current.index,
-        }
-        window.sessionStorage.setItem(HMR_KEY, JSON.stringify(state))
-      } catch {
-        // Ignore storage errors during HMR.
-      }
-    })
-  }
-  const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
-    initialSnap.current.rigId
+  const [volume, setVolume] = createSignal(initial.volume)
+  const [stationId, setStationId] = createSignal<DjStationId>(initial.station)
+  const [barsPerTrack, setBarsPerTrack] = createSignal<number>(initial.bars)
+  const [snapshot, setSnapshot] = createSignal<DjSnapshot | undefined>(
+    undefined
   )
+  let djController: DjController | undefined
+
   const [telemetry, setTelemetry] = createSignal<readonly DjTelemetryEvent[]>(
     loadTelemetryEvents()
   )
   const [activeParts, setActiveParts] = createSignal<ReadonlySet<string>>(
     new Set()
   )
-  const [activeNotes, setActiveNotes] = createSignal<
-    Readonly<Record<string, ReadonlySet<number>>>
-  >({})
+  // Per-part note signals so a hit on one part (e.g. drums) never re-runs
+  // keyboard or pad reactivity on any other instrument.
+  const partNoteSignals = new Map<
+    string,
+    {
+      readonly get: () => ReadonlySet<number>
+      readonly set: (
+        updater: (prev: ReadonlySet<number>) => ReadonlySet<number>
+      ) => void
+    }
+  >()
+  const getPartNoteSignal = (part: string) => {
+    let entry = partNoteSignals.get(part)
+    if (entry === undefined) {
+      const [get, set] = createSignal<ReadonlySet<number>>(new Set())
+      entry = { get, set }
+      partNoteSignals.set(part, entry)
+    }
+    return entry
+  }
+  const readPartNotes = (part: string): ReadonlySet<number> =>
+    getPartNoteSignal(part).get()
   const [activePlan, setActivePlan] = createSignal<BarInspection | undefined>(
     undefined
   )
+  const [spotlight, setSpotlight] = createSignal<MixSpotlight | undefined>(
+    undefined
+  )
+  const [activeStep, setActiveStep] = createSignal<number>(-1)
+  const [mutedParts, setMutedParts] = createSignal<ReadonlySet<string>>(
+    new Set(initial.mutedParts)
+  )
+  const [soloPart, setSoloPart] = createSignal<string | null>(initial.soloPart)
   const [liveRig, setLiveRig] = createSignal<Rig | undefined>(undefined)
   const [liveMoods, setLiveMoods] = createSignal<SoundMoods | undefined>(
     undefined
@@ -198,14 +125,39 @@ export function DjPlayer(): JSX.Element {
   const [healthSnapshot, setHealthSnapshot] = createSignal<
     AudioHealthSnapshot | undefined
   >(undefined)
-  const [engineMode, setEngineMode] = createSignal<DjEngineMode>('wasm')
-  const [visualSync, setVisualSync] = createSignal<DjVisualSync>('audio')
+  const [engineMode, setEngineMode] = createSignal<DjEngineMode>(
+    initial.engineMode
+  )
+  const [visualSync, setVisualSync] = createSignal<DjVisualSync>(
+    initial.visualSync
+  )
   const [wasmFactory, setWasmFactory] = createSignal<
     SynthInstrumentFactory | undefined
   >(undefined)
   const [wasmStatus, setWasmStatus] = createSignal<
     'idle' | 'loading' | 'ready' | 'unavailable'
   >('idle')
+  const [audioContextState, setAudioContextState] = createSignal<
+    AudioContextState | 'unknown'
+  >('unknown')
+  const [reconnecting, setReconnecting] = createSignal(false)
+
+  const persistCurrentState = () => {
+    const snap = untrack(snapshot)
+    saveDjSessionState({
+      playing: untrack(playing),
+      station: snap?.station.id ?? untrack(stationId),
+      seed: initial.seed,
+      bars: snap?.barsPerTrack ?? untrack(barsPerTrack),
+      track: snap?.current.index ?? initial.track,
+      drift: snap?.autoRotate.enabled ?? initial.drift,
+      volume: untrack(volume),
+      engineMode: untrack(engineMode),
+      visualSync: untrack(visualSync),
+      mutedParts: [...untrack(mutedParts)],
+      soloPart: untrack(soloPart),
+    })
+  }
 
   let wasmBootPromise: Promise<void> | undefined
   const ensureWasmEngine = () => {
@@ -234,122 +186,384 @@ export function DjPlayer(): JSX.Element {
       })
   }
 
+  const refreshAudioState = () => {
+    try {
+      const raw = Tone.getContext().rawContext as AudioContext
+      if (typeof raw?.state === 'string') {
+        setAudioContextState(raw.state)
+      }
+    } catch {
+      // Ignore if AudioContext is unavailable.
+    }
+  }
+
+  const startAudio = useAudioUnlock({
+    onUnlock: () => {
+      refreshAudioState()
+      if (engineMode() === 'wasm') ensureWasmEngine()
+    },
+    onToggleSpace: () => setPlaying((on) => !on),
+  })
+
+  const resumeAudio = () => {
+    if (engineMode() === 'wasm') ensureWasmEngine()
+    void startAudio().then(refreshAudioState)
+  }
+
+  // Persist DJ session only when transport/track/mix preferences actually change
+  // (avoiding per-bar sessionStorage writes while playing).
+  const persistedSessionKey = createMemo(() => {
+    const snap = snapshot()
+    return JSON.stringify({
+      playing: playing(),
+      station: snap?.station.id ?? stationId(),
+      seed: initial.seed,
+      bars: snap?.barsPerTrack ?? barsPerTrack(),
+      track: snap?.current.index ?? initial.track,
+      drift: snap?.autoRotate.enabled ?? initial.drift,
+      volume: volume(),
+      engineMode: engineMode(),
+      visualSync: visualSync(),
+      mutedParts: [...mutedParts()],
+      soloPart: soloPart(),
+    })
+  })
+  createEffect(
+    () => persistedSessionKey(),
+    () => {
+      persistCurrentState()
+    }
+  )
+
+  // Eagerly boot WASM whenever playback is active in WASM mode (including on
+  // reload auto-resume) so we never flash Web Audio fallback first.
+  const shouldBootWasm = createMemo(() => playing() && engineMode() === 'wasm')
+  createEffect(
+    () => shouldBootWasm(),
+    (needed) => {
+      if (needed) ensureWasmEngine()
+    }
+  )
+
+  onSettled(() => {
+    refreshAudioState()
+    let rawCtx: AudioContext | undefined
+    const onStateChange = () => refreshAudioState()
+    try {
+      rawCtx = Tone.getContext().rawContext as AudioContext
+      rawCtx.addEventListener('statechange', onStateChange)
+    } catch {
+      rawCtx = undefined
+    }
+
+    const onUnload = () => persistCurrentState()
+    const onVisibility = () => {
+      refreshAudioState()
+      if (!document.hidden && untrack(playing)) {
+        void startAudio().then(refreshAudioState)
+      }
+    }
+    window.addEventListener('beforeunload', onUnload)
+    window.addEventListener('pagehide', onUnload)
+    document.addEventListener('visibilitychange', onVisibility)
+
+    const hot = import.meta.hot
+    const onBeforeReload = () => {
+      persistCurrentState()
+      setReconnecting(true)
+    }
+    const onWsDisconnect = () => {
+      persistCurrentState()
+      setReconnecting(true)
+    }
+    const onWsConnect = () => {
+      setReconnecting(false)
+    }
+    if (hot !== undefined) {
+      hot.dispose(persistCurrentState)
+      hot.on('vite:beforeFullReload', onBeforeReload)
+      hot.on('vite:ws:disconnect', onWsDisconnect)
+      hot.on('vite:ws:connect', onWsConnect)
+    }
+
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+    if (initial.playing) {
+      if (untrack(engineMode) === 'wasm') ensureWasmEngine()
+      void startAudio().then(refreshAudioState)
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined
+        refreshAudioState()
+        if (untrack(playing) && untrack(audioContextState) !== 'running') {
+          void startAudio().then(refreshAudioState)
+        }
+      }, 180)
+    }
+
+    return () => {
+      if (retryTimer !== undefined) clearTimeout(retryTimer)
+      rawCtx?.removeEventListener('statechange', onStateChange)
+      window.removeEventListener('beforeunload', onUnload)
+      window.removeEventListener('pagehide', onUnload)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (hot !== undefined) {
+        hot.off('vite:beforeFullReload', onBeforeReload)
+        hot.off('vite:ws:disconnect', onWsDisconnect)
+        hot.off('vite:ws:connect', onWsConnect)
+      }
+    }
+  })
+
   const activeSynthFactory = createMemo<SynthInstrumentFactory | undefined>(
     () => (engineMode() === 'wasm' ? wasmFactory() : undefined)
   )
 
-  syncUrl(
-    initialSnap.station.id,
-    initial.seed,
-    initialSnap.current.index,
-    initialSnap.barsPerTrack
+  const soundtrackPlaying = createMemo(() => {
+    if (!playing()) return false
+    if (engineMode() === 'wasm' && wasmStatus() === 'loading') return false
+    return true
+  })
+
+  const needsAudioGesture = createMemo(
+    () => playing() && audioContextState() === 'suspended'
   )
 
-  let lastStatusBar = -1
-  let lastSyncedTrack = initialSnap.current.index
-  let lastSyncedStation = initialSnap.station.id
-  let lastSyncedBars = initialSnap.barsPerTrack
+  let lastSyncedTrack = -1
+  let lastSyncedStation: DjStationId | undefined
+  let lastSyncedBars = -1
+  let lastSyncedDrift: boolean | undefined
 
-  const maybeSyncUrl = (snap: typeof initialSnap) => {
+  const maybeSyncUrl = (snap: DjSnapshot) => {
     if (
       snap.current.index === lastSyncedTrack &&
       snap.station.id === lastSyncedStation &&
-      snap.barsPerTrack === lastSyncedBars
+      snap.barsPerTrack === lastSyncedBars &&
+      snap.autoRotate.enabled === lastSyncedDrift
     ) {
       return
     }
     lastSyncedTrack = snap.current.index
     lastSyncedStation = snap.station.id
     lastSyncedBars = snap.barsPerTrack
-    syncUrl(
+    lastSyncedDrift = snap.autoRotate.enabled
+    syncDjUrl(
       snap.station.id,
       initial.seed,
       snap.current.index,
-      snap.barsPerTrack
+      snap.barsPerTrack,
+      snap.autoRotate.enabled
     )
   }
 
+  const barAnchors: Array<{
+    readonly bar: number
+    readonly reportedAt: number
+    readonly audibleAt: number
+  }> = []
+  let lastStatusBar = -1
+  let planEpoch = 0
+  let latestStatus: SoundtrackStatus | undefined
+
   const ledTimers = new Map<string, ReturnType<typeof setTimeout>>()
   const noteTimers = new Map<string, ReturnType<typeof setTimeout>>()
-  const pendingVisualTimers = new Set<ReturnType<typeof setTimeout>>()
-  onCleanup(() => {
-    for (const timer of pendingVisualTimers) clearTimeout(timer)
-    pendingVisualTimers.clear()
+  const pendingPlanTimers = new Set<ReturnType<typeof setTimeout>>()
+  const pendingActivityTimers = new Set<ReturnType<typeof setTimeout>>()
+
+  const clearPendingPlanTimers = () => {
+    for (const timer of pendingPlanTimers) clearTimeout(timer)
+    pendingPlanTimers.clear()
+  }
+
+  const clearVisualActivity = () => {
+    clearPendingPlanTimers()
+    for (const timer of pendingActivityTimers) clearTimeout(timer)
+    pendingActivityTimers.clear()
     for (const timer of ledTimers.values()) clearTimeout(timer)
     ledTimers.clear()
     for (const timer of noteTimers.values()) clearTimeout(timer)
     noteTimers.clear()
-  })
+    setActiveParts((prev) => (prev.size === 0 ? prev : new Set<string>()))
+    for (const entry of partNoteSignals.values()) {
+      entry.set((prev) => (prev.size === 0 ? prev : new Set<number>()))
+    }
+  }
 
-  const baseRig = createMemo(() => getRig(playingRigId()))
-  const displayRig = createMemo(() => liveRig() ?? baseRig())
-  const targetMoods = createMemo(() => {
+  onCleanup(clearVisualActivity)
+
+  createEffect(
+    () => soundtrackPlaying(),
+    (isPlaying) => {
+      if (!isPlaying) {
+        clearVisualActivity()
+        barAnchors.length = 0
+        lastStatusBar = -1
+        latestStatus = undefined
+        planEpoch += 1
+        setActiveStep(-1)
+        return
+      }
+      const tick = () => {
+        if (barAnchors.length === 0) return
+        const snap = untrack(snapshot)
+        const tempo = snap?.current.tempo ?? 110
+        const barDurationSec = (60 / Math.max(40, tempo)) * 4
+        const nowAudio = Tone.getContext().currentTime
+        const useAudioSync = untrack(visualSync) === 'audio'
+        // Pick the latest bar whose target start time has arrived so
+        // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N.
+        let activeAnchor = barAnchors[0]
+        for (let i = barAnchors.length - 1; i >= 0; i--) {
+          const candidate = barAnchors[i]
+          if (candidate === undefined) continue
+          const startAt = useAudioSync
+            ? candidate.audibleAt
+            : candidate.reportedAt
+          if (startAt <= nowAudio) {
+            activeAnchor = candidate
+            break
+          }
+        }
+        if (activeAnchor === undefined || barDurationSec <= 0) return
+        const anchorStart = useAudioSync
+          ? activeAnchor.audibleAt
+          : activeAnchor.reportedAt
+        const elapsed = nowAudio - anchorStart
+        if (elapsed >= 0) {
+          // Clamp rather than modulo-wrap so a slight tempo glide or late tick
+          // holds step 15 until the next bar anchor arrives instead of flashing 0.
+          const step = Math.min(15, Math.floor((elapsed / barDurationSec) * 16))
+          setActiveStep((prev) => (prev === step ? prev : step))
+        }
+      }
+      tick()
+      const timer = setInterval(tick, 25)
+      onCleanup(() => clearInterval(timer))
+    }
+  )
+
+  const applyStatusPlan = (status: SoundtrackStatus) => {
+    if (status.plan !== undefined) {
+      setActivePlan(status.plan)
+    }
+    setSpotlight(status.spotlight)
+  }
+
+  createEffect(
+    () => visualSync(),
+    (mode) => {
+      clearPendingPlanTimers()
+      planEpoch += 1
+      if (mode === 'lookahead' && latestStatus !== undefined) {
+        applyStatusPlan(latestStatus)
+      }
+    }
+  )
+
+  const handleEngineSnapshot = (engineSnap: EngineSnapshot) => {
+    const uiSnap = toUiSnapshot(engineSnap)
+    setSnapshot(uiSnap)
+    maybeSyncUrl(uiSnap)
+  }
+
+  const toggleMute = (part: string) => {
+    setMutedParts((prev) => {
+      const next = new Set(prev)
+      if (next.has(part)) next.delete(part)
+      else next.add(part)
+      return next
+    })
+  }
+  const toggleSolo = (part: string) => {
+    setSoloPart((prev) => (prev === part ? null : part))
+  }
+  const resetMuteSolo = () => {
+    setMutedParts(new Set<string>())
+    setSoloPart(null)
+  }
+
+  const fallbackRig = createMemo(() => {
     const snap = snapshot()
-    const stage = snap.station.arc[snap.current.arcStageIndex]
-    return stage?.moods ?? dj.targetMoods()
+    return getRig(snap?.current.rigId ?? 'nightdrive')
   })
-  const displayMoods = createMemo(() => liveMoods() ?? targetMoods())
+  const displayRig = createMemo(() => liveRig() ?? fallbackRig())
+  const fallbackMoods = createMemo<SoundMoods>(() => {
+    const snap = snapshot()
+    const stage = snap?.station.arc[snap.current.arcStageIndex]
+    return stage?.moods ?? { energy: 0.6, brightness: 0.55, space: 0.65 }
+  })
+  const displayMoods = createMemo(() => liveMoods() ?? fallbackMoods())
 
   const togglePlay = () => {
-    void startAudio().then(() => {
-      if (engineMode() === 'wasm') ensureWasmEngine()
-    })
+    void startAudio()
     setPlaying((on) => !on)
   }
 
   const nextTrack = () => {
-    void startAudio().then(() => {
-      if (engineMode() === 'wasm') ensureWasmEngine()
-    })
-    const nextSnap = dj.skipNext()
-    setSnapshot(nextSnap)
-    maybeSyncUrl(nextSnap)
+    void startAudio()
+    djController?.skipNext()
   }
 
   const selectStation = (id: DjStationId) => {
-    void startAudio().then(() => {
-      if (engineMode() === 'wasm') ensureWasmEngine()
-    })
-    const nextSnap = dj.setStation(id)
-    setSnapshot(nextSnap)
-    maybeSyncUrl(nextSnap)
+    void startAudio()
+    setStationId(id)
+    djController?.setStation(id)
+  }
+
+  const toggleAutoRotate = () => {
+    const current = snapshot()
+    if (current === undefined) return
+    djController?.setAutoRotate(!current.autoRotate.enabled)
   }
 
   const selectEngineMode = (mode: DjEngineMode) => {
     setEngineMode(mode)
     if (mode === 'wasm') {
-      void startAudio().then(() => ensureWasmEngine())
+      void startAudio()
     }
   }
 
   const selectBarsPerTrack = (bars: number) => {
-    const nextSnap = dj.setBarsPerTrack(bars)
-    setSnapshot(nextSnap)
-    maybeSyncUrl(nextSnap)
+    setBarsPerTrack(bars)
+    djController?.setBarsPerTrack(bars)
   }
 
   const handleStatus = (status: SoundtrackStatus) => {
-    if (status.plan !== undefined) {
-      setActivePlan(status.plan)
+    latestStatus = status
+    const isNewBar = status.bar !== lastStatusBar
+    let barLeadSec = SOUNDTRACK_LOOKAHEAD_S
+    if (isNewBar) {
+      const isFirstBar = barAnchors.length === 0
+      barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
+      lastStatusBar = status.bar
+      let nowAudio = 0
+      try {
+        nowAudio = Tone.getContext().currentTime
+      } catch {
+        nowAudio = 0
+      }
+      barAnchors.push({
+        bar: status.bar,
+        reportedAt: nowAudio,
+        audibleAt: nowAudio + barLeadSec,
+      })
+      if (barAnchors.length > 4) barAnchors.shift()
     }
-
-    const currentSnap = snapshot()
-    // Sync rig crossfade strictly when the new track actually enters on switchBar,
-    // never 4 bars early when Deck B is queued.
     if (
-      status.activeSheet === currentSnap.current.sheet.name &&
-      playingRigId() !== currentSnap.current.rigId
+      !isNewBar ||
+      untrack(visualSync) === 'lookahead' ||
+      untrack(activePlan) === undefined
     ) {
-      setPlayingRigId(currentSnap.current.rigId)
+      clearPendingPlanTimers()
+      planEpoch += 1
+      applyStatusPlan(status)
+      return
     }
-
-    // Guard against duplicate synchronous emitStatus calls from transitionTo.
-    if (status.bar <= lastStatusBar) return
-    lastStatusBar = status.bar
-
-    const nextSnap = dj.onBar(status.bar)
-    setSnapshot(nextSnap)
-    maybeSyncUrl(nextSnap)
+    const scheduledEpoch = ++planEpoch
+    const timer = setTimeout(() => {
+      pendingPlanTimers.delete(timer)
+      if (scheduledEpoch !== planEpoch) return
+      applyStatusPlan(status)
+    }, barLeadSec * 1000)
+    pendingPlanTimers.add(timer)
   }
 
   const releaseNote = (part: string, note: number) => {
@@ -359,12 +573,12 @@ export function DjPlayer(): JSX.Element {
       clearTimeout(existing)
       noteTimers.delete(key)
     }
-    setActiveNotes((prev) => {
-      const current = prev[part]
-      if (current === undefined || !current.has(note)) return prev
+    const { set: setPartNotes } = getPartNoteSignal(part)
+    setPartNotes((current) => {
+      if (!current.has(note)) return current
       const nextSet = new Set(current)
       nextSet.delete(note)
-      return { ...prev, [part]: nextSet }
+      return nextSet
     })
   }
 
@@ -396,16 +610,15 @@ export function DjPlayer(): JSX.Element {
     }, LED_DECAY_MS)
     ledTimers.set(part, timer)
 
-    // Track individual live MIDI notes for DawRack keyboards & drum pads.
     const noteKey = `${part}:${midi.note}`
     const existingNoteTimer = noteTimers.get(noteKey)
     if (existingNoteTimer !== undefined) clearTimeout(existingNoteTimer)
-    setActiveNotes((prev) => {
-      const current = prev[part]
-      if (current !== undefined && current.has(midi.note)) return prev
+    const { set: setPartNotes } = getPartNoteSignal(part)
+    setPartNotes((current) => {
+      if (current.has(midi.note)) return current
       const nextSet = new Set(current)
       nextSet.add(midi.note)
-      return { ...prev, [part]: nextSet }
+      return nextSet
     })
     const autoMs = part === 'drums' ? DRUM_NOTE_DECAY_MS : SYNTH_NOTE_DECAY_MS
     noteTimers.set(
@@ -428,10 +641,10 @@ export function DjPlayer(): JSX.Element {
       return
     }
     const timer = setTimeout(() => {
-      pendingVisualTimers.delete(timer)
+      pendingActivityTimers.delete(timer)
       applyActivity(midi)
     }, delayMs)
-    pendingVisualTimers.add(timer)
+    pendingActivityTimers.add(timer)
   }
 
   const handleLiveRig = (rig: Rig, moods: SoundMoods) => {
@@ -448,6 +661,7 @@ export function DjPlayer(): JSX.Element {
         event.kind === 'clock-frozen' ||
         event.kind === 'audio-error'
       ) {
+        const snap = untrack(snapshot)
         try {
           void fetch('/api/telemetry', {
             method: 'POST',
@@ -455,9 +669,9 @@ export function DjPlayer(): JSX.Element {
             body: JSON.stringify({
               kind: 'audio-health',
               event,
-              track: snapshot().current.index,
-              stationId: snapshot().station.id,
-              activeRig: playingRigId(),
+              track: snap?.current.index,
+              stationId: snap?.station.id,
+              activeRig: snap?.current.rigId,
             }),
           }).catch(() => {
             // Ignore outside dev server.
@@ -469,116 +683,108 @@ export function DjPlayer(): JSX.Element {
     },
   })
 
-  const handleHealthEvent = (event: AudioHealthEvent) => {
-    const mon = (
-      window as unknown as { __toneAudioMonitor?: AudioMonitor | undefined }
-    ).__toneAudioMonitor
-    if (mon !== undefined) setHealthSnapshot(mon.snapshot())
-    healthLogger.handleEvent(event)
-  }
-
   const submitFeedback = (
     tags: readonly DjTelemetryTag[],
     note: string
   ): DjTelemetryEvent => {
+    const ctrl = djController
+    const raw = ctrl?.snapshot()
+    if (ctrl === undefined || raw === undefined) {
+      throw new Error('DJ controller not initialized')
+    }
     const plan = activePlan()
-    const event = dj.recordTelemetry(tags, note, {
+    const health = healthSnapshot()
+    const liveState: Record<string, unknown> = {
       moods: displayMoods(),
-      activeRig: playingRigId(),
-      queuedRig: snapshot().current.rigId,
+      activeRig: raw.current.rigId,
+      engineMode: engineMode(),
+      visualSync: visualSync(),
+      volume: volume(),
+      mutedParts: [...mutedParts()],
+      soloPart: soloPart(),
+      ...(health !== undefined && { healthSnapshot: health }),
       ...(plan !== undefined && {
         section: plan.section,
         chord: plan.chord,
         patterns: plan.patterns,
       }),
+    }
+    const payload = ctrl.recordTelemetry({
+      kind: 'sounds-bad',
+      ...(tags.length > 0 && { tag: tags.join(',') }),
+      ...(note.length > 0 && { note }),
+      ...(typeof window !== 'undefined' && { url: window.location.href }),
+      liveState,
     })
+    const event = buildTelemetryEvent(raw, payload, tags, note)
     setTelemetry(saveTelemetryEvent(event))
     return event
   }
 
-  onSettled(() => {
-    const ask = () => {
-      void startAudio().then(() => {
-        if (engineMode() === 'wasm') ensureWasmEngine()
-      })
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      ask()
-      if (event.code !== 'Space' || event.repeat) return
-      const target = event.target
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLButtonElement
-      ) {
-        return
-      }
-      event.preventDefault()
-      setPlaying((on) => !on)
-    }
-    window.addEventListener('pointerdown', ask)
-    window.addEventListener('keydown', onKeyDown)
-    const healthTimer = setInterval(() => {
-      const mon = (
-        window as unknown as { __toneAudioMonitor?: AudioMonitor | undefined }
-      ).__toneAudioMonitor
-      if (mon !== undefined) setHealthSnapshot(mon.snapshot())
-    }, 1000)
-    return () => {
-      clearInterval(healthTimer)
-      window.removeEventListener('pointerdown', ask)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  })
-
   return (
     <main class="dj-shell">
-      <Soundtrack
-        rig={baseRig()}
-        sheets={[snapshot().current.sheet, snapshot().next.sheet]}
-        targetSheet={snapshot().current.sheet}
-        library={library}
-        seed={snapshot().current.seed}
-        playing={playing()}
+      <DjSoundtrack
+        station={stationId()}
+        seed={initial.seed}
+        initialTrack={initial.track}
+        autoRotate={{ enabled: initial.drift, everyTracks: 3 }}
+        barsPerTrack={barsPerTrack()}
+        playing={soundtrackPlaying()}
         volume={volume()}
-        moods={targetMoods()}
         tempoBars={8}
         fade={RIG_CROSSFADE_S}
-        transitionStyle={snapshot().current.transitionStyle}
+        mutedParts={mutedParts()}
+        soloPart={soloPart()}
         synthFactory={activeSynthFactory()}
+        onController={(ctrl) => {
+          djController = ctrl
+        }}
+        onSnapshot={handleEngineSnapshot}
         onStatus={handleStatus}
         onActivity={handleActivity}
         onLiveRig={handleLiveRig}
-        onHealthEvent={handleHealthEvent}
+        onHealthEvent={healthLogger.handleEvent}
+        onHealthSnapshot={setHealthSnapshot}
       />
 
-      <TransportBar
-        playing={playing()}
-        volume={volume()}
-        snapshot={snapshot()}
-        healthSnapshot={healthSnapshot()}
-        engineMode={engineMode()}
-        visualSync={visualSync()}
-        wasmStatus={wasmStatus()}
-        telemetryCount={telemetry().length}
-        telemetryEvents={telemetry()}
-        onTogglePlay={togglePlay}
-        onNextTrack={nextTrack}
-        onSelectStation={selectStation}
-        onSelectBarsPerTrack={selectBarsPerTrack}
-        onSelectEngineMode={selectEngineMode}
-        onSelectVisualSync={setVisualSync}
-        onVolumeChange={setVolume}
-        onSubmitFeedback={submitFeedback}
-      />
+      <Show when={snapshot()}>
+        {(snap) => (
+          <>
+            <TransportBar
+              playing={playing()}
+              volume={volume()}
+              snapshot={snap()}
+              healthSnapshot={healthSnapshot()}
+              engineMode={engineMode()}
+              visualSync={visualSync()}
+              wasmStatus={wasmStatus()}
+              needsAudioGesture={needsAudioGesture()}
+              reconnecting={reconnecting()}
+              telemetryCount={telemetry().length}
+              telemetryEvents={telemetry()}
+              onTogglePlay={togglePlay}
+              onResumeAudio={resumeAudio}
+              onNextTrack={nextTrack}
+              onSelectStation={selectStation}
+              onToggleAutoRotate={toggleAutoRotate}
+              onSelectBarsPerTrack={selectBarsPerTrack}
+              onSelectEngineMode={selectEngineMode}
+              onSelectVisualSync={setVisualSync}
+              onVolumeChange={setVolume}
+              onSubmitFeedback={submitFeedback}
+            />
 
-      <SignalFlow
-        snapshot={snapshot()}
-        rig={displayRig()}
-        moods={displayMoods()}
-        playing={playing()}
-        activeParts={activeParts()}
-        plan={activePlan()}
-      />
+            <SignalFlow
+              snapshot={snap()}
+              rig={displayRig()}
+              moods={displayMoods()}
+              playing={playing()}
+              activeParts={activeParts()}
+              plan={activePlan()}
+            />
+          </>
+        )}
+      </Show>
 
       <DawRack
         rig={displayRig()}
@@ -586,7 +792,11 @@ export function DjPlayer(): JSX.Element {
         engineMode={engineMode()}
         wasmStatus={wasmStatus()}
         activeParts={activeParts()}
-        activeNotes={activeNotes()}
+        getPartNotes={readPartNotes}
+        snapshot={snapshot()}
+        plan={activePlan()}
+        spotlight={spotlight()}
+        activeStep={activeStep()}
       />
 
       <ConsoleStrip
@@ -594,6 +804,12 @@ export function DjPlayer(): JSX.Element {
         playing={playing()}
         activeParts={activeParts()}
         volume={volume()}
+        spotlight={spotlight()}
+        mutedParts={mutedParts()}
+        soloPart={soloPart()}
+        onToggleMute={toggleMute}
+        onToggleSolo={toggleSolo}
+        onResetMuteSolo={resetMuteSolo}
       />
     </main>
   )

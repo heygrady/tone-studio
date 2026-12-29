@@ -1,6 +1,7 @@
 import {
   type Clip,
   type ClipNote,
+  type MeterSpec,
   type Part,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
@@ -12,6 +13,12 @@ export interface SequencerOptions {
   loop?: boolean | undefined
   /** The bar in which the clips begin. Default 0 */
   from?: number | undefined
+  /** Optional laid-back snare/clap backbeat delay on beats 2 & 4, in ms. Default 0. */
+  backbeatDelayMs?: number | undefined
+  /** Optional ascending micro-strum roll between simultaneous chord tones, in ms. Default 0. */
+  chordStrumMs?: number | undefined
+  /** Optional meter specification (defaults to clip meter or `METER_4_4`). */
+  meter?: MeterSpec | undefined
 }
 
 export interface SequencerControl {
@@ -37,12 +44,13 @@ interface SoundingNote {
 }
 
 /** Puts the clips of each part one after the other, and sorts them by step. */
-function lineUp(clips: readonly Clip[]) {
-  const bars = new Map<Part, number>()
+function lineUp(clips: readonly Clip[], defaultStepsPerBar = STEPS_PER_BAR) {
+  const partSteps = new Map<Part, number>()
   const steps = new Map<number, PlannedNote[]>()
-  for (const { part, bars: count, notes } of clips) {
-    const start = (bars.get(part) ?? 0) * STEPS_PER_BAR
-    bars.set(part, (bars.get(part) ?? 0) + count)
+  for (const { part, bars: count, notes, meter } of clips) {
+    const clipStepsPerBar = meter?.stepsPerBar ?? defaultStepsPerBar
+    const start = partSteps.get(part) ?? 0
+    partSteps.set(part, start + count * clipStepsPerBar)
     for (const note of notes) {
       const step = start + note.step
       const list = steps.get(Math.floor(step))
@@ -51,7 +59,7 @@ function lineUp(clips: readonly Clip[]) {
       else steps.set(Math.floor(step), [planned])
     }
   }
-  return { steps, length: Math.max(0, ...bars.values()) * STEPS_PER_BAR }
+  return { steps, length: Math.max(0, ...partSteps.values()) }
 }
 
 /**
@@ -68,6 +76,8 @@ export function createSequencer(
   let { steps, length } = lineUp([])
   let looping = true
   let first = 0
+  let backbeatDelaySec = 0
+  let chordStrumSec = 0
 
   const end = (note: SoundingNote, at: number) => {
     if (!sounding.has(note)) return
@@ -95,16 +105,84 @@ export function createSequencer(
     for (const note of sounding) change(note.end, (time) => end(note, time))
     const place = position % length
     const starting = late || position < 0 ? [] : (steps.get(place) ?? [])
-    for (const { part, note, loudness, step, length: held } of starting) {
+    // Precompute ascending micro-strum order for simultaneous chord tones.
+    const chordStrumOrder = new Map<PlannedNote, number>()
+    if (chordStrumSec > 0) {
+      const chordGroups = new Map<number, PlannedNote[]>()
+      for (const note of starting) {
+        if (note.part !== 'chords') continue
+        const group = chordGroups.get(note.step)
+        if (group) group.push(note)
+        else chordGroups.set(note.step, [note])
+      }
+      for (const group of chordGroups.values()) {
+        if (group.length < 2) continue
+        const ordered = group.toSorted((a, b) => a.note - b.note)
+        for (let i = 0; i < ordered.length; i++) {
+          const item = ordered[i]
+          if (item !== undefined) chordStrumOrder.set(item, i)
+        }
+      }
+    }
+    for (const planned of starting) {
+      const {
+        part,
+        note,
+        loudness,
+        step,
+        length: held,
+        legato,
+        articulation,
+      } = planned
       const when = index + (step - place)
       const roundEnd = looping ? index - place + length : Infinity
+      const gateScale =
+        articulation === 'staccato'
+          ? 0.45
+          : articulation === 'tenuto'
+            ? 0.98
+            : 1
+      const shapedLoudness =
+        articulation === 'accent'
+          ? loudness > 1
+            ? Math.min(127, Math.round(loudness + 19))
+            : Math.min(1, loudness + 0.15)
+          : loudness
+      // Fingered legato extends gate slightly past the next onset (~18ms)
+      // so mono synths glide pitch without retriggering their envelopes.
+      const legatoOverlapSteps =
+        legato === true
+          ? seconds > 0
+            ? Math.min(0.35, 0.018 / seconds)
+            : 0.15
+          : 0
+      // Subtle laid-back backbeat pocket on beats 2 & 4 snare (38) / clap (39).
+      const isBackbeatSnare =
+        backbeatDelaySec > 0 &&
+        part === 'drums' &&
+        (note === 38 || note === 39) &&
+        place % 8 === 4
+      const backbeatOffsetSteps =
+        isBackbeatSnare && seconds > 0
+          ? Math.min(0.25, backbeatDelaySec / seconds)
+          : 0
+      const strumIndex = chordStrumOrder.get(planned) ?? 0
+      const strumOffsetSec = Math.min(0.024, strumIndex * chordStrumSec)
+      const strumOffsetSteps =
+        strumOffsetSec > 0 && seconds > 0
+          ? Math.min(3, strumOffsetSec / seconds)
+          : 0
+      const whenShifted = when + backbeatOffsetSteps + strumOffsetSteps
       const playing = {
         part,
         note,
         at: 0,
-        end: Math.min(when + held, roundEnd),
+        end: Math.min(
+          whenShifted + held * gateScale + legatoOverlapSteps,
+          roundEnd
+        ),
       }
-      change(when, (time) => {
+      change(whenShifted, (time) => {
         for (const stale of sounding) {
           if (stale.part === part && stale.note === note) {
             end(stale, Math.max(time, stale.at))
@@ -112,7 +190,14 @@ export function createSequencer(
         }
         playing.at = time
         sounding.add(playing)
-        to.play({ kind: 'on', part, at: time, note, loudness })
+        to.play({
+          kind: 'on',
+          part,
+          at: time,
+          note,
+          loudness: shapedLoudness,
+          ...(legato === true && { legato: true }),
+        })
       })
       change(playing.end, (time) => end(playing, time))
     }
@@ -125,10 +210,23 @@ export function createSequencer(
   const leave = clock.listen({ onStep, onStop: endAll })
 
   return {
-    load(clips, { loop = true, from = 0 } = {}) {
-      ;({ steps, length } = lineUp(clips))
+    load(
+      clips,
+      {
+        loop = true,
+        from = 0,
+        backbeatDelayMs = 0,
+        chordStrumMs = 0,
+        meter,
+      } = {}
+    ) {
+      const stepsPerBar =
+        meter?.stepsPerBar ?? clips[0]?.meter?.stepsPerBar ?? STEPS_PER_BAR
+      ;({ steps, length } = lineUp(clips, stepsPerBar))
       looping = loop
-      first = from * STEPS_PER_BAR
+      first = from * stepsPerBar
+      backbeatDelaySec = Math.max(0, backbeatDelayMs) / 1000
+      chordStrumSec = Math.max(0, chordStrumMs) / 1000
     },
     dispose() {
       leave()

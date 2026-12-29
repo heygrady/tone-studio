@@ -138,6 +138,29 @@ export function createVoice(
     start(at, note, strength, slide = 0) {
       slideTo(at, note, slide)
       started = at
+      const { pitchEnv } = profile
+      if (
+        pitchEnv !== undefined &&
+        slide === 0 &&
+        pitchEnv.amount !== 0 &&
+        pitchEnv.decay > 0
+      ) {
+        const mult = 2 ** (pitchEnv.amount / 12)
+        const baseHz = hz(note)
+        for (const [source, pitch] of [
+          [saws, baseHz],
+          [sub, baseHz / 2],
+          [shimmer, baseHz * 2],
+        ] as const) {
+          if (source === undefined) continue
+          source.frequency.cancelScheduledValues(at)
+          source.frequency.setValueAtTime(pitch * mult, at)
+          source.frequency.exponentialRampToValueAtTime(
+            pitch,
+            at + pitchEnv.decay
+          )
+        }
+      }
       const vel = Math.min(1, Math.max(0, strength / 127))
       const filterVel =
         velocityFilter > 0

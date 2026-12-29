@@ -61,6 +61,8 @@ const SHORT_LABELS: Readonly<Record<DjStationId, string>> = {
   'deep-space': 'Deep Space',
   'solar-flare': 'Solar Flare',
   'forge-dark': 'Forge Dark',
+  'french-disco': 'French Disco',
+  'space-prog': 'Space Prog',
 }
 
 function toUiStation(station: EngineStation): DjStation {
@@ -104,6 +106,7 @@ export interface DjSectionSpan {
 export interface DjTrack {
   readonly index: number
   readonly seed: string
+  readonly stationId: DjStationId
   readonly sheet: SongSheet
   readonly style: StyleName
   readonly form: FormName
@@ -122,6 +125,7 @@ export interface DjTrack {
 export interface DjSnapshot {
   readonly raw: EngineSnapshot
   readonly station: DjStation
+  readonly autoRotate: EngineSnapshot['autoRotate']
   readonly barsPerTrack: number
   readonly barInTrack: number
   readonly totalBars: number
@@ -138,6 +142,7 @@ export interface DjTelemetryEvent {
   readonly kind: 'sounds-bad' | 'sounds-good'
   readonly tags: readonly DjTelemetryTag[]
   readonly note?: string | undefined
+  readonly replayCommand: string
   readonly track: {
     readonly index: number
     readonly name: string
@@ -189,11 +194,16 @@ function extractActivePatterns(
       map[part] = layer
     } else if (Array.isArray(layer) && layer.length > 0) {
       map[part] = String(layer[0])
-    } else if (typeof layer === 'object' && 'pattern' in layer) {
-      const pattern = (layer as { pattern?: unknown }).pattern
-      if (typeof pattern === 'string') map[part] = pattern
-      else if (Array.isArray(pattern) && pattern.length > 0) {
-        map[part] = String(pattern[0])
+    } else if (typeof layer === 'object') {
+      const patterns =
+        'patterns' in layer
+          ? (layer as { patterns?: unknown }).patterns
+          : 'pattern' in layer
+            ? (layer as { pattern?: unknown }).pattern
+            : undefined
+      if (typeof patterns === 'string') map[part] = patterns
+      else if (Array.isArray(patterns) && patterns.length > 0) {
+        map[part] = String(patterns[0])
       }
     }
   }
@@ -201,10 +211,14 @@ function extractActivePatterns(
 }
 
 function toUiTrack(track: EngineTrack, station: EngineStation): DjTrack {
-  const arcIndex = station.arc.findIndex((step) => step.id === track.arcStep.id)
+  const trackStation = SESSION_DJ_STATIONS[track.stationId] ?? station
+  const arcIndex = trackStation.arc.findIndex(
+    (step) => step.id === track.arcStep.id
+  )
   return {
     index: track.index,
     seed: track.seed,
+    stationId: track.stationId,
     sheet: track.sheet,
     style: track.style,
     form: track.form,
@@ -221,10 +235,11 @@ function toUiTrack(track: EngineTrack, station: EngineStation): DjTrack {
   }
 }
 
-function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
+export function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
   return {
     raw: snap,
     station: toUiStation(snap.station),
+    autoRotate: snap.autoRotate,
     barsPerTrack: snap.barsPerTrack,
     barInTrack: snap.trackBarsPlayed,
     totalBars: snap.bar,
@@ -236,11 +251,42 @@ function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
   }
 }
 
+export function buildTelemetryEvent(
+  raw: EngineSnapshot,
+  payload: EngineTelemetryEvent,
+  tags: readonly DjTelemetryTag[],
+  note: string
+): DjTelemetryEvent {
+  const baseSeed = raw.current.seed.replace(/-track-\d+$/, '')
+  const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${baseSeed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
+  return {
+    id: payload.id,
+    at: payload.at,
+    kind: payload.kind,
+    tags,
+    ...(note.length > 0 && { note }),
+    replayCommand,
+    track: {
+      index: raw.current.index,
+      name: raw.current.sheet.name,
+      seed: raw.current.seed,
+      style: raw.current.style,
+      form: raw.current.form,
+      key: raw.current.key,
+      tempo: raw.current.tempo,
+      rig: raw.current.rigId,
+      transitionStyle: raw.current.transitionStyle,
+    },
+    payload,
+  }
+}
+
 export interface LiveDjController {
   readonly snapshot: () => DjSnapshot
   readonly onBar: (bar: number) => DjSnapshot
   readonly skipNext: () => DjSnapshot
   readonly setStation: (id: DjStationId) => DjSnapshot
+  readonly setAutoRotate: (enabled: boolean, everyTracks?: number) => DjSnapshot
   readonly setBarsPerTrack: (bars: number) => DjSnapshot
   readonly targetMoods: () => SoundMoods
   readonly recordTelemetry: (
@@ -260,6 +306,7 @@ export function createLiveDj(
     station: initialStationId,
     seed,
     barsPerTrack: initialBarsPerTrack,
+    autoRotate: { enabled: true, everyTracks: 3 },
   })
 
   return {
@@ -275,6 +322,8 @@ export function createLiveDj(
       // new station's sound enters on the next phrase boundary.
       return toUiSnapshot(dj.skipNext())
     },
+    setAutoRotate: (enabled, everyTracks) =>
+      toUiSnapshot(dj.setAutoRotate(enabled, everyTracks)),
     setBarsPerTrack: (bars) => toUiSnapshot(dj.setBarsPerTrack(bars)),
     targetMoods: () => {
       const m = dj.targetMoods()
@@ -293,12 +342,15 @@ export function createLiveDj(
         ...(typeof window !== 'undefined' && { url: window.location.href }),
         ...(liveState !== undefined && { liveState }),
       })
+      const baseSeed = raw.current.seed.replace(/-track-\d+$/, '')
+      const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${baseSeed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
       return {
         id: payload.id,
         at: payload.at,
         kind: payload.kind,
         tags,
         ...(note.length > 0 && { note }),
+        replayCommand,
         track: {
           index: raw.current.index,
           name: raw.current.sheet.name,

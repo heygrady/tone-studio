@@ -1,6 +1,6 @@
 import type { Rng } from '@heygrady/tone-math'
 import type { StyleName } from './reinterpretSheet.js'
-import type { SectionRole } from './types.js'
+import type { SectionMoment, SectionRole } from './types.js'
 
 /** Built-in declarative macro-form blueprints for 64-bar assembled songs. */
 export const FORM_NAMES = [
@@ -25,22 +25,26 @@ export interface FormSectionSpec {
   readonly name: string
   /** Semantic structural role driving risers, impacts, and pocket drops. */
   readonly role: SectionRole
+  /** Optional declarative producer moment (`bass-solo`, `drum-break`, etc.). */
+  readonly moment?: SectionMoment
   /** Section length in bars. */
   readonly bars: number
   /** Harmonic progression role to pick from the library. */
   readonly harmonyRole: HarmonyRole
   /** Drum density/feel for this section. */
-  readonly drums: 'none' | 'calm' | 'core'
+  readonly drums: 'none' | 'calm' | 'verse' | 'build' | 'core' | 'chorus'
   /** Optional pre-drop drum breath length (bars dropped from the end of drums). */
   readonly drumBreathBars?: number
+  /** Explicitly opt into a rising pre-drop snare/tom roll on the final bar of a build. */
+  readonly preDropRoll?: boolean
   /** Whether fills play in this section (and optional slice size). */
   readonly fill: 'none' | 'intro' | 'break' | 'full'
   /** Bass layer style (`'intro-late'` enters halfway through the section). */
-  readonly bass: 'intro' | 'intro-late' | 'core'
+  readonly bass: 'intro' | 'intro-late' | 'verse' | 'core' | 'chorus'
   /** Chords layer style. */
-  readonly chords: 'intro' | 'core'
+  readonly chords: 'intro' | 'verse' | 'core' | 'chorus'
   /** Arpeggio layer style (`'intro-outro'` trims the final 2 bars). */
-  readonly arp: 'intro' | 'intro-outro' | 'core'
+  readonly arp: 'intro' | 'intro-outro' | 'verse' | 'core' | 'chorus'
   /** Which lead motifs play in this section. */
   readonly lead: 'none' | 'a' | 'b' | 'ab'
   /** Continuous mood envelopes for this section. */
@@ -63,7 +67,7 @@ export interface FormBlueprint {
   readonly sections: readonly FormSectionSpec[]
 }
 
-/** All four built-in declarative 64-bar song forms. */
+/** All eight built-in declarative 64-bar song forms. */
 export const FORMS: Record<FormName, FormBlueprint> = {
   progressive: {
     name: 'progressive',
@@ -97,8 +101,9 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         role: 'build',
         bars: 8,
         harmonyRole: 'tension',
-        drums: 'core',
+        drums: 'build',
         drumBreathBars: 2,
+        preDropRoll: true,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -119,7 +124,6 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -158,10 +162,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'peak',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -251,7 +255,6 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         bars: 16,
         harmonyRole: 'tension',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -310,14 +313,14 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'chorus-b',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
-        drums: 'core',
-        drumBreathBars: 2,
+        drums: 'chorus',
         fill: 'full',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'chorus',
+        chords: 'chorus',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
           energy: [0.48, 0.9],
@@ -472,7 +475,6 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -493,7 +495,6 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         bars: 8,
         harmonyRole: 'tension',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -511,9 +512,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'drop-break',
         role: 'breakdown',
+        moment: 'drum-break',
         bars: 4,
         harmonyRole: 'resolve',
-        drums: 'none',
+        drums: 'core',
         fill: 'break',
         bass: 'intro',
         chords: 'intro',
@@ -531,10 +533,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'peak',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -603,11 +605,11 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         role: 'verse',
         bars: 16,
         harmonyRole: 'resolve',
-        drums: 'core',
+        drums: 'verse',
         fill: 'break',
-        bass: 'core',
-        chords: 'intro',
-        arp: 'core',
+        bass: 'verse',
+        chords: 'verse',
+        arp: 'verse',
         lead: 'a',
         moods: {
           energy: [0.54, 0.62],
@@ -621,9 +623,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'pre-chorus',
         role: 'build',
+        moment: 'stop-time',
         bars: 4,
         harmonyRole: 'tension',
-        drums: 'core',
+        drums: 'build',
         drumBreathBars: 1,
         fill: 'full',
         bass: 'core',
@@ -644,18 +647,17 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         role: 'peak',
         bars: 16,
         harmonyRole: 'period',
-        drums: 'core',
-        drumBreathBars: 2,
+        drums: 'chorus',
         fill: 'full',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'chorus',
+        chords: 'chorus',
+        arp: 'chorus',
         lead: 'b',
         moods: {
-          energy: [0.86, 0.94],
-          density: [0.9, 0.96],
-          brightness: [0.74, 0.82],
-          space: [0.46, 0.4],
+          energy: [0.86, 0.9],
+          density: [0.9, 0.94],
+          brightness: [0.74, 0.8],
+          space: [0.46, 0.44],
           tensionDelta: 0.14,
           variation: 0.5,
         },
@@ -663,6 +665,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'breakdown',
         role: 'breakdown',
+        moment: 'bass-solo',
         bars: 4,
         harmonyRole: 'resolve',
         drums: 'none',
@@ -672,10 +675,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro',
         lead: 'none',
         moods: {
-          energy: [0.62, 0.44],
-          density: [0.62, 0.44],
-          brightness: [0.56, 0.4],
-          space: [0.74, 0.9],
+          energy: [0.68, 0.64],
+          density: [0.68, 0.6],
+          brightness: [0.6, 0.54],
+          space: [0.68, 0.8],
           tensionDelta: 0.06,
           variation: 0.2,
         },
@@ -683,20 +686,20 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'chorus-b',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
-        drums: 'core',
-        drumBreathBars: 2,
+        drums: 'chorus',
         fill: 'full',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'chorus',
+        chords: 'chorus',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
-          energy: [0.9, 0.98],
-          density: [0.92, 0.98],
-          brightness: [0.78, 0.86],
-          space: [0.44, 0.38],
+          energy: [0.86, 0.96],
+          density: [0.88, 0.98],
+          brightness: [0.74, 0.86],
+          space: [0.48, 0.38],
           tensionDelta: 0.18,
           variation: 0.55,
         },
@@ -735,11 +738,11 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         role: 'verse',
         bars: 16,
         harmonyRole: 'resolve',
-        drums: 'core',
+        drums: 'verse',
         fill: 'break',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'verse',
+        chords: 'verse',
+        arp: 'verse',
         lead: 'a',
         moods: {
           energy: [0.64, 0.74],
@@ -755,18 +758,17 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         role: 'peak',
         bars: 16,
         harmonyRole: 'period',
-        drums: 'core',
-        drumBreathBars: 2,
+        drums: 'chorus',
         fill: 'full',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'chorus',
+        chords: 'chorus',
+        arp: 'chorus',
         lead: 'b',
         moods: {
-          energy: [0.84, 0.92],
-          density: [0.88, 0.94],
-          brightness: [0.72, 0.8],
-          space: [0.46, 0.42],
+          energy: [0.84, 0.88],
+          density: [0.88, 0.92],
+          brightness: [0.72, 0.78],
+          space: [0.46, 0.44],
           tensionDelta: 0.14,
           variation: 0.45,
         },
@@ -774,6 +776,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'bridge',
         role: 'breakdown',
+        moment: 'bass-solo',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'calm',
@@ -783,10 +786,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro-outro',
         lead: 'none',
         moods: {
-          energy: [0.58, 0.4],
-          density: [0.58, 0.42],
-          brightness: [0.52, 0.38],
-          space: [0.78, 0.92],
+          energy: [0.66, 0.62],
+          density: [0.66, 0.58],
+          brightness: [0.58, 0.52],
+          space: [0.68, 0.82],
           tensionDelta: 0.06,
           variation: 0.25,
         },
@@ -794,20 +797,20 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'peak',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
         arp: 'core',
         lead: 'ab',
         moods: {
-          energy: [0.88, 0.96],
-          density: [0.92, 0.98],
-          brightness: [0.76, 0.84],
-          space: [0.44, 0.38],
+          energy: [0.84, 0.96],
+          density: [0.88, 0.98],
+          brightness: [0.72, 0.84],
+          space: [0.48, 0.38],
           tensionDelta: 0.18,
           variation: 0.55,
         },
@@ -885,20 +888,20 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'climax',
         role: 'peak',
+        moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
-        drums: 'core',
-        drumBreathBars: 2,
+        drums: 'chorus',
         fill: 'full',
-        bass: 'core',
-        chords: 'core',
-        arp: 'core',
+        bass: 'chorus',
+        chords: 'chorus',
+        arp: 'chorus',
         lead: 'ab',
         moods: {
-          energy: [0.84, 0.96],
-          density: [0.88, 0.96],
-          brightness: [0.74, 0.86],
-          space: [0.58, 0.5],
+          energy: [0.84, 0.92],
+          density: [0.88, 0.94],
+          brightness: [0.74, 0.84],
+          space: [0.58, 0.52],
           tensionDelta: 0.2,
           variation: 0.5,
         },
@@ -915,10 +918,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro-outro',
         lead: 'none',
         moods: {
-          energy: [0.68, 0.28],
-          density: [0.68, 0.3],
-          brightness: [0.62, 0.32],
-          space: [0.68, 0.96],
+          energy: [0.72, 0.3],
+          density: [0.72, 0.32],
+          brightness: [0.64, 0.32],
+          space: [0.66, 0.96],
           tensionDelta: 0,
           variation: 0.2,
         },
@@ -998,7 +1001,6 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         bars: 16,
         harmonyRole: 'period',
         drums: 'core',
-        drumBreathBars: 2,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -1078,6 +1080,13 @@ const STYLE_FORMS: Record<StyleName, readonly FormName[]> = {
     'driving-opener',
     'pre-chorus-drop',
     'cinematic-build',
+  ],
+  disco: ['verse-chorus', 'progressive', 'driving-opener', 'pre-chorus-drop'],
+  'space-prog': [
+    'cinematic-build',
+    'ambient-drift',
+    'progressive',
+    'halftime-bridge',
   ],
 }
 

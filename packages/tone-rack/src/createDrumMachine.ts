@@ -22,11 +22,26 @@ const DECAY_REACH = 2.5
 /** Seconds that a drum takes to stop when another one cuts it off. */
 const CHOKE = 0.01
 /** Seconds that the kick holds other sounds down. */
-const PUSH = { attack: 0.012, decay: 0.45 }
-/** Deterministic round-robin pitch/timbre nuance for hi-hat hits (±4%). */
-const HAT_RR_RATE = [1, 1.04, 0.96, 1.02] as const
-/** Deterministic round-robin gain nuance for hi-hat hits (±5%). */
-const HAT_RR_GAIN = [1, 0.95, 1.04, 0.97] as const
+const PUSH = { attack: 0.008, decay: 0.18 }
+/** Deterministic round-robin pitch/timbre nuance for percussion hits (±3%). */
+const RR_RATE = [1, 1.03, 0.97, 1.015] as const
+/** Deterministic round-robin gain nuance for percussion hits (±4%). */
+const RR_GAIN = [1, 0.96, 1.035, 0.975] as const
+/** Voices that receive deterministic anti-machine-gun round-robin variation. */
+const RR_VOICES = new Set([
+  'hat',
+  'open',
+  'snare',
+  'clap',
+  'shaker',
+  'tamb',
+  'rim',
+  'tomhi',
+  'tommid',
+  'tomlo',
+])
+/** Loudness threshold below which snare plays its darker, tighter ghost buffer. */
+const SNARE_SOFT_THRESHOLD = 72
 /** Hard upper bound on concurrent one-shot drum hit sources (strict O(1) memory). */
 const MAX_ACTIVE_HITS = 16
 
@@ -40,7 +55,7 @@ export interface DrumInstrument extends Instrument {
 
 /**
  * A drum machine: plays a sample for each note. A note has no end, because a drum
- * rings for as long as it does. A closed hat cuts an open one off.
+ * rings for as long as it does. A closed hat cuts all open ones off.
  */
 export function createDrumMachine(profile: DrumProfile): DrumInstrument {
   const color = createColor()
@@ -63,13 +78,14 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
           pan,
           place,
           sample: undefined as Tone.ToneAudioBuffer | undefined,
+          softSample: undefined as Tone.ToneAudioBuffer | undefined,
           longer: 1,
+          hitCount: 0,
         },
       ]
     })
   )
-  let openHat: Tone.ToneBufferSource | undefined
-  let hatHitCount = 0
+  const activeOpenHats = new Set<Tone.ToneBufferSource>()
   const activeHits = new Set<Tone.ToneBufferSource>()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
@@ -101,20 +117,49 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       const { voice, place } = pad
       if (pad.sample === undefined || pad.longer !== longer) {
         pad.sample?.dispose()
+        pad.softSample?.dispose()
+        const drum = profile.drums[voice]
         pad.sample = Tone.ToneAudioBuffer.fromArray(
-          makeDrum(profile.drums[voice], sampleRate, longer)
+          makeDrum(drum, sampleRate, longer)
         )
+        if (voice === 'snare') {
+          // Soft ghost snare buffer: shorter decay and darker upper band.
+          const softDrum = {
+            ...drum,
+            layers: drum.layers.map((layer) => ({
+              ...layer,
+              decay: layer.decay * 0.65,
+              ...(layer.gate !== undefined && { gate: layer.gate * 0.55 }),
+              ...(layer.source === 'noise' && {
+                below: Math.min(layer.below ?? 3200, 3200),
+              }),
+            })),
+          }
+          pad.softSample = Tone.ToneAudioBuffer.fromArray(
+            makeDrum(softDrum, sampleRate, longer)
+          )
+        } else {
+          pad.softSample = undefined
+        }
         pad.longer = longer
       }
-      const isHat = voice === 'hat' || voice === 'open'
-      const rrSlot = isHat ? hatHitCount++ % HAT_RR_RATE.length : 0
-      const playbackRate = isHat ? (HAT_RR_RATE[rrSlot] ?? 1) : 1
-      const rrGain = isHat ? (HAT_RR_GAIN[rrSlot] ?? 1) : 1
+      const useRr = RR_VOICES.has(voice)
+      const rrSlot = useRr ? pad.hitCount++ % RR_RATE.length : 0
+      const velNorm = Math.min(1, Math.max(0, loudness / 127))
+      const velTilt = useRr ? 0.96 + 0.04 * velNorm : 1
+      const playbackRate = (useRr ? (RR_RATE[rrSlot] ?? 1) : 1) * velTilt
+      const rrGain = useRr ? (RR_GAIN[rrSlot] ?? 1) : 1
+      const buffer =
+        voice === 'snare' &&
+        loudness < SNARE_SOFT_THRESHOLD &&
+        pad.softSample !== undefined
+          ? pad.softSample
+          : pad.sample
       while (activeHits.size >= MAX_ACTIVE_HITS) {
         const oldest = activeHits.values().next().value
         if (oldest === undefined) break
         activeHits.delete(oldest)
-        if (openHat === oldest) openHat = undefined
+        activeOpenHats.delete(oldest)
         oldest.onended = () => {}
         try {
           oldest.stop(at)
@@ -124,7 +169,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         disposeNode(oldest)
       }
       const hit = new Tone.ToneBufferSource({
-        url: pad.sample,
+        url: buffer,
         fadeOut: CHOKE,
         playbackRate,
       }).connect(place ?? color.input)
@@ -132,14 +177,22 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
       activeHits.add(hit)
       hit.onended = () => {
         activeHits.delete(hit)
-        if (openHat === hit) openHat = undefined
+        activeOpenHats.delete(hit)
         disposeNode(hit)
       }
-      hit.start(at, 0, undefined, (loudness / 110) ** 1.6 * rrGain)
+      hit.start(at, 0, undefined, (loudness / 127) ** 1.6 * rrGain)
 
-      if (voice === 'hat') openHat?.stop(at)
-      if (voice === 'hat' || voice === 'open') {
-        openHat = voice === 'open' ? hit : undefined
+      if (voice === 'hat') {
+        for (const open of activeOpenHats) {
+          try {
+            open.stop(at)
+          } catch {
+            // Ignore if already stopped.
+          }
+        }
+        activeOpenHats.clear()
+      } else if (voice === 'open') {
+        activeOpenHats.add(hit)
       }
       if (voice === 'kick') trigger.triggerAttack(at)
     },
@@ -154,11 +207,13 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         disposeNode(hit)
       }
       activeHits.clear()
-      openHat = undefined
+      activeOpenHats.clear()
       color.dispose()
       for (const pad of pads.values()) {
         pad.sample?.dispose()
         pad.sample = undefined
+        pad.softSample?.dispose()
+        pad.softSample = undefined
         if (pad.place) disposeNode(pad.place)
       }
       for (const node of [highs, trigger, output]) disposeNode(node)

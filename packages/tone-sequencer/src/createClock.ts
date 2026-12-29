@@ -1,4 +1,4 @@
-import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { METER_4_4, type MeterSpec } from '@heygrady/tone-midi'
 import { getContext } from 'tone'
 
 /** A sixteenth note, just before it is due. */
@@ -42,6 +42,8 @@ export interface ClockOptions {
    * never busy for longer, all is on time. Default: as much as Tone.js, 0.1
    */
   ahead?: number | undefined
+  /** Optional meter specification (defaults to `METER_4_4`). */
+  meter?: MeterSpec | undefined
 }
 
 /** Seconds until the first step, so that it is not late. */
@@ -56,9 +58,15 @@ const SHORTEST_AHEAD = 0.01
  * `lookAhead`. A game wants that short, so that its sounds come at once, and
  * music wants it long, so that a slow picture does not make it stumble.
  */
-export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
+export function createClock({
+  tempo,
+  ahead,
+  meter = METER_4_4,
+}: ClockOptions): ClockControl {
   const context = getContext()
   const listeners = new Set<ClockListener>()
+  const stepsPerBar = meter.stepsPerBar
+  const stepsPerBeat = meter.stepsPerBar / meter.beatsPerBar
   const present = () =>
     context.isOffline ? context.now() : context.immediate()
   const lead = Math.max(ahead ?? context.lookAhead, SHORTEST_AHEAD)
@@ -80,11 +88,11 @@ export function createClock({ tempo, ahead }: ClockOptions): ClockControl {
     }
     while (running && next !== undefined && next.at < now + lead) {
       const { index, at }: { index: number; at: number } = next
-      const bar = Math.floor(index / STEPS_PER_BAR)
-      const length = 60 / tempo(bar) / 4
+      const bar = Math.floor(index / stepsPerBar)
+      const length = 60 / tempo(bar) / stepsPerBeat
       next = { index: index + 1, at: at + length }
 
-      if (at < now - length * STEPS_PER_BAR) {
+      if (at < now - length * stepsPerBar) {
         // The page was asleep. Fast-forward algebraically in O(1) instead of
         // iterating one 16th note at a time across minutes/hours of silence.
         if (recent.length > 0) stopAll()

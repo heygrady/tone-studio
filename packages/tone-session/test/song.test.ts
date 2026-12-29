@@ -152,7 +152,7 @@ describe('the mix engineer', () => {
       (outrun.parts.lead?.channel.sends.reverb ?? 0) + 2
     )
     expect(late.parts.lead?.channel.sends.delay).toBeCloseTo(
-      (outrun.parts.lead?.channel.sends.delay ?? 0) + 2
+      (outrun.parts.lead?.channel.sends.delay ?? 0) + 3.5
     )
     expect(late.parts.chords?.channel.sends.reverb).toBeCloseTo(
       (outrun.parts.chords?.channel.sends.reverb ?? 0) + 2

@@ -3,6 +3,7 @@ import {
   assembleSong,
   compose,
   countBars,
+  PACKS,
   RANGES,
   readItems,
   startSong,
@@ -71,8 +72,18 @@ describe('assembleSong', () => {
       expect(countBars(sheet)).toBe(64)
 
       // Clean text format round-trip with zero validation problems.
+      const styleLib = PACKS[style]?.library
+      const combinedLib = styleLib
+        ? {
+            patterns: { ...outrun.library.patterns, ...styleLib.patterns },
+            progressions: {
+              ...outrun.library.progressions,
+              ...styleLib.progressions,
+            },
+          }
+        : outrun.library
       const text = writeItem(sheet)
-      const reading = readItems(text, outrun.library)
+      const reading = readItems(text, combinedLib)
       expect(reading.problems).toEqual([])
 
       // Plays cleanly with no illegal overlaps and every pitched note in range.
@@ -169,7 +180,7 @@ describe('assembleSong', () => {
     const cruise = nd.sections.find((s) => s.name === 'cruise')
     const breakdown = nd.sections.find((s) => s.name === 'breakdown')
     expect(build?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
-    expect(cruise?.layers.drums?.bars).toEqual({ from: 0, to: 14 })
+    expect(cruise?.layers.drums?.bars).toBeUndefined()
     expect(breakdown?.layers.drums?.bars).toEqual({ from: 0, to: 6 })
 
     const ambient = assembleSong(outrun.library, { style: 'ambient' }, 'calm')

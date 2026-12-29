@@ -8,12 +8,21 @@ export const DJ_STATION_IDS = [
   'deep-space',
   'solar-flare',
   'forge-dark',
+  'french-disco',
+  'space-prog',
 ] as const
 
 export type DjStationId = (typeof DJ_STATION_IDS)[number]
 
 /** Valid rig IDs scheduled by DJ stations. */
-export type DjRigId = 'nightdrive' | 'tron' | 'grid' | 'dreamwave' | 'outrun'
+export type DjRigId =
+  | 'nightdrive'
+  | 'tron'
+  | 'grid'
+  | 'dreamwave'
+  | 'outrun'
+  | 'french-disco'
+  | 'space-prog'
 
 /** One stage in a DJ station's repeating Journey Arc. */
 export interface JourneyStep {
@@ -65,7 +74,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'warmup',
         label: 'Sunset Warmup',
-        moods: { energy: 0.44, brightness: 0.5, space: 0.72 },
+        moods: { energy: 0.56, brightness: 0.54, space: 0.66 },
         tempoOffset: -4,
       },
       {
@@ -89,7 +98,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'cooldown',
         label: 'Velvet Cooldown',
-        moods: { energy: 0.48, brightness: 0.5, space: 0.74 },
+        moods: { energy: 0.54, brightness: 0.52, space: 0.7 },
         tempoOffset: -2,
       },
       {
@@ -124,7 +133,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'midnight',
         label: 'Midnight',
-        moods: { energy: 0.42, brightness: 0.44, space: 0.78 },
+        moods: { energy: 0.5, brightness: 0.46, space: 0.74 },
         tempoOffset: -4,
       },
       {
@@ -154,7 +163,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: '3am',
         label: '3 AM',
-        moods: { energy: 0.46, brightness: 0.4, space: 0.8 },
+        moods: { energy: 0.52, brightness: 0.44, space: 0.76 },
         tempoOffset: -4,
       },
     ],
@@ -164,7 +173,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'Tron Grid',
     description:
       'Hybrid orchestral-electronic journey with bowed strings, deep sub-drone, and cinematic brass.',
-    styles: ['grid', 'darksynth', 'ambient'],
+    styles: ['grid', 'darksynth', 'nightdrive'],
     rigs: ['tron', 'grid'],
     keys: [
       'C minor',
@@ -183,8 +192,8 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'boot',
         label: 'Boot Sequence',
-        moods: { energy: 0.36, brightness: 0.42, space: 0.82 },
-        tempoOffset: -8,
+        moods: { energy: 0.5, brightness: 0.46, space: 0.74 },
+        tempoOffset: -6,
       },
       {
         id: 'the-grid',
@@ -341,7 +350,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'Solar Flare',
     description:
       'Radiant starlight synthwave with shimmering arps, soaring leads, and bright Lydian harmonies.',
-    styles: ['starlight', 'dreamwave', 'outrun'],
+    styles: ['starlight', 'outrun', 'nightdrive'],
     rigs: ['dreamwave', 'outrun'],
     keys: [
       'C major',
@@ -359,7 +368,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'dawn',
         label: 'Dawn',
-        moods: { energy: 0.46, brightness: 0.64, space: 0.72 },
+        moods: { energy: 0.56, brightness: 0.66, space: 0.68 },
         tempoOffset: -4,
       },
       {
@@ -389,7 +398,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'afterglow',
         label: 'Afterglow',
-        moods: { energy: 0.5, brightness: 0.62, space: 0.78 },
+        moods: { energy: 0.56, brightness: 0.64, space: 0.72 },
         tempoOffset: -4,
       },
     ],
@@ -441,6 +450,123 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
         label: 'Ash',
         moods: { energy: 0.48, brightness: 0.3, space: 0.72 },
         tempoOffset: -6,
+      },
+    ],
+  },
+  'french-disco': {
+    id: 'french-disco',
+    name: 'French Disco',
+    description:
+      'Chic, Daft Punk, Parcels, and Todd Terje: crisp LinnDrum grooves, slap bass, auto-pan Rhodes, and AutoWah funk Strat.',
+    styles: ['disco'],
+    rigs: ['french-disco'],
+    keys: [
+      'A minor',
+      'D dorian',
+      'E minor',
+      'C major',
+      'F major',
+      'G major',
+      'G minor',
+      'D minor',
+    ],
+    baseTempo: 118,
+    tempoRange: [114, 124],
+    maxTempoStep: 4,
+    arc: [
+      {
+        id: 'velvet-floor',
+        label: 'Velvet Floor',
+        moods: { energy: 0.54, brightness: 0.58, space: 0.58 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'mirrorball',
+        label: 'Mirrorball',
+        moods: { energy: 0.68, brightness: 0.66, space: 0.52 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'paris-groove',
+        label: 'Paris Groove',
+        moods: { energy: 0.78, brightness: 0.74, space: 0.48 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'french-touch',
+        label: 'French Touch',
+        moods: { energy: 0.88, brightness: 0.8, space: 0.44 },
+        tempoOffset: 4,
+      },
+      {
+        id: 'champagne-break',
+        label: 'Champagne Break',
+        moods: { energy: 0.6, brightness: 0.62, space: 0.62 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'closing-strut',
+        label: 'Closing Strut',
+        moods: { energy: 0.72, brightness: 0.68, space: 0.56 },
+        tempoOffset: 0,
+      },
+    ],
+  },
+  'space-prog': {
+    id: 'space-prog',
+    name: 'Space Prog',
+    description:
+      '80s Pink Floyd-inspired space-prog synth-rock: slow Leslie Hammond B3, phaser Strat arpeggios, and soaring Gilmour lead through Muff and tape delay.',
+    styles: ['space-prog'],
+    rigs: ['space-prog'],
+    keys: [
+      'G minor',
+      'D dorian',
+      'E minor',
+      'A minor',
+      'C minor',
+      'G major',
+      'F lydian',
+    ],
+    baseTempo: 86,
+    tempoRange: [76, 100],
+    maxTempoStep: 6,
+    arc: [
+      {
+        id: 'breathe',
+        label: 'Breathe',
+        moods: { energy: 0.34, brightness: 0.42, space: 0.86 },
+        tempoOffset: -8,
+      },
+      {
+        id: 'shine-on',
+        label: 'Shine On',
+        moods: { energy: 0.48, brightness: 0.5, space: 0.82 },
+        tempoOffset: -4,
+      },
+      {
+        id: 'horizon',
+        label: 'Horizon',
+        moods: { energy: 0.58, brightness: 0.56, space: 0.76 },
+        tempoOffset: 0,
+      },
+      {
+        id: 'ascent',
+        label: 'Ascent',
+        moods: { energy: 0.74, brightness: 0.66, space: 0.7 },
+        tempoOffset: 6,
+      },
+      {
+        id: 'eclipse',
+        label: 'Eclipse',
+        moods: { energy: 0.52, brightness: 0.46, space: 0.88 },
+        tempoOffset: -2,
+      },
+      {
+        id: 'after-echo',
+        label: 'After Echo',
+        moods: { energy: 0.36, brightness: 0.4, space: 0.9 },
+        tempoOffset: -8,
       },
     ],
   },

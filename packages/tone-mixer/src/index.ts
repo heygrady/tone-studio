@@ -1,10 +1,78 @@
 /**
- * The console of the studio: sound in, sound out. It never sees a note.
- *
- * The instrument presets are in `@heygrady/tone-mixer/presets`.
+ * The console of the studio: channels, groups, returns, master, game bus,
+ * and adaptive DSP control primitives.
  *
  * @packageDocumentation
  */
 
-export * from './console/index.js'
-export * from './devices/index.js'
+export {
+  computeDuganGains,
+  createStemRider,
+  type Iso226Contour,
+  iso226ContourDb,
+  type StemRider,
+  type StemRiderOptions,
+} from './adaptive/index.js'
+export {
+  Channel,
+  type ChannelProps,
+  Console,
+  ConsoleEq,
+  type ConsoleEqProps,
+  type ConsoleEqSettings,
+  type ConsoleValue,
+  createMeter,
+  Ducker,
+  type DuckerProps,
+  GameMixBus,
+  type GameMixBusProps,
+  Group,
+  type GroupProps,
+  MASTER,
+  Master,
+  type MasterProps,
+  type Meter,
+  ParallelCrush,
+  type ParallelCrushProps,
+  ParallelGrit,
+  type ParallelGritProps,
+  PauseMuffle,
+  type PauseMuffleProps,
+  PreDelay,
+  type PreDelayProps,
+  type Reading,
+  Return,
+  type ReturnProps,
+  type StripProps,
+  useConsole,
+} from './console/index.js'
+export {
+  computeDeckTransition,
+  crossfaderToDeckGains,
+  DeckIsolator,
+  type DeckIsolatorProps,
+  DeckMixer,
+  type DeckMixerProps,
+  type DeckState,
+  DEFAULT_DECK_STATE,
+  type DjTransitionTrick,
+  type DualDeckMixState,
+} from './dj/index.js'
+export {
+  AutoWah,
+  type AutoWahMode,
+  type AutoWahProps,
+  Overdrive,
+  type OverdriveMode,
+  type OverdriveProps,
+  Phaser,
+  type PhaserProps,
+  Rotary,
+  type RotaryProps,
+  type RotarySpeed,
+  TapeDelay,
+  type TapeDelayProps,
+  type TapeDelaySubdivision,
+  Tremolo,
+  type TremoloProps,
+} from './pedals/index.js'

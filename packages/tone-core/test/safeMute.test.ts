@@ -25,21 +25,23 @@ function createMockChannel() {
 }
 
 describe('safeMute', () => {
-  test('muting ramps volume to negative infinity', () => {
+  test('muting ramps volume to finite silence floor (-100 dB) via safeRamp', () => {
     const channel = createMockChannel()
 
     safeMute(channel, true, -6)
 
     expect(channel.volume.cancelAndHoldAtTime).toHaveBeenCalledWith(mockNow)
-    expect(channel.volume.rampTo).toHaveBeenCalledWith(-Infinity, 0.008)
+    expect(channel.volume.rampTo).toHaveBeenCalledWith(-100, 0.008, mockNow)
   })
 
-  test('unmuting ramps volume to target value', () => {
+  test('unmuting ramps volume to target value via safeRamp and guards NaN', () => {
     const channel = createMockChannel()
 
     safeMute(channel, false, -6)
-
     expect(channel.volume.cancelAndHoldAtTime).toHaveBeenCalledWith(mockNow)
-    expect(channel.volume.rampTo).toHaveBeenCalledWith(-6, 0.008)
+    expect(channel.volume.rampTo).toHaveBeenCalledWith(-6, 0.008, mockNow)
+
+    safeMute(channel, false, Number.NaN)
+    expect(channel.volume.rampTo).toHaveBeenLastCalledWith(0, 0.008, mockNow)
   })
 })

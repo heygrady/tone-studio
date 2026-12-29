@@ -272,6 +272,20 @@ describe('dynamic transitions', () => {
     instant.transitionTo('third', { tempoBars: 0 })
     expect(instant.findTempo(7)).toBe(sampleSheet.tempo)
     expect(instant.findTempo(8)).toBe(third.tempo)
+
+    // Default tempoBars is tightened to 2 bars (no 8-bar post-cutover warp).
+    const tight = startSong([sampleSheet, third], outrun, 'tempo-default')
+    tight.compose({ from: 0, to: 4 })
+    tight.transitionTo('third')
+    expect(tight.findTempo(10)).toBe(third.tempo)
+
+    // preGlide finishes gliding before switchBar so Track B enters dead-on native tempo.
+    const pre = startSong([sampleSheet, third], outrun, 'tempo-preglide')
+    pre.compose({ from: 0, to: 4 })
+    pre.transitionTo('third', { tempoBars: 4, preGlide: true })
+    expect(pre.findTempo(4)).toBeCloseTo(sampleSheet.tempo)
+    expect(pre.findTempo(6)).toBeCloseTo((sampleSheet.tempo + third.tempo) / 2)
+    expect(pre.findTempo(8)).toBe(third.tempo)
   })
 
   it('replaces uncomposed future transitions when steering rapidly', () => {

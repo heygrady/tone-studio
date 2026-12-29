@@ -158,7 +158,7 @@ describe('errors', () => {
 })
 
 /** With this master level, the peaks are between the ceiling and clipping. */
-const PEAKS_AT_THE_CEILING = 5
+const PEAKS_AT_THE_CEILING = 7
 
 describe('observations', () => {
   it.each<[string, (session: Session) => void, RegExp]>([

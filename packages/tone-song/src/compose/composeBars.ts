@@ -8,6 +8,7 @@ import {
 } from '@heygrady/tone-midi'
 import { keyOf } from '../harmony/key.js'
 import { findPattern } from '../makeLibrary.js'
+import { RANGES } from '../ranges.js'
 import type {
   BarRange,
   Library,
@@ -15,17 +16,18 @@ import type {
   Pattern,
   PatternPart,
 } from '../types.js'
+import { applyPocketDrop, shouldPocketDrop } from './breathe.js'
+import { applyChordVoiceWeighting, composeChords } from './composeChords.js'
 import {
-  applyPocketDrop,
-  duckArpUnderLead,
-  shouldPocketDrop,
-} from './breathe.js'
-import { composeChords } from './composeChords.js'
-import { addFill, composeDrums, land } from './composeDrums.js'
-import { composeTune } from './composeTune.js'
+  addFill,
+  buildPreDropRoll,
+  composeDrums,
+  land,
+} from './composeDrums.js'
+import { applyArpArticulation, composeTune } from './composeTune.js'
 import { composeEffects } from './effects.js'
 import {
-  hocketArpAroundLead,
+  coordinateArpWithLead,
   interlockChordsUnderLead,
   lockBassToKick,
 } from './interlock.js'
@@ -57,7 +59,8 @@ function composePart(
   planner: Planner,
   library: Library,
   varies: boolean,
-  effects: boolean
+  effects: boolean,
+  deferChordWeighting = false
 ): ClipNote[] {
   const { place, bars: phrase, picks } = plan
   if (part === 'effects') {
@@ -84,9 +87,18 @@ function composePart(
     const change = varies
       ? findChange(part, pass, section, makeDice(seed, section.name, round))
       : undefined
-    if (part === 'drums') return composeDrums(pattern, pass, section, change)
+    if (part === 'drums')
+      return composeDrums(pattern, pass, section, change, effects)
     return part === 'chords'
-      ? composeChords(pattern, pass, section, heard, spans, change)
+      ? composeChords(
+          pattern,
+          pass,
+          section,
+          heard,
+          spans,
+          change,
+          effects && !deferChordWeighting
+        )
       : composeTune(
           part,
           pattern,
@@ -95,29 +107,64 @@ function composePart(
           heard,
           spans,
           keyOf(sheet),
-          change
+          change,
+          effects
         )
   }
 
   const notes = playLayer()
   if (part !== 'drums') return notes
   const fill = usePattern('fill', plan, library)
-  return fill && bar >= phrase.to - fill.bars.length
-    ? addFill(notes, fill, phrase, section)
-    : notes
+  const drumsLayer = section.layers.drums
+  const inDrumBreath =
+    drumsLayer !== undefined && bar >= barsOf(section, drumsLayer).to
+  // For `build` sections on their final bar, fire a rising pre-drop snare/tom roll
+  // when explicitly requested (`section.preDropRoll`) or when no fill covers a
+  // non-breathing build. Intentional `drumBreathBars` silence is respected unless
+  // `preDropRoll: true` opts into a roll.
+  if (
+    effects &&
+    section.role === 'build' &&
+    bar === section.bars - 1 &&
+    (section.preDropRoll === true || (!inDrumBreath && !fill))
+  ) {
+    return buildPreDropRoll(bar)
+  }
+  if (effects && section.role === 'build' && inDrumBreath) return notes
+  const withFill =
+    fill && bar >= phrase.to - fill.bars.length
+      ? addFill(notes, fill, phrase, section, effects)
+      : notes
+  return withFill
 }
 
-/** The hit that a fill in the bar before leads to, in steps of the section. */
+/** The hit that a fill in the bar before (or a fresh peak/chorus entry) leads to, in steps of the section. */
 function findLanding(
   bar: number,
   { place }: PhrasePlan,
   planner: Planner,
-  library: Library
+  library: Library,
+  guaranteePeakCrash = false
 ): ClipNote | undefined {
   const before = planner.findPlan(bar - 1)
-  if (!before || bar !== before.place.start + before.bars.to) return
-  const lands = usePattern('fill', before, library)?.lands
-  return lands && land(lands, place.section, bar - place.start)
+  if (before && bar === before.place.start + before.bars.to) {
+    const lands = usePattern('fill', before, library)?.lands
+    if (lands) return land(lands, place.section, bar - place.start)
+  }
+  // Guarantee a crash/ride landing on bar 1 of peak/chorus or final-chorus-lift sections.
+  if (
+    guaranteePeakCrash &&
+    bar === place.start &&
+    (place.section.role === 'peak' ||
+      place.section.moment === 'final-chorus-lift')
+  ) {
+    const voice =
+      place.sheet.style === 'dreamwave' || place.sheet.style === 'ambient'
+        ? 'ride'
+        : 'crash'
+    return land(voice, place.section, 0)
+  }
+  return undefined
 }
 
 /**
@@ -128,6 +175,44 @@ function findLanding(
  * @param moods - What the game wants, for all phrases that nobody has asked for yet
  */
 const KICK_NOTE: number = DRUM_NOTES.kick
+
+/**
+ * When the chord root changes at the next barline, insert a quiet passing/5th
+ * approach pickup at step 14 (clamped to `RANGES.bass`).
+ */
+export function addBassApproachNote(
+  notes: readonly ClipNote[],
+  barStart: number,
+  currentRootPc: number,
+  nextRootPc: number
+): ClipNote[] {
+  if (notes.length === 0 || currentRootPc === nextRootPc) return [...notes]
+  const approachStep = barStart + 14
+  const barEnd = barStart + STEPS_PER_BAR
+  if (notes.some((n) => n.step >= approachStep && n.step < barEnd)) {
+    return [...notes]
+  }
+  const anchor = notes.at(-1)
+  if (!anchor) return [...notes]
+  const fifthPc = (nextRootPc + 7) % 12
+  const baseOct = Math.floor(anchor.note / 12) * 12
+  let approachPitch = baseOct + fifthPc
+  if (approachPitch > RANGES.bass.high) approachPitch -= 12
+  if (approachPitch < RANGES.bass.low) approachPitch += 12
+  const trimmed: ClipNote[] = notes.map((n) =>
+    n.step + n.length > approachStep
+      ? { ...n, length: Math.max(1, approachStep - n.step) }
+      : n
+  )
+  trimmed.push({
+    step: approachStep,
+    length: 2,
+    note: approachPitch,
+    loudness: Math.max(36, Math.round(anchor.loudness * 0.72)),
+    legato: true,
+  })
+  return trimmed
+}
 
 export function composeBars(
   planner: Planner,
@@ -150,39 +235,76 @@ export function composeBars(
     const txStyle = tx.style ?? 'riser-drop'
     const isPreSwitch =
       tx.barsToNext !== undefined && tx.barsToNext >= 1 && tx.barsToNext <= 2
-    const landing = findLanding(bar, plan, planner, library)
-    const fill = breathe ? usePattern('fill', plan, library) : undefined
+    const landing = findLanding(bar, plan, planner, library, effects)
+    const fill =
+      breathe || effects ? usePattern('fill', plan, library) : undefined
+    const drumsLayer = plan.place.section.layers.drums
+    const drumsHeard = drumsLayer
+      ? barsOf(plan.place.section, drumsLayer)
+      : undefined
+    const hasDrumBreath =
+      drumsHeard !== undefined && drumsHeard.to < plan.place.section.bars
+    const preDropRollActive =
+      effects &&
+      plan.place.section.role === 'build' &&
+      inSection === plan.place.section.bars - 1 &&
+      (plan.place.section.preDropRoll === true || (!hasDrumBreath && !fill))
     const pocketDrop =
       breathe &&
       shouldPocketDrop(
         { ...plan.place, bar: inSection },
         planner.nextSection(plan.place),
-        fill
+        fill,
+        preDropRollActive
       )
-    const leadInBar = needLeadEarly
-      ? composePart(
-          'lead',
-          inSection,
-          plan,
-          planner,
-          library,
-          varies,
-          effects
-        ).filter(
-          ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
-        )
+    const leadAll = needLeadEarly
+      ? composePart('lead', inSection, plan, planner, library, varies, effects)
+      : []
+    const leadInBar = leadAll.filter(
+      ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
+    )
+    // Cross-bar lead context includes ties overlapping from the previous bar
+    // (including across phrase boundaries) so interlock & breathe see pickups.
+    const leadContext = needLeadEarly
+      ? (() => {
+          const ctx = leadAll.filter(
+            ({ step, length }) =>
+              step + length > barStart && step < barStart + STEPS_PER_BAR
+          )
+          if (bar > 0) {
+            const prevPlan = planner.findPlan(bar - 1, from, moods)
+            if (prevPlan && prevPlan !== plan) {
+              const prevInSection = bar - 1 - prevPlan.place.start
+              const prevBarEnd = (prevInSection + 1) * STEPS_PER_BAR
+              const prevLead = composePart(
+                'lead',
+                prevInSection,
+                prevPlan,
+                planner,
+                library,
+                varies,
+                effects
+              )
+              for (const n of prevLead) {
+                if (n.step + n.length > prevBarEnd) {
+                  ctx.push({
+                    ...n,
+                    step: barStart - (prevBarEnd - n.step),
+                  })
+                }
+              }
+            }
+          }
+          return ctx
+        })()
+      : []
+
+    const drumsAll = interlock
+      ? composePart('drums', inSection, plan, planner, library, varies, effects)
       : []
     const drumsInBar = interlock
       ? (() => {
-          const d = composePart(
-            'drums',
-            inSection,
-            plan,
-            planner,
-            library,
-            varies,
-            effects
-          ).filter(
+          const d = drumsAll.filter(
             ({ step }) => step >= barStart && step < barStart + STEPS_PER_BAR
           )
           if (landing) {
@@ -192,6 +314,41 @@ export function composeBars(
             d.splice(same === -1 ? 0 : same, same === -1 ? 0 : 1, landing)
           }
           return d
+        })()
+      : []
+    // Cross-bar drums context includes next-bar beat-1 kicks so `lockBassToKick`
+    // trims held bass tails and approach notes cleanly before the downbeat kick.
+    const drumsContext = interlock
+      ? (() => {
+          const nextBarStart = barStart + STEPS_PER_BAR
+          const ctx = [...drumsInBar]
+          const nextInSame = drumsAll.filter(
+            (n) => n.note === KICK_NOTE && n.step === nextBarStart
+          )
+          if (nextInSame.length > 0) {
+            ctx.push(...nextInSame)
+          } else {
+            const nextPlan = planner.findPlan(bar + 1, from, moods)
+            if (nextPlan) {
+              const nextInSection = bar + 1 - nextPlan.place.start
+              const nextSecBarStart = nextInSection * STEPS_PER_BAR
+              const nextDrums = composePart(
+                'drums',
+                nextInSection,
+                nextPlan,
+                planner,
+                library,
+                varies,
+                effects
+              )
+              for (const n of nextDrums) {
+                if (n.note === KICK_NOTE && n.step === nextSecBarStart) {
+                  ctx.push({ ...n, step: nextBarStart })
+                }
+              }
+            }
+          }
+          return ctx
         })()
       : []
 
@@ -208,25 +365,82 @@ export function composeBars(
                 planner,
                 library,
                 varies,
-                effects
+                effects,
+                interlock
               ).filter(
                 ({ step }) =>
                   step >= barStart && step < barStart + STEPS_PER_BAR
               )
       if (interlock && part === 'chords') {
-        inBar = interlockChordsUnderLead(inBar, leadInBar)
+        inBar = interlockChordsUnderLead(inBar, leadContext)
+        if (effects) {
+          inBar = applyChordVoiceWeighting(inBar)
+        }
       }
-      if (interlock && part === 'arp') {
-        inBar = hocketArpAroundLead(inBar, leadInBar)
+      if ((interlock || breathe) && part === 'arp') {
+        inBar = coordinateArpWithLead(inBar, leadContext, {
+          interlock,
+          breathe,
+        })
+        if (effects) {
+          inBar = applyArpArticulation(inBar)
+        }
+      }
+      // Run bass approach pickup BEFORE kick-locking so approach notes never
+      // bleed into next-bar beat-1 kicks.
+      if (effects && part === 'bass' && !pocketDrop) {
+        const spans = planner.voice(plan)
+        const currSpan = spans.find(
+          (s) => s.from <= barStart && s.to > barStart
+        )
+        const nextSpan = spans.find(
+          (s) =>
+            s.from <= barStart + STEPS_PER_BAR &&
+            s.to > barStart + STEPS_PER_BAR
+        )
+        if (
+          currSpan &&
+          nextSpan &&
+          currSpan.chord.root !== nextSpan.chord.root
+        ) {
+          inBar = addBassApproachNote(
+            inBar,
+            barStart,
+            currSpan.chord.root,
+            nextSpan.chord.root
+          )
+        }
       }
       if (interlock && part === 'bass') {
-        inBar = lockBassToKick(inBar, drumsInBar)
-      }
-      if (breathe && part === 'arp') {
-        inBar = duckArpUnderLead(inBar, leadInBar)
+        inBar = lockBassToKick(inBar, drumsContext)
       }
       if (pocketDrop && (part === 'drums' || part === 'bass')) {
         inBar = applyPocketDrop(part, inBar, barStart)
+      }
+      // Declarative `stop-time` moment: dramatic beat-1 stab + band breath on final bar.
+      if (
+        plan.place.section.moment === 'stop-time' &&
+        inSection === plan.place.section.bars - 1 &&
+        (part === 'drums' ||
+          part === 'bass' ||
+          part === 'chords' ||
+          part === 'arp')
+      ) {
+        inBar = inBar
+          .filter((n) => n.step === barStart)
+          .map((n) => ({ ...n, length: Math.min(n.length, 2) }))
+      }
+      // Declarative `final-chorus-lift` moment: climax loudness & presence lift.
+      if (
+        effects &&
+        plan.place.section.moment === 'final-chorus-lift' &&
+        (part === 'lead' || part === 'drums' || part === 'arp')
+      ) {
+        const boost = part === 'lead' ? 8 : 4
+        inBar = inBar.map((n) => ({
+          ...n,
+          loudness: Math.min(127, n.loudness + boost),
+        }))
       }
       if (isPreSwitch) {
         if (txStyle === 'bass-swap') {

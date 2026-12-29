@@ -4,6 +4,35 @@
  *
  * Zero dependencies on Tone.js or SolidJS.
  */
-export * from './camelot.js'
-export * from './createDj.js'
-export * from './stations.js'
+export {
+  type CamelotPosition,
+  classifyHarmonicRelation,
+  DEFAULT_HARMONIC_KEYS,
+  formatCamelot,
+  type HarmonicPick,
+  type HarmonicRelation,
+  KEY_CAMELOT,
+  pickNextHarmonicKey,
+} from './camelot.js'
+export {
+  createDj,
+  type CreateDjOptions,
+  createTelemetryEvent,
+  DJ_TRANSITION_STYLES,
+  type DjAutoRotateSnapshot,
+  type DjControl,
+  type DjPendingHandoff,
+  type DjSnapshot,
+  type DjTelemetryEvent,
+  type DjTrack,
+  type DjTransitionStyle,
+} from './createDj.js'
+export {
+  DJ_STATION_IDS,
+  DJ_STATIONS,
+  type DjRigId,
+  type DjStation,
+  type DjStationId,
+  getDjStation,
+  type JourneyStep,
+} from './stations.js'

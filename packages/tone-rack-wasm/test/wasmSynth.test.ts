@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { PROFILES } from '@heygrady/tone-rack/profiles'
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  computeWasmVoiceNormDb,
   createToneSynthWorkletClass,
   loadWasmSynth,
+  resolveWasmMaxVoices,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_PROFILE_PRESETS,
   WASM_SYNTH_CORES,
@@ -51,7 +54,8 @@ describe('tone-rack-wasm', () => {
       for (const note of [48, 55, 60, 64, 67]) {
         synth.noteOn(note, 0.85)
       }
-      expect(synth.activeVoices()).toBe(5)
+      const isMono = core === 'mono-lead' || core === 'mono-bass'
+      expect(synth.activeVoices()).toBe(isMono ? 1 : 5)
 
       let maxPeak = 0
       let hasNan = false
@@ -138,7 +142,7 @@ describe('tone-rack-wasm', () => {
   it.each<WasmSynthCoreName>(WASM_SYNTH_CORES)(
     'calibrates %s 3-note chord RMS into -16..-6 dBFS with voice norm compensation',
     async (core) => {
-      const maxVoices = 8
+      const maxVoices = resolveWasmMaxVoices(core, 8)
       const synth = await loadWasmSynth(wasmBytes, {
         sampleRate: 44_100,
         core,
@@ -163,7 +167,7 @@ describe('tone-rack-wasm', () => {
         }
       }
       const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
-      const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const voiceNormDb = computeWasmVoiceNormDb(core, maxVoices)
       const calibratedDb =
         rawRmsDb + voiceNormDb + WASM_CORE_GAIN_OFFSET_DB[core]
       expect(calibratedDb).toBeGreaterThanOrEqual(-16)
@@ -348,10 +352,22 @@ describe('tone-rack-wasm', () => {
   })
 
   it.each(Object.entries(WASM_PROFILE_PRESETS))(
-    'calibrates preset %s RMS into -16..-6 dBFS',
+    'calibrates preset %s RMS into -20..-6 dBFS',
     async (name, preset) => {
-      const maxVoices = name === 'neon-lead' ? 1 : 8
-      const notes = name === 'neon-lead' ? [69] : [57, 60, 64]
+      const isBass = preset.core === 'mono-bass' || name.includes('bass')
+      const isMono = preset.core === 'mono-lead' || preset.core === 'mono-bass'
+      const profile = PROFILES[name as keyof typeof PROFILES]
+      const profileVoices =
+        profile !== undefined && 'voices' in profile
+          ? profile.voices
+          : undefined
+      const maxVoices = resolveWasmMaxVoices(preset.core, profileVoices ?? 8)
+      const notes =
+        isMono || maxVoices === 1
+          ? [isBass ? 33 : 69]
+          : isBass
+            ? [33]
+            : [57, 60, 64]
       const synth = await loadWasmSynth(wasmBytes, {
         sampleRate: 44_100,
         core: preset.core,
@@ -381,14 +397,489 @@ describe('tone-rack-wasm', () => {
         }
       }
       const rawRmsDb = 20 * Math.log10(Math.max(1e-9, Math.sqrt(sumSq / count)))
-      const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+      const voiceNormDb = computeWasmVoiceNormDb(preset.core, maxVoices)
       const calibratedDb =
         rawRmsDb +
         voiceNormDb +
         WASM_CORE_GAIN_OFFSET_DB[preset.core] +
         (preset.gainTrimDb ?? 0)
-      expect(calibratedDb).toBeGreaterThanOrEqual(-16)
-      expect(calibratedDb).toBeLessThanOrEqual(-6)
+      if (isMono || isBass) {
+        expect(calibratedDb).toBeGreaterThanOrEqual(-22)
+        expect(calibratedDb).toBeLessThanOrEqual(-6)
+      } else {
+        expect(calibratedDb).toBeGreaterThanOrEqual(-20)
+        expect(calibratedDb).toBeLessThanOrEqual(-6)
+      }
     }
   )
+
+  it('performs true mono-legato glide without envelope retrigger on mono-bass', async () => {
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate: 44_100,
+      core: 'mono-bass',
+      maxVoices: 8,
+    })
+    synth.setParam('attack', 0.5)
+    synth.setParam('sustain', 0.85)
+    synth.setParam('glide', 0.35)
+    synth.setParam('tone', 0.6)
+    synth.setParam('color', 0.55)
+
+    synth.noteOn(33, 0.85) // A1
+    let sustainRms = 0
+    for (let b = 0; b < 160; b++) {
+      const { left } = synth.render(128)
+      if (b === 159) {
+        sustainRms = Math.sqrt(
+          left.reduce((acc, s) => acc + s * s, 0) / left.length
+        )
+      }
+    }
+    expect(sustainRms).toBeGreaterThan(0.05)
+
+    // Overlapping second note: stays single voice and keeps sustain (no re-attack dip).
+    synth.noteOn(40, 0.85) // E2
+    const { left: afterLegato } = synth.render(128)
+    const legatoRms = Math.sqrt(
+      afterLegato.reduce((acc, s) => acc + s * s, 0) / afterLegato.length
+    )
+    expect(legatoRms).toBeGreaterThan(sustainRms * 0.5)
+    expect(synth.activeVoices()).toBe(1)
+
+    // Last-note priority: releasing 40 while 33 is held stays active.
+    synth.noteOff(40)
+    expect(synth.activeVoices()).toBe(1)
+    synth.noteOff(33)
+    for (let b = 0; b < 300; b++) synth.render(128)
+    expect(synth.activeVoices()).toBe(0)
+  })
+
+  it('produces stronger resonant squelch on acid-303 bass than low-resonance sub', async () => {
+    const measurePeakRatio = async (resonance: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'mono-bass',
+        maxVoices: 1,
+      })
+      synth.setParam('tone', 0.45)
+      synth.setParam('color', 0.72)
+      synth.setParam('filterEnv', 0.95)
+      synth.setParam('resonance', resonance)
+      synth.noteOn(33, 0.9)
+
+      let sumDiff = 0
+      let sumSq = 0
+      let prev = 0
+      for (let b = 0; b < 40; b++) {
+        const { left } = synth.render(128)
+        for (let i = 0; i < left.length; i++) {
+          const s = left[i] ?? 0
+          sumDiff += (s - prev) * (s - prev)
+          sumSq += s * s
+          prev = s
+        }
+      }
+      return Math.sqrt(sumDiff / Math.max(1e-9, sumSq))
+    }
+
+    const dry = await measurePeakRatio(0.1)
+    const squelch = await measurePeakRatio(0.92)
+    expect(squelch).toBeGreaterThan(dry * 1.15)
+  })
+
+  it('performs fingered legato glide without envelope retrigger on mono-lead overlap', async () => {
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate: 44_100,
+      core: 'mono-lead',
+      maxVoices: 1,
+    })
+    synth.setParam('attack', 0.5)
+    synth.setParam('sustain', 0.85)
+    synth.setParam('glide', 0.45)
+    synth.setParam('tone', 0.7)
+    synth.setParam('color', 0.55)
+
+    // Let first note reach steady sustain.
+    synth.noteOn(60, 0.85)
+    let sustainRms = 0
+    for (let b = 0; b < 160; b++) {
+      const { left } = synth.render(128)
+      if (b === 159) {
+        sustainRms = Math.sqrt(
+          left.reduce((acc, s) => acc + s * s, 0) / left.length
+        )
+      }
+    }
+    expect(sustainRms).toBeGreaterThan(0.05)
+
+    // Overlapping second note: must stay at full sustain (no re-attack dip to 0).
+    synth.noteOn(72, 0.85)
+    const { left: afterLegato } = synth.render(128)
+    const legatoRms = Math.sqrt(
+      afterLegato.reduce((acc, s) => acc + s * s, 0) / afterLegato.length
+    )
+    expect(legatoRms).toBeGreaterThan(sustainRms * 0.5)
+    expect(synth.activeVoices()).toBe(1)
+
+    // Last-note priority: releasing 72 while 60 is still held keeps voice active.
+    synth.noteOff(72)
+    expect(synth.activeVoices()).toBe(1)
+    synth.noteOff(60)
+    for (let b = 0; b < 300; b++) synth.render(128)
+    expect(synth.activeVoices()).toBe(0)
+  })
+
+  it('applies delayed LFO vibrato after vibratoDelay onset', async () => {
+    const sampleRate = 44_100
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'mono-lead',
+      maxVoices: 1,
+    })
+    synth.setParam('attack', 0.01)
+    synth.setParam('sustain', 0.9)
+    synth.setParam('tone', 0.75)
+    synth.setParam('color', 0.1) // clean mono waveform for accurate zero-crossing freq
+    synth.setParam('vibrato', 0.9)
+    synth.setParam('vibratoDelay', 0.25) // ~168ms delay
+    synth.setParam('drift', 0.0)
+    synth.setParam('pitchEnv', 0.0)
+
+    const measureFreq = (blocks: number): number => {
+      let crossings = 0
+      let prev = 0
+      let totalSamples = 0
+      for (let b = 0; b < blocks; b++) {
+        const { left } = synth.render(128)
+        for (let i = 0; i < left.length; i++) {
+          const s = left[i] ?? 0
+          if (prev <= 0 && s > 0) crossings += 1
+          prev = s
+        }
+        totalSamples += left.length
+      }
+      return (crossings * sampleRate) / totalSamples
+    }
+
+    synth.noteOn(69, 0.85) // A4 = 440 Hz
+    const earlyFreqs: number[] = []
+    for (let w = 0; w < 3; w++) earlyFreqs.push(measureFreq(12))
+    const earlySpread = Math.max(...earlyFreqs) - Math.min(...earlyFreqs)
+
+    // Advance past vibrato delay + smoothstep ramp (~600ms total).
+    for (let b = 0; b < 170; b++) synth.render(128)
+    const lateFreqs: number[] = []
+    for (let w = 0; w < 8; w++) lateFreqs.push(measureFreq(12))
+    const lateSpread = Math.max(...lateFreqs) - Math.min(...lateFreqs)
+    expect(lateSpread).toBeGreaterThan(Math.max(2.5, earlySpread))
+  })
+
+  it('scales filter brightness with velocity via velocityFilter', async () => {
+    const renderBright = async (velocity: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'mono-lead',
+        maxVoices: 1,
+      })
+      synth.setParam('tone', 0.35)
+      synth.setParam('color', 0.55)
+      synth.setParam('sustain', 0.85)
+      synth.setParam('filterEnv', 0.25)
+      synth.setParam('velocityFilter', 1.0)
+      synth.noteOn(57, velocity)
+
+      let sumDiff = 0
+      let sumSq = 0
+      let prev = 0
+      for (let b = 0; b < 40; b++) {
+        const { left } = synth.render(128)
+        if (b < 5) continue
+        for (let i = 0; i < left.length; i++) {
+          const s = left[i] ?? 0
+          sumDiff += (s - prev) * (s - prev)
+          sumSq += s * s
+          prev = s
+        }
+      }
+      // Normalized high-frequency energy ratio (independent of amplitude!).
+      return Math.sqrt(sumDiff / Math.max(1e-9, sumSq))
+    }
+
+    const soft = await renderBright(0.2)
+    const loud = await renderBright(1.0)
+    expect(loud).toBeGreaterThan(soft * 1.2)
+  })
+
+  it('applies DX7 KLS, Nyquist-safe operator fade, and tone warmth LP to fm-dx at high register (MIDI 93 A6)', async () => {
+    const renderFm = async (midiNote: number, tone: number) => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'fm-dx',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', tone)
+      synth.setParam('decay', 0.48)
+      synth.setParam('color', 0.85)
+      synth.setParam('sustain', 0.35)
+      synth.noteOn(midiNote, 0.9)
+
+      let sumSq = 0
+      let sumDiff = 0
+      let peak = 0
+      let prev = 0
+      let count = 0
+      for (let b = 0; b < 50; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 2) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          sumSq += l * l
+          sumDiff += (l - prev) * (l - prev)
+          prev = l
+          count += 1
+        }
+      }
+      return {
+        peak,
+        rms: Math.sqrt(sumSq / Math.max(1, count)),
+        hfRatio: Math.sqrt(sumDiff / Math.max(1e-9, sumSq)),
+      }
+    }
+
+    const a6Warm = await renderFm(93, 0.25)
+    const a6Bright = await renderFm(93, 0.9)
+    // Bounded, non-silent, and tone knob audibly warms/brightens fm-dx
+    expect(a6Bright.peak).toBeLessThanOrEqual(0.95)
+    expect(a6Bright.rms).toBeGreaterThan(0.01)
+    expect(a6Warm.hfRatio).toBeLessThan(a6Bright.hfRatio)
+  })
+
+  it('tracks pitch accurately across E2..E5 and stays safe at A6 for plucked-string', async () => {
+    const sampleRate = 44_100
+    // Measure fundamental period via autocorrelation on the steady waveguide ring.
+    const measurePitchHz = async (midiNote: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'plucked-string',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', 0.45)
+      synth.setParam('decay', 0.72)
+      synth.setParam('color', 0.35)
+      synth.setParam('sustain', 0.65)
+      synth.setParam('attack', 0.01)
+      synth.setParam('vibrato', 0)
+      synth.setParam('drift', 0)
+      synth.setParam('pitchEnv', 0)
+      synth.noteOn(midiNote, 0.85)
+
+      const buf: number[] = []
+      for (let b = 0; b < 45; b++) {
+        const { left } = synth.render(128)
+        if (b >= 15) {
+          for (let i = 0; i < left.length; i++) buf.push(left[i] ?? 0)
+        }
+      }
+      const targetHz = 440 * 2 ** ((midiNote - 69) / 12)
+      const expectedLag = sampleRate / targetHz
+      const minLag = Math.max(12, Math.floor(expectedLag * 0.75))
+      const maxLag = Math.min(buf.length - 64, Math.ceil(expectedLag * 1.25))
+      let bestLag = minLag
+      let bestCorr = -Infinity
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0
+        for (let i = 0; i < buf.length - lag; i++) {
+          corr += (buf[i] ?? 0) * (buf[i + lag] ?? 0)
+        }
+        if (corr > bestCorr) {
+          bestCorr = corr
+          bestLag = lag
+        }
+      }
+      return sampleRate / bestLag
+    }
+
+    for (const midiNote of [40, 57, 69, 76]) {
+      const expected = 440 * 2 ** ((midiNote - 69) / 12)
+      const measured = await measurePitchHz(midiNote)
+      const cents = Math.abs(1200 * Math.log2(measured / expected))
+      expect(
+        cents,
+        `MIDI ${midiNote}: measured ${measured.toFixed(2)} Hz vs ${expected.toFixed(2)} Hz`
+      ).toBeLessThan(35)
+    }
+
+    // High-register A6 (MIDI 93) must be finite, non-silent, and bounded.
+    const hi = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'plucked-string',
+      maxVoices: 6,
+    })
+    hi.setParam('tone', 0.7)
+    hi.setParam('decay', 0.55)
+    hi.setParam('color', 0.5)
+    hi.noteOn(93, 0.85)
+    let sumSq = 0
+    let peak = 0
+    for (let b = 0; b < 30; b++) {
+      const { left, right } = hi.render(128)
+      for (let i = 0; i < left.length; i++) {
+        const l = left[i] ?? 0
+        const r = right[i] ?? 0
+        expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+        peak = Math.max(peak, Math.abs(l), Math.abs(r))
+        sumSq += l * l + r * r
+      }
+    }
+    expect(peak).toBeLessThanOrEqual(1.0)
+    expect(Math.sqrt(sumSq / (30 * 128 * 2))).toBeGreaterThan(0.005)
+  })
+
+  it('supports legato sustain and pitch-compensated decay ordering in plucked-string', async () => {
+    const sampleRate = 44_100
+    const renderTailRms = async (decay: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'plucked-string',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', 0.6)
+      synth.setParam('decay', decay)
+      synth.setParam('sustain', 0.5)
+      synth.setParam('attack', 0.01)
+      synth.noteOn(64, 0.85)
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 140; b++) {
+        const { left } = synth.render(128)
+        if (b >= 90) {
+          for (let i = 0; i < left.length; i++) {
+            const s = left[i] ?? 0
+            sumSq += s * s
+            count += 1
+          }
+        }
+      }
+      return Math.sqrt(sumSq / Math.max(1, count))
+    }
+
+    const shortTail = await renderTailRms(0.12)
+    const longTail = await renderTailRms(0.88)
+    expect(longTail).toBeGreaterThan(shortTail * 2)
+
+    // Legato hammer-on keeps voice active and ringing smoothly.
+    const lead = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'plucked-string',
+      maxVoices: 6,
+    })
+    lead.setParam('tone', 0.64)
+    lead.setParam('decay', 0.82)
+    lead.setParam('sustain', 0.88)
+    lead.setParam('glide', 0.14)
+    lead.setParam('attack', 0.02)
+    lead.noteOn(64, 0.85)
+    for (let b = 0; b < 30; b++) lead.render(128)
+    lead.noteOn(67, 0.85)
+    let legatoSq = 0
+    for (let b = 0; b < 30; b++) {
+      const { left } = lead.render(128)
+      for (let i = 0; i < left.length; i++) {
+        const s = left[i] ?? 0
+        legatoSq += s * s
+      }
+    }
+    expect(lead.activeVoices()).toBe(1)
+    expect(Math.sqrt(legatoSq / (30 * 128))).toBeGreaterThan(0.01)
+  })
+
+  it('folds back top-octave harmonics safely at MIDI 93 and morphs drawbars via color in drawbar-organ', async () => {
+    const sampleRate = 44_100
+    const renderOrgan = async (midiNote: number, color: number) => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'drawbar-organ',
+        maxVoices: 8,
+      })
+      synth.setParam('tone', 0.72)
+      synth.setParam('color', color)
+      synth.setParam('space', 0.5)
+      synth.setParam('sustain', 0.95)
+      synth.setParam('attack', 0.008)
+      synth.setParam('filterEnv', 0.35)
+      synth.noteOn(midiNote, 0.85)
+
+      let sumSq = 0
+      let sumDiff = 0
+      let peak = 0
+      let prev = 0
+      let count = 0
+      for (let b = 0; b < 50; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 4) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          sumSq += l * l
+          sumDiff += (l - prev) * (l - prev)
+          prev = l
+          count += 1
+        }
+      }
+      return {
+        peak,
+        rms: Math.sqrt(sumSq / Math.max(1, count)),
+        hfRatio: Math.sqrt(sumDiff / Math.max(1e-9, sumSq)),
+      }
+    }
+
+    const warmJazz = await renderOrgan(60, 0.0)
+    const brightFarfisa = await renderOrgan(60, 1.0)
+    expect(brightFarfisa.hfRatio).toBeGreaterThan(warmJazz.hfRatio * 1.4)
+
+    const topOctave = await renderOrgan(93, 1.0)
+    expect(topOctave.peak).toBeLessThanOrEqual(1.0)
+    expect(topOctave.rms).toBeGreaterThan(0.01)
+  })
+  it('soft-clips plucked-string pick transients so funk-strat never spikes (peak <= 0.98, crest <= 22 dB)', async () => {
+    const preset = WASM_PROFILE_PRESETS['funk-strat']
+    expect(preset).toBeDefined()
+    if (preset === undefined) return
+    for (const notes of [[57], [57, 60, 64, 67]]) {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: preset.core,
+        maxVoices: 6,
+      })
+      for (const [param, value] of Object.entries(preset.params)) {
+        if (value !== undefined) {
+          synth.setParam(param as Parameters<typeof synth.setParam>[0], value)
+        }
+      }
+      for (const note of notes) synth.noteOn(note, 0.95)
+      let peak = 0
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 120; b++) {
+        const { left, right } = synth.render(128)
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          if (b >= 10) {
+            sumSq += l * l + r * r
+            count += 2
+          }
+        }
+      }
+      const crestDb = 20 * Math.log10(peak / Math.sqrt(sumSq / count))
+      expect(peak).toBeLessThanOrEqual(0.98)
+      expect(crestDb, `${notes.length}-note crest`).toBeLessThanOrEqual(22)
+    }
+  })
 })

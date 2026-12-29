@@ -81,18 +81,21 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
           expect(next.channel.level).toBe(base.channel.level)
         }
 
-        // Pan bounds for arp and lead.
+        // Pan bounds for arp (counter-panned opposite lead) and lead.
         if (rig.parts.arp && mutated.parts.arp) {
-          expect(
-            Math.abs(mutated.parts.arp.channel.pan - rig.parts.arp.channel.pan)
-          ).toBeLessThanOrEqual(0.1201)
+          const arpMag = Math.abs(mutated.parts.arp.channel.pan)
+          expect(arpMag).toBeGreaterThanOrEqual(0.4599)
+          expect(arpMag).toBeLessThanOrEqual(0.6401)
+          if (mutated.parts.lead && mutated.parts.lead.channel.pan !== 0) {
+            expect(
+              mutated.parts.arp.channel.pan * mutated.parts.lead.channel.pan
+            ).toBeLessThan(0)
+          }
         }
         if (rig.parts.lead && mutated.parts.lead) {
-          expect(
-            Math.abs(
-              mutated.parts.lead.channel.pan - rig.parts.lead.channel.pan
-            )
-          ).toBeLessThanOrEqual(0.0801)
+          expect(Math.abs(mutated.parts.lead.channel.pan)).toBeLessThanOrEqual(
+            0.2801
+          )
         }
 
         // Room bounds.
@@ -123,15 +126,37 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
       arpCounts.set(arpProfile, (arpCounts.get(arpProfile) ?? 0) + 1)
       leadCounts.set(leadProfile, (leadCounts.get(leadProfile) ?? 0) + 1)
 
-      // Drums never rotate.
-      expect(mutated.parts.drums?.profile).toBe(nightdrive.parts.drums?.profile)
-      // sub-drone in grid/tron never rotates.
-      expect(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
-        'sub-drone'
-      )
-      expect(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
-        'sub-drone'
-      )
+      // Drums rotate strictly within compatible kit pool.
+      expect([
+        'gated-80s',
+        'cinema-drums',
+        'linndrum',
+        'tr-808',
+        'tr-909',
+        'simmons-hex',
+        'industrial-forge',
+      ]).toContain(mutated.parts.drums?.profile)
+      // sub-drone in grid/tron now rotates within the expanded bass pool.
+      expect([
+        'fm-bass',
+        'moog-bass',
+        'sh101-bass',
+        'rolling-saw',
+        'sub-drone',
+        'slap-bass',
+        'acid-303',
+        'reese-dark',
+      ]).toContain(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile)
+      expect([
+        'fm-bass',
+        'moog-bass',
+        'sh101-bass',
+        'rolling-saw',
+        'sub-drone',
+        'slap-bass',
+        'acid-303',
+        'reese-dark',
+      ]).toContain(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile)
       // Below 0.65 strength, bass stays on base profile.
       expect(
         mutateRig(nightdrive, `cast-rot:${seed}`, 0.5).parts.bass?.profile
@@ -141,10 +166,9 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
     expect(chordsCounts.size).toBeGreaterThanOrEqual(2)
     expect(arpCounts.size).toBeGreaterThanOrEqual(2)
     expect(leadCounts.size).toBeGreaterThanOrEqual(2)
-    // All three sibling bass voices appear across 80 seeds.
+    // Base voice plus multiple rotated bass siblings appear across 80 seeds.
     expect(bassCounts.get('fm-bass') ?? 0).toBeGreaterThan(10)
-    expect(bassCounts.get('moog-bass') ?? 0).toBeGreaterThan(5)
-    expect(bassCounts.get('sh101-bass') ?? 0).toBeGreaterThan(5)
+    expect(bassCounts.size).toBeGreaterThanOrEqual(4)
   })
 
   it('validates tron and dreamwave multi-layer rigs via readSession', () => {

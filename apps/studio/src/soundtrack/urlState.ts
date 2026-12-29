@@ -1,3 +1,4 @@
+import { DJ_RIGS } from '@heygrady/tone-session/rigs'
 import {
   FORM_NAMES,
   type FormName,
@@ -7,7 +8,7 @@ import {
   type StyleName,
 } from '@heygrady/tone-song'
 
-export type RigId = 'nightdrive' | 'tron' | 'grid' | 'dreamwave' | 'outrun'
+export type RigId = keyof typeof DJ_RIGS
 export type SwitchMode = 'phrase' | 'instant'
 export const STEM_PARTS = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
 export type StemPart = (typeof STEM_PARTS)[number]
@@ -44,13 +45,7 @@ export const DEFAULT_URL_STATE: AuditionUrlState = {
   moods: {},
 }
 
-const VALID_RIGS = new Set<string>([
-  'nightdrive',
-  'tron',
-  'grid',
-  'dreamwave',
-  'outrun',
-])
+const VALID_RIGS = new Set<string>(Object.keys(DJ_RIGS))
 const VALID_STYLES = new Set<string>(STYLE_NAMES)
 const VALID_FORMS = new Set<string>(FORM_NAMES)
 const VALID_STEMS = new Set<string>(STEM_PARTS)

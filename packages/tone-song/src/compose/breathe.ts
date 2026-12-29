@@ -29,7 +29,8 @@ export function fillCoversPocket(fill: Pattern | undefined): boolean {
 export function shouldPocketDrop(
   place: Place,
   nextSection: Place | undefined,
-  fill: Pattern | undefined
+  fill: Pattern | undefined,
+  preDropRollActive = false
 ): boolean {
   if (!nextSection) return false
   if (place.bar !== place.section.bars - 1) return false
@@ -40,9 +41,10 @@ export function shouldPocketDrop(
     typeof rawEnergy === 'number'
       ? rawEnergy
       : rawEnergy !== undefined
-        ? rawEnergy.from
+        ? Math.max(rawEnergy.from, rawEnergy.to)
         : 0
   if (dropEnergy < MIN_DROP_ENERGY) return false
+  if (preDropRollActive) return true
   return !fillCoversPocket(fill)
 }
 

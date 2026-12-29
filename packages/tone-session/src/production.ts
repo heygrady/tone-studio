@@ -1,10 +1,55 @@
-import type { HumanizeOptions } from '@heygrady/tone-song'
+import {
+  type HumanizeOptions,
+  STYLE_DESCRIPTORS,
+  type StyleName,
+} from '@heygrady/tone-song'
 
 /** Calibrated studio groove humanization defaults. */
 export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
   timing: 0.025,
   velocity: 0.06,
   swing: 0,
+}
+
+/** Default laid-back snare/clap backbeat pocket delay on beats 2 & 4, in ms. */
+export const BACKBEAT_DELAY_MS = 5.5
+
+const isStyleName = (style: string | undefined): style is StyleName =>
+  style !== undefined && Object.hasOwn(STYLE_DESCRIPTORS, style)
+
+/**
+ * Tempo-proportional and style-aware backbeat pocket delay on beats 2 & 4, in ms.
+ * - Warm/dreamy styles (`nightdrive`, `dreamwave`, `starlight`, `ambient`) lay
+ *   the backbeat back by ~`1.1%` of a beat (~`5.5ms` at 120 BPM).
+ * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock dead-on at `0ms`.
+ */
+export function backbeatDelayForStyle(style?: string, tempo = 120): number {
+  if (!isStyleName(style)) return 0
+  const ratio = STYLE_DESCRIPTORS[style].backbeatRatio
+  if (ratio <= 0) return 0
+  const bpm = Math.max(40, Math.min(240, tempo))
+  const beatMs = 60_000 / bpm
+  return Math.round(beatMs * ratio * 10) / 10
+}
+
+/**
+ * Style-aware ascending micro-strum roll between simultaneous chord tones, in ms.
+ * - Warm/dreamy styles (`dreamwave`, `nightdrive`, `starlight`, `ambient`) get
+ *   a gentle `6..9ms` roll so keys and pads feel played instead of block-stamped.
+ * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock at `0ms`.
+ */
+export function chordStrumForStyle(style?: string): number {
+  return isStyleName(style) ? STYLE_DESCRIPTORS[style].strumMs : 0
+}
+
+/**
+ * Style-aware studio groove & swing defaults.
+ * - Warm/dreamy styles (`nightdrive`, `dreamwave`, `starlight`, `ambient`) get
+ *   subtle pocket swing (`0.04..0.08`).
+ * - Driving electronic styles (`outrun`, `grid`, `darksynth`) lock tight (`0`).
+ */
+export function grooveForStyle(style?: string): Readonly<HumanizeOptions> {
+  return isStyleName(style) ? STYLE_DESCRIPTORS[style].groove : STUDIO_HUMANIZE
 }
 
 /** Fine-grained production pipeline toggles for `<Soundtrack>` and `songSession`. */

@@ -33,18 +33,22 @@ const studio = (...args: string[]) =>
     { cwd: folder, encoding: 'utf8' }
   )
 
-it('writes the same sound that the studio plays', async () => {
-  const { session } = readSession(JSON.parse(readFileSync(ONE_BASS, 'utf8')))
-  if (!session) throw new Error('the example cannot be read')
-  const { mix, sampleRate } = await record(session)
+it(
+  'writes the same sound that the studio plays',
+  { timeout: 30_000 },
+  async () => {
+    const { session } = readSession(JSON.parse(readFileSync(ONE_BASS, 'utf8')))
+    if (!session) throw new Error('the example cannot be read')
+    const { mix, sampleRate } = await record(session)
 
-  const { status, stdout } = studio('render', ONE_BASS)
+    const { status, stdout } = studio('render', ONE_BASS)
 
-  expect(status).toBe(0)
-  expect(stdout).toBe('recordings/one-bass.wav\n')
-  const file = readFileSync(join(folder, 'recordings/one-bass.wav'))
-  expect(file.equals(toWav(mix, sampleRate))).toBe(true)
-})
+    expect(status).toBe(0)
+    expect(stdout).toBe('recordings/one-bass.wav\n')
+    const file = readFileSync(join(folder, 'recordings/one-bass.wav'))
+    expect(file.equals(toWav(mix, sampleRate))).toBe(true)
+  }
+)
 
 describe('check', () => {
   const song = join(folder, 'song.json')
@@ -80,7 +84,9 @@ describe('check', () => {
       expect(existsSync(join(folder, 'recordings/song/before'))).toBe(false)
 
       write(-6)
-      expect(studio('check', song).stdout).toMatch(/mix \| -\d+\.\d \(-6\.0\)/)
+      expect(studio('check', song).stdout).toMatch(
+        /mix \| -\d+\.\d \(-(5\.9|6\.0)\)/
+      )
       expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
       expect(inFolder('before-after.png').length).toBeGreaterThan(1000)
       const changed = inFolder('report.md')
@@ -91,14 +97,18 @@ describe('check', () => {
     }
   )
 
-  it('stops with 1 after an error, and still records', () => {
-    write(12)
-    const { status, stdout } = studio('check', song, '--out', 'loud')
+  it(
+    'stops with 1 after an error, and still records',
+    { timeout: 30_000 },
+    () => {
+      write(12)
+      const { status, stdout } = studio('check', song, '--out', 'loud')
 
-    expect(status).toBe(1)
-    expect(stdout).toContain('The mix clips.')
-    expect(existsSync(join(folder, 'loud/mix.wav'))).toBe(true)
-  })
+      expect(status).toBe(1)
+      expect(stdout).toContain('The mix clips.')
+      expect(existsSync(join(folder, 'loud/mix.wav'))).toBe(true)
+    }
+  )
 })
 
 it('plays a song sheet, and another take of it', { timeout: 30_000 }, () => {

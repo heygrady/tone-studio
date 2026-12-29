@@ -40,9 +40,15 @@ export interface TransitionOptions {
   atBar?: number
   /**
    * Bars over which the tempo glides from the previous sheet to the new sheet.
-   * Set to `0` to switch immediately at the boundary. Defaults to `8`.
+   * Set to `0` to switch immediately at the boundary. Defaults to `2`.
    */
   tempoBars?: number
+  /**
+   * When `true`, glides tempo across the lead-out bars *before* `switchBar`
+   * (`switchBar - tempoBars .. switchBar`) so the incoming sheet lands dead-on
+   * its native tempo at bar 0 of the new track.
+   */
+  preGlide?: boolean
   /**
    * DJ transition style executed across the final 2 bars before the switch bar.
    * Defaults to `'riser-drop'`.
@@ -121,7 +127,7 @@ export interface Song {
   setOptions: (options: Partial<StartSongOptions>) => void
 }
 
-const DEFAULT_TEMPO_BARS = 8
+const DEFAULT_TEMPO_BARS = 2
 /** Bars of past segment history to retain (strict O(1) endless DJ runs). */
 const SEGMENT_HISTORY_BARS = 16
 /** Maximum distinct sheets retained in the `known` lookup map (LRU/FIFO cap). */
@@ -132,6 +138,7 @@ interface Segment {
   findPlace: FindPlace
   fromTempo?: number
   tempoBars: number
+  preGlide?: boolean
   transitionStyle: DjTransitionStyle
 }
 
@@ -268,8 +275,27 @@ export function startSong(
   const tempoAt = (bar: number): number => {
     const safeBar = Math.max(0, bar)
     const segment = segmentAt(Math.floor(safeBar))
+    // Check whether an upcoming segment with `preGlide` is already gliding tempo
+    // across the lead-out bars before its `fromBar`.
+    const upcoming = segments.find(
+      (s) =>
+        s.preGlide === true &&
+        s.tempoBars > 0 &&
+        s.fromTempo !== undefined &&
+        safeBar >= s.fromBar - s.tempoBars &&
+        safeBar < s.fromBar
+    )
+    if (upcoming !== undefined && upcoming.fromTempo !== undefined) {
+      const nextTarget = at(upcoming.fromBar).sheet.tempo
+      const progress =
+        (safeBar - (upcoming.fromBar - upcoming.tempoBars)) / upcoming.tempoBars
+      const eased =
+        0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, progress)))
+      return upcoming.fromTempo + (nextTarget - upcoming.fromTempo) * eased
+    }
     const target = at(safeBar).sheet.tempo
     if (
+      segment.preGlide === true ||
       segment.fromTempo === undefined ||
       segment.tempoBars <= 0 ||
       safeBar >= segment.fromBar + segment.tempoBars
@@ -308,6 +334,7 @@ export function startSong(
         findPlace: layOut(nextSheets, segSeed, true),
         ...(fromTempo !== undefined ? { fromTempo } : {}),
         tempoBars,
+        ...(options?.preGlide ? { preGlide: true } : {}),
         transitionStyle: options?.transitionStyle ?? 'riser-drop',
       },
     ]

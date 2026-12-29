@@ -1,3 +1,4 @@
+import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   type ProductionMode,
   type Rig,
@@ -62,8 +63,6 @@ export const SYNTHWAVE_TARGETS: AuditTargets = {
   leadRestMax: 0.75,
   dynamicArcMin: 1.5,
 }
-
-const STEPS_PER_BAR = 16
 
 /**
  * Computes the rest ratio (`0..1`) across active `lead` clips.
