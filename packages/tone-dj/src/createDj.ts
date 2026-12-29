@@ -290,6 +290,7 @@ function generateTrack(
   baseSeed: string,
   station: DjStation,
   prev: DjTrack | undefined,
+  targetBars: number,
   customPacks?: Readonly<Record<string, GenrePack>>
 ): DjTrack {
   const trackSeed = `${baseSeed}-track-${index}`
@@ -385,6 +386,7 @@ function generateTrack(
       form,
       key: harmonic.key,
       tempo,
+      targetBars,
     },
     trackSeed
   )
@@ -498,6 +500,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     baseSeed,
     station,
     undefined,
+    barsPerTrack,
     customPacks
   )
   let next: DjTrack = generateTrack(
@@ -505,6 +508,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     baseSeed,
     pickDeckBStation(),
     current,
+    barsPerTrack,
     customPacks
   )
   let currentBar = 0
@@ -548,6 +552,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
       baseSeed,
       pickDeckBStation(),
       current,
+      barsPerTrack,
       customPacks
     )
     trackStartBar = bar
@@ -630,6 +635,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         baseSeed,
         pickDeckBStation(),
         current,
+        barsPerTrack,
         customPacks
       )
       if (pendingHandoff !== undefined) {
@@ -645,7 +651,14 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
       }
       const targetStation = pickDeckBStation()
       if (targetStation.id !== next.stationId) {
-        next = generateTrack(trackIndex + 1, baseSeed, targetStation, current)
+        next = generateTrack(
+          trackIndex + 1,
+          baseSeed,
+          targetStation,
+          current,
+          barsPerTrack,
+          customPacks
+        )
       }
       return buildSnapshot()
     },
