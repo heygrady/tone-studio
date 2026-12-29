@@ -1,3 +1,4 @@
+import { normalizeBufferToRms, velocityToGain } from '@heygrady/tone-core'
 import {
   createParallelBlend,
   disposeNode,
@@ -86,23 +87,31 @@ export interface EffectsInstrument extends Instrument {
   readonly getStats: () => EffectsStats
 }
 
-/** Normalize a buffer to peak `target` with a short tail fadeout. */
+/** Active-window duration (seconds) used for perceived FX loudness normalization. */
+const FX_RMS_WINDOW_SEC = 0.2
+/** Target active-window RMS (dBFS) for raw FX buffers before `profile.level` & velocity. */
+const FX_RAW_TARGET_RMS_DB = -7.5
+
+/** Normalize a buffer to perceived active-window RMS with soft-clip ceiling and tail fadeout. */
 function finalize(
   samples: Float32Array,
   rate: number,
   fadeSeconds: number,
-  target = 0.92
+  targetRmsDb = FX_RAW_TARGET_RMS_DB
 ): Float32Array {
-  let peak = 0
-  for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
-  const gain = peak > 0 ? target / peak : 1
+  const windowSamples = Math.max(1, Math.round(FX_RMS_WINDOW_SEC * rate))
+  const normalized = normalizeBufferToRms(samples, targetRmsDb, {
+    ceilingDb: -1,
+    windowSamples,
+    softClip: true,
+  })
   const fadeSamples = Math.max(1, Math.round(fadeSeconds * rate))
-  const total = samples.length
+  const total = normalized.length
   for (let i = 0; i < total; i++) {
     const tail = Math.min(1, (total - i) / fadeSamples)
-    samples[i] = (samples[i] ?? 0) * gain * tail
+    normalized[i] = (normalized[i] ?? 0) * tail
   }
-  return samples
+  return normalized
 }
 
 /** Deep key-locked sub-boom / club sub-bump / warm harmonic sub-swell (MIDI 48). */
@@ -661,7 +670,7 @@ export function createEffects(
         activeSources.delete(source)
         disposeNode(source)
       }
-      source.start(midi.at, 0, undefined, (midi.loudness / 110) ** 1.4)
+      source.start(midi.at, 0, undefined, velocityToGain(midi.loudness, 'fx'))
     },
     setTempo(bpm) {
       if (!Number.isFinite(bpm)) return

@@ -58,7 +58,7 @@ export function Phaser(props: PhaserProps): JSX.Element {
     baseFrequency: 350,
     wet: 1,
   })
-  const makeup = new Tone.Gain(1.08)
+  const makeup = new Tone.Gain(0.78)
 
   blend.wetSend.chain(phaser, makeup, blend.wetReturn)
 
