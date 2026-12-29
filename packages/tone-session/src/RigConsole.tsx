@@ -205,6 +205,8 @@ export interface RigConsoleProps {
   rig: Rig
   /** Beats per minute, for tempo-synced delay time. */
   tempo: number
+  /** Briefly ducks delay return & feedback during tempo retiming to protect ringing tails. */
+  delayDuck?: boolean | undefined
   /** Active musical tonic MIDI note (folded into sub register) for key-locked ear candy. */
   rootMidi?: number | undefined
   /** Where each instrument plugs in to receive MIDI. */
@@ -679,7 +681,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               </Reverb>
               <Channel
                 name="delay"
-                level={props.rig.returns.delay.level}
+                level={props.delayDuck ? -48 : props.rig.returns.delay.level}
                 sends={{ reverb: props.rig.returns.delay.reverb }}
               >
                 <Filter type="lowpass" frequency={5000} Q={0.7}>
@@ -687,7 +689,9 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                     <PingPongDelay
                       delayTime={stepsToSeconds(props.rig.returns.delay.steps)}
                       maxDelay={LONGEST_DELAY}
-                      feedback={props.rig.returns.delay.feedback}
+                      feedback={
+                        props.delayDuck ? 0 : props.rig.returns.delay.feedback
+                      }
                       wet={1}
                     >
                       <Return name="delay" />
