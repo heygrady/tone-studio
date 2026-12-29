@@ -94,6 +94,8 @@ export interface MixContext {
   readonly moods?: SoundMoods | undefined
   readonly phrasePhase?: number | undefined
   readonly transition?: MixTransitionState | undefined
+  /** True while the lead voice is active so chords/arp yield a clarity pocket. */
+  readonly leadActive?: boolean | undefined
 }
 
 /**
@@ -136,11 +138,12 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
   const stemOffset = config.stemOffset ?? stemOffsetDb
   const masterCompensation = config.masterCompensation ?? masterCompensationDb
 
-  return (rig, { moods, phrasePhase, transition }) => {
+  return (rig, { moods, phrasePhase, transition, leadActive }) => {
     if (
       moods === undefined &&
       phrasePhase === undefined &&
-      transition === undefined
+      transition === undefined &&
+      leadActive === undefined
     ) {
       return rig
     }
@@ -160,9 +163,14 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
         : phase < 0.95
           ? (phase / 0.95) * arpPhraseSweep
           : ((1 - phase) / 0.05) * arpPhraseSweep
-    // Final-bar reverb/delay throw on lead and chords.
-    const throwSend =
-      phase !== undefined && phase >= phraseEndThreshold ? phraseEndThrowDb : 0
+    // Musical phrase-tail delay throw on cadence/rest windows (bar 4 breath + bar 8 end).
+    const isPhraseEnd = phase !== undefined && phase >= phraseEndThreshold
+    const isMidBreath = phase !== undefined && phase >= 0.4375 && phase < 0.5
+    const throwSend = isPhraseEnd ? phraseEndThrowDb : 0
+    const leadDelayThrow = isPhraseEnd ? 3.5 : isMidBreath ? 2.5 : 0
+
+    const isChorusEnergy = moods !== undefined && moods.energy >= 0.68
+    const pocketActive = leadActive === true
 
     const tProg =
       transition === undefined ? 0 : between0And1(transition.progress)
@@ -183,7 +191,19 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       let partPlateSend =
         space * 0.45 +
         (part === 'lead' || part === 'chords' ? throwSend * 0.5 : 0)
-      let partDelaySend = partReverbSend
+      let partDelaySend =
+        part === 'lead' ? space + leadDelayThrow : partReverbSend
+
+      // Clarity pocket: yield chords/arp subtly while lead is active.
+      if (pocketActive) {
+        if (part === 'chords') levelDelta -= 1.5
+        if (part === 'arp') levelDelta -= 1.8
+      }
+      // Verse -> Chorus lead presence lift.
+      if (part === 'lead' && isChorusEnergy) {
+        levelDelta += 1.2
+        if (toneReach > 0) partTone += 0.06
+      }
 
       if (tStyle !== undefined && tProg > 0) {
         if (tStyle === 'bass-swap') {
