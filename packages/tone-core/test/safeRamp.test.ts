@@ -59,4 +59,38 @@ describe('safeRamp', () => {
     expect(signal.cancelScheduledValues).toHaveBeenCalledWith(4)
     expect(signal.rampTo).toHaveBeenCalledWith(1.5, 0.05, 4)
   })
+
+  it('uses linearRampTo instead of exponential rampTo for raw decibel signals (convert: false)', () => {
+    const signal = {
+      units: 'decibels',
+      convert: false,
+      cancelAndHoldAtTime: vi.fn().mockReturnThis(),
+      cancelScheduledValues: vi.fn().mockReturnThis(),
+      setValueAtTime: vi.fn().mockReturnThis(),
+      linearRampTo: vi.fn().mockReturnThis(),
+      rampTo: vi.fn().mockReturnThis(),
+    }
+
+    safeRamp(signal, -1.5, 0.05, 2)
+
+    expect(signal.linearRampTo).toHaveBeenCalledWith(-1.5, 0.05, 2)
+    expect(signal.rampTo).not.toHaveBeenCalled()
+  })
+
+  it('jumps directly via setValueAtTime when AudioContext is suspended', () => {
+    const signal = {
+      context: { isOffline: false, state: 'suspended' },
+      cancelAndHoldAtTime: vi.fn().mockReturnThis(),
+      cancelScheduledValues: vi.fn().mockReturnThis(),
+      setValueAtTime: vi.fn().mockReturnThis(),
+      rampTo: vi.fn().mockReturnThis(),
+    }
+
+    safeRamp(signal, -1.5, 0.05)
+
+    expect(signal.cancelScheduledValues).toHaveBeenCalledWith(0)
+    expect(signal.setValueAtTime).toHaveBeenCalledWith(-1.5, 0)
+    expect(signal.cancelAndHoldAtTime).not.toHaveBeenCalled()
+    expect(signal.rampTo).not.toHaveBeenCalled()
+  })
 })
