@@ -50,6 +50,15 @@ In the order in which they are done, together with the ones from music.
 | 3 | [261229-wave3-game-music-director](tickets/open/261229-wave3-game-music-director.md) | Stateful `createMusicDirector`, quantized console-routed stingers & `GameMixBus` |
 | 4 | [261229-wave4-evolutionary-mix-calibration](tickets/open/261229-wave4-evolutionary-mix-calibration.md) | Offline `CMAES` rig/cast calibrator & frozen CPPN macro-expression surfaces |
 
+## Round 1 Burn-Down
+
+| Lane | Ticket | Summary |
+| --- | --- | --- |
+| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/open/261229-r1-lane1-macro-unity-catalog.md) | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor` |
+| 2 | [261229-r1-lane2-band-context-styles](tickets/open/261229-r1-lane2-band-context-styles.md) | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, zero orphaned patterns |
+| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/open/261229-r1-lane3-session-wiring-hexagonoids.md) | 4-tier mood precedence, `ActiveDeck` handoff, `resolveBarMixState`, split effects & game wiring |
+| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Feature rollout & adoption audit for partial/stranded capabilities |
+
 ## Parked
 
 | Ticket | Comes back when |

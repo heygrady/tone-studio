@@ -18,7 +18,11 @@ import {
   type SoundtrackStatus,
   type SynthInstrumentFactory,
 } from '@heygrady/tone-session/soundtrack'
-import type { BarInspection } from '@heygrady/tone-song'
+import type {
+  BarInspection,
+  DjTransitionStyle,
+  Seed,
+} from '@heygrady/tone-song'
 import { library } from '@heygrady/tone-song/outrun'
 import type { JSX } from '@solidjs/web'
 import {
@@ -179,6 +183,11 @@ export function DjPlayer(): JSX.Element {
   const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
     initialSnap.current.rigId
   )
+  const [playingSeed, setPlayingSeed] = createSignal<Seed>(
+    initialSnap.current.seed
+  )
+  const [playingTransitionStyle, setPlayingTransitionStyle] =
+    createSignal<DjTransitionStyle>(initialSnap.current.transitionStyle)
   const [telemetry, setTelemetry] = createSignal<readonly DjTelemetryEvent[]>(
     loadTelemetryEvents()
   )
@@ -302,6 +311,19 @@ export function DjPlayer(): JSX.Element {
       const isMuted = solo !== null ? part !== solo : muted.has(part)
       return { ...strip, channel: { ...strip.channel, mute: isMuted } }
     }
+    const nextLayers =
+      rig.layers === undefined
+        ? undefined
+        : Object.fromEntries(
+            Object.entries(rig.layers).map(([name, layer]) => {
+              const isMuted =
+                solo !== null ? layer.role !== solo : muted.has(layer.role)
+              return [
+                name,
+                { ...layer, channel: { ...layer.channel, mute: isMuted } },
+              ]
+            })
+          )
     return {
       ...rig,
       parts: {
@@ -312,6 +334,7 @@ export function DjPlayer(): JSX.Element {
         arp: muteOf('arp', rig.parts.arp),
         lead: muteOf('lead', rig.parts.lead),
       },
+      ...(nextLayers !== undefined && { layers: nextLayers }),
     }
   })
   const toggleMute = (part: string) => {
@@ -387,13 +410,18 @@ export function DjPlayer(): JSX.Element {
     setSpotlight(status.spotlight)
 
     const currentSnap = snapshot()
-    // Sync rig crossfade strictly when the new track actually enters on switchBar,
-    // never 4 bars early when Deck B is queued.
-    if (
-      status.activeSheet === currentSnap.current.sheet.name &&
-      playingRigId() !== currentSnap.current.rigId
-    ) {
-      setPlayingRigId(currentSnap.current.rigId)
+    // Sync ActiveDeck handoff (rig, seed, transitionStyle) atomically when
+    // the new track actually enters on switchBar, never 4 bars early.
+    if (status.activeSheet === currentSnap.current.sheet.name) {
+      if (playingRigId() !== currentSnap.current.rigId) {
+        setPlayingRigId(currentSnap.current.rigId)
+      }
+      if (playingSeed() !== currentSnap.current.seed) {
+        setPlayingSeed(currentSnap.current.seed)
+      }
+      if (playingTransitionStyle() !== currentSnap.current.transitionStyle) {
+        setPlayingTransitionStyle(currentSnap.current.transitionStyle)
+      }
     }
 
     // Guard against duplicate synchronous emitStatus calls from transitionTo.
@@ -590,13 +618,13 @@ export function DjPlayer(): JSX.Element {
         sheets={[snapshot().current.sheet, snapshot().next.sheet]}
         targetSheet={snapshot().current.sheet}
         library={library}
-        seed={snapshot().current.seed}
+        seed={playingSeed()}
         playing={playing()}
         volume={volume()}
         moods={targetMoods()}
         tempoBars={8}
         fade={RIG_CROSSFADE_S}
-        transitionStyle={snapshot().current.transitionStyle}
+        transitionStyle={playingTransitionStyle()}
         synthFactory={activeSynthFactory()}
         onStatus={handleStatus}
         onActivity={handleActivity}

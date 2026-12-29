@@ -20,9 +20,14 @@ import {
   SYNTHS,
   type SynthName,
 } from '@heygrady/tone-rack/profiles'
-import { mutateRig, type Sound, turnKnobs } from '@heygrady/tone-session'
+import {
+  grooveForStyle,
+  mutateRig,
+  resolveBarMixState,
+  type Sound,
+} from '@heygrady/tone-session'
 import { getRigById, nightdrive } from '@heygrady/tone-session/rigs'
-import { compose } from '@heygrady/tone-song'
+import { compose, startSong } from '@heygrady/tone-song'
 import { outrunPack } from '@heygrady/tone-song/packs'
 import { renderDrumStem } from './drumsOffline.js'
 import {
@@ -680,14 +685,27 @@ export async function renderTrackWindow(
     brightness: active.arcStep.moods.brightness ?? 0.5,
     space: active.arcStep.moods.space ?? 0.5,
   }
-  const rig = turnKnobs(mutated, moods, 0.5)
+  const humanize = grooveForStyle(active.style)
+  const song = startSong([active.sheet], outrunPack.library, active.seed, {
+    humanize,
+    effects: true,
+    breathe: true,
+    interlock: true,
+  })
+  const sampleBar = bar + Math.floor(bars / 2)
+  const rig = resolveBarMixState(mutated, {
+    moods,
+    step: sampleBar * STEPS_PER_BAR,
+    plan: song.findPlan(sampleBar),
+    tonicRoot: song.findKey(sampleBar).root,
+  }).rig
 
   const clips = compose(
     active.sheet,
     outrunPack.library,
     active.seed,
     { from: bar, to: bar + bars },
-    { effects: true, breathe: true, interlock: true }
+    { humanize, effects: true, breathe: true, interlock: true }
   )
 
   const secondsPerStep = 60 / active.tempo / 4

@@ -103,7 +103,7 @@ describe('arrangement spotlight automation & console EQ', () => {
         leadActive: false,
         bassSolo: false,
         drumBreak: false,
-        sectionKind: 'pre-chorus',
+        sectionKind: 'build',
       },
     })
     expect(chorusWet(tension)).toBeCloseTo(baseWet - 0.08, 5)
@@ -114,7 +114,7 @@ describe('arrangement spotlight automation & console EQ', () => {
         leadActive: false,
         bassSolo: false,
         drumBreak: false,
-        sectionKind: 'chorus',
+        sectionKind: 'peak',
       },
     })
     expect(chorusWet(bloom)).toBeCloseTo(baseWet + 0.06, 5)

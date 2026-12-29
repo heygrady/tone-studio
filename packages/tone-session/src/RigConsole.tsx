@@ -11,7 +11,7 @@ import {
   useConnect,
   useUpstream,
 } from '@heygrady/solid-tone/primitives'
-import { safeRamp } from '@heygrady/tone-core/nodes'
+import { disposeNode, safeRamp } from '@heygrady/tone-core/nodes'
 import { type Part, PARTS } from '@heygrady/tone-midi'
 import {
   Channel,
@@ -26,12 +26,13 @@ import {
   Return,
 } from '@heygrady/tone-mixer'
 import {
+  createEffects,
   DrumMachine,
-  EffectsRack,
   type Instrument,
   Synth,
 } from '@heygrady/tone-rack'
 import {
+  EFFECTS,
   type EffectsName,
   isDrumMachine,
   isEffects,
@@ -46,6 +47,7 @@ import {
 import type { PatchBay, Playable } from '@heygrady/tone-sequencer'
 import type { JSX } from '@solidjs/web'
 import {
+  createContext,
   createEffect,
   createMemo,
   createSignal,
@@ -55,6 +57,7 @@ import {
   Show,
   Switch,
   untrack,
+  useContext,
 } from 'solid-js'
 import * as Tone from 'tone'
 import type { ToneAudioNode } from 'tone'
@@ -227,6 +230,92 @@ export interface RigConsoleProps {
   children?: JSX.Element
 }
 
+const MasterBusContext = createContext<ToneAudioNode | undefined>(undefined)
+
+/** Provides the dry Master bus node so sub-bass FX can bypass wet returns. */
+function MasterBusProvider(props: { children: JSX.Element }): JSX.Element {
+  const bus = useUpstream()
+  return (
+    <MasterBusContext value={bus ?? undefined}>
+      {props.children}
+    </MasterBusContext>
+  )
+}
+
+/**
+ * Split-bus cinematic FX rack: routes `airOutput` (risers, swells, downlifters)
+ * through the surrounding `effects` channel into Hall/Plate/Delay sends while
+ * routing `subOutput` (sub-booms) bone-dry directly to the Master bus.
+ */
+function SplitEffectsPlayer(props: {
+  profile: EffectsName
+  knobs?: Partial<Knobs> | undefined
+  tempo: number
+  rootMidi?: number | undefined
+  subLevel: number
+  subMute: boolean
+  plug: (instrument: Instrument) => () => void
+}): JSX.Element {
+  const masterBus = useContext(MasterBusContext)
+  const fx = createEffects(
+    EFFECTS[untrack(() => props.profile)],
+    untrack(() => ({
+      tempo: props.tempo,
+      ...(props.rootMidi !== undefined && { rootMidi: props.rootMidi }),
+    }))
+  )
+  const subGain = new Tone.Volume(
+    untrack(() => (props.subMute ? -Infinity : props.subLevel))
+  )
+  fx.subOutput.connect(subGain)
+  if (masterBus !== undefined) {
+    subGain.connect(masterBus)
+  }
+  onCleanup(() => {
+    try {
+      if (masterBus !== undefined) subGain.disconnect(masterBus)
+      fx.subOutput.disconnect(subGain)
+    } catch {
+      // Ignore already-disconnected nodes.
+    }
+    disposeNode(subGain)
+    fx.dispose()
+  })
+
+  // Route wide stereo air into the surrounding `effects` channel (wet sends).
+  useConnect(fx.airOutput, useUpstream())
+  createAudioEffect(
+    () => ({ level: props.subLevel, mute: props.subMute }),
+    ({ level, mute }) => {
+      safeRamp(subGain.volume, mute ? -Infinity : level, 0.05)
+    }
+  )
+
+  for (const knob of KNOBS) {
+    const position = createMemo(() => props.knobs?.[knob] ?? PLAIN_KNOBS[knob])
+    let mounted = false
+    createAudioEffect(position, (value) => {
+      fx.turn(knob, value, mounted ? undefined : 0)
+      mounted = true
+    })
+  }
+  createAudioEffect(
+    () => props.tempo,
+    (bpm) => fx.setTempo(bpm)
+  )
+  createAudioEffect(
+    () => props.rootMidi,
+    (midi) => {
+      if (midi !== undefined) fx.setKey(midi)
+    }
+  )
+  createAudioEffect(
+    () => props.plug,
+    (plug) => plug(fx)
+  )
+  return null
+}
+
 /**
  * The live room and the console, plugged together from a rig. Connects to
  * whatever audio node is around it.
@@ -298,6 +387,8 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
     part: Part
     profile: ProfileName | EffectsName
     knobs: Knobs
+    level: number
+    mute: boolean
     transpose?: number | undefined
   }): JSX.Element => {
     const plug = (instrument: Playable) =>
@@ -366,11 +457,13 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       >
         <Match when={isEffects(own.profile) ? own.profile : undefined} keyed>
           {(profile) => (
-            <EffectsRack
+            <SplitEffectsPlayer
               profile={profile}
               knobs={own.knobs}
               tempo={props.tempo}
               rootMidi={props.rootMidi}
+              subLevel={own.level}
+              subMute={own.mute}
               plug={plug}
             />
           )}
@@ -433,6 +526,8 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                   part={own.part}
                   profile={profile()}
                   knobs={part().knobs}
+                  level={level()}
+                  mute={mute()}
                 />
               )}
             </Show>
@@ -494,6 +589,8 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                   part={layer().role}
                   profile={profile()}
                   knobs={layer().knobs}
+                  level={level()}
+                  mute={mute()}
                   transpose={layer().transpose}
                 />
               )}
@@ -530,59 +627,61 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
       <Master level={props.rig.master.level} tapeDrive={0.22}>
         <Compressor threshold={-14} ratio={2.5} attack={0.02} release={0.18}>
           <Filter type="lowpass" frequency={TAPE_WARMTH_HZ} Q={0.5}>
-            <Reverb
-              decay={untrack(() => props.rig.returns.reverb.decay)}
-              wet={1}
-              onReady={() => props.onReady?.()}
-            >
-              <Filter type="highpass" frequency={REVERB_FROM}>
-                <PreDelay seconds={0.032}>
-                  <Return
-                    name="reverb"
-                    level={props.rig.returns.reverb.level}
-                  />
-                </PreDelay>
-              </Filter>
-            </Reverb>
-            <Reverb
-              decay={untrack(() => props.rig.returns.plate?.decay ?? 1.1)}
-              wet={1}
-            >
-              <Filter type="highpass" frequency={REVERB_FROM}>
-                <PreDelay seconds={0.02}>
-                  <Return
-                    name="plate"
-                    level={props.rig.returns.plate?.level ?? -6}
-                  />
-                </PreDelay>
-              </Filter>
-            </Reverb>
-            <Channel
-              name="delay"
-              level={props.rig.returns.delay.level}
-              sends={{ reverb: props.rig.returns.delay.reverb }}
-            >
-              <Filter type="lowpass" frequency={5000} Q={0.7}>
-                <Filter type="highpass" frequency={400} Q={0.7}>
-                  <PingPongDelay
-                    delayTime={stepsToSeconds(props.rig.returns.delay.steps)}
-                    maxDelay={LONGEST_DELAY}
-                    feedback={props.rig.returns.delay.feedback}
-                    wet={1}
-                  >
-                    <Return name="delay" />
-                  </PingPongDelay>
+            <MasterBusProvider>
+              <Reverb
+                decay={untrack(() => props.rig.returns.reverb.decay)}
+                wet={1}
+                onReady={() => props.onReady?.()}
+              >
+                <Filter type="highpass" frequency={REVERB_FROM}>
+                  <PreDelay seconds={0.032}>
+                    <Return
+                      name="reverb"
+                      level={props.rig.returns.reverb.level}
+                    />
+                  </PreDelay>
                 </Filter>
-              </Filter>
-            </Channel>
-            <For each={groupNames()}>
-              {(name) => (
-                <Group name={name} level={props.rig.groups[name]?.level}>
-                  <Strips group={name} />
-                </Group>
-              )}
-            </For>
-            <Strips />
+              </Reverb>
+              <Reverb
+                decay={untrack(() => props.rig.returns.plate?.decay ?? 1.1)}
+                wet={1}
+              >
+                <Filter type="highpass" frequency={REVERB_FROM}>
+                  <PreDelay seconds={0.02}>
+                    <Return
+                      name="plate"
+                      level={props.rig.returns.plate?.level ?? -6}
+                    />
+                  </PreDelay>
+                </Filter>
+              </Reverb>
+              <Channel
+                name="delay"
+                level={props.rig.returns.delay.level}
+                sends={{ reverb: props.rig.returns.delay.reverb }}
+              >
+                <Filter type="lowpass" frequency={5000} Q={0.7}>
+                  <Filter type="highpass" frequency={400} Q={0.7}>
+                    <PingPongDelay
+                      delayTime={stepsToSeconds(props.rig.returns.delay.steps)}
+                      maxDelay={LONGEST_DELAY}
+                      feedback={props.rig.returns.delay.feedback}
+                      wet={1}
+                    >
+                      <Return name="delay" />
+                    </PingPongDelay>
+                  </Filter>
+                </Filter>
+              </Channel>
+              <For each={groupNames()}>
+                {(name) => (
+                  <Group name={name} level={props.rig.groups[name]?.level}>
+                    <Strips group={name} />
+                  </Group>
+                )}
+              </For>
+              <Strips />
+            </MasterBusProvider>
           </Filter>
         </Compressor>
       </Master>

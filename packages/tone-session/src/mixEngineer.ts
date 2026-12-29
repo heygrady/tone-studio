@@ -1,5 +1,9 @@
 import { type Part, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import type { DjTransitionStyle } from '@heygrady/tone-song'
+import type {
+  BarInspection,
+  DjTransitionStyle,
+  SectionRole,
+} from '@heygrady/tone-song'
 import type { Rig, SoundMoods } from './session.js'
 
 /** How far `brightness` moves the knob `tone`, from one end to the other. */
@@ -137,9 +141,36 @@ export interface MixSpotlight {
   readonly leadActive: boolean
   readonly bassSolo: boolean
   readonly drumBreak: boolean
-  readonly sectionKind?: string | undefined
+  readonly sectionKind?: SectionRole | undefined
   /** Normalized `0..1` tension ramp across the final 2 bars of a build section. */
   readonly buildTension?: number | undefined
+}
+
+/** Derive arrangement spotlight flags and intra-song build tension from a bar plan. */
+export function spotlightFromPlan(
+  plan: BarInspection | undefined,
+  barFrac = 0
+): MixSpotlight | undefined {
+  if (plan === undefined) return undefined
+  const leadActive = plan.patterns.lead !== undefined
+  const bassActive = plan.patterns.bass !== undefined
+  const chordsActive = plan.patterns.chords !== undefined
+  const drumsActive = plan.patterns.drums !== undefined
+  const isBuild = plan.sectionRole === 'build'
+  const buildPos = plan.barInSection + barFrac
+  const buildTension =
+    isBuild && plan.sectionBars >= 2 && buildPos >= plan.sectionBars - 2
+      ? Math.min(1, Math.max(0, (buildPos - (plan.sectionBars - 2)) / 2))
+      : undefined
+  return {
+    leadActive,
+    bassSolo: bassActive && !leadActive && !chordsActive,
+    drumBreak: drumsActive && !bassActive && !leadActive && !chordsActive,
+    ...(plan.sectionRole !== undefined && {
+      sectionKind: plan.sectionRole,
+    }),
+    ...(buildTension !== undefined && { buildTension }),
+  }
 }
 
 /** Context passed to a `MixEngineer` on every step. */
@@ -242,9 +273,8 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const bassSoloActive = spotlight?.bassSolo === true
     const drumBreakActive = spotlight?.drumBreak === true
     const sectionKind = spotlight?.sectionKind
-    const isTensionSection =
-      sectionKind === 'pre-chorus' || sectionKind === 'build'
-    const isBloomSection = sectionKind === 'chorus' || sectionKind === 'peak'
+    const isTensionSection = sectionKind === 'build'
+    const isBloomSection = sectionKind === 'peak'
     const buildTension =
       isTensionSection && spotlight?.buildTension !== undefined
         ? between0And1(spotlight.buildTension)
@@ -520,6 +550,69 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
 
 /** The calibrated default studio mix engineer. */
 export const defaultMixEngineer: MixEngineer = createMixEngineer()
+
+/** Input for `resolveBarMixState`, shared by live `<Soundtrack>` and offline calibration. */
+export interface BarMixStateInput {
+  readonly moods: SoundMoods
+  /** Fractional or integer step index (e.g. `bar * STEPS_PER_BAR`). */
+  readonly step: number
+  readonly plan?: BarInspection | undefined
+  readonly transition?: MixTransitionState | undefined
+  /** Active tonic root note name (e.g. `'A'`, `'F#'`, `'A minor'`). */
+  readonly tonicRoot?: string | undefined
+  readonly mixEngineer?: MixEngineer | undefined
+}
+
+/** Resolved bar-level mix state returned by `resolveBarMixState`. */
+export interface ResolvedBarMixState {
+  readonly rig: Rig
+  readonly spotlight?: MixSpotlight | undefined
+  readonly phrasePhase: number
+  readonly rootMidi?: number | undefined
+  readonly tonicHz?: number | undefined
+}
+
+/**
+ * Pure bar-level mix state resolver shared between live `<Soundtrack>` and
+ * offline `@heygrady/tone-analyst` calibration so both apply identical
+ * spotlight, phrase-phase, key-tracked tonicHz, and `defaultMixEngineer` curves.
+ */
+export function resolveBarMixState(
+  rig: Rig,
+  input: BarMixStateInput
+): ResolvedBarMixState {
+  const bar = input.step / STEPS_PER_BAR
+  const barFrac = bar - Math.floor(bar)
+  const spotlight = spotlightFromPlan(input.plan, barFrac)
+  const phraseBars =
+    input.plan !== undefined &&
+    input.plan.sectionBars > 0 &&
+    input.plan.sectionBars <= 4
+      ? 4
+      : 8
+  const phrasePhase = phrasePhaseAt(input.step, phraseBars)
+  const tonic =
+    input.tonicRoot !== undefined
+      ? tonicSubHzFromKey(input.tonicRoot)
+      : undefined
+  const engineer = input.mixEngineer ?? defaultMixEngineer
+  const mixed = engineer(rig, {
+    moods: input.moods,
+    phrasePhase,
+    ...(tonic !== undefined && { tonicHz: tonic.tonicHz }),
+    ...(input.transition !== undefined && { transition: input.transition }),
+    ...(spotlight !== undefined && { spotlight }),
+  })
+  return {
+    rig: mixed,
+    ...(spotlight !== undefined && { spotlight }),
+    phrasePhase,
+    ...(tonic !== undefined && {
+      rootMidi: tonic.rootMidi,
+      tonicHz: tonic.tonicHz,
+    }),
+  }
+}
 
 /**
  * The mix engineer: the only one who turns knobs while music plays. Moods of 0.5
