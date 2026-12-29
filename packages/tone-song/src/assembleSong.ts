@@ -9,6 +9,8 @@ import {
   type HarmonyRole,
   pickFormForStyle,
 } from './forms.js'
+import { discoLibrary } from './genre/discoLibrary.js'
+import { spaceProgLibrary } from './genre/spaceProgLibrary.js'
 import { keyOf } from './harmony/key.js'
 import { findPattern } from './makeLibrary.js'
 import type { GenrePack } from './pack.js'
@@ -241,17 +243,40 @@ export function resolveSongForm(
   return pickFormForStyle(style, rng)
 }
 
+/**
+ * Merge a genre-specific dedicated library (`discoLibrary` / `spaceProgLibrary`)
+ * into `baseLibrary` when assembling `'disco'` or `'space-prog'` against a generic
+ * catalog such as `outrunPack.library`.
+ */
+export function resolveLibraryForStyle(
+  baseLibrary: Library,
+  style: StyleName
+): Library {
+  const extra =
+    style === 'disco'
+      ? discoLibrary
+      : style === 'space-prog'
+        ? spaceProgLibrary
+        : undefined
+  if (!extra) return baseLibrary
+  return {
+    patterns: { ...extra.patterns, ...baseLibrary.patterns },
+    progressions: { ...extra.progressions, ...baseLibrary.progressions },
+  }
+}
+
 export function assembleSong(
   source: Library | GenrePack,
   options: AssembleOptions | undefined,
   seed: Seed
 ): SongSheet {
-  const library: Library = isGenrePack(source) ? source.library : source
+  const rawLibrary: Library = isGenrePack(source) ? source.library : source
   const pack = options?.pack ?? (isGenrePack(source) ? source : undefined)
   const style: StyleName =
     options?.style && STYLE_NAMES.includes(options.style)
       ? options.style
       : (pack?.defaultStyle ?? 'nightdrive')
+  const library: Library = resolveLibraryForStyle(rawLibrary, style)
   const blueprint: StyleBlueprint = pack?.blueprint ?? STYLE_BLUEPRINTS[style]
   const seedText = sanitizeToken(String(seed))
   const rng = new Rng(`assemble/${style}/${seedText}`)
@@ -693,9 +718,39 @@ export function assembleSong(
     seed: seedText,
     preservePatterns: true,
   })
+  // Attach any genre-specific patterns/progressions not present in `rawLibrary`
+  // so the returned sheet is self-contained even when played against `outrunPack`.
+  const extraPatterns: Record<string, (typeof library.patterns)[string]> = {}
+  const extraProgs: Record<string, Progression> = {}
+  for (const section of shaped.sections) {
+    if (
+      typeof section.harmony === 'string' &&
+      !rawLibrary.progressions[section.harmony] &&
+      library.progressions[section.harmony]
+    ) {
+      const prog = library.progressions[section.harmony]
+      if (prog) extraProgs[section.harmony] = prog
+    }
+    for (const layer of Object.values(section.layers)) {
+      for (const pName of layer?.patterns ?? []) {
+        if (!rawLibrary.patterns[pName] && library.patterns[pName]) {
+          const pat = library.patterns[pName]
+          if (pat) extraPatterns[pName] = pat
+        }
+      }
+    }
+  }
+  const hasExtraPatterns = Object.keys(extraPatterns).length > 0
+  const hasExtraProgs = Object.keys(extraProgs).length > 0
   const finalSheet: SongSheet = {
     ...shaped,
     tempo,
+    ...(hasExtraPatterns
+      ? { patterns: { ...shaped.patterns, ...extraPatterns } }
+      : {}),
+    ...(hasExtraProgs
+      ? { progressions: { ...shaped.progressions, ...extraProgs } }
+      : {}),
     cueSheet: deriveCueSheet(shaped),
   }
   return finalSheet

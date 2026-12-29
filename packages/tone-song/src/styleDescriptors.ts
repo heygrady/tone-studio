@@ -91,4 +91,22 @@ export const STYLE_DESCRIPTORS: Readonly<Record<StyleName, StyleDescriptor>> = {
     strumMs: 9,
     backbeatRatio: 0.011,
   },
+  disco: {
+    name: 'disco',
+    label: 'French Disco',
+    blueprint: STYLE_BLUEPRINTS.disco,
+    profile: STYLES.disco,
+    groove: { timing: 0.02, velocity: 0.06, swing: 0.1 },
+    strumMs: 5,
+    backbeatRatio: 0.008,
+  },
+  'space-prog': {
+    name: 'space-prog',
+    label: 'Space Prog',
+    blueprint: STYLE_BLUEPRINTS['space-prog'],
+    profile: STYLES['space-prog'],
+    groove: { timing: 0.03, velocity: 0.07, swing: 0.05 },
+    strumMs: 10,
+    backbeatRatio: 0.014,
+  },
 }

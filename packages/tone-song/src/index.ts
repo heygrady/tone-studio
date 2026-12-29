@@ -70,6 +70,11 @@ export {
   transformMotif,
 } from './motif.js'
 export {
+  DISCO_CAST,
+  DISCO_MANIFEST,
+  DISCO_MIX_PROFILE,
+  DISCO_REFERENCE_TARGET,
+  discoLibrary,
   type DjStationSpec,
   type GenreManifest,
   type GenreMeterSpec,
@@ -84,6 +89,12 @@ export {
   type RoleBehavior,
   type RoleGraph,
   type RoleSpec,
+  SPACE_PROG_CAST,
+  SPACE_PROG_MANIFEST,
+  SPACE_PROG_MIX_PROFILE,
+  SPACE_PROG_REFERENCE_TARGET,
+  SPACE_PROG_ROLE_GRAPH,
+  spaceProgLibrary,
   type SpatialRule,
   SYNTHWAVE_CAST,
   SYNTHWAVE_MANIFEST,
@@ -96,6 +107,7 @@ export { type GenrePack } from './pack.js'
 export {
   ambientPack,
   darksynthPack,
+  discoPack,
   dreamwavePack,
   gridPack,
   nightdrivePack,
@@ -103,6 +115,7 @@ export {
   PACK_NAMES,
   type PackName,
   PACKS,
+  spaceProgPack,
   starlightPack,
 } from './packs.js'
 export {
