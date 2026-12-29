@@ -35,6 +35,8 @@ export interface FormSectionSpec {
   readonly drums: 'none' | 'calm' | 'verse' | 'build' | 'core' | 'chorus'
   /** Optional pre-drop drum breath length (bars dropped from the end of drums). */
   readonly drumBreathBars?: number
+  /** Explicitly opt into a rising pre-drop snare/tom roll on the final bar of a build. */
+  readonly preDropRoll?: boolean
   /** Whether fills play in this section (and optional slice size). */
   readonly fill: 'none' | 'intro' | 'break' | 'full'
   /** Bass layer style (`'intro-late'` enters halfway through the section). */
@@ -65,7 +67,7 @@ export interface FormBlueprint {
   readonly sections: readonly FormSectionSpec[]
 }
 
-/** All four built-in declarative 64-bar song forms. */
+/** All eight built-in declarative 64-bar song forms. */
 export const FORMS: Record<FormName, FormBlueprint> = {
   progressive: {
     name: 'progressive',
@@ -101,6 +103,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         harmonyRole: 'tension',
         drums: 'build',
         drumBreathBars: 2,
+        preDropRoll: true,
         fill: 'full',
         bass: 'core',
         chords: 'core',
@@ -651,10 +654,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'chorus',
         lead: 'b',
         moods: {
-          energy: [0.86, 0.94],
-          density: [0.9, 0.96],
-          brightness: [0.74, 0.82],
-          space: [0.46, 0.4],
+          energy: [0.86, 0.9],
+          density: [0.9, 0.94],
+          brightness: [0.74, 0.8],
+          space: [0.46, 0.44],
           tensionDelta: 0.14,
           variation: 0.5,
         },
@@ -672,10 +675,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro',
         lead: 'none',
         moods: {
-          energy: [0.62, 0.44],
-          density: [0.62, 0.44],
-          brightness: [0.56, 0.4],
-          space: [0.74, 0.9],
+          energy: [0.68, 0.64],
+          density: [0.68, 0.6],
+          brightness: [0.6, 0.54],
+          space: [0.68, 0.8],
           tensionDelta: 0.06,
           variation: 0.2,
         },
@@ -693,10 +696,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'chorus',
         lead: 'ab',
         moods: {
-          energy: [0.9, 0.98],
-          density: [0.92, 0.98],
-          brightness: [0.78, 0.86],
-          space: [0.44, 0.38],
+          energy: [0.86, 0.96],
+          density: [0.88, 0.98],
+          brightness: [0.74, 0.86],
+          space: [0.48, 0.38],
           tensionDelta: 0.18,
           variation: 0.55,
         },
@@ -762,10 +765,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'chorus',
         lead: 'b',
         moods: {
-          energy: [0.84, 0.92],
-          density: [0.88, 0.94],
-          brightness: [0.72, 0.8],
-          space: [0.46, 0.42],
+          energy: [0.84, 0.88],
+          density: [0.88, 0.92],
+          brightness: [0.72, 0.78],
+          space: [0.46, 0.44],
           tensionDelta: 0.14,
           variation: 0.45,
         },
@@ -783,10 +786,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro-outro',
         lead: 'none',
         moods: {
-          energy: [0.58, 0.4],
-          density: [0.58, 0.42],
-          brightness: [0.52, 0.38],
-          space: [0.78, 0.92],
+          energy: [0.66, 0.62],
+          density: [0.66, 0.58],
+          brightness: [0.58, 0.52],
+          space: [0.68, 0.82],
           tensionDelta: 0.06,
           variation: 0.25,
         },
@@ -804,10 +807,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'core',
         lead: 'ab',
         moods: {
-          energy: [0.88, 0.96],
-          density: [0.92, 0.98],
-          brightness: [0.76, 0.84],
-          space: [0.44, 0.38],
+          energy: [0.84, 0.96],
+          density: [0.88, 0.98],
+          brightness: [0.72, 0.84],
+          space: [0.48, 0.38],
           tensionDelta: 0.18,
           variation: 0.55,
         },
@@ -895,10 +898,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'chorus',
         lead: 'ab',
         moods: {
-          energy: [0.84, 0.96],
-          density: [0.88, 0.96],
-          brightness: [0.74, 0.86],
-          space: [0.58, 0.5],
+          energy: [0.84, 0.92],
+          density: [0.88, 0.94],
+          brightness: [0.74, 0.84],
+          space: [0.58, 0.52],
           tensionDelta: 0.2,
           variation: 0.5,
         },
@@ -915,10 +918,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
         arp: 'intro-outro',
         lead: 'none',
         moods: {
-          energy: [0.68, 0.28],
-          density: [0.68, 0.3],
-          brightness: [0.62, 0.32],
-          space: [0.68, 0.96],
+          energy: [0.72, 0.3],
+          density: [0.72, 0.32],
+          brightness: [0.64, 0.32],
+          space: [0.66, 0.96],
           tensionDelta: 0,
           variation: 0.2,
         },

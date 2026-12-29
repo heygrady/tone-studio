@@ -31,6 +31,10 @@
       "types": "./dist/packs.d.ts",
       "default": "./dist/packs.js"
     },
+    "./genre": {
+      "types": "./dist/genre/index.d.ts",
+      "default": "./dist/genre/index.js"
+    },
     "./library/*": "./library/*"
   },
   "files": [

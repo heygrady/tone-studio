@@ -115,16 +115,22 @@ function composePart(
   const notes = playLayer()
   if (part !== 'drums') return notes
   const fill = usePattern('fill', plan, library)
+  const drumsLayer = section.layers.drums
+  const inDrumBreath =
+    drumsLayer !== undefined && bar >= barsOf(section, drumsLayer).to
   // For `build` sections on their final bar, fire a rising pre-drop snare/tom roll
-  // whenever no fill covers the bar or `drumBreathBars` muted the groove.
+  // when explicitly requested (`section.preDropRoll`) or when no fill covers a
+  // non-breathing build. Intentional `drumBreathBars` silence is respected unless
+  // `preDropRoll: true` opts into a roll.
   if (
     effects &&
     section.role === 'build' &&
     bar === section.bars - 1 &&
-    (!fill || notes.length === 0)
+    (section.preDropRoll === true || (!inDrumBreath && !fill))
   ) {
     return buildPreDropRoll(bar)
   }
+  if (effects && section.role === 'build' && inDrumBreath) return notes
   const withFill =
     fill && bar >= phrase.to - fill.bars.length
       ? addFill(notes, fill, phrase, section, effects)
@@ -236,14 +242,13 @@ export function composeBars(
     const drumsHeard = drumsLayer
       ? barsOf(plan.place.section, drumsLayer)
       : undefined
+    const hasDrumBreath =
+      drumsHeard !== undefined && drumsHeard.to < plan.place.section.bars
     const preDropRollActive =
       effects &&
       plan.place.section.role === 'build' &&
       inSection === plan.place.section.bars - 1 &&
-      (!fill ||
-        drumsHeard === undefined ||
-        inSection < drumsHeard.from ||
-        inSection >= drumsHeard.to)
+      (plan.place.section.preDropRoll === true || (!hasDrumBreath && !fill))
     const pocketDrop =
       breathe &&
       shouldPocketDrop(

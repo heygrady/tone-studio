@@ -119,12 +119,25 @@ export interface Section {
   moment?: SectionMoment
   /** Anticipate bar-2 and bar-4 downbeat chord changes by 2 steps (`& of 4`). */
   harmonicPush?: boolean
+  /** Explicitly request a rising pre-drop snare/tom roll even when `drums` has a breath gap. */
+  preDropRoll?: boolean
   /** The name of a progression, or the chords themselves */
   harmony: string | ChordBars
   /** A part that is not here is silent */
   layers: Partial<Record<PatternPart, Layer>>
   moods: SectionMoods
   note?: string
+}
+
+/** Explicit Ableton/Rekordbox-style arrangement cue markers for a song sheet. */
+export interface ArrangementCueSheet {
+  readonly totalBars: number
+  readonly phraseBars: number
+  readonly introEndBar: number
+  readonly dropBar: number
+  readonly mixOutStartBar: number
+  readonly mixOutEndBar: number
+  readonly loopRange?: { readonly from: number; readonly to: number }
 }
 
 export interface SongSheet {
@@ -142,6 +155,8 @@ export interface SongSheet {
   /** The section to go on with after the last one. Without it, the song ends */
   loop?: string
   note?: string
+  /** Optional Ableton/Rekordbox-style arrangement cue markers (intro, drop, mix-out). */
+  cueSheet?: ArrangementCueSheet
   /** Optional sheet-local patterns overriding `library.patterns` (makes generated sheets self-contained). */
   patterns?: Record<string, Pattern>
   /** Optional sheet-local progressions overriding `library.progressions`. */

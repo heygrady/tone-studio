@@ -1,5 +1,6 @@
 import { Rng } from '@heygrady/tone-math'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import { buildArrangement } from './arrangement.js'
 import {
   type AssembleOptions,
   assembleSong,
@@ -68,10 +69,12 @@ export interface GenerateMotifOptions {
   readonly role?: 'verse' | 'chorus'
 }
 
-/** Optional structure, chord-awareness, and role shaping for `synthesizeLeadPattern`. */
+/** Optional structure, chord-awareness, phrase length, and role shaping for `synthesizeLeadPattern`. */
 export interface SynthesizeLeadOptions extends GenerateMotifOptions {
-  /** Override the 8-bar melodic macro-structure. */
+  /** Override the melodic macro-structure. */
   readonly structure?: LeadStructure
+  /** Native phrase length in bars (`4` = 2+2 call/cadence, `8` = full 4-block arc). Defaults to `8`. */
+  readonly bars?: 4 | 8
 }
 
 interface PhraseSlot {
@@ -639,39 +642,62 @@ export function synthesizeLeadPattern(
   const devB = transformMotif(motifA, devTransform)
   const cadenceB = transformMotif(transformMotif(motifA, 'invert'), 'answer')
 
-  let blocks: readonly [Motif, Motif, Motif, Motif]
-  switch (structure) {
-    case 'sentence':
-      blocks = [
-        motifA,
-        transformMotif(motifA, 'sequence'),
-        transformMotif(motifA, 'truncate'),
-        transformMotif(replyA, 'octaveLift'),
-      ]
-      break
-    case 'call-rest-soar':
-      blocks = [
-        motifA,
-        transformMotif(motifA, 'truncate'),
-        transformMotif(motifA, 'octaveLift'),
-        replyA,
-      ]
-      break
-    case 'a-a-b-cadence':
-      blocks = [motifA, transformMotif(motifA, 'push'), devB, replyA]
-      break
-    case 'hook-and-answer':
-      blocks = [
-        motifA,
-        transformMotif(replyA, 'truncate'),
-        transformMotif(motifA, 'sequence'),
-        replyA,
-      ]
-      break
-    case 'period':
-    default:
-      blocks = [motifA, replyA, devB, cadenceB]
-      break
+  const targetBars: 4 | 8 = options?.bars === 4 ? 4 : 8
+  let blocks: readonly Motif[]
+  if (targetBars === 4) {
+    // Native 4-bar call + resolving cadence (no post-hoc `.slice()` truncation).
+    switch (structure) {
+      case 'sentence':
+        blocks = [motifA, transformMotif(replyA, 'octaveLift')]
+        break
+      case 'call-rest-soar':
+        blocks = [motifA, replyA]
+        break
+      case 'a-a-b-cadence':
+        blocks = [transformMotif(motifA, 'push'), replyA]
+        break
+      case 'hook-and-answer':
+        blocks = [motifA, replyA]
+        break
+      case 'period':
+      default:
+        blocks = [motifA, cadenceB]
+        break
+    }
+  } else {
+    switch (structure) {
+      case 'sentence':
+        blocks = [
+          motifA,
+          transformMotif(motifA, 'sequence'),
+          transformMotif(motifA, 'truncate'),
+          transformMotif(replyA, 'octaveLift'),
+        ]
+        break
+      case 'call-rest-soar':
+        blocks = [
+          motifA,
+          transformMotif(motifA, 'truncate'),
+          transformMotif(motifA, 'octaveLift'),
+          replyA,
+        ]
+        break
+      case 'a-a-b-cadence':
+        blocks = [motifA, transformMotif(motifA, 'push'), devB, replyA]
+        break
+      case 'hook-and-answer':
+        blocks = [
+          motifA,
+          transformMotif(replyA, 'truncate'),
+          transformMotif(motifA, 'sequence'),
+          replyA,
+        ]
+        break
+      case 'period':
+      default:
+        blocks = [motifA, replyA, devB, cadenceB]
+        break
+    }
   }
 
   return {
@@ -679,7 +705,7 @@ export function synthesizeLeadPattern(
     name: sanitizePatternName(name),
     part: 'lead',
     in: 'key',
-    note: `Synthesized 8-bar ${structure} ${style} lead motif.`,
+    note: `Synthesized ${targetBars}-bar ${structure} ${style} lead motif.`,
     bars: encodeBars(blocks),
   }
 }
@@ -835,23 +861,13 @@ export function deriveBassAnchor(
   }
 }
 
-const ARP_ECHO_SECTIONS = new Set([
-  'intro',
-  'breakdown',
-  'drift-a',
-  'drift-b',
-  'drop-break',
-  'outro',
-])
-
-const BASS_ANCHOR_SECTIONS = new Set(['verse-a', 'verse-b', 'build', 'cruise'])
-
 /**
- * Assemble a 64-bar `SongSheet` paired with freshly synthesized, self-contained
- * A/B lead motifs, a sparse `arp` echo variant, and a grounded `bass` anchor
- * variant. All generated patterns are attached directly onto `sheet.patterns` and
- * also returned in a cloned `library` for backwards compatibility (leaving the
- * input `library` untouched).
+ * Assemble a `SongSheet` paired with freshly synthesized, self-contained
+ * phrase-native A/B lead motifs (harmonized per section against each section's
+ * real chord progression), a sparse `arp` echo variant, and a grounded `bass`
+ * anchor variant. All generated patterns are attached directly onto
+ * `sheet.patterns` and also returned in a cloned `library` for backwards
+ * compatibility (leaving the input `library` untouched).
  */
 export function assembleSongWithMotifs(
   source: Library | GenrePack,
@@ -863,28 +879,29 @@ export function assembleSongWithMotifs(
   const style: StyleName = options?.style ?? pack?.defaultStyle ?? 'nightdrive'
   const seedKey = String(seed)
 
+  const formBlueprint =
+    options?.targetBars !== undefined && !options?.form
+      ? buildArrangement(
+          style,
+          options.targetBars,
+          new Rng(`assemble/${style}/${seedKey}`)
+        )
+      : FORMS[resolveSongForm(options, pack, style, seed)]
+  const targetPhrase: 4 | 8 = formBlueprint.phrase === 4 ? 4 : 8
+
   const baseMotif = generateMotif(`${seedKey}-a`, style, { role: 'verse' })
-  const rawA = synthesizeLeadPattern(
+  const motifA = synthesizeLeadPattern(
     `${seedKey}-a`,
     style,
     `motif-a-${seedKey}`,
-    { role: 'verse' }
+    { role: 'verse', bars: targetPhrase }
   )
-  const rawB = synthesizeLeadPattern(
+  const motifB = synthesizeLeadPattern(
     `${seedKey}-b`,
     style,
     `motif-b-${seedKey}`,
-    { role: 'chorus' }
+    { role: 'chorus', bars: targetPhrase }
   )
-  const formName = resolveSongForm(options, pack, style, seed)
-  const targetPhrase = FORMS[formName].phrase
-  const fitPhrase = (pattern: Pattern): Pattern =>
-    pattern.bars.length > targetPhrase
-      ? { ...pattern, bars: pattern.bars.slice(0, targetPhrase) }
-      : pattern
-
-  const motifA = fitPhrase(rawA)
-  const motifB = fitPhrase(rawB)
   const arpEcho = deriveArpEcho(
     baseMotif,
     style,
@@ -925,9 +942,18 @@ export function assembleSongWithMotifs(
     seed
   )
 
-  // Re-synthesize motifA (Verse) & motifB (Chorus) locked to the song's real
-  // chord progression so strong beats always target active chord tones.
+  // Re-synthesize phrase-native motifs locked to each section's real chord
+  // progression so strong beats always target active chord tones.
   const songKey = keyOf(sheet)
+  const harmonyKeyOf = (
+    section: SongSheet['sections'][number] | undefined
+  ): string =>
+    section === undefined
+      ? ''
+      : typeof section.harmony === 'string'
+        ? section.harmony
+        : JSON.stringify(section.harmony)
+
   const buildChordLookup = (
     section: SongSheet['sections'][number] | undefined
   ): ((step: number) => readonly number[]) | undefined => {
@@ -951,90 +977,144 @@ export function assembleSongWithMotifs(
       return degrees.length > 0 ? degrees : [1, 3, 5]
     }
   }
+
   const verseSection =
-    sheet.sections.find((s) => s.role === 'verse') ??
+    sheet.sections.find((s) => s.role === 'verse' && s.layers.lead) ??
     sheet.sections.find((s) => s.layers.lead !== undefined)
   const chorusSection =
-    sheet.sections.find((s) => s.role === 'peak') ??
+    sheet.sections.find(
+      (s) => s.role === 'peak' && s !== verseSection && s.layers.lead
+    ) ??
+    sheet.sections.find((s) => s.role === 'peak' && s.layers.lead) ??
     sheet.sections.find((s) => s.layers.lead !== undefined)
+  const verseHarmonyKey = harmonyKeyOf(verseSection)
+  const chorusHarmonyKey = harmonyKeyOf(chorusSection)
   const verseChords = buildChordLookup(verseSection)
   const chorusChords = buildChordLookup(chorusSection)
+
   const lockedA =
     verseChords !== undefined
-      ? fitPhrase(
-          synthesizeLeadPattern(`${seedKey}-a`, style, `motif-a-${seedKey}`, {
-            role: 'verse',
-            chordDegreesAtStep: verseChords,
-          })
-        )
+      ? synthesizeLeadPattern(`${seedKey}-a`, style, `motif-a-${seedKey}`, {
+          role: 'verse',
+          bars: targetPhrase,
+          chordDegreesAtStep: verseChords,
+        })
       : motifA
   const lockedB =
     chorusChords !== undefined
-      ? fitPhrase(
-          synthesizeLeadPattern(`${seedKey}-b`, style, `motif-b-${seedKey}`, {
-            role: 'chorus',
-            chordDegreesAtStep: chorusChords,
-          })
-        )
+      ? synthesizeLeadPattern(`${seedKey}-b`, style, `motif-b-${seedKey}`, {
+          role: 'chorus',
+          bars: targetPhrase,
+          chordDegreesAtStep: chorusChords,
+        })
       : motifB
   localPatterns[lockedA.name] = lockedA
   localPatterns[lockedB.name] = lockedB
   extended.patterns[lockedA.name] = lockedA
   extended.patterns[lockedB.name] = lockedB
 
+  // Cache section-harmonized variants keyed by `(role, harmonyKey)` so sections
+  // with distinct chord progressions get harmony-matched leads without bloat.
+  const sectionLeadCache = new Map<string, string>([
+    [`a:${verseHarmonyKey}`, lockedA.name],
+    [`b:${chorusHarmonyKey}`, lockedB.name],
+  ])
+  const resolveSectionMotif = (
+    variant: 'a' | 'b',
+    section: SongSheet['sections'][number]
+  ): string => {
+    const hKey = harmonyKeyOf(section)
+    const cacheKey = `${variant}:${hKey}`
+    const cached = sectionLeadCache.get(cacheKey)
+    if (cached !== undefined) return cached
+    const chords = buildChordLookup(section)
+    if (chords === undefined) {
+      return variant === 'a' ? lockedA.name : lockedB.name
+    }
+    const pattern = synthesizeLeadPattern(
+      `${seedKey}-${variant}`,
+      style,
+      `motif-${variant}-${seedKey}-${section.name}`,
+      {
+        role: variant === 'a' ? 'verse' : 'chorus',
+        bars: targetPhrase,
+        chordDegreesAtStep: chords,
+      }
+    )
+    localPatterns[pattern.name] = pattern
+    extended.patterns[pattern.name] = pattern
+    sectionLeadCache.set(cacheKey, pattern.name)
+    return pattern.name
+  }
+
   const useBassAnchor =
     new Rng(`motif-bass-enable/${style}/${seedKey}`).next() < 0.35
-  let singleCount = 0
+  const sections = sheet.sections.map((section, idx) => {
+    const nextLayers = { ...section.layers }
+    const lead = nextLayers.lead
+    if (lead) {
+      const formLead = formBlueprint.sections[idx]?.lead
+      if (
+        formLead === 'ab' ||
+        (formLead === undefined && lead.patterns.length >= 2)
+      ) {
+        nextLayers.lead = {
+          patterns: [
+            resolveSectionMotif('a', section),
+            resolveSectionMotif('b', section),
+          ],
+        }
+      } else {
+        // Respect each section's declarative `lead: 'a' | 'b'` intent from the form blueprint.
+        const variant: 'a' | 'b' =
+          formLead === 'b'
+            ? 'b'
+            : formLead === 'a'
+              ? 'a'
+              : section.role === 'peak'
+                ? 'b'
+                : 'a'
+        const chosen = resolveSectionMotif(variant, section)
+        nextLayers.lead = { patterns: [chosen] }
+      }
+    }
+    const wantsArpEcho =
+      section.moment !== 'drum-break' &&
+      (section.role === 'intro' ||
+        section.role === 'breakdown' ||
+        section.role === 'outro')
+    if (wantsArpEcho && nextLayers.arp) {
+      nextLayers.arp = {
+        ...nextLayers.arp,
+        patterns: [arpEcho.name],
+      }
+    }
+    const wantsBassAnchor =
+      section.moment !== 'bass-solo' &&
+      section.moment !== 'drum-break' &&
+      (section.role === 'verse' || section.role === 'build')
+    if (useBassAnchor && wantsBassAnchor && nextLayers.bass) {
+      const existing = nextLayers.bass.patterns
+      if (!existing.includes(bassAnchor.name)) {
+        nextLayers.bass = {
+          ...nextLayers.bass,
+          patterns: [bassAnchor.name, ...existing],
+        }
+      }
+    }
+    return {
+      ...section,
+      layers: nextLayers,
+    }
+  })
+
   const withMotifs: SongSheet = {
     ...sheet,
     patterns: {
       ...sheet.patterns,
       ...localPatterns,
     },
-    sections: sheet.sections.map((section) => {
-      const nextLayers = { ...section.layers }
-      const lead = nextLayers.lead
-      if (lead) {
-        if (lead.patterns.length >= 2) {
-          nextLayers.lead = { patterns: [lockedA.name, lockedB.name] }
-        } else {
-          const chosen = singleCount % 2 === 0 ? lockedA.name : lockedB.name
-          singleCount += 1
-          nextLayers.lead = { patterns: [chosen] }
-        }
-      }
-      const wantsArpEcho =
-        section.moment !== 'drum-break' &&
-        (ARP_ECHO_SECTIONS.has(section.name) ||
-          section.role === 'intro' ||
-          section.role === 'breakdown' ||
-          section.role === 'outro')
-      if (wantsArpEcho && nextLayers.arp) {
-        nextLayers.arp = {
-          ...nextLayers.arp,
-          patterns: [arpEcho.name],
-        }
-      }
-      const wantsBassAnchor =
-        section.moment !== 'bass-solo' &&
-        section.moment !== 'drum-break' &&
-        (BASS_ANCHOR_SECTIONS.has(section.name) ||
-          section.role === 'verse' ||
-          section.role === 'build')
-      if (useBassAnchor && wantsBassAnchor && nextLayers.bass) {
-        const existing = nextLayers.bass.patterns
-        if (!existing.includes(bassAnchor.name)) {
-          nextLayers.bass = {
-            ...nextLayers.bass,
-            patterns: [bassAnchor.name, ...existing],
-          }
-        }
-      }
-      return {
-        ...section,
-        layers: nextLayers,
-      }
-    }),
+    sections,
   }
   return { sheet: withMotifs, library: extended }
 }
