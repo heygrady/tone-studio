@@ -238,6 +238,7 @@ const MasterProfileSchema = v.strictObject({
   compressor: v.optional(v.nullable(MasterCompressorSchema)),
   reverbHighpassHz: v.optional(between(20, 1000)),
   ceilingDb: v.optional(between(-12, 0)),
+  limiter: v.optional(v.boolean()),
 })
 
 /** Per-rig mastering bus profile overriding synthwave defaults for new genres. */

@@ -6,11 +6,13 @@ import { rms } from '../../../test/levels.ts'
 import {
   computeDeckTransition,
   Console,
+  createDeckMixer,
   crossfaderToDeckGains,
   DeckIsolator,
   DeckMixer,
   type DjTransitionTrick,
   Master,
+  resolveMixOutStartBar,
 } from '../src/index.js'
 
 const STEADY = { attack: 0.002, decay: 0, sustain: 1, release: 0.01 }
@@ -268,5 +270,114 @@ describe('Pioneer/Rekordbox dual-deck DJ mixer & choreography', () => {
     expect(deckBOnly).toBeGreaterThan(0.05)
     // Equal-power law keeps blended RMS within ±2.5 dB of single-deck RMS
     expect(Math.abs(toDb(blended / deckAOnly))).toBeLessThan(2.5)
+  })
+
+  it('createDeckMixer steps PLAYING_A -> CUED_B -> CROSSFADING_TO_B -> PLAYING_B and symmetrically B -> A', () => {
+    const mixer = createDeckMixer({ initialTempo: 118 })
+    expect(mixer.snapshot().phase).toBe('PLAYING_A')
+    expect(mixer.snapshot().activeDeck).toBe('A')
+    expect(mixer.snapshot().deckAActive).toBe(true)
+    expect(mixer.snapshot().deckBActive).toBe(false)
+    expect(mixer.snapshot().mix.deckA.gain).toBe(1)
+    expect(mixer.snapshot().mix.deckB.gain).toBe(0)
+
+    // Cue Deck B at mixOutStartBar = 16 over 4 bars with bass-swap + tempo glide.
+    const cued = mixer.cue({
+      startBar: 16,
+      overlapBars: 4,
+      style: 'bass-swap',
+      fromTempo: 118,
+      toTempo: 124,
+    })
+    expect(cued.phase).toBe('CUED_B')
+    expect(cued.incomingDeck).toBe('B')
+    expect(cued.deckBActive).toBe(false)
+
+    // Still CUED_B at bar 15.5
+    expect(mixer.advance(15.5).phase).toBe('CUED_B')
+
+    // Bar 16 begins overlap: both decks active
+    const startOverlap = mixer.advance(16)
+    expect(startOverlap.phase).toBe('CROSSFADING_TO_B')
+    expect(startOverlap.progress).toBeCloseTo(0, 5)
+    expect(startOverlap.deckAActive).toBe(true)
+    expect(startOverlap.deckBActive).toBe(true)
+    expect(startOverlap.tempo).toBeCloseTo(118, 5)
+
+    // Bar 18 is midpoint: equal-power gain and low-EQ kill swap
+    const midOverlap = mixer.advance(18)
+    expect(midOverlap.phase).toBe('CROSSFADING_TO_B')
+    expect(midOverlap.progress).toBeCloseTo(0.5, 5)
+    expect(midOverlap.mix.deckA.low).toBe(0)
+    expect(midOverlap.mix.deckB.low).toBe(0)
+    expect(midOverlap.tempo).toBeCloseTo(121, 5)
+
+    // Bar 20 completes handoff to PLAYING_B
+    const playingB = mixer.advance(20)
+    expect(playingB.phase).toBe('PLAYING_B')
+    expect(playingB.activeDeck).toBe('B')
+    expect(playingB.deckAActive).toBe(false)
+    expect(playingB.deckBActive).toBe(true)
+    expect(playingB.mix.deckA.gain).toBe(0)
+    expect(playingB.mix.deckB.gain).toBe(1)
+    expect(playingB.tempo).toBeCloseTo(124, 5)
+
+    // Symmetric B -> A transition with filter-wash
+    const cuedA = mixer.cue({
+      startBar: 36,
+      overlapBars: 4,
+      style: 'filter-wash',
+      fromTempo: 124,
+      toTempo: 116,
+    })
+    expect(cuedA.phase).toBe('CUED_A')
+    expect(cuedA.incomingDeck).toBe('A')
+
+    const midToA = mixer.advance(38)
+    expect(midToA.phase).toBe('CROSSFADING_TO_A')
+    expect(midToA.deckAActive).toBe(true)
+    expect(midToA.deckBActive).toBe(true)
+    // Outgoing Deck B sweeps HPF up, incoming Deck A warms up from LPF
+    expect(midToA.mix.deckB.colorFilter).toBeGreaterThan(0)
+    expect(midToA.mix.deckA.colorFilter).toBeLessThan(0)
+
+    const backToA = mixer.advance(40)
+    expect(backToA.phase).toBe('PLAYING_A')
+    expect(backToA.activeDeck).toBe('A')
+    expect(backToA.deckAActive).toBe(true)
+    expect(backToA.deckBActive).toBe(false)
+    expect(backToA.tempo).toBeCloseTo(116, 5)
+  })
+
+  it('resolveMixOutStartBar honors ArrangementCueSheet.mixOutStartBar and clamps against currentBar', () => {
+    expect(
+      resolveMixOutStartBar({
+        trackStartBar: 16,
+        currentBar: 20,
+        fallbackBars: 48,
+        overlapBars: 4,
+        mixOutStartBar: 28,
+      })
+    ).toBe(44)
+
+    expect(
+      resolveMixOutStartBar({
+        trackStartBar: 0,
+        currentBar: 10,
+        fallbackBars: 32,
+        overlapBars: 4,
+      })
+    ).toBe(28)
+
+    // Never schedules in the past
+    expect(
+      resolveMixOutStartBar({
+        trackStartBar: 0,
+        currentBar: 30.25,
+        fallbackBars: 32,
+        overlapBars: 4,
+        mixOutStartBar: 24,
+      })
+    ).toBe(31)
   })
 })

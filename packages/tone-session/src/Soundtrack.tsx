@@ -65,6 +65,15 @@ export {
   type DjSoundtrackProps,
 } from './DjSoundtrack.js'
 export {
+  type DeckSlotAssignment,
+  DualDeckSlot,
+  type DualDeckSlotProps,
+} from './DualDeckSlot.js'
+export {
+  DualDeckSoundtrack,
+  type DualDeckSoundtrackProps,
+} from './DualDeckSoundtrack.js'
+export {
   backbeatDelayForStyle,
   chordStrumForStyle,
   grooveForStyle,
