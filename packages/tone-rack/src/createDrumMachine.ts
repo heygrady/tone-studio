@@ -87,7 +87,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
     })
   )
   const activeOpenHats = new Set<Tone.ToneBufferSource>()
-  const activeHits = new Set<Tone.ToneBufferSource>()
+  const activeHits = new Map<Tone.ToneBufferSource, number>()
 
   const turns: Record<Knob, (value: number, over: number) => void> = {
     tone(value, over) {
@@ -156,8 +156,16 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         pad.softSample !== undefined
           ? pad.softSample
           : pad.sample
+      // Prune hits that have already finished by `at` before enforcing voice cap
+      // so long cymbal/tom tails aren't prematurely stolen by dense 16th hats.
+      for (const [source, endAt] of activeHits) {
+        if (endAt <= at) {
+          activeHits.delete(source)
+          activeOpenHats.delete(source)
+        }
+      }
       while (activeHits.size >= MAX_ACTIVE_HITS) {
-        const oldest = activeHits.values().next().value
+        const oldest = activeHits.keys().next().value
         if (oldest === undefined) break
         activeHits.delete(oldest)
         activeOpenHats.delete(oldest)
@@ -175,7 +183,11 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
         playbackRate,
       }).connect(place ?? color.input)
       trackNodeCreated()
-      activeHits.add(hit)
+      const durationSec =
+        buffer.duration > 0 && playbackRate > 0
+          ? buffer.duration / playbackRate
+          : 0.5
+      activeHits.set(hit, at + durationSec)
       hit.onended = () => {
         activeHits.delete(hit)
         activeOpenHats.delete(hit)
@@ -212,7 +224,7 @@ export function createDrumMachine(profile: DrumProfile): DrumInstrument {
     output,
     trigger,
     dispose() {
-      for (const hit of activeHits) {
+      for (const hit of activeHits.keys()) {
         hit.onended = () => {}
         disposeNode(hit)
       }
