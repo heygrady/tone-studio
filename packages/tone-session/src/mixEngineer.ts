@@ -185,23 +185,33 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       const { reverb, plate, delay } = channel.sends
       let levelDelta = moods === undefined ? 0 : stemOffset(part, moods.energy)
       let partTone = tone + (part === 'arp' ? arpToneLift : 0)
-      let partReverbSend =
-        space + (part === 'lead' || part === 'chords' ? throwSend : 0)
       // Keep tight plate warm on grooves while Hall blooms wider as space rises.
-      let partPlateSend =
-        space * 0.45 +
-        (part === 'lead' || part === 'chords' ? throwSend * 0.5 : 0)
-      let partDelaySend =
-        part === 'lead' ? space + leadDelayThrow : partReverbSend
+      // Keep bass strictly bone-dry (no reverb/plate/delay send automation).
+      const isBass = part === 'bass'
+      let partReverbSend = isBass
+        ? 0
+        : space + (part === 'lead' || part === 'chords' ? throwSend : 0)
+      let partPlateSend = isBass
+        ? 0
+        : space * 0.45 +
+          (part === 'lead' || part === 'chords' ? throwSend * 0.5 : 0)
+      let partDelaySend = isBass
+        ? 0
+        : part === 'lead'
+          ? space + leadDelayThrow
+          : partReverbSend
 
       // Clarity pocket: yield chords/arp subtly while lead is active.
       if (pocketActive) {
         if (part === 'chords') levelDelta -= 1.5
         if (part === 'arp') levelDelta -= 1.8
       }
-      // Verse -> Chorus lead presence & drum punch lift.
+      // Verse -> Chorus lead presence, bass bite & drum punch lift.
       if (part === 'lead' && isChorusEnergy) {
         levelDelta += 0.4
+        if (toneReach > 0) partTone += 0.06
+      }
+      if (isBass && isChorusEnergy) {
         if (toneReach > 0) partTone += 0.06
       }
       if (part === 'drums' && isChorusEnergy) {
@@ -212,21 +222,26 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       let nextInserts = channel.inserts
       if (tStyle !== undefined && tProg > 0) {
         if (tStyle === 'bass-swap') {
-          const swap = Math.max(0, (tProg - 0.5) * 2)
-          if (part === 'bass') levelDelta -= 10 * swap
+          const rawSwap = Math.max(0, (tProg - 0.5) * 2)
+          const swap = rawSwap * rawSwap * (3 - 2 * rawSwap)
+          if (isBass) levelDelta -= 10 * swap
           if (part === 'drums') levelDelta -= 3 * swap
         } else if (tStyle === 'filter-wash') {
           if (part === 'chords' || part === 'arp') partTone -= 0.25 * tProg
-          partReverbSend += 4 * tProg
-          partPlateSend -= 2 * tProg
-          partDelaySend += 4 * tProg
+          if (!isBass) {
+            partReverbSend += 4 * tProg
+            partPlateSend -= 2 * tProg
+            partDelaySend += 4 * tProg
+          }
         } else if (tStyle === 'ambient-bridge') {
           if (part === 'drums') levelDelta -= 8 * tProg
-          partReverbSend += 5 * tProg
-          partPlateSend -= 2 * tProg
+          if (!isBass) {
+            partReverbSend += 5 * tProg
+            partPlateSend -= 2 * tProg
+          }
         } else if (tStyle === 'riser-drop') {
           partTone += 0.12 * tProg
-          partDelaySend += 2.5 * tProg
+          if (!isBass) partDelaySend += 2.5 * tProg
           if (part === 'drums') {
             // Classic DJ HPF buildup sweep using the permanent ChannelFxRack slot.
             const sweepHz = Math.round(20 * 21 ** tProg)
@@ -236,6 +251,24 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
             nextInserts = [
               ...rest,
               { type: 'highpass', frequency: sweepHz, Q: 0.9 },
+            ]
+          } else if (isBass && tProg > 0.5) {
+            // Gentle sub HPF pull (20 -> 180 Hz) in the final half so the drop hits harder.
+            const pull = (tProg - 0.5) * 2
+            const existing = (channel.inserts ?? []).find(
+              (ins) => ins.type === 'highpass'
+            )
+            const baseHz =
+              existing !== undefined && 'frequency' in existing
+                ? existing.frequency
+                : 20
+            const sweepHz = Math.max(baseHz, Math.round(20 * 9 ** pull))
+            const rest = (channel.inserts ?? []).filter(
+              (ins) => ins.type !== 'highpass'
+            )
+            nextInserts = [
+              ...rest,
+              { type: 'highpass', frequency: sweepHz, Q: 0.7 },
             ]
           }
         }

@@ -26,8 +26,8 @@ export const dreamwave: Rig = {
         pan: 0,
         mute: false,
         group: 'rhythm',
-        duck: 6,
-        sends: { reverb: -32 },
+        duck: 4.5,
+        sends: {},
       },
     },
     chords: {

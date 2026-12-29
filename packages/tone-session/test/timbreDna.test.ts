@@ -131,13 +131,23 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
         'simmons-hex',
         'industrial-forge',
       ]).toContain(mutated.parts.drums?.profile)
-      // sub-drone in grid/tron never rotates.
-      expect(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
-        'sub-drone'
-      )
-      expect(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile).toBe(
-        'sub-drone'
-      )
+      // sub-drone in grid/tron now rotates within the expanded bass pool.
+      expect([
+        'fm-bass',
+        'moog-bass',
+        'sh101-bass',
+        'rolling-saw',
+        'sub-drone',
+        'slap-bass',
+      ]).toContain(mutateRig(grid, `cast-rot:${seed}`, 1).parts.bass?.profile)
+      expect([
+        'fm-bass',
+        'moog-bass',
+        'sh101-bass',
+        'rolling-saw',
+        'sub-drone',
+        'slap-bass',
+      ]).toContain(mutateRig(tron, `cast-rot:${seed}`, 1).parts.bass?.profile)
       // Below 0.65 strength, bass stays on base profile.
       expect(
         mutateRig(nightdrive, `cast-rot:${seed}`, 0.5).parts.bass?.profile
@@ -147,10 +157,9 @@ describe('mutateRig (Per-Song Timbral DNA)', () => {
     expect(chordsCounts.size).toBeGreaterThanOrEqual(2)
     expect(arpCounts.size).toBeGreaterThanOrEqual(2)
     expect(leadCounts.size).toBeGreaterThanOrEqual(2)
-    // All three sibling bass voices appear across 80 seeds.
+    // Base voice plus multiple rotated bass siblings appear across 80 seeds.
     expect(bassCounts.get('fm-bass') ?? 0).toBeGreaterThan(10)
-    expect(bassCounts.get('moog-bass') ?? 0).toBeGreaterThan(5)
-    expect(bassCounts.get('sh101-bass') ?? 0).toBeGreaterThan(5)
+    expect(bassCounts.size).toBeGreaterThanOrEqual(4)
   })
 
   it('validates tron and dreamwave multi-layer rigs via readSession', () => {

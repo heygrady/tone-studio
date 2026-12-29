@@ -16,7 +16,14 @@ const CAST_POOLS = {
     'simmons-hex',
     'industrial-forge',
   ],
-  bass: ['fm-bass', 'moog-bass', 'sh101-bass'],
+  bass: [
+    'fm-bass',
+    'moog-bass',
+    'sh101-bass',
+    'rolling-saw',
+    'sub-drone',
+    'slap-bass',
+  ],
   chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
   lead: [
@@ -51,9 +58,12 @@ export function selectDrumRoom(seed: Seed): DrumRoomArchetype {
 
 type CastPart = keyof typeof CAST_POOLS
 
-function maybeRotateProfile<
-  T extends NonNullable<Rig['parts'][keyof Rig['parts']]>,
->(part: CastPart, own: T | undefined, rng: Rng, scale: number): T | undefined {
+function maybeRotateProfile<T extends { profile: string }>(
+  part: CastPart,
+  own: T | undefined,
+  rng: Rng,
+  scale: number
+): T | undefined {
   if (own === undefined) return undefined
   const pool: readonly string[] = CAST_POOLS[part]
   if (scale < 0.65 || !pool.includes(own.profile)) return own
@@ -65,7 +75,7 @@ function maybeRotateProfile<
   const siblings = pool.filter((name) => name !== own.profile)
   const chosen = siblings[Math.floor(pickRoll * siblings.length)]
   if (chosen === undefined) return own
-  return { ...own, profile: chosen } as T
+  return { ...own, profile: chosen }
 }
 
 /**
@@ -139,19 +149,23 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
       channel: {
         ...channel,
         pan: nextPan,
-        sends: {
-          ...(reverb !== undefined && {
-            reverb: clamp(reverb + reverbShift, -60, 12),
-            plate: clamp((plate ?? reverb - 4) + plateShift, -60, 12),
-          }),
-          ...(reverb === undefined &&
-            plate !== undefined && {
-              plate: clamp(plate + jitter(1.5), -60, 12),
-            }),
-          ...(delay !== undefined && {
-            delay: clamp(delay + jitter(delayReach), -60, 12),
-          }),
-        },
+        // Keep bass strictly bone-dry: never auto-synthesize plate/reverb sends.
+        sends:
+          name === 'bass'
+            ? {}
+            : {
+                ...(reverb !== undefined && {
+                  reverb: clamp(reverb + reverbShift, -60, 12),
+                  plate: clamp((plate ?? reverb - 4) + plateShift, -60, 12),
+                }),
+                ...(reverb === undefined &&
+                  plate !== undefined && {
+                    plate: clamp(plate + jitter(1.5), -60, 12),
+                  }),
+                ...(delay !== undefined && {
+                  delay: clamp(delay + jitter(delayReach), -60, 12),
+                }),
+              },
       },
     }
   }
@@ -172,7 +186,12 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
             .toSorted(([a], [b]) => a.localeCompare(b))
             .flatMap(([name, layer]) => {
               const mutated = mutatePart(layer.role, layer)
-              return mutated === undefined ? [] : [[name, mutated]]
+              if (mutated === undefined) return []
+              const rotated =
+                layer.role === 'effects'
+                  ? mutated
+                  : maybeRotateProfile(layer.role, mutated, castRng, scale)
+              return rotated === undefined ? [] : [[name, rotated]]
             })
         )
   return {

@@ -28,7 +28,7 @@ export const grid: Rig = {
         mute: false,
         group: 'rhythm',
         duck: 6,
-        sends: { reverb: -32 },
+        sends: {},
       },
     },
     chords: {
