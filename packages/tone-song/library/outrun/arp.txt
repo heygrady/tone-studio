@@ -545,3 +545,103 @@ bar 2   1e+a 2e+a 3e+a 4e+a
 notes   ..5. 3... .1.3 ..5.
 octave  ..v. v... .v.v ..v.
 loud    ..o. X... .o.o ..X.
+
+pattern: grid-evolve-4b-1
+part: arp
+in: key
+note: Four-bar evolving Tron Grid ostinato opening from tight pulses to high octave shimmer.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 1.5. 1.6. 1.5.
+octave  v.v. v.v. v.v. v.v.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1535 1535 1565 1532
+octave  vvvv vvvv vvvv vvvv
+loud    X..o ..o. X..o ..o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1585 1585 1685 1585
+octave  vv.v vv.v vv.v vv.v
+loud    X..o ..X. ..o. X..o
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1589 8531 5898 531.
+octave  vv.. .vvv v... vv..
+loud    X..o ..o. X..o ..o.
+
+pattern: solar-evolve-4b-1
+part: arp
+in: key
+note: Four-bar shimmering Lydian harp cascade rising cleanly and breathing at bar four.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5... 1.5. 6...
+octave  v.v. v... v.v. v...
+loud    X.o. o... X.o. o...
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1356 8653 1358 6531
+octave  vvvv .vvv vvv. .vvv
+loud    X..o ..o. X..o ..o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   5689 8653 5898 6535
+octave  vv.. .vvv v... .vvv
+loud    X..o ..X. ..o. X..o
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   8.6. 5... ..3. 1...
+octave  ..v. v... ..v. v...
+loud    X.o. o... ..o. o...
+
+pattern: nebula-evolve-4b-1
+part: arp
+in: chord
+note: Four-bar spacious Deep Space bell drift expanding softly across two octaves.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1... ..5. 3... ....
+octave  v... ..v. v... ....
+loud    o... ..o. o... ....
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   5... ..8. ..5. 3...
+octave  v... .... ..v. v...
+loud    o... ..X. ..o. o...
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1.3. 5... 8... ..5.
+octave  v.v. v... .... ..v.
+loud    o.o. X... o... ..o.
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   3... ..1. .... ....
+octave  v... ..v. .... ....
+loud    o... ..o. .... ....
+
+pattern: highway-evolve-4b-1
+part: arp
+in: chord
+note: Four-bar nocturnal Night Drive pulse gradually adding syncopation and top sparkle.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+notes   1.5. 3.5. 1.5. 3.5.
+octave  v.v. v.v. v.v. v.v.
+loud    X.o. o.o. X.o. o.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+notes   1353 1535 1358 5315
+octave  vvvv vvvv vvv. vvvv
+loud    X..o ..o. X..o ..o.
+
+bar 3   1e+a 2e+a 3e+a 4e+a
+notes   1585 3585 1585 5313
+octave  vv.v vv.v vv.v vvvv
+loud    X..o ..X. ..o. X..o
+
+bar 4   1e+a 2e+a 3e+a 4e+a
+notes   1.5. ..8. 5.3. 1...
+octave  v.v. .... v.v. v...
+loud    X.o. ..X. o.o. o...

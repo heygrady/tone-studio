@@ -38,6 +38,12 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'clap-sync-1',
       'tamb-drive-1',
       'tr707-drive-1',
+      'breakbeat-night-1',
+      'breakbeat-drive-1',
+      'chorus-ride-drive-1',
+      'disco-tom-lift-1',
+      'halftime-cinema-1',
+      'halftime-forge-1',
     ],
     calmDrums: [
       'half-1',
@@ -92,6 +98,10 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'walk-arc-1',
       'clave-bass-1',
       'anthem-bass-1',
+      'bass-solo-octave-1',
+      'bass-solo-funk-1',
+      'bass-solo-acid-1',
+      'bass-solo-dark-1',
     ],
     introBass: [
       'pedal-turn-1',
@@ -114,6 +124,8 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'offbeat-pad-1',
       'step-swell-1',
       'disco-comp-1',
+      'ballad-ep-1',
+      'neosoul-juno-1',
     ],
     introChords: [
       'swell-1',
@@ -135,6 +147,7 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'poly-three-1',
       'cascade-wide-2',
       'broken-pluck-1',
+      'highway-evolve-4b-1',
     ],
     introArp: [
       'wave-1',
@@ -264,6 +277,7 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'poly-three-2',
       'poly-five-1',
       'cascade-wide-1',
+      'grid-evolve-4b-1',
     ],
     introArp: [
       'motor-1',
@@ -350,6 +364,10 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'tresillo-1',
       'clave-bass-1',
       'anthem-bass-1',
+      'bass-solo-octave-1',
+      'bass-solo-funk-1',
+      'bass-solo-acid-1',
+      'bass-solo-dark-1',
     ],
     introBass: [
       'glide-1',
@@ -386,6 +404,7 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'cascade-wide-1',
       'cascade-wide-2',
       'broken-pluck-1',
+      'solar-evolve-4b-1',
     ],
     introArp: [
       'wave-1',
@@ -470,6 +489,7 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'pulsar-bell-1',
       'nebula-chime-1',
       'broken-pluck-2',
+      'nebula-evolve-4b-1',
     ],
     introArp: [
       'rain-1',
@@ -712,7 +732,16 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'dark-saw-1',
       'poly-five-2',
     ],
-    leads: ['strike-1', 'stride-1', 'apex-1', 'soar-lead-1'],
+    leads: [
+      'strike-1',
+      'stride-1',
+      'apex-1',
+      'soar-lead-1',
+      'forge-bite-1',
+      'iron-hook-1',
+      'zenith-anthem-1',
+      'neon-crown-1',
+    ],
     hasDrums: true,
   },
   starlight: {
@@ -832,7 +861,17 @@ export const STYLE_BLUEPRINTS: Record<StyleName, StyleBlueprint> = {
       'flare-bell-1',
       'broken-pluck-2',
     ],
-    leads: ['starway-lead-1', 'beacon-1', 'fanfare-1', 'apex-1', 'soar-lead-1'],
+    leads: [
+      'starway-lead-1',
+      'beacon-1',
+      'fanfare-1',
+      'apex-1',
+      'soar-lead-1',
+      'comet-run-1',
+      'aurora-soar-1',
+      'lydian-call-1',
+      'dorian-sigh-1',
+    ],
     hasDrums: true,
   },
 }

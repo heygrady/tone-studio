@@ -609,3 +609,99 @@ kick    X... .... X... ..o.
 rim     .... o... .... x...
 tomlo   .... ..o. ..o. ..x.
 shaker  x.o. x.o. x.o. x.oo
+
+pattern: halftime-cinema-1
+part: drums
+note: Massive half-time orchestral grid groove with heavy bar-three snare backbeat.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... .... ..o. ....
+snare   .... .... X... ....
+hat     x.o. x.o. x.o. x.o.
+tomlo   .... ..o. .... ..o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... .... ..o. ..o.
+snare   .... .... X... ....
+hat     x.o. x.o. x.o. x.oo
+tomlo   .... ..o. ..o. ..x.
+
+pattern: halftime-forge-1
+part: drums
+note: Heavy stomping darksynth half-time groove with metallic clap snap.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o .... ..X. ....
+snare   .... .... X... ....
+clap    .... .... X... ....
+hat     x.x. x.o. x.x. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..o. ..X. ..o.
+snare   .... .... X... ....
+clap    .... .... X... ..o.
+hat     x.x. x.o. x.x. x.oo
+
+pattern: disco-tom-lift-1
+part: drums
+note: Sparkling four-on-the-floor chorus groove driven by ride bell and low toms.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+tomlo   .... ..o. .... ..o.
+ride    x.o. x.o. x.o. x.o.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... X... .... X...
+tomlo   .... ..o. ..o. ..x.
+ride    x.o. x.o. x.o. x.oo
+
+pattern: chorus-ride-drive-1
+part: drums
+note: High-energy chorus lift groove with steady ride wash and tambourine drive.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X...
+snare   .... X... .... X...
+ride    X.o. X.o. X.o. X.o.
+tamb    xoxo xoxo xoxo xoxo
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... X... X... X.o.
+snare   .... X... .... X...
+ride    X.o. X.o. X.o. X.oo
+tamb    xoxo xoxo xoxo xoxX
+
+pattern: breakbeat-night-1
+part: drums
+note: Syncopated nocturnal breakbeat pocket with crisp ghost rim taps.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. ..X. ....
+snare   .... X..o .... X..o
+rim     ..o. .... ..o. ....
+hat     x.x. x.x. x.x. x.x.
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X... ..o. ..X. ..o.
+snare   .... X..o .... X...
+rim     ..o. .... ..o. ..o.
+hat     x.x. x.x. x.x. x.oo
+
+pattern: breakbeat-drive-1
+part: drums
+note: Punchy syncopated synthwave breakbeat with rolling hi-hat push.
+
+bar 1   1e+a 2e+a 3e+a 4e+a
+kick    X..o .... ..X. ..o.
+snare   .... X... .o.. X...
+clap    .... X... .... X...
+hat     xoxo xoxo xoxo xoxo
+
+bar 2   1e+a 2e+a 3e+a 4e+a
+kick    X..o ..o. ..X. ....
+snare   .... X... .o.. X..o
+clap    .... X... .... X...
+hat     xoxo xoxo xoxo xoxX
