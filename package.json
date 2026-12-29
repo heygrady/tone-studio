@@ -13,6 +13,8 @@
   "type": "module",
   "scripts": {
     "build": "vp run -r build",
+    "calibrate": "node --experimental-strip-types scripts/calibrate.ts",
+    "calibrate:replay": "node --experimental-strip-types scripts/calibrate.ts replay",
     "check": "yarn build && vp check && manypkg check",
     "check:changesets": "changeset status --verbose",
     "clean": "bash -c 'rm -rf coverage packages/*/dist apps/*/dist'",
