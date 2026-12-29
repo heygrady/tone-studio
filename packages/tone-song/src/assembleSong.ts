@@ -347,6 +347,12 @@ export function assembleSong(
     return out
   }
 
+  const pushStyles = new Set<StyleName>([
+    'outrun',
+    'nightdrive',
+    'starlight',
+    'darksynth',
+  ])
   const tensionBase =
     style === 'darksynth' ? 0.6 : style === 'ambient' ? 0.35 : 0.45
   const usedProgs = new Set<string>()
@@ -359,6 +365,8 @@ export function assembleSong(
       spec.harmonyRole,
       usedProgs
     )
+    const harmonicPush =
+      spec.role === 'peak' && pushStyles.has(style) && rng.next() < 0.45
     const drumEnd = spec.drumBreathBars
       ? Math.max(2, spec.bars - spec.drumBreathBars)
       : undefined
@@ -404,6 +412,7 @@ export function assembleSong(
     return {
       name: spec.name,
       role: spec.role,
+      ...(harmonicPush ? { harmonicPush: true } : {}),
       bars: spec.bars,
       harmony,
       layers: buildLayers({
