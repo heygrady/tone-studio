@@ -281,7 +281,7 @@
   box-shadow: 0 0 8px color-mix(in srgb, #46f2d2 70%, transparent);
   opacity: 0.72;
   pointer-events: none;
-  transition: width 120ms linear;
+  will-change: width;
 }
 
 .dj-progress-labels {

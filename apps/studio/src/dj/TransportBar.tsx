@@ -24,7 +24,7 @@ export interface TransportBarProps {
   readonly playing: boolean
   readonly volume: number
   readonly snapshot: DjSnapshot
-  readonly activeStep?: number | undefined
+  readonly playheadBar?: number | undefined
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly engineMode: DjEngineMode
   readonly visualSync: DjVisualSync
@@ -126,16 +126,21 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
     Math.min(100, (4 / trackBars()) * 100)
   )
 
-  const progressPct = createMemo(() => {
-    const subBar =
-      props.playing && (props.activeStep ?? -1) >= 0
-        ? Math.min(15, props.activeStep ?? 0) / 16
-        : 0
-    return Math.min(
-      100,
-      Math.max(0, ((props.snapshot.barInTrack + subBar) / trackBars()) * 100)
-    )
+  const effectiveBar = createMemo(() => {
+    const pos = props.playheadBar
+    if (props.playing && pos !== undefined && Number.isFinite(pos)) {
+      return Math.max(0, pos)
+    }
+    return Math.max(0, props.snapshot.barInTrack)
   })
+
+  const displayBarIndex = createMemo(() =>
+    Math.min(trackBars() - 1, Math.floor(effectiveBar()))
+  )
+
+  const progressPct = createMemo(() =>
+    Math.min(100, Math.max(0, (effectiveBar() / trackBars()) * 100))
+  )
 
   const toggleTag = (tag: DjTelemetryTag) => {
     setSelectedTags((prev) => {
@@ -286,7 +291,7 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
 
           <div class="dj-progress-labels dj-mono">
             <span>
-              Bar {props.snapshot.barInTrack + 1} / {trackBars()}
+              Bar {displayBarIndex() + 1} / {trackBars()}
             </span>
             <span
               class={{

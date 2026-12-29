@@ -117,6 +117,9 @@ export function DjPlayer(): JSX.Element {
     undefined
   )
   const [activeStep, setActiveStep] = createSignal<number>(-1)
+  const [playheadBar, setPlayheadBar] = createSignal<number | undefined>(
+    undefined
+  )
   const [mutedParts, setMutedParts] = createSignal<ReadonlySet<string>>(
     new Set(initial.mutedParts)
   )
@@ -383,6 +386,9 @@ export function DjPlayer(): JSX.Element {
 
   const barAnchors: Array<{
     readonly bar: number
+    readonly barInTrack: number
+    readonly trackIndex: number
+    readonly tempo: number
     readonly reportedAt: number
     readonly audibleAt: number
   }> = []
@@ -426,17 +432,17 @@ export function DjPlayer(): JSX.Element {
         latestStatus = undefined
         planEpoch += 1
         setActiveStep(-1)
+        setPlayheadBar(undefined)
         return
       }
       const tick = () => {
         if (barAnchors.length === 0) return
         const snap = untrack(snapshot)
-        const tempo = snap?.current.tempo ?? 110
-        const barDurationSec = (60 / Math.max(40, tempo)) * 4
         const nowAudio = Tone.getContext().currentTime
         const useAudioSync = untrack(visualSync) === 'audio'
         // Pick the latest bar whose target start time has arrived so
-        // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N.
+        // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N
+        // and barInTrack + sub-bar fraction always advance monotonically together.
         let activeAnchor = barAnchors[0]
         for (let i = barAnchors.length - 1; i >= 0; i--) {
           const candidate = barAnchors[i]
@@ -449,7 +455,9 @@ export function DjPlayer(): JSX.Element {
             break
           }
         }
-        if (activeAnchor === undefined || barDurationSec <= 0) return
+        if (activeAnchor === undefined) return
+        const barDurationSec = (60 / Math.max(40, activeAnchor.tempo)) * 4
+        if (barDurationSec <= 0) return
         const anchorStart = useAudioSync
           ? activeAnchor.audibleAt
           : activeAnchor.reportedAt
@@ -457,8 +465,20 @@ export function DjPlayer(): JSX.Element {
         if (elapsed >= 0) {
           // Clamp rather than modulo-wrap so a slight tempo glide or late tick
           // holds step 15 until the next bar anchor arrives instead of flashing 0.
-          const step = Math.min(15, Math.floor((elapsed / barDurationSec) * 16))
+          const frac = Math.min(0.999, Math.max(0, elapsed / barDurationSec))
+          const step = Math.min(15, Math.floor(frac * 16))
           setActiveStep((prev) => (prev === step ? prev : step))
+          if (
+            snap === undefined ||
+            activeAnchor.trackIndex === snap.current.index
+          ) {
+            const nextBar = activeAnchor.barInTrack + frac
+            setPlayheadBar((prev) =>
+              prev !== undefined && Math.abs(prev - nextBar) < 1e-4
+                ? prev
+                : nextBar
+            )
+          }
         }
       }
       tick()
@@ -598,8 +618,12 @@ export function DjPlayer(): JSX.Element {
       } catch {
         nowAudio = 0
       }
+      const currentSnap = untrack(snapshot)
       barAnchors.push({
         bar: status.bar,
+        barInTrack: currentSnap?.barInTrack ?? 0,
+        trackIndex: currentSnap?.current.index ?? 0,
+        tempo: currentSnap?.current.tempo ?? 110,
         reportedAt: nowAudio,
         audibleAt: nowAudio + barLeadSec,
       })
@@ -813,7 +837,7 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               volume={volume()}
               snapshot={snap()}
-              activeStep={activeStep()}
+              playheadBar={playheadBar()}
               healthSnapshot={healthSnapshot()}
               engineMode={engineMode()}
               visualSync={visualSync()}
