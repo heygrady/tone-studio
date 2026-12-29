@@ -17,6 +17,8 @@ import { formantVox } from './formantVox.js'
 import { gated80s } from './gated80s.js'
 import { glassPluck } from './glassPluck.js'
 import { hybridStrings } from './hybridStrings.js'
+import { industrialForge } from './industrialForge.js'
+import { linndrum } from './linndrum.js'
 import { modularArp } from './modularArp.js'
 import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
@@ -24,9 +26,12 @@ import { pwmFlute } from './pwmFlute.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { sh101Bass } from './sh101Bass.js'
+import { simmonsHex } from './simmonsHex.js'
 import { slapBass } from './slapBass.js'
 import { subDrone } from './subDrone.js'
 import { syncScream } from './syncScream.js'
+import { tr808 } from './tr808.js'
+import { tr909 } from './tr909.js'
 import type {
   DrumProfile,
   EffectsProfile,
@@ -68,6 +73,11 @@ export const SYNTHS = {
 export const DRUM_MACHINES = {
   'gated-80s': gated80s,
   'cinema-drums': cinemaDrums,
+  linndrum,
+  'tr-808': tr808,
+  'tr-909': tr909,
+  'simmons-hex': simmonsHex,
+  'industrial-forge': industrialForge,
 } as const satisfies Record<string, DrumProfile>
 
 /** Every cinematic transition FX rack by its name. */
