@@ -48,15 +48,25 @@ export {
 } from './console/index.js'
 export {
   computeDeckTransition,
+  createDeckMixer,
+  type CreateDeckMixerOptions,
   crossfaderToDeckGains,
+  type DeckCuePlan,
+  type DeckId,
   DeckIsolator,
   type DeckIsolatorProps,
   DeckMixer,
+  type DeckMixerController,
+  type DeckMixerCueOptions,
+  type DeckMixerPhase,
   type DeckMixerProps,
+  type DeckMixerSnapshot,
   type DeckState,
   DEFAULT_DECK_STATE,
   type DjTransitionTrick,
   type DualDeckMixState,
+  resolveMixOutStartBar,
+  SILENT_DECK_STATE,
 } from './dj/index.js'
 export {
   AutoWah,

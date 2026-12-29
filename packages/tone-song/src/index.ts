@@ -44,6 +44,7 @@ export {
   type HarmonyRole,
   pickFormForStyle,
 } from './forms.js'
+export { effectiveSectionKey, formatKey } from './harmony/key.js'
 export { formatProblems, type Problem } from './format/Problem.js'
 export { type Reading, readItems } from './format/readItems.js'
 export { writeItem, writeItems } from './format/writeItem.js'
@@ -133,6 +134,11 @@ export {
   type ArrangementCueSheet,
   type BarRange,
   type ChordBars,
+  isClosingRole,
+  isGrooveRole,
+  isOpeningRole,
+  isPeakRole,
+  isTensionRole,
   type Item,
   type Layer,
   type Library,
@@ -152,6 +158,8 @@ export {
   type SectionMoment,
   SECTION_ROLES,
   type SectionRole,
+  type SectionRoleCategory,
+  sectionRoleCategory,
   type SectionMoods,
   type Seed,
   type SongSheet,

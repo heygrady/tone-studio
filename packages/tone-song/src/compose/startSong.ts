@@ -1,5 +1,10 @@
 import { type Clip, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { keyOf, type Mode } from '../harmony/key.js'
+import {
+  effectiveSectionKey,
+  formatKey,
+  keyOf,
+  type Mode,
+} from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
 import {
@@ -62,6 +67,12 @@ export interface BarInspection {
   sheet: string
   section: string
   sectionRole?: SectionRole
+  /** Effective musical key string when the section modulates (`keyShift` or `modeShift`). */
+  key?: string
+  /** Active semitone transposition relative to `sheet.key` (omitted when neutral). */
+  keyShift?: number
+  /** Active scale mode override relative to the shifted tonic (omitted when neutral). */
+  modeShift?: Mode
   barInSection: number
   sectionBars: number
   chord?: string
@@ -374,7 +385,8 @@ export function startSong(
     findTempo: tempoAt,
     findSheet: (bar) => at(bar).sheet,
     findKey: (bar) => {
-      const key = keyOf(at(bar).sheet)
+      const place = at(bar)
+      const key = effectiveSectionKey(place.sheet, place.section)
       return {
         root: key.tonic,
         mode: key.mode,
@@ -400,6 +412,12 @@ export function startSong(
       }
       const tx = planner.transitionAt(safeBar)
       const hasTx = tx.barsToNext !== undefined || tx.isEntry === true
+      const { keyShift, modeShift } = place.section
+      const isModulated =
+        (keyShift !== undefined && keyShift !== 0) || modeShift !== undefined
+      const effectiveKey = isModulated
+        ? formatKey(effectiveSectionKey(place.sheet, place.section))
+        : undefined
       return {
         bar: safeBar,
         sheet: place.sheet.name,
@@ -407,6 +425,9 @@ export function startSong(
         ...(place.section.role !== undefined
           ? { sectionRole: place.section.role }
           : {}),
+        ...(effectiveKey !== undefined ? { key: effectiveKey } : {}),
+        ...(keyShift !== undefined && keyShift !== 0 ? { keyShift } : {}),
+        ...(modeShift !== undefined ? { modeShift } : {}),
         barInSection,
         sectionBars: place.section.bars,
         ...(chord !== undefined ? { chord } : {}),

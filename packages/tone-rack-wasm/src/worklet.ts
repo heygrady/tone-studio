@@ -45,22 +45,32 @@ export const WASM_SYNTH_PARAMS = [
 ] as const
 export type WasmSynthParam = (typeof WASM_SYNTH_PARAMS)[number]
 
-export const WASM_SYNTH_PARAM_ID: Readonly<Record<WasmSynthParam, number>> = {
-  tone: 0,
-  decay: 1,
-  color: 2,
-  space: 3,
-  resonance: 4,
-  attack: 5,
-  sustain: 6,
-  filterEnv: 7,
-  glide: 8,
-  vibrato: 9,
-  vibratoDelay: 10,
-  velocityFilter: 11,
-  pitchEnv: 12,
-  drift: 13,
-}
+/** Extended parity parameters supported by `tone_synth.wasm` (`highpass`, `sub`). */
+export const WASM_SYNTH_EXTRA_PARAMS = ['highpass', 'sub'] as const
+export type WasmSynthExtraParam = (typeof WASM_SYNTH_EXTRA_PARAMS)[number]
+
+/** Union of all base and extended Rust/WASM synth parameters. */
+export type WasmSynthAnyParam = WasmSynthParam | WasmSynthExtraParam
+
+export const WASM_SYNTH_PARAM_ID: Readonly<Record<WasmSynthAnyParam, number>> =
+  {
+    tone: 0,
+    decay: 1,
+    color: 2,
+    space: 3,
+    resonance: 4,
+    attack: 5,
+    sustain: 6,
+    filterEnv: 7,
+    glide: 8,
+    vibrato: 9,
+    vibratoDelay: 10,
+    velocityFilter: 11,
+    pitchEnv: 12,
+    drift: 13,
+    highpass: 14,
+    sub: 15,
+  }
 
 export interface WasmSynthExports {
   readonly memory: WebAssembly.Memory
@@ -76,6 +86,12 @@ export interface WasmSynthExports {
   readonly synth_note_off: (midiNote: number) => void
   readonly synth_all_notes_off: () => void
   readonly synth_set_param: (paramId: number, value: number) => void
+  readonly synth_set_param_ramp?: (
+    paramId: number,
+    value: number,
+    durationSec: number
+  ) => void
+  readonly synth_get_param?: (paramId: number) => number
   readonly synth_active_voices: () => number
   readonly synth_render: (frames: number) => number
 }
@@ -101,7 +117,8 @@ export interface WasmSynthCore {
   noteOn: (midiNote: number, velocity?: number) => void
   noteOff: (midiNote: number) => void
   allNotesOff: () => void
-  setParam: (param: WasmSynthParam, value: number) => void
+  setParam: (param: WasmSynthAnyParam, value: number, over?: number) => void
+  getParam: (param: WasmSynthAnyParam) => number
   activeVoices: () => number
   /**
    * Render up to `maxBlockFrames` (128) stereo frames into static WASM buffers.
@@ -195,8 +212,23 @@ export async function loadWasmSynth(
     allNotesOff() {
       raw.synth_all_notes_off()
     },
-    setParam(param, value) {
-      raw.synth_set_param(WASM_SYNTH_PARAM_ID[param], value)
+    setParam(param, value, over = 0) {
+      const id = WASM_SYNTH_PARAM_ID[param]
+      if (
+        over > 0 &&
+        Number.isFinite(over) &&
+        typeof raw.synth_set_param_ramp === 'function'
+      ) {
+        raw.synth_set_param_ramp(id, value, over)
+      } else {
+        raw.synth_set_param(id, value)
+      }
+    },
+    getParam(param) {
+      if (typeof raw.synth_get_param === 'function') {
+        return raw.synth_get_param(WASM_SYNTH_PARAM_ID[param])
+      }
+      return 0
     },
     activeVoices() {
       return raw.synth_active_voices()
@@ -225,6 +257,7 @@ export type WorkletMessage =
       readonly core?: WasmSynthCoreName
       readonly maxVoices?: number
       readonly sampleRate?: number
+      readonly startFrame?: number
     }
   | {
       readonly type: 'reconfigure'
@@ -236,15 +269,56 @@ export type WorkletMessage =
       readonly type: 'noteOn'
       readonly midiNote: number
       readonly velocity?: number
+      /** Target AudioContext time in seconds for sample-accurate dispatch. */
+      readonly at?: number
+      /** Target AudioContext sample frame for sample-accurate dispatch. */
+      readonly atFrame?: number
     }
-  | { readonly type: 'noteOff'; readonly midiNote: number }
+  | {
+      readonly type: 'noteOff'
+      readonly midiNote: number
+      /** Target AudioContext time in seconds for sample-accurate dispatch. */
+      readonly at?: number
+      /** Target AudioContext sample frame for sample-accurate dispatch. */
+      readonly atFrame?: number
+    }
   | { readonly type: 'allNotesOff' }
   | { readonly type: 'dispose' }
   | {
       readonly type: 'setParam'
-      readonly param: WasmSynthParam
+      readonly param: WasmSynthAnyParam
       readonly value: number
+      /** Smooth linear ramp duration in seconds (default `0` = immediate). */
+      readonly over?: number
+      /** Target AudioContext time in seconds for sample-accurate dispatch. */
+      readonly at?: number
+      /** Target AudioContext sample frame for sample-accurate dispatch. */
+      readonly atFrame?: number
     }
+
+type ScheduledWorkletMessage = Extract<
+  WorkletMessage,
+  { readonly type: 'noteOn' | 'noteOff' | 'setParam' }
+>
+
+interface QueuedWorkletEvent {
+  readonly frame: number
+  readonly seq: number
+  readonly msg: ScheduledWorkletMessage
+}
+
+/** Maximum messages queued while `loadWasmSynth()` is resolving. */
+const MAX_PENDING_MESSAGES = 64
+/** Maximum future timed events retained in the worklet's sorted queue. */
+const MAX_SCHEDULED_EVENTS = 512
+
+function readGlobalCurrentFrame(): number | undefined {
+  const scope = globalThis as { currentFrame?: unknown }
+  return typeof scope.currentFrame === 'number' &&
+    Number.isFinite(scope.currentFrame)
+    ? scope.currentFrame
+    : undefined
+}
 
 /**
  * Factory for an app-supplied `AudioWorkletProcessor` subclass wrapping
@@ -252,9 +326,6 @@ export type WorkletMessage =
  * writes its own 3-line `tone-synth.worklet.ts` and loads it via
  * `new URL('./tone-synth.worklet.ts', import.meta.url)`.
  */
-/** Maximum messages queued while `loadWasmSynth()` is resolving. */
-const MAX_PENDING_MESSAGES = 64
-
 export function createToneSynthWorkletClass(
   ProcessorBase: new () => WorkletProcessorLike,
   defaultSampleRate = 48_000
@@ -264,19 +335,81 @@ export function createToneSynthWorkletClass(
   return class ToneSynthWorkletProcessor extends ProcessorBase {
     private synth: WasmSynthCore | undefined
     private pending: WorkletMessage[] = []
+    private eventQueue: QueuedWorkletEvent[] = []
+    private eventSeq = 0
+    private activeSampleRate = defaultSampleRate
+    private frameCursor = 0
     private disposed = false
 
-    private dispatch(msg: WorkletMessage): void {
+    private resolveTargetFrame(
+      msg: ScheduledWorkletMessage
+    ): number | undefined {
+      if (msg.atFrame !== undefined && Number.isFinite(msg.atFrame)) {
+        return Math.max(0, Math.round(msg.atFrame))
+      }
+      if (msg.at !== undefined && Number.isFinite(msg.at)) {
+        return Math.max(0, Math.round(msg.at * this.activeSampleRate))
+      }
+      return undefined
+    }
+
+    private enqueueEvent(frame: number, msg: ScheduledWorkletMessage): void {
+      if (this.eventQueue.length >= MAX_SCHEDULED_EVENTS) {
+        this.eventQueue.shift()
+      }
+      const entry: QueuedWorkletEvent = {
+        frame,
+        seq: this.eventSeq++,
+        msg,
+      }
+      // Keep eventQueue sorted by (frame, seq); fast-path append when in order.
+      const len = this.eventQueue.length
+      if (len === 0 || (this.eventQueue[len - 1]?.frame ?? -1) <= frame) {
+        this.eventQueue.push(entry)
+        return
+      }
+      let idx = len
+      while (idx > 0 && (this.eventQueue[idx - 1]?.frame ?? -1) > frame) {
+        idx -= 1
+      }
+      this.eventQueue.splice(idx, 0, entry)
+    }
+
+    private applyImmediate(msg: WorkletMessage): void {
       const synth = this.synth
       if (synth === undefined) return
       if (msg.type === 'reconfigure') {
+        this.eventQueue.length = 0
+        if (msg.sampleRate !== undefined && Number.isFinite(msg.sampleRate)) {
+          this.activeSampleRate = msg.sampleRate
+        }
         synth.allNotesOff()
         synth.reconfigure(msg.core, msg.maxVoices, msg.sampleRate)
       } else if (msg.type === 'noteOn') {
         synth.noteOn(msg.midiNote, msg.velocity)
-      } else if (msg.type === 'noteOff') synth.noteOff(msg.midiNote)
-      else if (msg.type === 'allNotesOff') synth.allNotesOff()
-      else if (msg.type === 'setParam') synth.setParam(msg.param, msg.value)
+      } else if (msg.type === 'noteOff') {
+        synth.noteOff(msg.midiNote)
+      } else if (msg.type === 'allNotesOff') {
+        this.eventQueue.length = 0
+        synth.allNotesOff()
+      } else if (msg.type === 'setParam') {
+        synth.setParam(msg.param, msg.value, msg.over)
+      }
+    }
+
+    private dispatch(msg: WorkletMessage): void {
+      if (
+        msg.type === 'noteOn' ||
+        msg.type === 'noteOff' ||
+        msg.type === 'setParam'
+      ) {
+        const targetFrame = this.resolveTargetFrame(msg)
+        if (targetFrame !== undefined) {
+          this.enqueueEvent(targetFrame, msg)
+          return
+        }
+      }
+      this.applyImmediate(msg)
     }
 
     constructor() {
@@ -287,6 +420,7 @@ export function createToneSynthWorkletClass(
         if (msg === undefined || typeof msg !== 'object') return
         if (msg.type === 'dispose') {
           this.disposed = true
+          this.eventQueue.length = 0
           this.synth?.allNotesOff()
           this.synth = undefined
           this.pending.length = 0
@@ -294,8 +428,14 @@ export function createToneSynthWorkletClass(
           return
         }
         if (msg.type === 'init') {
+          if (msg.sampleRate !== undefined && Number.isFinite(msg.sampleRate)) {
+            this.activeSampleRate = msg.sampleRate
+          }
+          if (msg.startFrame !== undefined && Number.isFinite(msg.startFrame)) {
+            this.frameCursor = Math.max(0, Math.round(msg.startFrame))
+          }
           void loadWasmSynth(msg.wasmBytes, {
-            sampleRate: msg.sampleRate ?? defaultSampleRate,
+            sampleRate: this.activeSampleRate,
             ...(msg.core !== undefined && { core: msg.core }),
             ...(msg.maxVoices !== undefined && { maxVoices: msg.maxVoices }),
           }).then((core) => {
@@ -329,9 +469,48 @@ export function createToneSynthWorkletClass(
       const outR = out[1]
       const frames = outL?.length ?? 0
       if (frames === 0) return true
-      const { left, right } = synth.render(frames)
-      if (outL !== undefined) outL.set(left)
-      if (outR !== undefined) outR.set(right)
+
+      const globalFrame = readGlobalCurrentFrame()
+      const blockStart = globalFrame ?? this.frameCursor
+      const blockEnd = blockStart + frames
+      this.frameCursor = blockEnd
+
+      const firstQueued = this.eventQueue[0]
+      if (firstQueued === undefined || firstQueued.frame >= blockEnd) {
+        const { left, right } = synth.render(frames)
+        if (outL !== undefined) outL.set(left)
+        if (outR !== undefined) outR.set(right)
+        return true
+      }
+
+      // Sub-quantum sample-accurate rendering: split the render block at exact event offsets.
+      let offset = 0
+      let head = 0
+      const queue = this.eventQueue
+      while (offset < frames) {
+        const curFrame = blockStart + offset
+        while (
+          head < queue.length &&
+          (queue[head]?.frame ?? Number.POSITIVE_INFINITY) <= curFrame
+        ) {
+          const ev = queue[head]
+          head += 1
+          if (ev !== undefined) this.applyImmediate(ev.msg)
+        }
+        const upcoming = queue[head]
+        const nextOffset =
+          upcoming !== undefined && upcoming.frame < blockEnd
+            ? Math.max(offset + 1, upcoming.frame - blockStart)
+            : frames
+        const sliceLen = Math.min(nextOffset - offset, synth.maxBlockFrames)
+        const { left, right } = synth.render(sliceLen)
+        if (outL !== undefined) outL.set(left, offset)
+        if (outR !== undefined) outR.set(right, offset)
+        offset += sliceLen
+      }
+      if (head > 0) {
+        queue.splice(0, head)
+      }
       return true
     }
   }

@@ -9,6 +9,7 @@ export const moogBass: SynthProfile = {
   oscillator: { type: 'sawtooth', copies: 3, spread: 16 },
   sub: -8,
   glide: 0.055,
+  pitchEnv: { amount: 0.16, decay: 0.035 },
   velocityFilter: 0.4,
   drift: { rate: 0.3, depth: 4 },
   filter: {

@@ -4,7 +4,7 @@ import { countBars, layOut } from '../compose/findBar.js'
 import { findPhrase } from '../compose/phrases.js'
 import { planPhrases } from '../compose/planPhrases.js'
 import { BEATS_PER_BAR } from '../format/signs.js'
-import { keyOf, nameNote } from '../harmony/key.js'
+import { effectiveSectionKey, keyOf, nameNote } from '../harmony/key.js'
 import { layChords } from '../harmony/layChords.js'
 import { findPattern } from '../makeLibrary.js'
 import { moodAt } from '../moodAt.js'
@@ -157,7 +157,8 @@ export function showSheet(
 
   for (const [index, section] of sheet.sections.entries()) {
     const start = starts[index] ?? 0
-    const spans = layChords(section, key, library)
+    const sectionKey = effectiveSectionKey(sheet, section)
+    const spans = layChords(section, sectionKey, library, sheet)
     const chordsOf = (bar: number): string =>
       spans
         .filter(

@@ -8,11 +8,18 @@ import {
   resolveSongForm,
 } from './assembleSong.js'
 import { FORMS } from './forms.js'
-import { keyOf } from './harmony/key.js'
+import { effectiveSectionKey } from './harmony/key.js'
 import { layChords } from './harmony/layChords.js'
 import type { GenrePack } from './pack.js'
 import type { StyleName } from './reinterpretSheet.js'
-import type { Library, Pattern, PatternBar, Seed, SongSheet } from './types.js'
+import {
+  type Library,
+  type Pattern,
+  type PatternBar,
+  sectionRoleCategory,
+  type Seed,
+  type SongSheet,
+} from './types.js'
 
 /** Length of a base motif, in bars. */
 const MOTIF_BARS = 2
@@ -883,14 +890,16 @@ export function assembleSongWithMotifs(
   const library: Library = resolveLibraryForStyle(baseLibrary, style)
   const seedKey = String(seed)
 
+  const resolvedFormName = resolveSongForm(options, pack, style, seed)
   const formBlueprint =
-    options?.targetBars !== undefined && !options?.form
+    options?.targetBars !== undefined
       ? buildArrangement(
           style,
           options.targetBars,
-          new Rng(`assemble/${style}/${seedKey}`)
+          new Rng(`assemble/${style}/${seedKey}`),
+          { form: resolvedFormName }
         )
-      : FORMS[resolveSongForm(options, pack, style, seed)]
+      : FORMS[resolvedFormName]
   const targetPhrase: 4 | 8 = formBlueprint.phrase === 4 ? 4 : 8
 
   const baseMotif = generateMotif(`${seedKey}-a`, style, { role: 'verse' })
@@ -947,24 +956,30 @@ export function assembleSongWithMotifs(
   )
 
   // Re-synthesize phrase-native motifs locked to each section's real chord
-  // progression so strong beats always target active chord tones.
-  const songKey = keyOf(sheet)
+  // progression (and effective modulated key) so strong beats target chord tones.
   const harmonyKeyOf = (
     section: SongSheet['sections'][number] | undefined
-  ): string =>
-    section === undefined
-      ? ''
-      : typeof section.harmony === 'string'
+  ): string => {
+    if (section === undefined) return ''
+    const base =
+      typeof section.harmony === 'string'
         ? section.harmony
         : JSON.stringify(section.harmony)
+    const mod =
+      section.keyShift !== undefined || section.modeShift !== undefined
+        ? `@${section.keyShift ?? 0}:${section.modeShift ?? ''}`
+        : ''
+    return `${base}${mod}`
+  }
 
   const buildChordLookup = (
     section: SongSheet['sections'][number] | undefined
   ): ((step: number) => readonly number[]) | undefined => {
     if (section === undefined) return undefined
-    const spans = layChords(section, songKey, library, sheet)
+    const sectionKey = effectiveSectionKey(sheet, section)
+    const spans = layChords(section, sectionKey, library, sheet)
     if (spans.length === 0) return undefined
-    const scaleOffsets = songKey.scale
+    const scaleOffsets = sectionKey.scale
     return (step: number) => {
       const totalSteps = section.bars * STEPS_PER_BAR
       const wrapped = totalSteps > 0 ? step % totalSteps : step
@@ -973,7 +988,8 @@ export function assembleSongWithMotifs(
       if (span === undefined) return [1, 3, 5]
       const degrees = span.chord.intervals
         .map((semi) => {
-          const pc = (((span.chord.root + semi - songKey.root) % 12) + 12) % 12
+          const pc =
+            (((span.chord.root + semi - sectionKey.root) % 12) + 12) % 12
           const idx = scaleOffsets.indexOf(pc)
           return idx >= 0 ? idx + 1 : 0
         })
@@ -983,13 +999,26 @@ export function assembleSongWithMotifs(
   }
 
   const verseSection =
-    sheet.sections.find((s) => s.role === 'verse' && s.layers.lead) ??
-    sheet.sections.find((s) => s.layers.lead !== undefined)
+    sheet.sections.find(
+      (s) =>
+        s.role !== undefined &&
+        sectionRoleCategory(s.role) === 'groove' &&
+        s.layers.lead !== undefined
+    ) ?? sheet.sections.find((s) => s.layers.lead !== undefined)
   const chorusSection =
     sheet.sections.find(
-      (s) => s.role === 'peak' && s !== verseSection && s.layers.lead
+      (s) =>
+        s.role !== undefined &&
+        sectionRoleCategory(s.role) === 'peak' &&
+        s !== verseSection &&
+        s.layers.lead !== undefined
     ) ??
-    sheet.sections.find((s) => s.role === 'peak' && s.layers.lead) ??
+    sheet.sections.find(
+      (s) =>
+        s.role !== undefined &&
+        sectionRoleCategory(s.role) === 'peak' &&
+        s.layers.lead !== undefined
+    ) ??
     sheet.sections.find((s) => s.layers.lead !== undefined)
   const verseHarmonyKey = harmonyKeyOf(verseSection)
   const chorusHarmonyKey = harmonyKeyOf(chorusSection)
@@ -1070,23 +1099,29 @@ export function assembleSongWithMotifs(
         }
       } else {
         // Respect each section's declarative `lead: 'a' | 'b'` intent from the form blueprint.
+        const roleCat =
+          section.role !== undefined
+            ? sectionRoleCategory(section.role)
+            : undefined
         const variant: 'a' | 'b' =
           formLead === 'b'
             ? 'b'
             : formLead === 'a'
               ? 'a'
-              : section.role === 'peak'
+              : roleCat === 'peak' || roleCat === 'contrast'
                 ? 'b'
                 : 'a'
         const chosen = resolveSectionMotif(variant, section)
         nextLayers.lead = { patterns: [chosen] }
       }
     }
+    const roleCategory =
+      section.role !== undefined ? sectionRoleCategory(section.role) : undefined
     const wantsArpEcho =
       section.moment !== 'drum-break' &&
-      (section.role === 'intro' ||
-        section.role === 'breakdown' ||
-        section.role === 'outro')
+      (roleCategory === 'opening' ||
+        roleCategory === 'break' ||
+        roleCategory === 'closing')
     if (wantsArpEcho && nextLayers.arp) {
       nextLayers.arp = {
         ...nextLayers.arp,
@@ -1096,7 +1131,7 @@ export function assembleSongWithMotifs(
     const wantsBassAnchor =
       section.moment !== 'bass-solo' &&
       section.moment !== 'drum-break' &&
-      (section.role === 'verse' || section.role === 'build')
+      (roleCategory === 'groove' || roleCategory === 'tension')
     if (useBassAnchor && wantsBassAnchor && nextLayers.bass) {
       const existing = nextLayers.bass.patterns
       if (!existing.includes(bassAnchor.name)) {

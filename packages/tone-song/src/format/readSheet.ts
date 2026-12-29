@@ -1,5 +1,12 @@
 import { NUMERAL_EXAMPLE, readChord } from '../harmony/chord.js'
-import { type Key, MODES, readKey } from '../harmony/key.js'
+import {
+  effectiveSectionKey,
+  isMode,
+  type Key,
+  type Mode,
+  MODES,
+  readKey,
+} from '../harmony/key.js'
 import { findProgression } from '../makeLibrary.js'
 import {
   type ChordBars,
@@ -100,6 +107,9 @@ function readSection(
       'bars',
       'moment',
       'harmonicPush',
+      'preDropRoll',
+      'keyShift',
+      'modeShift',
       'harmony',
       ...PATTERN_PARTS,
       'moods',
@@ -112,28 +122,66 @@ function readSection(
   const barsField = found.get('bars')
   const bars = barsField && readNumber(barsField, SECTION_RANGE, report)
 
+  let keyShift: number | undefined
+  const keyShiftField = found.get('keyShift')
+  if (keyShiftField) {
+    const parsed = Number(keyShiftField.value.text)
+    if (Number.isInteger(parsed) && parsed >= -12 && parsed <= 12) {
+      keyShift = parsed
+    } else {
+      report(
+        keyShiftField.value,
+        `\`${keyShiftField.value.text}\` is not a semitone shift`,
+        'an integer from -12 to 12'
+      )
+    }
+  }
+
+  let modeShift: Mode | undefined
+  const modeShiftField = found.get('modeShift')
+  if (modeShiftField) {
+    const raw = modeShiftField.value.text.trim()
+    if (isMode(raw)) {
+      modeShift = raw
+    } else {
+      report(
+        modeShiftField.value,
+        `\`${raw}\` is not a mode`,
+        `one of: ${MODES.join(', ')}`
+      )
+    }
+  }
+
+  const sectionKey =
+    key && (keyShift !== undefined || modeShift !== undefined)
+      ? effectiveSectionKey(
+          { key: `${key.tonic} ${key.mode}` },
+          { keyShift, modeShift }
+        )
+      : key
+
   let harmony: Section['harmony'] | undefined
   const chords = found.get('harmony')
-  if (chords && key) {
+  if (chords && sectionKey) {
     const { text } = chords.value
     const isName =
       NAME.test(text) &&
-      !readChord(text, key).chord &&
+      !readChord(text, sectionKey).chord &&
       !/^[a-g](b|m|\d)?$/i.test(text)
     if (!isName) {
-      harmony = readHarmony(chords.value, key, report)
+      harmony = readHarmony(chords.value, sectionKey, report)
       if (harmony && bars) checkFit(harmony, bars, chords, report)
     } else {
       harmony = text
       const progression = library && findProgression(library, text)
-      if (progression && progression.mode !== key.mode) {
+      if (progression && progression.mode !== sectionKey.mode) {
         report(
           chords.value,
-          `\`${text}\` is a progression for ${progression.mode} keys, and the song is in ${key.tonic} ${key.mode}`,
+          `\`${text}\` is a progression for ${progression.mode} keys, and the song is in ${sectionKey.tonic} ${sectionKey.mode}`,
           choices(
             text,
             Object.values(library.progressions)
-              .filter((p) => p.mode === key.mode)
+              .filter((p) => p.mode === sectionKey.mode)
               .map((p) => p.name)
           )
         )
@@ -178,6 +226,8 @@ function readSection(
   if (name === undefined || !bars || harmony === undefined || !moods) return
 
   const section: Section = { name, bars, harmony, layers, moods }
+  if (keyShift !== undefined && keyShift !== 0) section.keyShift = keyShift
+  if (modeShift !== undefined) section.modeShift = modeShift
   const momentField = found.get('moment')
   if (momentField) {
     const raw = momentField.value.text
@@ -199,6 +249,18 @@ function readSection(
       report(
         pushField.value,
         `\`${pushField.value.text}\` is not a boolean`,
+        '`true` or `false`'
+      )
+    }
+  }
+  const rollField = found.get('preDropRoll')
+  if (rollField) {
+    const raw = rollField.value.text.toLowerCase()
+    if (raw === 'true') section.preDropRoll = true
+    else if (raw !== 'false') {
+      report(
+        rollField.value,
+        `\`${rollField.value.text}\` is not a boolean`,
         '`true` or `false`'
       )
     }

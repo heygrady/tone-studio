@@ -643,13 +643,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
         const solo = createMemo(
           () => props.soloPart !== null && props.soloPart === own.part
         )
-        const subMute = createMemo(
-          () =>
-            mute() ||
-            (props.soloPart !== undefined &&
-              props.soloPart !== null &&
-              props.soloPart !== own.part)
-        )
+        const subMute = createMemo(() => {
+          if (props.soloPart !== undefined && props.soloPart !== null) {
+            return props.soloPart !== own.part
+          }
+          return mute()
+        })
         const duck = createMemo(() => part().channel.duck)
         const reverbSend = createMemo(() => part().channel.sends.reverb)
         const delaySend = createMemo(() => part().channel.sends.delay)
@@ -722,13 +721,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
         const solo = createMemo(
           () => props.soloPart !== null && props.soloPart === layer().role
         )
-        const subMute = createMemo(
-          () =>
-            mute() ||
-            (props.soloPart !== undefined &&
-              props.soloPart !== null &&
-              props.soloPart !== layer().role)
-        )
+        const subMute = createMemo(() => {
+          if (props.soloPart !== undefined && props.soloPart !== null) {
+            return props.soloPart !== layer().role
+          }
+          return mute()
+        })
         const duck = createMemo(() => layer().channel.duck)
         const reverbSend = createMemo(() => layer().channel.sends.reverb)
         const delaySend = createMemo(() => layer().channel.sends.delay)
@@ -793,6 +791,8 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   const masterProfile = createMemo(() => props.rig.masterProfile)
   const tapeDrive = createMemo(() => masterProfile()?.tapeDrive ?? 0.22)
+  const ceilingDb = createMemo(() => masterProfile()?.ceilingDb)
+  const limiterEnabled = createMemo(() => masterProfile()?.limiter)
   const warmthLowpassHz = createMemo(() => {
     const hz = masterProfile()?.warmthLowpassHz
     if (hz === null) return 22_000
@@ -830,7 +830,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   return (
     <Console>
-      <Master level={props.rig.master.level} tapeDrive={tapeDrive()}>
+      <Master
+        level={props.rig.master.level}
+        tapeDrive={tapeDrive()}
+        ceiling={ceilingDb()}
+        limiter={limiterEnabled()}
+      >
         <Compressor
           threshold={compressorSpec().threshold}
           ratio={compressorSpec().ratio}
@@ -868,6 +873,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
               </Reverb>
               <Channel
                 name="delay"
+                soloSafe={true}
                 level={props.delayDuck ? -48 : props.rig.returns.delay.level}
                 sends={{ reverb: props.rig.returns.delay.reverb }}
               >

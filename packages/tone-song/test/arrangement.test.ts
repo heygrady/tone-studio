@@ -9,6 +9,8 @@ import {
   deriveCueSheet,
   FORM_NAMES,
   FORMS,
+  isClosingRole,
+  isOpeningRole,
   STYLE_NAMES,
   synthesizeLeadPattern,
 } from '../src/index.js'
@@ -37,9 +39,9 @@ describe('variable-length buildArrangement and ArrangementCueSheet', () => {
           expect(section.bars % form.phrase).toBe(0)
         }
 
-        // Guaranteed real intro at bar 0 and real DJ-friendly outro at the end.
-        expect(form.sections[0]?.role).toBe('intro')
-        expect(form.sections.at(-1)?.role).toBe('outro')
+        // Guaranteed real opening at bar 0 and real DJ-friendly closing at the end.
+        expect(isOpeningRole(form.sections[0]?.role)).toBe(true)
+        expect(isClosingRole(form.sections.at(-1)?.role)).toBe(true)
 
         // Smooth energy continuity across every adjacent boundary (<= 0.28).
         for (let i = 0; i < form.sections.length - 1; i++) {

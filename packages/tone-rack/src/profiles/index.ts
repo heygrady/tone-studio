@@ -37,6 +37,7 @@ export {
   canPlay,
   DRUM_MACHINES,
   type DrumMachineName,
+  EFFECT_NAMES,
   EFFECTS,
   type EffectsName,
   isDrumMachine,
@@ -46,11 +47,18 @@ export {
   SYNTHS,
   type SynthName,
 } from './registry.js'
-export { EFFECT_NOTES, type EffectVoice, riserFx } from './riserFx.js'
+export {
+  discoSweep,
+  EFFECT_NOTES,
+  type EffectVoice,
+  progWash,
+  riserFx,
+} from './riserFx.js'
 export type {
   Drum,
   DrumLayer,
   DrumProfile,
+  EffectsCharacter,
   EffectsProfile,
   Envelope,
   Profile,

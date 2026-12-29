@@ -1,8 +1,9 @@
 import { type Part, STEPS_PER_BAR } from '@heygrady/tone-midi'
-import type {
-  BarInspection,
-  DjTransitionStyle,
-  SectionRole,
+import {
+  type BarInspection,
+  type DjTransitionStyle,
+  type SectionRole,
+  sectionRoleCategory,
 } from '@heygrady/tone-song'
 import type { Rig, SoundMoods } from './session.js'
 
@@ -291,8 +292,16 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const bassSoloActive = spotlight?.bassSolo === true
     const drumBreakActive = spotlight?.drumBreak === true
     const sectionKind = spotlight?.sectionKind
+    const roleCategory =
+      sectionKind !== undefined ? sectionRoleCategory(sectionKind) : undefined
     const isTensionSection = sectionKind === 'build'
-    const isBloomSection = sectionKind === 'peak'
+    const isPreChorusSection = sectionKind === 'pre-chorus'
+    const isSoloSection = sectionKind === 'solo'
+    const isRepriseSection = sectionKind === 'reprise'
+    const isBloomSection = sectionKind === 'peak' || isRepriseSection
+    const isBridgeSection = roleCategory === 'contrast'
+    const isCinematicSpaceSection =
+      sectionKind === 'overture' || sectionKind === 'coda'
     const buildTension =
       isTensionSection && spotlight?.buildTension !== undefined
         ? between0And1(spotlight.buildTension)
@@ -436,6 +445,35 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
             ]
           }
         }
+      } else if (isPreChorusSection) {
+        // Gentle tension lift without harsh EDM build HPF sweep.
+        if (isBass) {
+          nextEq = {
+            ...nextEq,
+            lowDb: clamp((nextEq?.lowDb ?? 0) - 0.8, -12, 12),
+          }
+        }
+        if (part === 'lead' || part === 'arp') {
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) + 0.5, -12, 12),
+          }
+        }
+      } else if (isSoloSection) {
+        // Dedicated solo spotlight: hero lead steps forward with wider delay throw
+        // while chords & arp tuck gently to keep the solo pocket crystal clear.
+        if (part === 'lead') {
+          levelDelta += 1.0
+          if (!keepDry) partDelaySend += 2.0
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) + 1.0, -12, 12),
+          }
+        } else if (part === 'chords') {
+          levelDelta -= 1.2
+        } else if (part === 'arp') {
+          levelDelta -= 1.0
+        }
       } else if (isBloomSection) {
         if (part === 'chords' && nextInserts !== undefined) {
           nextInserts = nextInserts.map((ins) =>
@@ -453,6 +491,39 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           nextEq = {
             ...nextEq,
             highDb: clamp((nextEq?.highDb ?? 0) + 1, -12, 12),
+          }
+        }
+        if (isRepriseSection && !keepDry) {
+          // Nostalgic reprise bloom with lush wider Hall tail than peak.
+          partReverbSend += 2.0
+        }
+      } else if (isBridgeSection) {
+        // Subtle stereo width & color shift for harmonic contrast across modulated bridges.
+        if (
+          (part === 'chords' || part === 'arp') &&
+          nextInserts !== undefined
+        ) {
+          nextInserts = nextInserts.map((ins) =>
+            ins.type === 'chorus'
+              ? { ...ins, wet: clamp(ins.wet + 0.04, 0, 1) }
+              : ins
+          )
+        }
+        if (part === 'lead' || part === 'chords') {
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) + 0.5, -12, 12),
+          }
+        }
+      } else if (isCinematicSpaceSection) {
+        // Wide cinematic space for overture/coda and warm tail decay on coda (never HPF build sweep).
+        if (!keepDry) {
+          partReverbSend += 2.0
+        }
+        if (sectionKind === 'coda' && (part === 'chords' || part === 'arp')) {
+          nextEq = {
+            ...nextEq,
+            highDb: clamp((nextEq?.highDb ?? 0) - 0.5, -12, 12),
           }
         }
       }

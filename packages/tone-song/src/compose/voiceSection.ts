@@ -1,6 +1,6 @@
 import { NOTE_NAMES, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import { type Chord } from '../harmony/chord.js'
-import { keyOf } from '../harmony/key.js'
+import { effectiveSectionKey } from '../harmony/key.js'
 import { type ChordSpan, layChords } from '../harmony/layChords.js'
 import { INVERSIONS, leadOver, voiceChords } from '../harmony/voiceChords.js'
 import { moodAt } from '../moodAt.js'
@@ -110,7 +110,12 @@ export function voiceSection(
     limit?: number,
     bridgeTarget?: Place
   ): Round[] => {
-    const allSpans = layChords(at.section, keyOf(at.sheet), library, at.sheet)
+    const allSpans = layChords(
+      at.section,
+      effectiveSectionKey(at.sheet, at.section),
+      library,
+      at.sheet
+    )
     const maxStep = limit !== undefined ? limit * STEPS_PER_BAR : undefined
     let spans =
       maxStep !== undefined
@@ -118,8 +123,11 @@ export function voiceSection(
         : allSpans
 
     if (bridgeTarget) {
-      const fromKey = keyOf(at.sheet)
-      const toKey = keyOf(bridgeTarget.sheet)
+      const fromKey = effectiveSectionKey(at.sheet, at.section)
+      const toKey = effectiveSectionKey(
+        bridgeTarget.sheet,
+        bridgeTarget.section
+      )
       if (fromKey.root !== toKey.root || fromKey.mode !== toKey.mode) {
         const endStep = maxStep ?? at.section.bars * STEPS_PER_BAR
         spans = withTurnaroundBridge(spans, toKey.root, endStep, at.sheet.style)

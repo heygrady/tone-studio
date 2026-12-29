@@ -858,7 +858,8 @@ export function resolvePartGeneration(input: {
     composerMoods.variation * (2 - composerMoods.variation) * 100
   )
 
-  const harmonicGuide = parseHarmonicGuide(snapshot.current.key, plan?.chord)
+  const effectiveKeyLabel = plan?.key ?? snapshot.current.key
+  const harmonicGuide = parseHarmonicGuide(effectiveKeyLabel, plan?.chord)
   const patternMode = pattern?.in ?? (isTunePart(role) ? 'chord' : undefined)
 
   const fillName = role === 'drums' ? plan?.patterns.fill : undefined

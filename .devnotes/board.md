@@ -54,20 +54,20 @@ In the order in which they are done, together with the ones from music.
 
 | Lane | Ticket | Status | Summary |
 | --- | --- | --- | --- |
-| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/open/261229-r1-lane1-macro-unity-catalog.md) | Done | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor`, `CORE_FM_DX` KLS |
-| 2 | [261229-r1-lane2-band-context-styles](tickets/open/261229-r1-lane2-band-context-styles.md) | Done | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, `SECTION_MOMENTS`, zero orphaned patterns, `RANGES.arp.high = 86` |
-| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/open/261229-r1-lane3-session-wiring-hexagonoids.md) | Done | 4-tier moods, `<DjSoundtrack>` unification, `rig.layers` UI, `<GameMixBus>`, Song/Transition Phase 1 (`f836e26`) |
-| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Active | Feature rollout & adoption tracker (P0/P1/P2 burn-down largely complete) |
+| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/closed/261229-r1-lane1-macro-unity-catalog.md) | Closed | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor`, `CORE_FM_DX` KLS |
+| 2 | [261229-r1-lane2-band-context-styles](tickets/closed/261229-r1-lane2-band-context-styles.md) | Closed | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, `SECTION_MOMENTS`, zero orphaned patterns, `RANGES.arp.high = 86` |
+| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/closed/261229-r1-lane3-session-wiring-hexagonoids.md) | Closed | 4-tier moods, `<DjSoundtrack>` unification, `rig.layers` UI, `<GameMixBus>`, Song/Transition Phase 1 (`f836e26`) |
+| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Active | Feature rollout & adoption tracker (`tone-analyst` offline parity + `scoreTransition` complete; 3 P1 items remain) |
 
 ## Multi-Genre & Pure-Synthesis Architecture Roadmap (Waves A–C)
 
 | Wave | Ticket | Summary |
 | --- | --- | --- |
-| A | [261229-wave-a-pure-synth-cores-and-pedals](tickets/open/261229-wave-a-pure-synth-cores-and-pedals.md) | Done (`3987668`): Rust/WASM `plucked-string` & `drawbar-organ`, 10 pure-synth profiles, 6-pedal zero-churn Stompbox Board |
-| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/open/261229-wave-b-song-arrangement-cue-sheets.md) | Done (`fa7de23`): Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
-| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/open/261229-wave-b-genre-pack-v2-decoupling.md) | Done (`fa7de23`): `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
-| C | [261229-wave-c-dual-deck-dj-mixer](tickets/open/261229-wave-c-dual-deck-dj-mixer.md) | True Dual-Deck `DeckMixer` (3-band Kill EQ, Color FX, equal-power crossfader, isolated wet tails) |
-| C | [261229-wave-c-genre2-disco-and-genre3-space-prog](tickets/open/261229-wave-c-genre2-disco-and-genre3-space-prog.md) | Genre #2 Disco / French House & Genre #3 80s Pink Floyd / Space-Prog (100% pure synthesis, zero samples) |
+| A | [261229-wave-a-pure-synth-cores-and-pedals](tickets/closed/261229-wave-a-pure-synth-cores-and-pedals.md) | Closed (`3987668`): Rust/WASM `plucked-string` & `drawbar-organ`, 10 pure-synth profiles, 6-pedal zero-churn Stompbox Board |
+| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/closed/261229-wave-b-song-arrangement-cue-sheets.md) | Closed (`fa7de23`): Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
+| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/closed/261229-wave-b-genre-pack-v2-decoupling.md) | Closed (`fa7de23`): `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
+| C | [261229-wave-c-dual-deck-dj-mixer](tickets/open/261229-wave-c-dual-deck-dj-mixer.md) | True Dual-Deck `DeckMixer` (offline `scoreTransition` landed; live dual-deck runtime open) |
+| C | [261229-wave-c-genre2-disco-and-genre3-space-prog](tickets/closed/261229-wave-c-genre2-disco-and-genre3-space-prog.md) | Closed: Genre #2 Disco / French House & Genre #3 80s Pink Floyd / Space-Prog (100% pure synthesis, passing `yarn calibrate`) |
 
 ## Parked
 

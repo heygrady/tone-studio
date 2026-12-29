@@ -623,6 +623,61 @@ function reverbSendGain(
   return total
 }
 
+function delaySendGain(
+  sends: Readonly<Record<string, number | undefined>> | undefined
+): number {
+  if (sends === undefined) return 0
+  if (sends.delay !== undefined && sends.delay > -60) {
+    return dbToGain(sends.delay)
+  }
+  return 0
+}
+
+/**
+ * Tempo-synced stereo ping-pong delay return matching `RigConsole`'s `delay`
+ * return bus (280 Hz HPF + 5.5 kHz LPF + cross-coupled stereo feedback).
+ */
+function renderStereoDelaySend(
+  inL: Float32Array,
+  inR: Float32Array,
+  delaySeconds: number,
+  feedback: number,
+  returnLevelDb: number,
+  sampleRate: number
+): { readonly left: Float32Array; readonly right: Float32Array } {
+  const len = inL.length
+  const outL = new Float32Array(len)
+  const outR = new Float32Array(len)
+  if (returnLevelDb <= -60 || len === 0) {
+    return { left: outL, right: outR }
+  }
+  const workL = new Float32Array(inL)
+  const workR = new Float32Array(inR)
+  applyBiquadInPlace(workL, 'highpass', 280, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workR, 'highpass', 280, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workL, 'lowpass', 5500, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workR, 'lowpass', 5500, Math.SQRT1_2, sampleRate)
+
+  const delaySamples = Math.max(1, Math.round(delaySeconds * sampleRate))
+  const fb = Math.max(0, Math.min(0.85, feedback))
+  const gain = dbToGain(returnLevelDb)
+  const bufL = new Float32Array(delaySamples)
+  const bufR = new Float32Array(delaySamples)
+  let idx = 0
+  for (let i = 0; i < len; i++) {
+    const tapL = bufL[idx] ?? 0
+    const tapR = bufR[idx] ?? 0
+    const xL = workL[i] ?? 0
+    const xR = workR[i] ?? 0
+    bufL[idx] = xL + tapR * fb
+    bufR[idx] = xR + tapL * fb
+    idx = (idx + 1) % delaySamples
+    outL[i] = tapL * gain
+    outR[i] = tapR * gain
+  }
+  return { left: outL, right: outR }
+}
+
 /**
  * Reconstruct a deterministic DJ track window (`createDj` + `compose` with
  * `effects`, `breathe`, `interlock` + `mutateRig` + `turnKnobs`) and render the
@@ -687,6 +742,8 @@ export async function renderTrackWindow(
   const mixR = new Float32Array(totalFrames)
   const reverbInL = new Float32Array(totalFrames)
   const reverbInR = new Float32Array(totalFrames)
+  const delayInL = new Float32Array(totalFrames)
+  const delayInR = new Float32Array(totalFrames)
   const masterGain = dbToGain(rig.master.level)
   const wasmBytes = options.wasmBytes ?? readWasmSynthBytes()
 
@@ -741,6 +798,7 @@ export async function renderTrackWindow(
       sampleRate
     )
     const sendGain = reverbSendGain(drumRig.channel.sends)
+    const dlyGain = delaySendGain(drumRig.channel.sends)
     for (let i = 0; i < totalFrames; i++) {
       const l = rendered.left[i] ?? 0
       const r = rendered.right[i] ?? 0
@@ -749,6 +807,10 @@ export async function renderTrackWindow(
       if (sendGain > 0) {
         reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
         reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
+      if (dlyGain > 0) {
+        delayInL[i] = (delayInL[i] ?? 0) + l * dlyGain
+        delayInR[i] = (delayInR[i] ?? 0) + r * dlyGain
       }
     }
     stemReports.push({
@@ -875,6 +937,7 @@ export async function renderTrackWindow(
     )
 
     const sendGain = part === 'bass' ? 0 : reverbSendGain(partRig.channel.sends)
+    const dlyGain = part === 'bass' ? 0 : delaySendGain(partRig.channel.sends)
     for (let i = 0; i < totalFrames; i++) {
       const l = stemL[i] ?? 0
       const r = stemR[i] ?? 0
@@ -883,6 +946,10 @@ export async function renderTrackWindow(
       if (sendGain > 0) {
         reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
         reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
+      if (dlyGain > 0) {
+        delayInL[i] = (delayInL[i] ?? 0) + l * dlyGain
+        delayInR[i] = (delayInR[i] ?? 0) + r * dlyGain
       }
     }
 
@@ -993,6 +1060,8 @@ export async function renderTrackWindow(
     )
     const sendGain =
       layer.role === 'bass' ? 0 : reverbSendGain(layer.channel.sends)
+    const dlyGain =
+      layer.role === 'bass' ? 0 : delaySendGain(layer.channel.sends)
     for (let i = 0; i < totalFrames; i++) {
       const l = layerL[i] ?? 0
       const r = layerR[i] ?? 0
@@ -1001,6 +1070,10 @@ export async function renderTrackWindow(
       if (sendGain > 0) {
         reverbInL[i] = (reverbInL[i] ?? 0) + l * sendGain
         reverbInR[i] = (reverbInR[i] ?? 0) + r * sendGain
+      }
+      if (dlyGain > 0) {
+        delayInL[i] = (delayInL[i] ?? 0) + l * dlyGain
+        delayInR[i] = (delayInR[i] ?? 0) + r * dlyGain
       }
     }
   }
@@ -1015,6 +1088,7 @@ export async function renderTrackWindow(
     const fxR = new Float32Array(totalFrames)
     const fxGain = dbToGain(fxRig.channel.level - 6)
     const sendGain = reverbSendGain(fxRig.channel.sends)
+    const dlyGain = delaySendGain(fxRig.channel.sends)
     let fxCount = 0
     for (const note of fxNotes) {
       if (note.step < 0 || note.step >= totalSteps) continue
@@ -1051,6 +1125,10 @@ export async function renderTrackWindow(
           reverbInL[f] = (reverbInL[f] ?? 0) + sample * sendGain
           reverbInR[f] = (reverbInR[f] ?? 0) + sample * sendGain
         }
+        if (!isBoom && dlyGain > 0) {
+          delayInL[f] = (delayInL[f] ?? 0) + sample * dlyGain
+          delayInR[f] = (delayInR[f] ?? 0) + sample * dlyGain
+        }
       }
     }
     stemReports.push({
@@ -1065,6 +1143,29 @@ export async function renderTrackWindow(
     })
     if (includeStems) {
       stemAudio.effects = { left: fxL, right: fxR }
+    }
+  }
+
+  // Sum tempo-synced stereo ping-pong delay return into the mix and reverb bus.
+  const delaySpec = rig.returns.delay
+  const delayReturn = renderStereoDelaySend(
+    delayInL,
+    delayInR,
+    delaySpec.steps * secondsPerStep,
+    delaySpec.feedback,
+    delaySpec.level,
+    sampleRate
+  )
+  const delayReverbSend =
+    delaySpec.reverb > -60 ? dbToGain(delaySpec.reverb) : 0
+  for (let i = 0; i < totalFrames; i++) {
+    const dl = delayReturn.left[i] ?? 0
+    const dr = delayReturn.right[i] ?? 0
+    mixL[i] = (mixL[i] ?? 0) + dl
+    mixR[i] = (mixR[i] ?? 0) + dr
+    if (delayReverbSend > 0) {
+      reverbInL[i] = (reverbInL[i] ?? 0) + dl * delayReverbSend
+      reverbInR[i] = (reverbInR[i] ?? 0) + dr * delayReverbSend
     }
   }
 

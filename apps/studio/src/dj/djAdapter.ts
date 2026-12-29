@@ -13,7 +13,12 @@ import {
   DJ_STATIONS as SESSION_DJ_STATIONS,
 } from '@heygrady/tone-session/dj'
 import { getRigById } from '@heygrady/tone-session/rigs'
-import type { FormName, SongSheet, StyleName } from '@heygrady/tone-song'
+import type {
+  FormName,
+  SectionMoment,
+  SongSheet,
+  StyleName,
+} from '@heygrady/tone-song'
 
 export type { DjRigId, DjStationId, DjTransitionStyle }
 
@@ -99,6 +104,7 @@ export function getRig(id: DjRigId): Rig {
 export interface DjSectionSpan {
   readonly name: string
   readonly role: string
+  readonly moment?: SectionMoment | undefined
   readonly startBar: number
   readonly bars: number
 }
@@ -117,6 +123,7 @@ export interface DjTrack {
   readonly keyRelation: string
   readonly bpmDelta: number
   readonly transitionStyle: DjTransitionStyle
+  readonly targetBars?: number | undefined
   readonly arcStageIndex: number
   readonly sections: readonly DjSectionSpan[]
   readonly activePatterns: Readonly<Record<string, string>>
@@ -166,6 +173,7 @@ function buildSectionSpans(sheet: SongSheet): readonly DjSectionSpan[] {
     const span: DjSectionSpan = {
       name: section.name,
       role: section.role ?? section.name,
+      ...(section.moment !== undefined && { moment: section.moment }),
       startBar: cursor,
       bars,
     }
@@ -229,6 +237,7 @@ function toUiTrack(track: EngineTrack, station: EngineStation): DjTrack {
     keyRelation: track.relation,
     bpmDelta: track.tempoDelta,
     transitionStyle: track.transitionStyle,
+    ...(track.targetBars !== undefined && { targetBars: track.targetBars }),
     arcStageIndex: arcIndex >= 0 ? arcIndex : 0,
     sections: buildSectionSpans(track.sheet),
     activePatterns: extractActivePatterns(track.sheet),

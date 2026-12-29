@@ -1,5 +1,9 @@
 import type { AudioHealthSnapshot } from '@heygrady/tone-core'
-import { WASM_SYNTH_BUNDLE_LABEL } from '@heygrady/tone-rack-wasm'
+import {
+  WASM_SYNTH_BUNDLE_BYTES,
+  WASM_SYNTH_BUNDLE_LABEL,
+} from '@heygrady/tone-rack-wasm'
+import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
@@ -21,6 +25,8 @@ export interface TransportBarProps {
   readonly playing: boolean
   readonly volume: number
   readonly snapshot: DjSnapshot
+  readonly plan?: BarInspection | undefined
+  readonly playheadBar?: number | undefined
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly engineMode: DjEngineMode
   readonly visualSync: DjVisualSync
@@ -34,6 +40,8 @@ export interface TransportBarProps {
   readonly onNextTrack: () => void
   readonly onSelectStation: (id: DjStationId) => void
   readonly onToggleAutoRotate: () => void
+  readonly variableLength: boolean
+  readonly onSelectAutoLength: () => void
   readonly onSelectBarsPerTrack: (bars: number) => void
   readonly onSelectEngineMode: (mode: DjEngineMode) => void
   readonly onSelectVisualSync: (mode: DjVisualSync) => void
@@ -42,6 +50,58 @@ export interface TransportBarProps {
     tags: readonly DjTelemetryTag[],
     note: string
   ) => DjTelemetryEvent
+}
+
+const WASM_SHORT_LABEL = `WASM ${(WASM_SYNTH_BUNDLE_BYTES / 1000).toFixed(1)}KB`
+const WASM_CORE_LIST =
+  'va-supersaw / fm-dx / wavetable / mono-bass / mono-lead / plucked-string / drawbar-organ'
+
+function formatSectionLabel(role: string, compact = false): string {
+  switch (role) {
+    case 'intro':
+      return compact ? 'INT' : 'INTRO'
+    case 'overture':
+      return compact ? 'OVER' : 'OVERTURE'
+    case 'verse':
+      return compact ? 'VRS' : 'VERSE'
+    case 'pre-chorus':
+      return 'PRE'
+    case 'build':
+      return compact ? 'BLD' : 'BUILD'
+    case 'peak':
+      return 'PEAK'
+    case 'vamp':
+      return 'VAMP'
+    case 'bridge':
+      return compact ? 'BRDG' : 'BRIDGE'
+    case 'solo':
+      return 'SOLO'
+    case 'breakdown':
+      return compact ? 'BRK' : 'BREAK'
+    case 'reprise':
+      return compact ? 'REPR' : 'REPRISE'
+    case 'outro':
+      return compact ? 'OUT' : 'OUTRO'
+    case 'coda':
+      return 'CODA'
+    default:
+      return role.toUpperCase()
+  }
+}
+
+function formatModulationBadge(
+  plan: BarInspection | undefined
+): string | undefined {
+  if (plan === undefined) return undefined
+  const shift = plan.keyShift
+  const hasShift = shift !== undefined && shift !== 0
+  const hasMode = plan.modeShift !== undefined
+  if (!hasShift && !hasMode) return undefined
+  if (hasShift) {
+    const sign = shift > 0 ? '+' : ''
+    return `MOD ${sign}${shift}`
+  }
+  return 'MOD'
 }
 
 export function TransportBar(props: TransportBarProps): JSX.Element {
@@ -59,23 +119,59 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
     toastTimer = setTimeout(() => setToast(undefined), 2800)
   }
 
-  const totalSectionBars = createMemo(() => {
-    const sum = props.snapshot.current.sections.reduce(
-      (acc, span) => acc + span.bars,
-      0
+  const trackBars = createMemo(() =>
+    Math.max(
+      1,
+      props.snapshot.current.targetBars ?? props.snapshot.barsPerTrack
     )
-    return Math.max(1, sum)
+  )
+
+  const visibleSections = createMemo(() => {
+    const maxBars = trackBars()
+    const out: Array<{
+      readonly name: string
+      readonly role: string
+      readonly startBar: number
+      readonly endBar: number
+      readonly widthPct: number
+      readonly label: string
+    }> = []
+    for (const span of props.snapshot.current.sections) {
+      if (span.startBar >= maxBars) break
+      const endBar = Math.min(maxBars, span.startBar + span.bars)
+      const bars = endBar - span.startBar
+      if (bars <= 0) continue
+      const widthPct = (bars / maxBars) * 100
+      out.push({
+        name: span.name,
+        role: span.role,
+        startBar: span.startBar,
+        endBar,
+        widthPct,
+        label: formatSectionLabel(span.role, widthPct < 12),
+      })
+    }
+    return out
   })
 
+  const transitionZonePct = createMemo(() =>
+    Math.min(100, (4 / trackBars()) * 100)
+  )
+
+  const effectiveBar = createMemo(() => {
+    const pos = props.playheadBar
+    if (props.playing && pos !== undefined && Number.isFinite(pos)) {
+      return Math.max(0, pos)
+    }
+    return Math.max(0, props.snapshot.barInTrack)
+  })
+
+  const displayBarIndex = createMemo(() =>
+    Math.min(trackBars() - 1, Math.floor(effectiveBar()))
+  )
+
   const progressPct = createMemo(() =>
-    Math.min(
-      100,
-      Math.max(
-        0,
-        (props.snapshot.barInTrack / Math.max(1, props.snapshot.barsPerTrack)) *
-          100
-      )
-    )
+    Math.min(100, Math.max(0, (effectiveBar() / trackBars()) * 100))
   )
 
   const toggleTag = (tag: DjTelemetryTag) => {
@@ -186,30 +282,48 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             </div>
 
             <div class="dj-lcd-specs dj-mono">
-              <span class="dj-lcd-key">{props.snapshot.current.key}</span>
+              <span class="dj-lcd-key">
+                {props.plan?.key ?? props.snapshot.current.key}
+                <Show when={formatModulationBadge(props.plan)}>
+                  {(mod) => <span class="dj-lcd-mod">{mod()}</span>}
+                </Show>
+              </span>
               <span class="dj-lcd-bpm">{props.snapshot.current.tempo} BPM</span>
             </div>
           </div>
 
           <div class="dj-progress-track">
-            <For each={props.snapshot.current.sections}>
+            <For each={visibleSections()}>
               {(span) => (
                 <div
                   class={{
                     'dj-progress-seg': true,
-                    peak: span.role === 'peak',
-                    build: span.role === 'build',
+                    peak: span.role === 'peak' || span.role === 'reprise',
+                    build: span.role === 'build' || span.role === 'pre-chorus',
+                    breakdown: span.role === 'breakdown',
+                    solo: span.role === 'solo',
+                    bridge: span.role === 'bridge',
+                    vamp: span.role === 'vamp',
+                    overture: span.role === 'overture',
+                    coda: span.role === 'coda',
                   }}
                   style={{
-                    width: `${(span.bars / totalSectionBars()) * 100}%`,
+                    width: `${span.widthPct}%`,
                   }}
-                  title={`${span.name} (${span.bars} bars)`}
-                />
+                  title={`${span.name} (${span.role}) · bars ${span.startBar + 1}–${span.endBar}`}
+                >
+                  <Show when={span.widthPct >= 7.5}>
+                    <span class="dj-progress-seg-label dj-mono">
+                      {span.label}
+                    </span>
+                  </Show>
+                </div>
               )}
             </For>
             <div
               class="dj-progress-transition"
-              title={`Transition zone: ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
+              style={{ width: `${transitionZonePct()}%` }}
+              title={`Transition zone (final 4 bars): ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
             />
             <div
               class="dj-progress-fill"
@@ -219,8 +333,7 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
 
           <div class="dj-progress-labels dj-mono">
             <span>
-              Bar {props.snapshot.barInTrack + 1} /{' '}
-              {props.snapshot.barsPerTrack}
+              Bar {displayBarIndex() + 1} / {trackBars()}
             </span>
             <span
               class={{
@@ -235,7 +348,7 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
         </div>
       </div>
 
-      {/* Band 2: Station Tuner Presets + Tagline */}
+      {/* Band 2: Station Tuner Presets */}
       <div class="dj-deck-tuner" role="group" aria-label="Radio stations">
         <div class="dj-station-strip">
           <For each={DJ_STATIONS}>
@@ -283,8 +396,6 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             </span>
           </button>
         </div>
-
-        <p class="dj-station-tagline">{props.snapshot.station.tagline}</p>
       </div>
 
       {/* Band 3: Studio Utility Controls (Segmented Switches, Volume, Health & Flag) */}
@@ -302,16 +413,16 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 aria-pressed={props.engineMode === 'wasm' ? 'true' : 'false'}
                 title={
                   props.wasmStatus === 'ready'
-                    ? `${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable / mono-bass / mono-lead)`
+                    ? `${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet active (${WASM_CORE_LIST})`
                     : props.wasmStatus === 'loading'
                       ? 'Loading tone_synth.wasm AudioWorklet…'
                       : props.wasmStatus === 'unavailable'
                         ? 'AudioWorklet unavailable — falling back to Web Audio'
-                        : `Will boot ${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet on play`
+                        : `Will boot ${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet on play (${WASM_CORE_LIST})`
                 }
                 onClick={() => props.onSelectEngineMode('wasm')}
               >
-                WASM 15KB
+                {WASM_SHORT_LABEL}
               </button>
               <button
                 type="button"
@@ -364,6 +475,18 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
           <div class="dj-seg-group" role="group" aria-label="Track length">
             <span class="dj-control-label">Length</span>
             <div class="dj-seg">
+              <button
+                type="button"
+                class={{
+                  'dj-seg-btn': true,
+                  active: props.variableLength,
+                }}
+                aria-pressed={props.variableLength ? 'true' : 'false'}
+                title="Organic variable track length (32–64 bars by journey energy)"
+                onClick={() => props.onSelectAutoLength()}
+              >
+                Auto
+              </button>
               <For each={DJ_TRACK_LENGTHS}>
                 {(bars) => (
                   <button
@@ -371,10 +494,15 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                     class={{
                       'dj-seg-btn': true,
                       'dj-mono': true,
-                      active: props.snapshot.barsPerTrack === bars,
+                      active:
+                        !props.variableLength &&
+                        props.snapshot.barsPerTrack === bars,
                     }}
                     aria-pressed={
-                      props.snapshot.barsPerTrack === bars ? 'true' : 'false'
+                      !props.variableLength &&
+                      props.snapshot.barsPerTrack === bars
+                        ? 'true'
+                        : 'false'
                     }
                     onClick={() => props.onSelectBarsPerTrack(bars)}
                   >

@@ -1,15 +1,19 @@
 import { renderChannels } from '@heygrady/tone-core/nodes'
+import * as Tone from 'tone'
 import { getContext } from 'tone'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { dB, peak, rms } from '../../../test/levels.ts'
 import {
   canPlay,
   createEffects,
+  discoSweep,
+  EFFECT_NAMES,
   EFFECT_NOTES,
   EFFECTS,
   isEffects,
   type Knobs,
   makeEffect,
+  progWash,
   riserFx,
 } from '../src/index.js'
 
@@ -92,5 +96,93 @@ describe('riser-fx', () => {
     const swell140 = makeEffect('swell', rate, 1, 140)
     expect(swell90.length / rate).toBeCloseTo((4 * 60) / 90, 2)
     expect(swell140.length / rate).toBeCloseTo((4 * 60) / 140, 2)
+  })
+
+  it('registers riser-fx, disco-sweep, and prog-wash with distinct finite stereo buffers across all 5 voices', async () => {
+    expect(EFFECT_NAMES).toEqual(['riser-fx', 'disco-sweep', 'prog-wash'])
+    expect(EFFECTS['disco-sweep']).toBe(discoSweep)
+    expect(EFFECTS['prog-wash']).toBe(progWash)
+
+    const voices = ['boom', 'impact', 'riser', 'swell', 'downlifter'] as const
+    for (const voice of voices) {
+      const synth = makeEffect(voice, 22050, 1, 120, 33, 'synthwave')
+      const disco = makeEffect(voice, 22050, 1, 120, 33, 'disco')
+      const prog = makeEffect(voice, 22050, 1, 120, 33, 'prog')
+
+      for (const buf of [synth, disco, prog]) {
+        expect(buf.length).toBeGreaterThan(1000)
+        let peakVal = 0
+        for (let i = 0; i < buf.length; i++) {
+          const s = buf[i] ?? 0
+          expect(Number.isFinite(s)).toBe(true)
+          peakVal = Math.max(peakVal, Math.abs(s))
+        }
+        expect(peakVal).toBeGreaterThan(0.5)
+      }
+
+      // Each genre character produces a measurably distinct waveform.
+      const diffSD = synth.reduce(
+        (acc, v, i) => acc + Math.abs(v - (disco[i] ?? 0)),
+        0
+      )
+      const diffSP = synth.reduce(
+        (acc, v, i) => acc + Math.abs(v - (prog[i] ?? 0)),
+        0
+      )
+      expect(diffSD).toBeGreaterThan(50)
+      expect(diffSP).toBeGreaterThan(50)
+    }
+
+    // Verify stereo offline playback for disco-sweep and prog-wash.
+    for (const profile of [discoSweep, progWash]) {
+      const [left, right] = await renderChannels(0.8, (speakers) => {
+        const fx = createEffects(profile)
+        fx.output.connect(speakers)
+        fx.turn('space', 0.75, 0)
+        const { transport } = getContext()
+        transport.schedule((at) => {
+          fx.play({
+            kind: 'on',
+            part: 'effects',
+            at,
+            note: EFFECT_NOTES.impact,
+            loudness: 110,
+          })
+        }, 0.05)
+        return () => fx.dispose()
+      })
+      expect(left).toBeDefined()
+      expect(right).toBeDefined()
+      if (!left || !right) return
+      expect(dB(peak(left, 0, 0.8))).toBeGreaterThan(-18)
+      for (let i = 0; i < left.length; i++) {
+        expect(Number.isFinite(left[i])).toBe(true)
+        expect(Number.isFinite(right[i])).toBe(true)
+      }
+    }
+  }, 30_000)
+
+  it('lazy-allocates Tone.Chorus only when space > 0', () => {
+    Tone.setContext(new Tone.OfflineContext(2, 0.2, 44_100))
+    const startSpy = vi.spyOn(Tone.Chorus.prototype, 'start')
+    try {
+      const fx = createEffects(riserFx)
+      // Default PLAIN_KNOBS.space === 0: Tone.Chorus must not be allocated or started.
+      expect(startSpy).not.toHaveBeenCalled()
+      fx.turn('space', 0, 0)
+      expect(startSpy).not.toHaveBeenCalled()
+
+      // Turning space > 0 lazily allocates and starts Tone.Chorus exactly once.
+      fx.turn('space', 0.6, 0)
+      expect(startSpy).toHaveBeenCalledTimes(1)
+
+      // Subsequent space updates reuse the existing chorus branch.
+      fx.turn('space', 0.9, 0)
+      expect(startSpy).toHaveBeenCalledTimes(1)
+
+      fx.dispose()
+    } finally {
+      startSpy.mockRestore()
+    }
   })
 })

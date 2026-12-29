@@ -1,14 +1,20 @@
 import type { AudioHealthEvent, AudioHealthSnapshot } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
+import {
+  createDeckMixer,
+  type DeckMixerSnapshot,
+  resolveMixOutStartBar,
+} from '@heygrady/tone-mixer'
 import type {
   DjTransitionStyle,
   GenrePack,
   Moods,
   Seed,
+  StyleName,
 } from '@heygrady/tone-song'
-import { outrunPack } from '@heygrady/tone-song/packs'
+import { outrunPack, PACKS, type PackName } from '@heygrady/tone-song/packs'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show, untrack } from 'solid-js'
 import type { MusicCue } from './director.js'
 import {
   createDj,
@@ -17,9 +23,12 @@ import {
   type DjSnapshot,
   type DjStationId,
   type DjTelemetryEvent,
+  type DjTrack,
 } from './dj/index.js'
+import type { DeckSlotAssignment } from './DualDeckSlot.js'
+import { DualDeckSoundtrack } from './DualDeckSoundtrack.js'
 import type { MixEngineer } from './mixEngineer.js'
-import type { ProductionMode } from './production.js'
+import { type ProductionMode, resolveProduction } from './production.js'
 import type { SynthInstrumentFactory } from './RigConsole.js'
 import { getRigById } from './rigs/index.js'
 import type { Rig, SoundMoods } from './session.js'
@@ -53,10 +62,23 @@ export interface DjSoundtrackProps {
         readonly everyTracks?: number | undefined
       }
     | undefined
-  /** Optional genre pack supplying pattern library. Defaults to `outrunPack`. */
+  /** Optional genre pack override. When omitted, chosen dynamically from each track's style. */
   readonly pack?: GenrePack | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   readonly barsPerTrack?: number | undefined
+  /**
+   * When `true`, cue track handoffs from `ArrangementCueSheet.mixOutStartBar`
+   * instead of cutting at `barsPerTrack`. Defaults to `true` when `dualDeck: true`,
+   * otherwise `false`.
+   */
+  readonly useNaturalCueOut?: boolean | undefined
+  /**
+   * When `true`, enable the overlapping 2-slot A/B `DualDeckSoundtrack` engine
+   * (Deck B lazily latched on first crossfade). Default `false` (zero extra DSP cost).
+   */
+  readonly dualDeck?: boolean | undefined
+  /** Overlap length in bars when `dualDeck: true`. Default `4`. */
+  readonly overlapBars?: number | undefined
   /**
    * When `true`, deterministically vary each track's length across phrase-locked
    * buckets (`32`, `40`, `48`, `56`, `64` bars) weighted by journey energy. Default `false`.
@@ -92,6 +114,10 @@ export interface DjSoundtrackProps {
   readonly onSnapshot?: ((snapshot: DjSnapshot) => void) | undefined
   /** Called on every `SoundtrackStatus` tick after DJ bar handling. */
   readonly onStatus?: ((status: SoundtrackStatus) => void) | undefined
+  /** Called with dual-deck mixer state updates when `dualDeck: true`. */
+  readonly onDeckMixerSnapshot?:
+    | ((snapshot: DeckMixerSnapshot) => void)
+    | undefined
   /** Called on mount and whenever the active musical key changes. */
   readonly onKeyChange?: ((key: string) => void) | undefined
   /** Called with routed MIDI events for live visualizers. */
@@ -108,30 +134,28 @@ export interface DjSoundtrackProps {
 
 interface ActiveTrackIdentity {
   readonly sheetName: string
+  readonly style: StyleName
   readonly rigId: DjRigId
   readonly seed: Seed
   readonly transitionStyle: DjTransitionStyle
 }
 
-type PendingHandoffCapable = DjSnapshot & {
-  readonly pendingHandoff?:
-    | {
-        readonly switchBar: number
-        readonly target: DjSnapshot['current']
-      }
-    | undefined
+function packForStyle(style: StyleName): GenrePack {
+  return style in PACKS ? PACKS[style as PackName] : outrunPack
 }
 
-type CommitCapableDj = ReturnType<typeof createDj> & {
-  readonly commitHandoff?: ((bar: number) => boolean) | undefined
-}
 export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
+  const isDualDeck = untrack(() => props.dualDeck === true)
+  const overlapBars = untrack(() =>
+    Math.max(1, Math.min(16, Math.round(props.overlapBars ?? 4)))
+  )
   const initialStation = untrack(() => props.station)
   const initialSeed = untrack(() => props.seed ?? 'dj-session')
   const initialBars = untrack(() => props.barsPerTrack ?? 48)
   const initialVariableLength = untrack(
     () => props.variableTrackLength === true
   )
+  const initialNaturalCue = untrack(() => props.useNaturalCueOut ?? isDualDeck)
   const initialTrack = untrack(() => Math.max(1, props.initialTrack ?? 1))
   const initialAutoRotate = untrack(() => {
     const raw = props.autoRotate
@@ -143,9 +167,8 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     station: initialStation,
     seed: initialSeed,
     barsPerTrack: initialBars,
+    ...(initialNaturalCue ? { useNaturalCueOut: true } : {}),
     ...(initialVariableLength ? { variableTrackLength: true } : {}),
-    // Keep autoRotate disabled during fast-forward so URL replays with
-    // initialTrack > everyTracks always land on the exact requested station.
     ...(initialAutoRotate !== undefined && {
       autoRotate:
         initialTrack > 1
@@ -169,6 +192,7 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const [snap, setSnap] = createSignal<DjSnapshot>(initialSnap)
   const [activeTrack, setActiveTrack] = createSignal<ActiveTrackIdentity>({
     sheetName: initialSnap.current.sheet.name,
+    style: initialSnap.current.style,
     rigId: initialSnap.current.rigId,
     seed: initialSnap.current.seed,
     transitionStyle: initialSnap.current.transitionStyle,
@@ -183,13 +207,83 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     return next
   }
 
+  // Dual-deck state (only allocated/used when `dualDeck: true`).
+  const buildAssignment = (
+    track: DjTrack,
+    startBar: number
+  ): DeckSlotAssignment => {
+    const resolvedPack = untrack(() => props.pack) ?? packForStyle(track.style)
+    return {
+      trackKey: `${track.index}:${track.seed}:${startBar}`,
+      sheet: track.sheet,
+      rig: getRigById(track.rigId),
+      library: resolvedPack.library,
+      seed: track.seed,
+      startBar,
+      production: resolveProduction(untrack(() => props.production)),
+    }
+  }
+
+  const mixer = isDualDeck
+    ? createDeckMixer({
+        initialDeck: 'A',
+        initialTempo: initialSnap.current.tempo,
+      })
+    : undefined
+
+  const [deckA, setDeckA] = createSignal<DeckSlotAssignment>(
+    buildAssignment(initialSnap.current, 0)
+  )
+  const [deckB, setDeckB] = createSignal<DeckSlotAssignment | undefined>(
+    undefined
+  )
+  let currentTrackStartBar = 0
+  let pendingDualCommit = false
+
+  const cueDualDeckTarget = (target: DjTrack, startBar: number) => {
+    if (mixer === undefined) return
+    const currentSnap = dj.snapshot()
+    const mixSnap = mixer.snapshot()
+    const incomingDeck = mixSnap.activeDeck === 'A' ? 'B' : 'A'
+    const assignment = buildAssignment(target, startBar)
+    if (incomingDeck === 'B') {
+      setDeckB(assignment)
+    } else {
+      setDeckA(assignment)
+    }
+    const style = untrack(() => props.transitionStyle) ?? target.transitionStyle
+    const cuedSnap = mixer.cue({
+      startBar,
+      overlapBars,
+      style,
+      fromTempo: currentSnap.current.tempo,
+      toTempo: target.tempo,
+    })
+    pendingDualCommit = true
+    props.onDeckMixerSnapshot?.(cuedSnap)
+  }
+
   const controller: DjController = {
     snapshot: () => dj.snapshot(),
     targetMoods: () => dj.targetMoods(),
-    skipNext: () => emitSnap(dj.skipNext()),
+    skipNext: () => {
+      if (isDualDeck && mixer !== undefined) {
+        const nextTarget = dj.snapshot().next
+        const startBar = Math.max(0, lastHandledBar + 1)
+        cueDualDeckTarget(nextTarget, startBar)
+        return emitSnap(dj.snapshot())
+      }
+      return emitSnap(dj.skipNext())
+    },
     setStation: (id) => {
       activeStation = id
       dj.setStation(id)
+      if (isDualDeck && mixer !== undefined) {
+        const nextTarget = dj.snapshot().next
+        const startBar = Math.max(0, lastHandledBar + 1)
+        cueDualDeckTarget(nextTarget, startBar)
+        return emitSnap(dj.snapshot())
+      }
       return emitSnap(dj.skipNext())
     },
     setAutoRotate: (enabled, everyTracks) =>
@@ -215,6 +309,11 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       if (nextStation === activeStation) return
       activeStation = nextStation
       dj.setStation(nextStation)
+      if (isDualDeck && mixer !== undefined) {
+        cueDualDeckTarget(dj.snapshot().next, Math.max(0, lastHandledBar + 1))
+        emitSnap(dj.snapshot())
+        return
+      }
       emitSnap(dj.skipNext())
     }
   )
@@ -227,10 +326,78 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     }
   )
 
+  const journeyMoods = createMemo<Partial<Moods>>(() => {
+    snap()
+    return dj.targetMoods()
+  })
+
+  let lastDualKey: string | undefined
+  const handleDualDeckBar = (
+    bar: number,
+    at: number,
+    mixSnap: DeckMixerSnapshot
+  ) => {
+    lastHandledBar = bar
+    const prevSnap = dj.snapshot()
+    // If a crossfade just completed on the shared clock, promote DJ state.
+    if (
+      pendingDualCommit &&
+      (mixSnap.phase === 'PLAYING_A' || mixSnap.phase === 'PLAYING_B')
+    ) {
+      pendingDualCommit = false
+      const promoted =
+        prevSnap.pendingHandoff !== undefined
+          ? dj.commitHandoff(bar)
+          : dj.skipNext()
+      currentTrackStartBar = bar
+      setActiveTrack({
+        sheetName: promoted.current.sheet.name,
+        style: promoted.current.style,
+        rigId: promoted.current.rigId,
+        seed: promoted.current.seed,
+        transitionStyle: promoted.current.transitionStyle,
+      })
+      emitSnap(promoted)
+    } else if (!pendingDualCommit && dj.onBar(bar)) {
+      const afterCue = dj.snapshot()
+      const target = afterCue.pendingHandoff?.target ?? afterCue.next
+      const startBar = resolveMixOutStartBar({
+        trackStartBar: currentTrackStartBar,
+        currentBar: bar,
+        fallbackBars: afterCue.barsPerTrack,
+        overlapBars,
+        mixOutStartBar: initialNaturalCue
+          ? afterCue.current.sheet.cueSheet?.mixOutStartBar
+          : undefined,
+      })
+      cueDualDeckTarget(target, startBar)
+      emitSnap(afterCue)
+    } else {
+      props.onSnapshot?.(dj.snapshot())
+    }
+
+    const liveSnap = dj.snapshot()
+    if (liveSnap.current.key !== lastDualKey) {
+      lastDualKey = liveSnap.current.key
+      props.onKeyChange?.(liveSnap.current.key)
+    }
+    props.onStatus?.({
+      bar,
+      at,
+      activeSheet: liveSnap.current.sheet.name,
+      ...(liveSnap.pendingHandoff !== undefined && {
+        pendingSheet: liveSnap.pendingHandoff.target.sheet.name,
+        switchBar: liveSnap.pendingHandoff.switchBar,
+      }),
+    })
+  }
+
+  // Default single-deck path (zero extra DSP nodes).
   const activeRig = createMemo<Rig>(() => getRigById(activeTrack().rigId))
-  const pendingTarget = createMemo(
-    () => (snap() as PendingHandoffCapable).pendingHandoff?.target
+  const activePack = createMemo<GenrePack>(
+    () => props.pack ?? packForStyle(activeTrack().style)
   )
+  const pendingTarget = createMemo(() => snap().pendingHandoff?.target)
   const targetSheet = createMemo(
     () => pendingTarget()?.sheet ?? snap().current.sheet
   )
@@ -247,14 +414,9 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     }
     return [snap().current.sheet, snap().next.sheet]
   })
-  const journeyMoods = createMemo<Partial<Moods>>(() => {
-    // Track snapshot updates so base DJ journey moods advance with each track/arc step.
-    snap()
-    return dj.targetMoods()
-  })
 
   const handleStatus = (status: SoundtrackStatus) => {
-    const currentSnap = untrack(snap) as PendingHandoffCapable
+    const currentSnap = untrack(snap)
     const pending = currentSnap.pendingHandoff
     const matchedTrack =
       pending !== undefined && status.activeSheet === pending.target.sheet.name
@@ -266,61 +428,86 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     if (matchedTrack !== undefined) {
       setActiveTrack((prev) =>
         prev.sheetName === matchedTrack.sheet.name &&
+        prev.style === matchedTrack.style &&
         prev.rigId === matchedTrack.rigId &&
         prev.seed === matchedTrack.seed &&
         prev.transitionStyle === matchedTrack.transitionStyle
           ? prev
           : {
               sheetName: matchedTrack.sheet.name,
+              style: matchedTrack.style,
               rigId: matchedTrack.rigId,
               seed: matchedTrack.seed,
               transitionStyle: matchedTrack.transitionStyle,
             }
       )
-      if (
-        pending !== undefined &&
-        matchedTrack === pending.target &&
-        (dj as CommitCapableDj).commitHandoff !== undefined &&
-        (dj as CommitCapableDj).commitHandoff?.(status.bar)
-      ) {
-        emitSnap(dj.snapshot())
+      if (pending !== undefined && matchedTrack === pending.target) {
+        emitSnap(dj.commitHandoff(status.bar))
       }
     }
     if (status.bar > lastHandledBar) {
       lastHandledBar = status.bar
       if (dj.onBar(status.bar)) {
         emitSnap(dj.snapshot())
+      } else {
+        props.onSnapshot?.(dj.snapshot())
       }
     }
     props.onStatus?.(status)
   }
 
   return (
-    <Soundtrack
-      rig={activeRig()}
-      pack={props.pack ?? outrunPack}
-      sheets={playlist()}
-      targetSheet={targetSheet()}
-      transitionStyle={effectiveTransitionStyle()}
-      seed={activeTrack().seed}
-      playing={props.playing}
-      volume={props.volume}
-      fade={props.fade ?? 1.5}
-      tempoBars={props.tempoBars}
-      baseMoods={journeyMoods()}
-      cue={props.cue}
-      moods={props.moods}
-      production={props.production}
-      mixEngineer={props.mixEngineer}
-      mutedParts={props.mutedParts}
-      soloPart={props.soloPart}
-      synthFactory={props.synthFactory}
-      onStatus={handleStatus}
-      onKeyChange={props.onKeyChange}
-      onActivity={props.onActivity}
-      onLiveRig={props.onLiveRig}
-      onHealthEvent={props.onHealthEvent}
-      onHealthSnapshot={props.onHealthSnapshot}
-    />
+    <Show
+      when={isDualDeck ? mixer : undefined}
+      fallback={
+        <Soundtrack
+          rig={activeRig()}
+          pack={activePack()}
+          sheets={playlist()}
+          targetSheet={targetSheet()}
+          transitionStyle={effectiveTransitionStyle()}
+          seed={activeTrack().seed}
+          playing={props.playing}
+          volume={props.volume}
+          fade={props.fade ?? 1.5}
+          tempoBars={props.tempoBars}
+          baseMoods={journeyMoods()}
+          cue={props.cue}
+          moods={props.moods}
+          production={props.production}
+          mixEngineer={props.mixEngineer}
+          mutedParts={props.mutedParts}
+          soloPart={props.soloPart}
+          synthFactory={props.synthFactory}
+          onStatus={handleStatus}
+          onKeyChange={props.onKeyChange}
+          onActivity={props.onActivity}
+          onLiveRig={props.onLiveRig}
+          onHealthEvent={props.onHealthEvent}
+          onHealthSnapshot={props.onHealthSnapshot}
+        />
+      }
+    >
+      {(activeMixer) => (
+        <DualDeckSoundtrack
+          deckA={deckA()}
+          deckB={deckB()}
+          mixer={activeMixer()}
+          playing={props.playing}
+          volume={props.volume}
+          fade={props.fade ?? 1.5}
+          baseMoods={journeyMoods()}
+          cue={props.cue}
+          moods={props.moods}
+          mixEngineer={props.mixEngineer}
+          mutedParts={props.mutedParts}
+          soloPart={props.soloPart}
+          synthFactory={props.synthFactory}
+          onBar={handleDualDeckBar}
+          onMixerSnapshot={props.onDeckMixerSnapshot}
+          onActivity={props.onActivity}
+        />
+      )}
+    </Show>
   )
 }

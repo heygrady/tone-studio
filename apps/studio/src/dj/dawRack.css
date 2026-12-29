@@ -140,6 +140,12 @@
   background: color-mix(in srgb, #f5b841 10%, #07060f);
 }
 
+.daw-engine-badge.fx {
+  color: #38bdf8;
+  border-color: color-mix(in srgb, #38bdf8 55%, transparent);
+  background: color-mix(in srgb, #38bdf8 12%, #07060f);
+}
+
 /* --- SVG Rotary Arc Knobs --- */
 .daw-knobs-strip {
   position: relative;
@@ -963,6 +969,10 @@
   height: 62px;
 }
 
+.daw-pads.effects {
+  grid-template-columns: repeat(5, 1fr);
+}
+
 .daw-pad {
   display: flex;
   flex-direction: column;
@@ -1071,29 +1081,99 @@
   box-shadow: 0 0 5px rgba(45, 240, 200, 0.8);
 }
 
-.daw-inserts {
+.daw-pedalboard {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  overflow: hidden;
+  gap: 5px;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #07060f;
+  border: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
 }
 
-.daw-pedal {
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  color: #f5b841;
-  background: color-mix(in srgb, #f5b841 10%, #07060f);
-  border: 1px solid color-mix(in srgb, #f5b841 42%, transparent);
+.daw-pedalboard-bypass {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 18px;
+}
+
+.daw-bypass-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12),
+    rgba(148, 163, 184, 0.32),
+    rgba(148, 163, 184, 0.12)
+  );
+}
+
+.daw-jack {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: rgba(203, 213, 225, 0.72);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   white-space: nowrap;
+}
+
+.daw-jack.desk {
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.32);
+  background: rgba(45, 212, 191, 0.07);
+}
+
+.daw-patch-arrow {
+  font-size: 10px;
+  color: rgba(148, 163, 184, 0.5);
+  user-select: none;
+}
+
+.daw-stomp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #100d1e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 2px solid var(--stomp-color, #94a3b8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.daw-stomp-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--stomp-color, #94a3b8);
+  box-shadow: 0 0 5px var(--stomp-color, #94a3b8);
   flex-shrink: 0;
+}
+
+.daw-stomp-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.daw-stomp-param {
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--stomp-color, #94a3b8);
 }
 
 .daw-pedal-empty {
   font-size: 10px;
-  color: color-mix(in srgb, var(--text) 32%, transparent);
+  color: color-mix(in srgb, var(--text) 38%, transparent);
   white-space: nowrap;
 }
 
@@ -1143,6 +1223,12 @@
   border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
+.daw-flow-node.highlight {
+  color: #fde68a;
+  border-color: color-mix(in srgb, #f59e0b 70%, transparent);
+  background: color-mix(in srgb, #f59e0b 18%, #141126);
+}
+
 .daw-flow-arrow {
   color: #ff3b9a;
   font-size: 12px;
@@ -1187,13 +1273,21 @@
 
 .console-strip-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(150px, 1.15fr);
-  gap: 0.6rem;
+  grid-template-columns:
+    repeat(var(--console-cols, 6), minmax(0, 1fr))
+    minmax(150px, 1.15fr);
+  gap: 0.5rem;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .console-strip-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .console-strip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1209,8 +1303,138 @@
 }
 
 .console-master {
+  justify-content: space-between;
   background: rgba(24, 20, 38, 0.85);
   border-color: rgba(124, 230, 255, 0.22);
+}
+
+/* SSL EQ Module (fixed-height 3-column L / M / H center-zero boost/cut) */
+.console-eq-section {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.28rem;
+  padding: 0.36rem 0.34rem;
+  border-radius: 6px;
+  background: rgba(8, 10, 18, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.console-eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.console-eq-lbl {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.console-eq-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.console-eq-zero {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.28);
+  transform: translateX(-50%);
+}
+
+.console-eq-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+
+.console-eq-fill.boost {
+  background: linear-gradient(90deg, #34d399, #fbbf24);
+}
+
+.console-eq-fill.cut {
+  background: #38bdf8;
+}
+
+.console-eq-val {
+  font-size: 0.56rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.console-eq-val.flat {
+  color: rgba(255, 255, 255, 0.34);
+  font-weight: 400;
+}
+
+.console-eq-val.boost {
+  color: #fde68a;
+}
+
+.console-eq-val.cut {
+  color: #7dd3fc;
+}
+
+/* SSL Dynamics Module (Parallel Drive + Sidechain) */
+.console-dyn-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  padding: 0.34rem 0.38rem;
+  border-radius: 6px;
+  background: rgba(8, 10, 18, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.console-dyn-row {
+  display: grid;
+  grid-template-columns: 32px 1fr minmax(40px, auto);
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.58rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.console-dyn-row.idle {
+  color: rgba(255, 255, 255, 0.36);
+}
+
+.console-dyn-row strong {
+  text-align: right;
+  font-size: 0.58rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.84);
+  white-space: nowrap;
+}
+
+.console-dyn-row.idle strong {
+  color: rgba(255, 255, 255, 0.34);
+  font-weight: 400;
+}
+
+.console-mini-bar.crush span {
+  background: linear-gradient(90deg, #fb7185, #f43f5e);
+}
+
+.console-mini-bar.grit span {
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+}
+
+.console-mini-bar.sc span {
+  background: linear-gradient(90deg, #a78bfa, #38bdf8);
 }
 
 .console-ch-top {
@@ -1236,17 +1460,18 @@
 .console-send-row,
 .console-pan-row {
   display: grid;
-  grid-template-columns: 26px 1fr 52px;
+  grid-template-columns: 24px 1fr minmax(46px, auto);
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.62rem;
+  gap: 0.3rem;
+  font-size: 0.6rem;
   color: rgba(255, 255, 255, 0.5);
 }
 
 .console-send-row strong,
 .console-pan-row strong {
   text-align: right;
-  font-size: 0.62rem;
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.78);
   white-space: nowrap;
 }
@@ -1274,9 +1499,39 @@
 }
 
 .console-fader-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
-  padding: 0.35rem 0;
+  margin-top: auto;
+  padding: 0.45rem 0 0.35rem;
+}
+
+.console-fader-ticks {
+  position: absolute;
+  top: 0.45rem;
+  bottom: 0.35rem;
+  left: 50%;
+  width: 34px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.console-fader-ticks i {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.16) 28%,
+    transparent 28%,
+    transparent 72%,
+    rgba(255, 255, 255, 0.16) 72%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
 }
 
 .console-fader-track {
@@ -1491,37 +1746,6 @@
 
 .console-channel.muted {
   opacity: 0.48;
-}
-
-.console-fx-badges {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.22rem;
-  height: 1.35rem;
-  overflow: hidden;
-}
-
-.console-fx-badge {
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 0.08rem 0.3rem;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(226, 232, 240, 0.85);
-}
-
-.console-fx-badge.grit {
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #fde68a;
-}
-
-.console-fx-badge.crush {
-  border-color: rgba(248, 113, 113, 0.45);
-  color: #fecaca;
 }
 
 .console-corr-row {

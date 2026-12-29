@@ -1,6 +1,7 @@
 import * as Tone from 'tone'
 import {
   WASM_SYNTH_PARAM_ID,
+  type WasmSynthAnyParam,
   type WasmSynthCoreName,
   type WasmSynthParam,
   type WorkletMessage,
@@ -28,6 +29,10 @@ export interface WasmSynthProfileLike {
   readonly range: readonly [low: number, high: number]
   readonly level: number
   readonly voices?: number
+  /** Optional high-pass filter cutoff in Hz (0..400 Hz mapped to WASM `highpass`). */
+  readonly highpass?: number
+  /** Optional clean sine sub-octave level in dB (mapped to WASM `sub`). */
+  readonly sub?: number
 }
 
 /** Structural `Instrument` contract matching `@heygrady/tone-rack`. */
@@ -104,7 +109,7 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
 /** Per-profile WASM synth preset shaping envelope, filter sweep, and glide. */
 export interface WasmProfilePreset {
   readonly core: WasmSynthCoreName
-  readonly params: Readonly<Partial<Record<WasmSynthParam, number>>>
+  readonly params: Readonly<Partial<Record<WasmSynthAnyParam, number>>>
   /** Optional preset gain trim in dB on top of `WASM_CORE_GAIN_OFFSET_DB[core]`. */
   readonly gainTrimDb?: number
 }
@@ -837,7 +842,7 @@ const clamp01 = (value: number): number =>
 export function resolveWasmKnobValue(
   knob: WasmKnob,
   rigValue: number,
-  presetParams?: Readonly<Partial<Record<WasmSynthParam, number>>>
+  presetParams?: Readonly<Partial<Record<WasmSynthAnyParam, number>>>
 ): number {
   const clampedRig = clamp01(rigValue)
   const base = presetParams?.[knob]
@@ -846,18 +851,18 @@ export function resolveWasmKnobValue(
   return clamp01(base + (clampedRig - 0.5) * reach)
 }
 
-/** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
-const IMMEDIATE_THRESHOLD_MS = 4
 /** Default processor name registered by app worklet wrappers. */
 const DEFAULT_PROCESSOR_NAME = 'tone-synth'
-/** Control-rate ramp slice duration in milliseconds for smooth `turn(..., over)` ramps. */
-const KNOB_RAMP_SLICE_MS = 16
-/** Minimum `over` duration in seconds before interpolating knob ramps. */
-const KNOB_RAMP_MIN_SEC = 0.02
 /** Canonical compiled `wasm/tone_synth.wasm` size in bytes. */
-export const WASM_SYNTH_BUNDLE_BYTES = 20_503
+export const WASM_SYNTH_BUNDLE_BYTES = 21_768
 /** Canonical UI display badge for the compiled WASM synth binary. */
-export const WASM_SYNTH_BUNDLE_LABEL = '20.5 KB (6.8 KB gz)'
+export const WASM_SYNTH_BUNDLE_LABEL = '21.3 KB (7.0 KB gz)'
+
+const highpassHzToWasmParam = (hz: number): number =>
+  Number.isFinite(hz) && hz > 0 ? clamp01(hz / 400) : 0
+
+const subDbToWasmParam = (db: number): number =>
+  Number.isFinite(db) && db > -60 ? clamp01(10 ** (db / 20)) : 0
 
 /**
  * Return the recommended Rust/WASM synth core for a studio synth profile name,
@@ -885,14 +890,14 @@ export interface CreateWasmSynthOptions {
   readonly profile: WasmSynthProfileLike
   /** Optional initial preset params (applied immediately after `init`). */
   readonly presetParams?:
-    | Readonly<Partial<Record<WasmSynthParam, number>>>
+    | Readonly<Partial<Record<WasmSynthAnyParam, number>>>
     | undefined
   /** Optional resolver enabling in-place `reconfigure(profile, profileName)` hot-swaps. */
   readonly resolveReconfigure?: (profileName: string) =>
     | {
         readonly core: WasmSynthCoreName
         readonly presetParams?:
-          | Readonly<Partial<Record<WasmSynthParam, number>>>
+          | Readonly<Partial<Record<WasmSynthAnyParam, number>>>
           | undefined
         readonly gainOffsetDb: number
       }
@@ -914,8 +919,9 @@ export interface CreateWasmSynthOptions {
 /**
  * Wrap a Rust/WASM `AudioWorkletNode` in the studio `Instrument` contract.
  * Bridges audio into a calibrated `Tone.Volume`, enforces `profile.range`,
- * schedules note events cleanly with tracked timers, and maps all 4 studio
- * knobs to WASM parameters.
+ * forwards sample-accurate note timestamps and smooth knob ramp durations
+ * directly to the AudioWorklet / Rust DSP, and maps all 4 studio knobs to
+ * WASM parameters.
  */
 export function createWasmSynth(
   options: CreateWasmSynthOptions
@@ -938,27 +944,11 @@ export function createWasmSynth(
   const output = new Tone.Volume(
     profile.level + computeWasmVoiceNormDb(activeCore, maxVoices) + gainOffsetDb
   )
-  const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
 
   let activePresetParams = options.presetParams
   const lastKnobs: Partial<Record<WasmKnob, number>> = {}
-  const currentResolvedKnobs: Partial<Record<WasmKnob, number>> = {}
-  const knobRampTimers = new Map<WasmKnob, ReturnType<typeof setInterval>>()
   let disposed = false
   let workletNode: WorkletNodeLike | undefined
-
-  const cancelKnobRamp = (knob: WasmKnob) => {
-    const timer = knobRampTimers.get(knob)
-    if (timer !== undefined) {
-      clearInterval(timer)
-      knobRampTimers.delete(knob)
-    }
-  }
-
-  const cancelAllKnobRamps = () => {
-    for (const timer of knobRampTimers.values()) clearInterval(timer)
-    knobRampTimers.clear()
-  }
 
   const post = (message: WorkletMessage) => {
     if (disposed || workletNode === undefined) return
@@ -1006,25 +996,28 @@ export function createWasmSynth(
       if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
         post({
           type: 'setParam',
-          param: param as WasmSynthParam,
-          value: Math.max(0, Math.min(1, value)),
+          param: param as WasmSynthAnyParam,
+          value: clamp01(value),
         })
       }
     }
   }
-
-  const schedule = (at: number, run: () => void) => {
-    if (disposed || workletNode === undefined) return
-    const delayMs = Math.max(0, (at - getNow()) * 1000)
-    if (delayMs <= IMMEDIATE_THRESHOLD_MS) {
-      run()
-      return
-    }
-    const timer = setTimeout(() => {
-      pendingTimers.delete(timer)
-      if (!disposed) run()
-    }, delayMs)
-    pendingTimers.add(timer)
+  if (
+    profile.highpass !== undefined &&
+    options.presetParams?.highpass === undefined
+  ) {
+    post({
+      type: 'setParam',
+      param: 'highpass',
+      value: highpassHzToWasmParam(profile.highpass),
+    })
+  }
+  if (profile.sub !== undefined && options.presetParams?.sub === undefined) {
+    post({
+      type: 'setParam',
+      param: 'sub',
+      value: subDbToWasmParam(profile.sub),
+    })
   }
 
   return {
@@ -1034,11 +1027,6 @@ export function createWasmSynth(
       if (disposed || options.resolveReconfigure === undefined) return false
       const resolved = options.resolveReconfigure(nextProfileName)
       if (resolved === undefined) return false
-      for (const timer of pendingTimers) {
-        clearTimeout(timer)
-      }
-      pendingTimers.clear()
-      cancelAllKnobRamps()
       ;[lowNote, highNote] = nextProfile.range
       activeCore = resolved.core
       activePresetParams = resolved.presetParams
@@ -1062,11 +1050,31 @@ export function createWasmSynth(
           ) {
             post({
               type: 'setParam',
-              param: param as WasmSynthParam,
+              param: param as WasmSynthAnyParam,
               value: clamp01(value),
             })
           }
         }
+      }
+      if (activePresetParams?.highpass === undefined) {
+        post({
+          type: 'setParam',
+          param: 'highpass',
+          value:
+            nextProfile.highpass !== undefined
+              ? highpassHzToWasmParam(nextProfile.highpass)
+              : 0,
+        })
+      }
+      if (activePresetParams?.sub === undefined) {
+        post({
+          type: 'setParam',
+          param: 'sub',
+          value:
+            nextProfile.sub !== undefined
+              ? subDbToWasmParam(nextProfile.sub)
+              : 0,
+        })
       }
       for (const knob of WASM_KNOB_NAMES) {
         const rigVal = lastKnobs[knob]
@@ -1077,7 +1085,6 @@ export function createWasmSynth(
               ? clamp01(activePresetParams[knob])
               : undefined
         if (effective !== undefined) {
-          currentResolvedKnobs[knob] = effective
           post({ type: 'setParam', param: knob, value: effective })
         }
       }
@@ -1086,18 +1093,15 @@ export function createWasmSynth(
 
     play(midi) {
       if (disposed || midi.note < lowNote || midi.note > highNote) return
+      const at = Number.isFinite(midi.at) ? midi.at : getNow()
       if (midi.kind === 'on') {
         const velocity =
           midi.loudness > 1
             ? Math.min(1, midi.loudness / 127)
             : Math.max(0, midi.loudness)
-        schedule(midi.at, () => {
-          post({ type: 'noteOn', midiNote: midi.note, velocity })
-        })
+        post({ type: 'noteOn', midiNote: midi.note, velocity, at })
       } else {
-        schedule(midi.at, () => {
-          post({ type: 'noteOff', midiNote: midi.note })
-        })
+        post({ type: 'noteOff', midiNote: midi.note, at })
       }
     },
 
@@ -1107,47 +1111,17 @@ export function createWasmSynth(
       if (!(param in WASM_SYNTH_PARAM_ID)) return
       lastKnobs[knob] = value
       const target = resolveWasmKnobValue(knob, value, activePresetParams)
-      cancelKnobRamp(knob)
-      const from = currentResolvedKnobs[knob]
-      if (
-        Number.isFinite(over) &&
-        over > KNOB_RAMP_MIN_SEC &&
-        from !== undefined &&
-        Math.abs(target - from) > 1e-4
-      ) {
-        const steps = Math.max(
-          2,
-          Math.min(20, Math.round((over * 1000) / KNOB_RAMP_SLICE_MS))
-        )
-        const intervalMs = Math.max(4, Math.round((over * 1000) / steps))
-        let step = 0
-        const timer = setInterval(() => {
-          if (disposed) {
-            cancelKnobRamp(knob)
-            return
-          }
-          step += 1
-          const t = Math.min(1, step / steps)
-          const next = from + (target - from) * t
-          currentResolvedKnobs[knob] = next
-          post({ type: 'setParam', param, value: next })
-          if (step >= steps) cancelKnobRamp(knob)
-        }, intervalMs)
-        knobRampTimers.set(knob, timer)
-        return
-      }
-      currentResolvedKnobs[knob] = target
-      post({ type: 'setParam', param, value: target })
+      const rampSec = Number.isFinite(over) && over > 0 ? over : 0
+      post(
+        rampSec > 0
+          ? { type: 'setParam', param, value: target, over: rampSec }
+          : { type: 'setParam', param, value: target }
+      )
     },
 
     dispose() {
       if (disposed) return
       disposed = true
-      for (const timer of pendingTimers) {
-        clearTimeout(timer)
-      }
-      pendingTimers.clear()
-      cancelAllKnobRamps()
       if (workletNode !== undefined) {
         try {
           workletNode.port.postMessage({ type: 'allNotesOff' })

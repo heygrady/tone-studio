@@ -5,6 +5,7 @@ import {
   type DjTransitionStyle,
   type FormName,
   type GenrePack,
+  isOpeningRole,
   type Moods,
   pickFormForStyle,
   type SongSheet,
@@ -260,7 +261,7 @@ function cueInSheetForTransition(
   }
   const first = sheet.sections[0]
   if (first === undefined) return sheet
-  const isIntro = first.role === 'intro' || first.name === 'intro'
+  const isIntro = isOpeningRole(first.role) || first.name === 'intro'
   const hasDrums = first.layers.drums !== undefined
   if (!isIntro && hasDrums) return sheet
 
@@ -268,7 +269,7 @@ function cueInSheetForTransition(
     const grooveIdx = sheet.sections.findIndex(
       (section) =>
         section.layers.drums !== undefined &&
-        section.role !== 'intro' &&
+        !isOpeningRole(section.role) &&
         section.name !== 'intro'
     )
     if (grooveIdx > 0) {
@@ -523,12 +524,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         ? track.targetBars
         : barsPerTrack
     if (!useNaturalCueOut) return fallbackBars
-    const maybeCue = (
-      track.sheet as {
-        readonly cueSheet?: { readonly mixOutStartBar?: number } | undefined
-      }
-    ).cueSheet
-    const mixOutStart = maybeCue?.mixOutStartBar
+    const mixOutStart = track.sheet.cueSheet?.mixOutStartBar
     if (
       typeof mixOutStart === 'number' &&
       Number.isFinite(mixOutStart) &&
@@ -706,7 +702,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
           targetStation,
           current,
           barsPerTrack,
-          customPacks
+          customPacks,
+          variableTrackLength
         )
       }
       return buildSnapshot()

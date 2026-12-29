@@ -51,4 +51,22 @@ describe('round 2 tone-dj polish', () => {
     const ev = createTelemetryEvent(dj.snapshot(), { kind: 'sounds-good' })
     expect(ev.baseSeed).toBe('telemetry-seed')
   })
+
+  it('honors ArrangementCueSheet.mixOutStartBar when useNaturalCueOut is enabled', () => {
+    const dj = createDj({
+      station: 'french-disco',
+      seed: 'natural-cue-seed',
+      barsPerTrack: 48,
+      useNaturalCueOut: true,
+    })
+    const initial = dj.snapshot()
+    const mixOut = initial.current.sheet.cueSheet?.mixOutStartBar
+    expect(mixOut).toBeDefined()
+    if (mixOut === undefined) return
+    expect(dj.onBar(mixOut - 1)).toBe(false)
+    expect(dj.snapshot().handoffTriggered).toBe(false)
+    expect(dj.onBar(mixOut)).toBe(true)
+    expect(dj.snapshot().handoffTriggered).toBe(true)
+    expect(dj.snapshot().pendingHandoff?.switchBar).toBe(Math.round(mixOut + 4))
+  })
 })

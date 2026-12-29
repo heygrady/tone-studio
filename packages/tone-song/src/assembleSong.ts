@@ -19,16 +19,17 @@ import {
   STYLE_NAMES,
   type StyleName,
 } from './reinterpretSheet.js'
-import type {
-  ChordBars,
-  Layer,
-  Library,
-  PatternPart,
-  Progression,
-  Section,
-  SectionMoods,
-  Seed,
-  SongSheet,
+import {
+  type ChordBars,
+  isPeakRole,
+  type Layer,
+  type Library,
+  type PatternPart,
+  type Progression,
+  type Section,
+  type SectionMoods,
+  type Seed,
+  type SongSheet,
 } from './types.js'
 
 /** Options controlling how `assembleSong` builds a new 64-bar song sheet. */
@@ -91,7 +92,7 @@ function pickMany(
   preferred: ReadonlySet<string>,
   avoided: ReadonlySet<string>
 ): string[] {
-  const remaining = [...candidates]
+  const remaining = [...new Set(candidates)]
   const picked: string[] = []
   const target = Math.min(count, remaining.length)
   for (let i = 0; i < target; i++) {
@@ -283,18 +284,20 @@ export function assembleSong(
   const preferred = new Set(options?.preferredPatterns ?? [])
   const avoided = new Set(options?.avoidPatterns ?? [])
   const packForms = pack?.forms
-  const form: FormBlueprint =
+  const chosenFormName: FormName =
     options?.form && FORM_NAMES.includes(options.form)
-      ? FORMS[options.form]
-      : options?.targetBars !== undefined
-        ? buildArrangement(style, options.targetBars, rng)
-        : FORMS[
-            packForms && packForms.length > 0
-              ? (packForms[Math.floor(rng.next() * packForms.length)] ??
-                packForms[0] ??
-                pickFormForStyle(style, rng))
-              : pickFormForStyle(style, rng)
-          ]
+      ? options.form
+      : packForms && packForms.length > 0
+        ? (packForms[Math.floor(rng.next() * packForms.length)] ??
+          packForms[0] ??
+          pickFormForStyle(style, rng))
+        : pickFormForStyle(style, rng)
+  const form: FormBlueprint =
+    options?.targetBars !== undefined
+      ? buildArrangement(style, options.targetBars, rng, {
+          form: chosenFormName,
+        })
+      : FORMS[chosenFormName]
 
   const pickedKey =
     options?.key ??
@@ -568,13 +571,13 @@ export function assembleSong(
     const harmony = pickProgressionForRole(
       rng,
       library,
-      parsedKey.mode,
+      spec.modeShift ?? parsedKey.mode,
       spec.bars,
       spec.harmonyRole,
       usedProgs
     )
     const harmonicPush =
-      spec.role === 'peak' && pushStyles.has(style) && rng.next() < 0.45
+      isPeakRole(spec.role) && pushStyles.has(style) && rng.next() < 0.45
     const drumEnd = spec.drumBreathBars
       ? Math.max(2, spec.bars - spec.drumBreathBars)
       : undefined
@@ -642,6 +645,8 @@ export function assembleSong(
       ...(spec.moment !== undefined ? { moment: spec.moment } : {}),
       ...(harmonicPush ? { harmonicPush: true } : {}),
       ...(spec.preDropRoll ? { preDropRoll: true } : {}),
+      ...(spec.keyShift !== undefined ? { keyShift: spec.keyShift } : {}),
+      ...(spec.modeShift !== undefined ? { modeShift: spec.modeShift } : {}),
       bars: spec.bars,
       harmony,
       layers: buildLayers({

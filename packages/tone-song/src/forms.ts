@@ -1,8 +1,11 @@
 import type { Rng } from '@heygrady/tone-math'
+import { DISCO_FORM_NAMES, DISCO_FORMS } from './discoForms.js'
+import type { Mode } from './harmony/key.js'
+import { PROG_FORM_NAMES, PROG_FORMS } from './progForms.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { SectionMoment, SectionRole } from './types.js'
 
-/** Built-in declarative macro-form blueprints for 64-bar assembled songs. */
+/** Built-in declarative macro-form blueprints for assembled songs. */
 export const FORM_NAMES = [
   'progressive',
   'verse-chorus',
@@ -12,6 +15,8 @@ export const FORM_NAMES = [
   'halftime-bridge',
   'cinematic-build',
   'minimal-hypnotic',
+  ...DISCO_FORM_NAMES,
+  ...PROG_FORM_NAMES,
 ] as const
 
 export type FormName = (typeof FORM_NAMES)[number]
@@ -37,6 +42,10 @@ export interface FormSectionSpec {
   readonly drumBreathBars?: number
   /** Explicitly opt into a rising pre-drop snare/tom roll on the final bar of a build. */
   readonly preDropRoll?: boolean
+  /** Optional semitone transposition relative to `sheet.key` (e.g. `+2`, `+3`). */
+  readonly keyShift?: number
+  /** Optional scale mode override relative to the shifted tonic (e.g. `'dorian'`, `'lydian'`). */
+  readonly modeShift?: Mode
   /** Whether fills play in this section (and optional slice size). */
   readonly fill: 'none' | 'intro' | 'break' | 'full'
   /** Bass layer style (`'intro-late'` enters halfway through the section). */
@@ -141,6 +150,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'breakdown',
         role: 'breakdown',
+        moment: 'stop-time',
         bars: 8,
         harmonyRole: 'resolve',
         drums: 'calm',
@@ -292,6 +302,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'breakdown',
         role: 'breakdown',
+        moment: 'stop-time',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'calm',
@@ -362,7 +373,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
     sections: [
       {
         name: 'drift-a',
-        role: 'intro',
+        role: 'overture',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -422,7 +433,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'glow',
-        role: 'outro',
+        role: 'coda',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -491,7 +502,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'lift',
-        role: 'peak',
+        role: 'solo',
         bars: 8,
         harmonyRole: 'tension',
         drums: 'core',
@@ -622,7 +633,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'pre-chorus',
-        role: 'build',
+        role: 'pre-chorus',
         moment: 'stop-time',
         bars: 4,
         harmonyRole: 'tension',
@@ -775,8 +786,10 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'bridge',
-        role: 'breakdown',
+        role: 'bridge',
         moment: 'bass-solo',
+        keyShift: 3,
+        modeShift: 'major',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'calm',
@@ -796,7 +809,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'peak',
-        role: 'peak',
+        role: 'reprise',
         moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
@@ -826,7 +839,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
     sections: [
       {
         name: 'swell',
-        role: 'intro',
+        role: 'overture',
         bars: 8,
         harmonyRole: 'slow',
         drums: 'none',
@@ -887,7 +900,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'climax',
-        role: 'peak',
+        role: 'reprise',
         moment: 'final-chorus-lift',
         bars: 16,
         harmonyRole: 'period',
@@ -908,7 +921,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'outro',
-        role: 'outro',
+        role: 'coda',
         bars: 16,
         harmonyRole: 'slow',
         drums: 'none',
@@ -957,7 +970,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
       {
         name: 'groove-a',
-        role: 'verse',
+        role: 'vamp',
         bars: 16,
         harmonyRole: 'resolve',
         drums: 'core',
@@ -1037,6 +1050,8 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       },
     ],
   },
+  ...DISCO_FORMS,
+  ...PROG_FORMS,
 }
 
 const STYLE_FORMS: Record<StyleName, readonly FormName[]> = {
@@ -1081,13 +1096,8 @@ const STYLE_FORMS: Record<StyleName, readonly FormName[]> = {
     'pre-chorus-drop',
     'cinematic-build',
   ],
-  disco: ['verse-chorus', 'progressive', 'driving-opener', 'pre-chorus-drop'],
-  'space-prog': [
-    'cinematic-build',
-    'ambient-drift',
-    'progressive',
-    'halftime-bridge',
-  ],
+  disco: ['disco-groove', 'french-filter', 'disco-anthem'],
+  'space-prog': ['prog-suite', 'floyd-ballad', 'space-odyssey'],
 }
 
 /** Pick an appropriate macro-form blueprint for a style deterministically. */

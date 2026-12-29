@@ -1,6 +1,6 @@
 ---
 title: Wave B — Variable-length Song Arrangements, ArrangementCueSheet & Section-Harmonized Motifs
-status: done
+status: closed
 track: music
 created: 2026-12-29
 updated: 2026-12-29
@@ -18,4 +18,4 @@ Replaces rigid hardcoded 64-bar song forms (which get truncated mid-chorus at `b
 ## Log
 
 - 2026-12-29: Filed from Song Templates & Transitions clean-sheet audit (`architecture-song-templates-transitions.md`); builds on Phase 1 handoff fixes (`f836e26`).
-- 2026-12-29: Completed and merged into `feat/studio-next` (`fa7de23`).
+- 2026-12-29: Completed and merged into `feat/studio-next` (`fa7de23`). Closed.

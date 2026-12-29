@@ -142,7 +142,7 @@ export const discoPack: GenrePack = {
   ],
   defaultStyle: 'disco',
   blueprint: STYLE_BLUEPRINTS.disco,
-  forms: ['verse-chorus', 'progressive', 'driving-opener', 'pre-chorus-drop'],
+  forms: ['disco-groove', 'french-filter', 'disco-anthem'],
 }
 
 /** 80s Pink Floyd / Space-Prog synth-rock catalog. */
@@ -163,7 +163,7 @@ export const spaceProgPack: GenrePack = {
   ],
   defaultStyle: 'space-prog',
   blueprint: STYLE_BLUEPRINTS['space-prog'],
-  forms: ['cinematic-build', 'ambient-drift', 'progressive', 'halftime-bridge'],
+  forms: ['prog-suite', 'floyd-ballad', 'space-odyssey'],
 }
 
 /** Registry of all built-in genre packs. */

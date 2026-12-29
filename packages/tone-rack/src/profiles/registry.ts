@@ -35,7 +35,7 @@ import { prophetBrass } from './prophetBrass.js'
 import { pwmFlute } from './pwmFlute.js'
 import { reeseDark } from './reeseDark.js'
 import { rhodesSuitcase } from './rhodesSuitcase.js'
-import { EFFECT_NOTES, riserFx } from './riserFx.js'
+import { discoSweep, EFFECT_NOTES, progWash, riserFx } from './riserFx.js'
 import { rollingSaw } from './rollingSaw.js'
 import { sh101Bass } from './sh101Bass.js'
 import { simmonsHex } from './simmonsHex.js'
@@ -110,7 +110,11 @@ export const DRUM_MACHINES = {
 /** Every cinematic transition FX rack by its name. */
 export const EFFECTS = {
   'riser-fx': riserFx,
+  'disco-sweep': discoSweep,
+  'prog-wash': progWash,
 } as const satisfies Record<string, EffectsProfile>
+
+export const EFFECT_NAMES = ['riser-fx', 'disco-sweep', 'prog-wash'] as const
 
 /** Every profile by its name. */
 export const PROFILES = { ...SYNTHS, ...DRUM_MACHINES, ...EFFECTS }

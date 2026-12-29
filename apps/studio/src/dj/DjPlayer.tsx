@@ -74,6 +74,9 @@ export function DjPlayer(): JSX.Element {
   const [volume, setVolume] = createSignal(initial.volume)
   const [stationId, setStationId] = createSignal<DjStationId>(initial.station)
   const [barsPerTrack, setBarsPerTrack] = createSignal<number>(initial.bars)
+  const [variableLength, setVariableLength] = createSignal<boolean>(
+    initial.variableLength
+  )
   const [snapshot, setSnapshot] = createSignal<DjSnapshot | undefined>(
     undefined
   )
@@ -114,6 +117,9 @@ export function DjPlayer(): JSX.Element {
     undefined
   )
   const [activeStep, setActiveStep] = createSignal<number>(-1)
+  const [playheadBar, setPlayheadBar] = createSignal<number | undefined>(
+    undefined
+  )
   const [mutedParts, setMutedParts] = createSignal<ReadonlySet<string>>(
     new Set(initial.mutedParts)
   )
@@ -149,6 +155,7 @@ export function DjPlayer(): JSX.Element {
       station: snap?.station.id ?? untrack(stationId),
       seed: initial.seed,
       bars: snap?.barsPerTrack ?? untrack(barsPerTrack),
+      variableLength: untrack(variableLength),
       track: snap?.current.index ?? initial.track,
       drift: snap?.autoRotate.enabled ?? initial.drift,
       volume: untrack(volume),
@@ -219,18 +226,23 @@ export function DjPlayer(): JSX.Element {
       station: snap?.station.id ?? stationId(),
       seed: initial.seed,
       bars: snap?.barsPerTrack ?? barsPerTrack(),
+      variableLength: variableLength(),
       track: snap?.current.index ?? initial.track,
       drift: snap?.autoRotate.enabled ?? initial.drift,
       volume: volume(),
       engineMode: engineMode(),
       visualSync: visualSync(),
-      mutedParts: [...mutedParts()],
+      mutedParts: [...mutedParts()].toSorted(),
       soloPart: soloPart(),
     })
   })
   createEffect(
     () => persistedSessionKey(),
     () => {
+      const snap = untrack(snapshot)
+      if (snap !== undefined) {
+        maybeSyncUrl(snap)
+      }
       persistCurrentState()
     }
   )
@@ -330,32 +342,53 @@ export function DjPlayer(): JSX.Element {
   let lastSyncedTrack = -1
   let lastSyncedStation: DjStationId | undefined
   let lastSyncedBars = -1
+  let lastSyncedVariableLength: boolean | undefined
   let lastSyncedDrift: boolean | undefined
+  let lastSyncedMute = ''
+  let lastSyncedSolo: string | null | undefined
 
   const maybeSyncUrl = (snap: DjSnapshot) => {
+    const varLen = untrack(variableLength)
+    const muted = [...untrack(mutedParts)].toSorted()
+    const muteKey = muted.join(',')
+    const solo = untrack(soloPart)
     if (
       snap.current.index === lastSyncedTrack &&
       snap.station.id === lastSyncedStation &&
       snap.barsPerTrack === lastSyncedBars &&
-      snap.autoRotate.enabled === lastSyncedDrift
+      varLen === lastSyncedVariableLength &&
+      snap.autoRotate.enabled === lastSyncedDrift &&
+      muteKey === lastSyncedMute &&
+      solo === lastSyncedSolo
     ) {
       return
     }
     lastSyncedTrack = snap.current.index
     lastSyncedStation = snap.station.id
     lastSyncedBars = snap.barsPerTrack
+    lastSyncedVariableLength = varLen
     lastSyncedDrift = snap.autoRotate.enabled
+    lastSyncedMute = muteKey
+    lastSyncedSolo = solo
     syncDjUrl(
       snap.station.id,
       initial.seed,
       snap.current.index,
       snap.barsPerTrack,
-      snap.autoRotate.enabled
+      snap.autoRotate.enabled,
+      {
+        variableLength: varLen,
+        mutedParts: muted,
+        soloPart: solo,
+      }
     )
   }
 
   const barAnchors: Array<{
     readonly bar: number
+    readonly barInTrack: number
+    readonly trackIndex: number
+    readonly tempo: number
     readonly reportedAt: number
     readonly audibleAt: number
   }> = []
@@ -399,17 +432,18 @@ export function DjPlayer(): JSX.Element {
         latestStatus = undefined
         planEpoch += 1
         setActiveStep(-1)
+        setPlayheadBar(undefined)
         return
       }
       const tick = () => {
         if (barAnchors.length === 0) return
         const snap = untrack(snapshot)
-        const tempo = snap?.current.tempo ?? 110
-        const barDurationSec = (60 / Math.max(40, tempo)) * 4
         const nowAudio = Tone.getContext().currentTime
         const useAudioSync = untrack(visualSync) === 'audio'
         // Pick the latest bar whose target start time has arrived so
-        // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N.
+        // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N
+        // and barInTrack + sub-bar fraction always advance monotonically together.
+        let activeIndex = 0
         let activeAnchor = barAnchors[0]
         for (let i = barAnchors.length - 1; i >= 0; i--) {
           const candidate = barAnchors[i]
@@ -418,25 +452,67 @@ export function DjPlayer(): JSX.Element {
             ? candidate.audibleAt
             : candidate.reportedAt
           if (startAt <= nowAudio) {
+            activeIndex = i
             activeAnchor = candidate
             break
           }
         }
-        if (activeAnchor === undefined || barDurationSec <= 0) return
+        if (activeAnchor === undefined) return
         const anchorStart = useAudioSync
           ? activeAnchor.audibleAt
           : activeAnchor.reportedAt
+        const nextAnchor = barAnchors[activeIndex + 1]
+        let barDurationSec = (60 / Math.max(40, activeAnchor.tempo)) * 4
+        if (
+          nextAnchor !== undefined &&
+          nextAnchor.bar === activeAnchor.bar + 1
+        ) {
+          const nextAnchorStart = useAudioSync
+            ? nextAnchor.audibleAt
+            : nextAnchor.reportedAt
+          if (nextAnchorStart - anchorStart > 0) {
+            barDurationSec = nextAnchorStart - anchorStart
+          }
+        }
+        if (barDurationSec <= 0) return
         const elapsed = nowAudio - anchorStart
         if (elapsed >= 0) {
           // Clamp rather than modulo-wrap so a slight tempo glide or late tick
           // holds step 15 until the next bar anchor arrives instead of flashing 0.
-          const step = Math.min(15, Math.floor((elapsed / barDurationSec) * 16))
+          const frac = Math.min(0.999, Math.max(0, elapsed / barDurationSec))
+          const step = Math.min(15, Math.floor(frac * 16))
           setActiveStep((prev) => (prev === step ? prev : step))
+          if (
+            snap === undefined ||
+            activeAnchor.trackIndex === snap.current.index
+          ) {
+            const nextBar = activeAnchor.barInTrack + frac
+            setPlayheadBar((prev) =>
+              prev !== undefined && Math.abs(prev - nextBar) < 1e-4
+                ? prev
+                : nextBar
+            )
+          }
         }
       }
       tick()
-      const timer = setInterval(tick, 25)
-      onCleanup(() => clearInterval(timer))
+      if (typeof requestAnimationFrame === 'function') {
+        let rafId = 0
+        let cancelled = false
+        const loop = () => {
+          if (cancelled) return
+          tick()
+          rafId = requestAnimationFrame(loop)
+        }
+        rafId = requestAnimationFrame(loop)
+        onCleanup(() => {
+          cancelled = true
+          cancelAnimationFrame(rafId)
+        })
+      } else {
+        const timer = setInterval(tick, 25)
+        onCleanup(() => clearInterval(timer))
+      }
     }
   )
 
@@ -458,13 +534,28 @@ export function DjPlayer(): JSX.Element {
     }
   )
 
+  let latestSnapshot: DjSnapshot | undefined
   const handleEngineSnapshot = (engineSnap: EngineSnapshot) => {
     const uiSnap = toUiSnapshot(engineSnap)
+    latestSnapshot = uiSnap
     setSnapshot(uiSnap)
     maybeSyncUrl(uiSnap)
   }
 
   const toggleMute = (part: string) => {
+    const currentSolo = untrack(soloPart)
+    if (currentSolo === part) {
+      setSoloPart(null)
+      setMutedParts((prev) => {
+        const next = new Set(prev)
+        next.add(part)
+        return next
+      })
+      return
+    }
+    if (currentSolo !== null) {
+      setSoloPart(null)
+    }
     setMutedParts((prev) => {
       const next = new Set(prev)
       if (next.has(part)) next.delete(part)
@@ -473,7 +564,18 @@ export function DjPlayer(): JSX.Element {
     })
   }
   const toggleSolo = (part: string) => {
-    setSoloPart((prev) => (prev === part ? null : part))
+    const currentSolo = untrack(soloPart)
+    if (currentSolo === part) {
+      setSoloPart(null)
+      return
+    }
+    setMutedParts((prev) => {
+      if (!prev.has(part)) return prev
+      const next = new Set(prev)
+      next.delete(part)
+      return next
+    })
+    setSoloPart(part)
   }
   const resetMuteSolo = () => {
     setMutedParts(new Set<string>())
@@ -521,7 +623,14 @@ export function DjPlayer(): JSX.Element {
     }
   }
 
+  const selectAutoLength = () => {
+    setVariableLength(true)
+    setBarsPerTrack(48)
+    djController?.setBarsPerTrack(48)
+  }
+
   const selectBarsPerTrack = (bars: number) => {
+    setVariableLength(false)
     setBarsPerTrack(bars)
     djController?.setBarsPerTrack(bars)
   }
@@ -529,10 +638,10 @@ export function DjPlayer(): JSX.Element {
   const handleStatus = (status: SoundtrackStatus) => {
     latestStatus = status
     const isNewBar = status.bar !== lastStatusBar
-    let barLeadSec = SOUNDTRACK_LOOKAHEAD_S
+    let planDelayMs = SOUNDTRACK_LOOKAHEAD_S * 1000
     if (isNewBar) {
       const isFirstBar = barAnchors.length === 0
-      barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
+      const barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
       lastStatusBar = status.bar
       let nowAudio = 0
       try {
@@ -540,10 +649,19 @@ export function DjPlayer(): JSX.Element {
       } catch {
         nowAudio = 0
       }
+      const audibleAt =
+        status.at !== undefined && Number.isFinite(status.at)
+          ? status.at
+          : nowAudio + barLeadSec
+      planDelayMs = Math.max(0, (audibleAt - nowAudio) * 1000)
+      const currentSnap = latestSnapshot ?? untrack(snapshot)
       barAnchors.push({
         bar: status.bar,
+        barInTrack: currentSnap?.barInTrack ?? 0,
+        trackIndex: currentSnap?.current.index ?? 0,
+        tempo: currentSnap?.current.tempo ?? 110,
         reportedAt: nowAudio,
-        audibleAt: nowAudio + barLeadSec,
+        audibleAt,
       })
       if (barAnchors.length > 4) barAnchors.shift()
     }
@@ -562,7 +680,7 @@ export function DjPlayer(): JSX.Element {
       pendingPlanTimers.delete(timer)
       if (scheduledEpoch !== planEpoch) return
       applyStatusPlan(status)
-    }, barLeadSec * 1000)
+    }, planDelayMs)
     pendingPlanTimers.add(timer)
   }
 
@@ -729,6 +847,8 @@ export function DjPlayer(): JSX.Element {
         initialTrack={initial.track}
         autoRotate={{ enabled: initial.drift, everyTracks: 3 }}
         barsPerTrack={barsPerTrack()}
+        variableTrackLength={variableLength()}
+        dualDeck={true}
         playing={soundtrackPlaying()}
         volume={volume()}
         tempoBars={8}
@@ -754,6 +874,8 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               volume={volume()}
               snapshot={snap()}
+              plan={activePlan()}
+              playheadBar={playheadBar()}
               healthSnapshot={healthSnapshot()}
               engineMode={engineMode()}
               visualSync={visualSync()}
@@ -767,6 +889,8 @@ export function DjPlayer(): JSX.Element {
               onNextTrack={nextTrack}
               onSelectStation={selectStation}
               onToggleAutoRotate={toggleAutoRotate}
+              variableLength={variableLength()}
+              onSelectAutoLength={selectAutoLength}
               onSelectBarsPerTrack={selectBarsPerTrack}
               onSelectEngineMode={selectEngineMode}
               onSelectVisualSync={setVisualSync}
@@ -781,6 +905,7 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               activeParts={activeParts()}
               plan={activePlan()}
+              spotlight={spotlight()}
             />
           </>
         )}

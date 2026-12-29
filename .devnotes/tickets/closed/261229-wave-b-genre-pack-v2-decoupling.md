@@ -1,6 +1,6 @@
 ---
 title: Wave B — Genre Pack v2 Decoupling (MeterSpec, Open RoleGraph, MixProfile & GenreManifest)
-status: done
+status: closed
 track: music
 created: 2026-12-29
 updated: 2026-12-29
@@ -18,4 +18,4 @@ Decouples generic procedural music production from baked-in synthwave assumption
 ## Log
 
 - 2026-12-29: Filed from multi-genre decoupling audit (`architecture-multi-genre-decoupling.md`).
-- 2026-12-29: Completed and merged into `feat/studio-next` (`fa7de23`).
+- 2026-12-29: Completed and merged into `feat/studio-next` (`fa7de23`). Closed.

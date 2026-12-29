@@ -5,6 +5,8 @@
  */
 
 export * from './DjSoundtrack.js'
+export * from './DualDeckSlot.js'
+export * from './DualDeckSoundtrack.js'
 export * from './director.js'
 export * from './dj/index.js'
 export * from './mixEngineer.js'

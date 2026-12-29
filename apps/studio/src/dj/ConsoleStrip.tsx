@@ -1,9 +1,16 @@
 import { createMeter, type Meter } from '@heygrady/tone-mixer'
 import type { MixSpotlight, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+} from 'solid-js'
 import * as Tone from 'tone'
-import { formatDb, formatDuck, formatSend } from '../shared/format.js'
+import { formatDb, formatSend } from '../shared/format.js'
 import './dawRack.css'
 
 export interface ConsoleStripProps {
@@ -19,7 +26,14 @@ export interface ConsoleStripProps {
   readonly onResetMuteSolo?: (() => void) | undefined
 }
 
-const PART_ORDER = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
+const PART_ORDER = [
+  'drums',
+  'bass',
+  'chords',
+  'arp',
+  'lead',
+  'effects',
+] as const
 const MASTER_MIN_DB = -48
 const MASTER_MAX_DB = 3
 const PEAK_HOLD_MS = 1200
@@ -34,20 +48,353 @@ function sendToPct(db: number | undefined): number {
   return dbToPct(db, -36, 0)
 }
 
-function formatEqSummary(
-  eq: NonNullable<NonNullable<Rig['parts']['bass']>['channel']['eq']>
-): string {
-  const parts: string[] = []
-  if (eq.lowDb !== undefined && eq.lowDb !== 0) {
-    parts.push(`L${eq.lowDb > 0 ? '+' : ''}${eq.lowDb.toFixed(1)}`)
+const EQ_CLAMP_DB = 6
+
+function formatEqBand(db: number | undefined): string {
+  if (db === undefined || Math.abs(db) < 0.05) return '0'
+  return `${db > 0 ? '+' : ''}${db.toFixed(1)}`
+}
+
+function eqBandBar(db: number | undefined): {
+  readonly leftPct: number
+  readonly widthPct: number
+  readonly kind: 'flat' | 'boost' | 'cut'
+} {
+  if (db === undefined || Math.abs(db) < 0.05) {
+    return { leftPct: 50, widthPct: 0, kind: 'flat' }
   }
-  if (eq.midDb !== undefined && eq.midDb !== 0) {
-    parts.push(`M${eq.midDb > 0 ? '+' : ''}${eq.midDb.toFixed(1)}`)
+  const clamped = Math.max(-EQ_CLAMP_DB, Math.min(EQ_CLAMP_DB, db))
+  const magPct = (Math.abs(clamped) / EQ_CLAMP_DB) * 50
+  return clamped > 0
+    ? { leftPct: 50, widthPct: magPct, kind: 'boost' }
+    : { leftPct: 50 - magPct, widthPct: magPct, kind: 'cut' }
+}
+
+function formatPedalCount(count: number): string {
+  if (count <= 0) return 'direct'
+  return count === 1 ? '1 pedal' : `${count} pedals`
+}
+
+const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i])
+
+function lookupChannel(rig: Rig, id: string) {
+  if (id.startsWith('layer:')) {
+    const name = id.slice('layer:'.length)
+    const layer = rig.layers?.[name]
+    if (layer === undefined) return undefined
+    return { label: name, role: layer.role as string, strip: layer }
   }
-  if (eq.highDb !== undefined && eq.highDb !== 0) {
-    parts.push(`H${eq.highDb > 0 ? '+' : ''}${eq.highDb.toFixed(1)}`)
+  const part = id as (typeof PART_ORDER)[number]
+  const strip = rig.parts[part]
+  if (strip === undefined) return undefined
+  return {
+    label: part === 'effects' ? 'FX' : part,
+    role: part as string,
+    strip,
   }
-  return parts.length > 0 ? `EQ ${parts.join('/')}` : 'EQ'
+}
+
+/**
+ * Single SSL channel strip keyed by stable string `channelId` so its DOM
+ * subtree (especially `M` / `S` buttons) never unmounts across live rig ticks.
+ */
+function ConsoleChannel(props: {
+  readonly channelId: string
+  readonly rig: Rig
+  readonly playing: boolean
+  readonly hasPlateReturn: boolean
+  readonly activeParts: ReadonlySet<string>
+  readonly mutedParts?: ReadonlySet<string> | undefined
+  readonly soloPart?: string | null | undefined
+  readonly onToggleMute?: ((part: string) => void) | undefined
+  readonly onToggleSolo?: ((part: string) => void) | undefined
+}): JSX.Element {
+  const entry = createMemo(() => lookupChannel(props.rig, props.channelId))
+  const label = createMemo(() => entry()?.label ?? '')
+  const role = createMemo(() => entry()?.role ?? '')
+  const channel = createMemo(() => entry()?.strip.channel)
+  const isMuted = () => {
+    const solo = props.soloPart ?? null
+    return solo !== null
+      ? role() !== solo
+      : (props.mutedParts?.has(role()) ?? false)
+  }
+  const isSolo = () => props.soloPart === role()
+  const isLit = () =>
+    props.playing && !isMuted() && props.activeParts.has(role())
+  const pan = () => channel()?.pan ?? 0
+  const level = () => channel()?.level ?? -Infinity
+  const panPct = () => ((pan() + 1) / 2) * 100
+  const insertCount = () => channel()?.inserts?.length ?? 0
+  const revDb = () => channel()?.sends?.['reverb']
+  const pltDb = () => channel()?.sends?.['plate']
+  const dlyDb = () => channel()?.sends?.['delay']
+  const gritVal = () => channel()?.grit ?? 0
+  const crushVal = () => channel()?.crush ?? 0
+  const hasGrit = () => gritVal() > 0.05
+  const hasCrush = () => crushVal() > 0.05
+  const duckDb = () => channel()?.duck ?? 0
+  const eq = () => channel()?.eq
+  const lowBar = () => eqBandBar(eq()?.lowDb)
+  const midBar = () => eqBandBar(eq()?.midDb)
+  const highBar = () => eqBandBar(eq()?.highDb)
+  const driveKind = () => (hasCrush() ? 'crush' : hasGrit() ? 'grit' : 'off')
+  const drivePct = () =>
+    hasCrush()
+      ? Math.min(100, Math.round(crushVal() * 100))
+      : hasGrit()
+        ? Math.min(100, Math.round(gritVal() * 100))
+        : 0
+  const duckPct = () =>
+    duckDb() > 0.1 ? Math.min(100, (duckDb() / 12) * 100) : 0
+
+  return (
+    <Show when={entry() !== undefined}>
+      <div
+        class={{
+          'console-channel': true,
+          lit: isLit(),
+          muted: isMuted(),
+        }}
+      >
+        <div class="console-ch-top">
+          <span class={{ 'daw-led': true, lit: isLit() }} />
+          <span class="console-ch-name">{label()}</span>
+          <div class="console-ms-group">
+            <button
+              type="button"
+              class={{
+                'console-ms-btn': true,
+                mute: true,
+                active:
+                  (props.soloPart ?? null) === null &&
+                  (props.mutedParts?.has(role()) ?? false),
+              }}
+              title={`Mute ${role()}`}
+              onClick={() => props.onToggleMute?.(role())}
+            >
+              M
+            </button>
+            <button
+              type="button"
+              class={{
+                'console-ms-btn': true,
+                solo: true,
+                active: isSolo(),
+              }}
+              title={`Solo ${role()}`}
+              onClick={() => props.onToggleSolo?.(role())}
+            >
+              S
+            </button>
+          </div>
+        </div>
+
+        {/* 1. SSL EQ Module (L / M / H center-zero boost/cut) */}
+        <div class="console-eq-section dj-mono" aria-label="Channel EQ">
+          <div class="console-eq-band">
+            <span class="console-eq-lbl">L</span>
+            <div class="console-eq-bar">
+              <span class="console-eq-zero" aria-hidden="true" />
+              <span
+                class={{
+                  'console-eq-fill': true,
+                  boost: lowBar().kind === 'boost',
+                  cut: lowBar().kind === 'cut',
+                }}
+                style={{
+                  left: `${lowBar().leftPct}%`,
+                  width: `${lowBar().widthPct}%`,
+                }}
+              />
+            </div>
+            <strong
+              class={{
+                'console-eq-val': true,
+                flat: lowBar().kind === 'flat',
+                boost: lowBar().kind === 'boost',
+                cut: lowBar().kind === 'cut',
+              }}
+            >
+              {formatEqBand(eq()?.lowDb)}
+            </strong>
+          </div>
+          <div class="console-eq-band">
+            <span class="console-eq-lbl">M</span>
+            <div class="console-eq-bar">
+              <span class="console-eq-zero" aria-hidden="true" />
+              <span
+                class={{
+                  'console-eq-fill': true,
+                  boost: midBar().kind === 'boost',
+                  cut: midBar().kind === 'cut',
+                }}
+                style={{
+                  left: `${midBar().leftPct}%`,
+                  width: `${midBar().widthPct}%`,
+                }}
+              />
+            </div>
+            <strong
+              class={{
+                'console-eq-val': true,
+                flat: midBar().kind === 'flat',
+                boost: midBar().kind === 'boost',
+                cut: midBar().kind === 'cut',
+              }}
+            >
+              {formatEqBand(eq()?.midDb)}
+            </strong>
+          </div>
+          <div class="console-eq-band">
+            <span class="console-eq-lbl">H</span>
+            <div class="console-eq-bar">
+              <span class="console-eq-zero" aria-hidden="true" />
+              <span
+                class={{
+                  'console-eq-fill': true,
+                  boost: highBar().kind === 'boost',
+                  cut: highBar().kind === 'cut',
+                }}
+                style={{
+                  left: `${highBar().leftPct}%`,
+                  width: `${highBar().widthPct}%`,
+                }}
+              />
+            </div>
+            <strong
+              class={{
+                'console-eq-val': true,
+                flat: highBar().kind === 'flat',
+                boost: highBar().kind === 'boost',
+                cut: highBar().kind === 'cut',
+              }}
+            >
+              {formatEqBand(eq()?.highDb)}
+            </strong>
+          </div>
+        </div>
+
+        {/* 2. SSL Dynamics Module (Parallel Drive + Sidechain) */}
+        <div class="console-dyn-section" aria-label="Channel dynamics">
+          <div
+            class={{
+              'console-dyn-row': true,
+              idle: driveKind() === 'off',
+            }}
+          >
+            <span>
+              {driveKind() === 'crush'
+                ? 'CRUSH'
+                : driveKind() === 'grit'
+                  ? 'GRIT'
+                  : 'DRV'}
+            </span>
+            <div
+              class={{
+                'console-mini-bar': true,
+                crush: driveKind() === 'crush',
+                grit: driveKind() === 'grit',
+              }}
+            >
+              <span style={{ width: `${drivePct()}%` }} />
+            </div>
+            <strong class="dj-mono">
+              {driveKind() === 'off' ? 'off' : `${drivePct()}%`}
+            </strong>
+          </div>
+          <div
+            class={{
+              'console-dyn-row': true,
+              idle: duckDb() <= 0.1,
+            }}
+          >
+            <span>SC</span>
+            <div class="console-mini-bar sc">
+              <span style={{ width: `${duckPct()}%` }} />
+            </div>
+            <strong class="dj-mono">
+              {duckDb() <= 0.1 ? 'off' : `-${Math.round(duckDb())} dB`}
+            </strong>
+          </div>
+        </div>
+
+        {/* 3. Aux Sends */}
+        <div class="console-sends">
+          <div class="console-send-row">
+            <span>REV</span>
+            <div class="console-mini-bar">
+              <span style={{ width: `${sendToPct(revDb())}%` }} />
+            </div>
+            <strong class="dj-mono">{formatSend(revDb())}</strong>
+          </div>
+          <Show when={props.hasPlateReturn}>
+            <div class="console-send-row">
+              <span>PLT</span>
+              <div class="console-mini-bar plt">
+                <span style={{ width: `${sendToPct(pltDb())}%` }} />
+              </div>
+              <strong class="dj-mono">{formatSend(pltDb())}</strong>
+            </div>
+          </Show>
+          <div class="console-send-row">
+            <span>DLY</span>
+            <div class="console-mini-bar dly">
+              <span style={{ width: `${sendToPct(dlyDb())}%` }} />
+            </div>
+            <strong class="dj-mono">{formatSend(dlyDb())}</strong>
+          </div>
+        </div>
+
+        {/* 4. Pan */}
+        <div class="console-pan-row">
+          <span>PAN</span>
+          <div class="daw-pan-track">
+            <span class="daw-pan-dot" style={{ left: `${panPct()}%` }} />
+          </div>
+          <strong class="dj-mono">
+            {Math.abs(pan()) < 0.03
+              ? 'C'
+              : pan() < 0
+                ? `L${Math.round(Math.abs(pan()) * 100)}`
+                : `R${Math.round(pan() * 100)}`}
+          </strong>
+        </div>
+
+        {/* 5. Aligned Fader with hardware scale ticks */}
+        <div class="console-fader-wrap">
+          <div class="console-fader-ticks" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <div class="console-fader-track">
+            <div
+              class="console-fader-fill"
+              style={{
+                height: `${dbToPct(level(), -36, 6)}%`,
+              }}
+            />
+            <div
+              class="console-fader-cap"
+              style={{
+                bottom: `${dbToPct(level(), -36, 6)}%`,
+              }}
+            />
+          </div>
+        </div>
+
+        {/* 6. Readout & Insert Count */}
+        <div class="console-ch-foot dj-mono">
+          <strong>{formatDb(level())}</strong>
+          <span>{formatPedalCount(insertCount())}</span>
+        </div>
+      </div>
+    </Show>
+  )
 }
 
 function avgBandPct(
@@ -211,27 +558,47 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
     }
   )
 
-  const channels = () => {
-    const primary = PART_ORDER.flatMap((part) => {
-      const strip = props.rig.parts[part]
-      if (strip === undefined) return []
-      return [{ label: part, role: part as string, strip }]
-    })
-    const layers = Object.entries(props.rig.layers ?? {}).map(
-      ([name, layer]) => ({
-        label: name,
-        role: layer.role as string,
-        strip: layer,
-      })
-    )
-    return [...primary, ...layers]
-  }
+  const channelIds = createMemo<readonly string[]>(
+    () => {
+      const primary = PART_ORDER.filter(
+        (part) => props.rig.parts[part] !== undefined
+      )
+      const layers = Object.keys(props.rig.layers ?? {}).map(
+        (name) => `layer:${name}`
+      )
+      return [...primary, ...layers]
+    },
+    { equals: sameStrings }
+  )
   const hasPlateReturn = () => props.rig.returns.plate !== undefined
+  const returnCount = () => (hasPlateReturn() ? 3 : 2)
+
+  const masterCompLabel = () => {
+    const comp = props.rig.masterProfile?.compressor
+    if (comp === null) return undefined
+    if (comp === undefined) return 'Comp'
+    return `Comp ${comp.ratio.toFixed(1)}:1`
+  }
+
+  const masterWarmthLabel = () => {
+    const hz = props.rig.masterProfile?.warmthLowpassHz
+    if (hz === null) return 'Tape Open'
+    const effHz = hz ?? 14_500
+    return `Tape ${(effHz / 1000).toFixed(1)}k`
+  }
+
+  const masterCeilingLabel = () => {
+    const ceil = props.rig.masterProfile?.ceilingDb ?? -1
+    return `Ceil ${ceil} dB`
+  }
 
   const hasMuteSolo = () =>
     (props.soloPart ?? null) !== null || (props.mutedParts?.size ?? 0) > 0
 
-  const isChorusBloom = () => props.spotlight?.sectionKind === 'peak'
+  const isChorusBloom = () =>
+    props.spotlight?.sectionKind === 'peak' ||
+    props.spotlight?.sectionKind === 'reprise'
+  const isSoloSpotlight = () => props.spotlight?.sectionKind === 'solo'
 
   return (
     <section class="console-strip-section" aria-label="Studio mixing console">
@@ -240,6 +607,9 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         <div class="console-spotlight-row">
           <Show when={props.spotlight?.leadActive}>
             <span class="console-spotlight-pill lead">LEAD POCKET</span>
+          </Show>
+          <Show when={isSoloSpotlight()}>
+            <span class="console-spotlight-pill solo">SOLO SPOTLIGHT</span>
           </Show>
           <Show when={props.spotlight?.bassSolo}>
             <span class="console-spotlight-pill bass">BASS SOLO</span>
@@ -261,161 +631,29 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
           </Show>
         </div>
         <span class="dj-mono console-strip-sub">
-          {channels().length} strips · dual returns · master stereo bus
+          {channelIds().length} strips · {returnCount()} returns · master stereo
+          bus
         </span>
       </div>
 
-      <div class="console-strip-grid">
-        <For each={channels()}>
-          {({ label, role, strip }) => {
-            const isMuted = () => {
-              const solo = props.soloPart ?? null
-              return solo !== null
-                ? role !== solo
-                : (props.mutedParts?.has(role) ?? false)
-            }
-            const isSolo = () => props.soloPart === role
-            const isLit = () =>
-              props.playing && !isMuted() && props.activeParts.has(role)
-            const panPct = () => ((strip.channel.pan + 1) / 2) * 100
-            const insertCount = () => strip.channel.inserts?.length ?? 0
-            const revDb = () => strip.channel.sends?.['reverb']
-            const pltDb = () => strip.channel.sends?.['plate']
-            const dlyDb = () => strip.channel.sends?.['delay']
-            const gritVal = () => strip.channel.grit ?? 0
-            const crushVal = () => strip.channel.crush ?? 0
-            const hasGrit = () => gritVal() > 0.05
-            const hasCrush = () => crushVal() > 0.05
-            const eq = () => strip.channel.eq
-
-            return (
-              <div
-                class={{
-                  'console-channel': true,
-                  lit: isLit(),
-                  muted: isMuted(),
-                }}
-              >
-                <div class="console-ch-top">
-                  <span class={{ 'daw-led': true, lit: isLit() }} />
-                  <span class="console-ch-name">{label}</span>
-                  <div class="console-ms-group">
-                    <button
-                      type="button"
-                      class={{
-                        'console-ms-btn': true,
-                        mute: true,
-                        active: props.mutedParts?.has(role) ?? false,
-                      }}
-                      title={`Mute ${role}`}
-                      onClick={() => props.onToggleMute?.(role)}
-                    >
-                      M
-                    </button>
-                    <button
-                      type="button"
-                      class={{
-                        'console-ms-btn': true,
-                        solo: true,
-                        active: isSolo(),
-                      }}
-                      title={`Solo ${role}`}
-                      onClick={() => props.onToggleSolo?.(role)}
-                    >
-                      S
-                    </button>
-                  </div>
-                </div>
-
-                <div class="console-sends">
-                  <div class="console-send-row">
-                    <span>REV</span>
-                    <div class="console-mini-bar">
-                      <span style={{ width: `${sendToPct(revDb())}%` }} />
-                    </div>
-                    <strong class="dj-mono">{formatSend(revDb())}</strong>
-                  </div>
-                  <Show when={hasPlateReturn()}>
-                    <div class="console-send-row">
-                      <span>PLT</span>
-                      <div class="console-mini-bar plt">
-                        <span style={{ width: `${sendToPct(pltDb())}%` }} />
-                      </div>
-                      <strong class="dj-mono">{formatSend(pltDb())}</strong>
-                    </div>
-                  </Show>
-                  <div class="console-send-row">
-                    <span>DLY</span>
-                    <div class="console-mini-bar dly">
-                      <span style={{ width: `${sendToPct(dlyDb())}%` }} />
-                    </div>
-                    <strong class="dj-mono">{formatSend(dlyDb())}</strong>
-                  </div>
-                </div>
-
-                <div class="console-pan-row">
-                  <span>PAN</span>
-                  <div class="daw-pan-track">
-                    <span
-                      class="daw-pan-dot"
-                      style={{ left: `${panPct()}%` }}
-                    />
-                  </div>
-                  <strong class="dj-mono">
-                    {Math.abs(strip.channel.pan) < 0.03
-                      ? 'C'
-                      : strip.channel.pan < 0
-                        ? `L${Math.round(Math.abs(strip.channel.pan) * 100)}`
-                        : `R${Math.round(strip.channel.pan * 100)}`}
-                  </strong>
-                </div>
-
-                <div class="console-fader-wrap">
-                  <div class="console-fader-track">
-                    <div
-                      class="console-fader-fill"
-                      style={{
-                        height: `${dbToPct(strip.channel.level, -36, 6)}%`,
-                      }}
-                    />
-                    <div
-                      class="console-fader-cap"
-                      style={{
-                        bottom: `${dbToPct(strip.channel.level, -36, 6)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div class="console-fx-badges dj-mono">
-                  <Show when={eq()}>
-                    {(settings) => (
-                      <span class="console-fx-badge eq">
-                        {formatEqSummary(settings())}
-                      </span>
-                    )}
-                  </Show>
-                  <Show when={hasGrit()}>
-                    <span class="console-fx-badge grit">
-                      GRIT {Math.round(gritVal() * 100)}%
-                    </span>
-                  </Show>
-                  <Show when={hasCrush()}>
-                    <span class="console-fx-badge crush">
-                      CRUSH {Math.round(crushVal() * 100)}%
-                    </span>
-                  </Show>
-                </div>
-
-                <div class="console-ch-foot dj-mono">
-                  <strong>{formatDb(strip.channel.level)}</strong>
-                  <span>
-                    SC {formatDuck(strip.channel.duck)} · {insertCount()} FX
-                  </span>
-                </div>
-              </div>
-            )
-          }}
+      <div
+        class="console-strip-grid"
+        style={{ '--console-cols': String(channelIds().length) }}
+      >
+        <For each={channelIds()}>
+          {(id) => (
+            <ConsoleChannel
+              channelId={id}
+              rig={props.rig}
+              playing={props.playing}
+              hasPlateReturn={hasPlateReturn()}
+              activeParts={props.activeParts}
+              mutedParts={props.mutedParts}
+              soloPart={props.soloPart}
+              onToggleMute={props.onToggleMute}
+              onToggleSolo={props.onToggleSolo}
+            />
+          )}
         </For>
 
         <div class="console-master">
@@ -500,9 +738,11 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
           </div>
 
           <div class="console-master-badges">
-            <span class="console-badge">Comp</span>
-            <span class="console-badge">Tape 14.5k</span>
-            <span class="console-badge ceiling">Ceil -1 dB</span>
+            <Show when={masterCompLabel()}>
+              {(label) => <span class="console-badge">{label()}</span>}
+            </Show>
+            <span class="console-badge">{masterWarmthLabel()}</span>
+            <span class="console-badge ceiling">{masterCeilingLabel()}</span>
           </div>
         </div>
       </div>

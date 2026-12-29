@@ -13,8 +13,9 @@ Replaces single-timeline `SongWindow` splicing with a true Pioneer/Rekordbox-ins
 - [ ] **`createDeck()`:** Encapsulates an independent `SongWindow`, `Sequencer`, `Rig`/seed/`Timbral DNA`, 3-band Kill EQ isolator, Color FX HPF/LPF, and isolated delay/reverb send gates so retiring deck tails decay cleanly at their own tempo.
 - [ ] **`createDeckMixer()`:** Coordinates `PLAYING_A -> CUED_B -> CROSSFADING(overlapBars) -> PLAYING_B` synchronized to a shared `Clock`, with equal-power crossfader and simultaneous dual-deck `bass-swap`, `filter-wash`, `ambient-bridge`, and `riser-drop` choreography.
 - [ ] **Phrase-locked Mix-In / Mix-Out:** Uses `ArrangementCueSheet.mixOutStartBar` so Track A mixes out on its natural outro phrase rather than truncating at an arbitrary bar count.
-- [ ] **Offline transition scoring:** `tone-analyst` renders and scores real `DeckMixer` handoff windows.
+- [x] **Offline transition scoring:** `tone-analyst` renders and scores real Track A → Track B handoff windows (`scoreTransition`).
 
 ## Log
 
 - 2026-12-29: Filed from Song Templates & Transitions clean-sheet audit (`architecture-song-templates-transitions.md`).
+- 2026-12-29: Added offline `scoreTransition` + `analyzeTransitionAudio` scorer in `@heygrady/tone-analyst`.

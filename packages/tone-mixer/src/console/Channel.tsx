@@ -16,6 +16,8 @@ export interface ChannelProps extends StripProps {
   name: string
   /** Solo-in-Place: when any channel is soloed, non-soloed channels mute */
   solo?: boolean | undefined
+  /** Solo-safe aux/return channel: never auto-muted when another channel is soloed. */
+  soloSafe?: boolean | undefined
   /** How much of it goes to each return, in dB, by the name of the return */
   sends?: Readonly<Record<string, number | undefined>> | undefined
 }
@@ -50,9 +52,11 @@ export function Channel(props: ChannelProps): JSX.Element {
         })
     }
   )
-  const effectiveMute = createMemo(
-    () => (props.mute ?? false) || (hasSolo() && !soloed().has(props.name))
-  )
+  const effectiveMute = createMemo(() => {
+    if (props.soloSafe === true) return props.mute ?? false
+    if (hasSolo()) return !soloed().has(props.name)
+    return props.mute ?? false
+  })
   const { instance, Provider } = createStrip({
     get level() {
       return props.level

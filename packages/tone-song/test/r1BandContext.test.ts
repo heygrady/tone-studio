@@ -127,11 +127,18 @@ describe('round 1 band context, note intent, and style descriptors', () => {
   it('exposes exhaustive STYLE_DESCRIPTORS, strict SECTION_ROLES, and zero orphaned patterns', () => {
     expect(SECTION_ROLES).toEqual([
       'intro',
+      'overture',
       'verse',
+      'pre-chorus',
       'build',
       'peak',
+      'vamp',
+      'bridge',
+      'solo',
       'breakdown',
+      'reprise',
       'outro',
+      'coda',
     ])
     for (const style of STYLE_NAMES) {
       const desc = STYLE_DESCRIPTORS[style]

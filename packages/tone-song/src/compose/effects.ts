@@ -87,7 +87,8 @@ export function composeEffects(
   const barsLeft = place.section.bars - place.bar
   const txStyle: DjTransitionStyle = transition?.style ?? 'riser-drop'
 
-  // Sub-boom drop impact on bar 1 beat 1 of peak/drop sections or dynamic transition entries.
+  // Sub-boom drop impact on bar 1 beat 1 of peak/drop sections (never solo or coda)
+  // or dynamic transition entries.
   const entryImpact =
     transition?.isEntry === true &&
     (txStyle === 'riser-drop' || txStyle === 'bass-swap')
@@ -102,7 +103,7 @@ export function composeEffects(
     })
   }
 
-  // 2-bar white-noise riser leading into a drop section OR a `riser-drop` transition.
+  // 2-bar white-noise riser leading into a drop (`peak`) section OR a `riser-drop` transition.
   const riserForTransition =
     transition?.barsToNext === 2 && txStyle === 'riser-drop'
   const riserForSection =
@@ -119,21 +120,33 @@ export function composeEffects(
     })
   }
 
-  // 1-bar reverse-cymbal swell before a breakdown OR on the final bar of a `filter-wash` transition.
+  // 1-bar reverse-cymbal swell before a breakdown, out of an overture/breakdown
+  // into a groove/reprise, out of a bridge into peak/reprise, or on a `filter-wash` transition.
   const swellForTransition =
     transition?.barsToNext === 1 && txStyle === 'filter-wash'
+  const nextRole = nextSection?.section.role
+  const curRole = place.section.role
+  const softBridgeSwell =
+    nextSection !== undefined &&
+    nextSection.section.name !== place.section.name &&
+    barsLeft === 1 &&
+    (((curRole === 'overture' || curRole === 'breakdown') &&
+      (nextRole === 'verse' ||
+        nextRole === 'vamp' ||
+        nextRole === 'reprise')) ||
+      (curRole === 'bridge' && (nextRole === 'peak' || nextRole === 'reprise')))
   const swellForSection =
     !riserForTransition &&
     nextSection !== undefined &&
-    isBreakSection(nextSection.section, place.section) &&
     nextSection.section.name !== place.section.name &&
-    barsLeft === 1
+    barsLeft === 1 &&
+    (isBreakSection(nextSection.section, place.section) || softBridgeSwell)
   if (swellForTransition || swellForSection) {
     notes.push({
       step: barStart,
       length: STEPS_PER_BAR,
       note: EFFECT_NOTES.swell,
-      loudness: swellForTransition ? 92 : 90,
+      loudness: swellForTransition ? 92 : softBridgeSwell ? 82 : 90,
     })
   }
 
