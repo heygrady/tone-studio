@@ -534,8 +534,10 @@ export function DjPlayer(): JSX.Element {
     }
   )
 
+  let latestSnapshot: DjSnapshot | undefined
   const handleEngineSnapshot = (engineSnap: EngineSnapshot) => {
     const uiSnap = toUiSnapshot(engineSnap)
+    latestSnapshot = uiSnap
     setSnapshot(uiSnap)
     maybeSyncUrl(uiSnap)
   }
@@ -652,7 +654,7 @@ export function DjPlayer(): JSX.Element {
           ? status.at
           : nowAudio + barLeadSec
       planDelayMs = Math.max(0, (audibleAt - nowAudio) * 1000)
-      const currentSnap = untrack(snapshot)
+      const currentSnap = latestSnapshot ?? untrack(snapshot)
       barAnchors.push({
         bar: status.bar,
         barInTrack: currentSnap?.barInTrack ?? 0,
