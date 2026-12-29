@@ -524,12 +524,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         ? track.targetBars
         : barsPerTrack
     if (!useNaturalCueOut) return fallbackBars
-    const maybeCue = (
-      track.sheet as {
-        readonly cueSheet?: { readonly mixOutStartBar?: number } | undefined
-      }
-    ).cueSheet
-    const mixOutStart = maybeCue?.mixOutStartBar
+    const mixOutStart = track.sheet.cueSheet?.mixOutStartBar
     if (
       typeof mixOutStart === 'number' &&
       Number.isFinite(mixOutStart) &&
@@ -707,7 +702,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
           targetStation,
           current,
           barsPerTrack,
-          customPacks
+          customPacks,
+          variableTrackLength
         )
       }
       return buildSnapshot()

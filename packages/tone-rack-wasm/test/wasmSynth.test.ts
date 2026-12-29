@@ -882,4 +882,160 @@ describe('tone-rack-wasm', () => {
       expect(crestDb, `${notes.length}-note crest`).toBeLessThanOrEqual(22)
     }
   })
+
+  it('schedules noteOn/noteOff at exact sub-quantum sample offsets inside ToneSynthWorkletProcessor', async () => {
+    const sampleRate = 44_100
+    const posted: unknown[] = []
+    class MockProcessor implements WorkletProcessorLike {
+      readonly port: WorkletProcessorLike['port'] = {
+        onmessage: null,
+        postMessage(message) {
+          posted.push(message)
+        },
+      }
+    }
+
+    const Ctor = createToneSynthWorkletClass(MockProcessor, sampleRate)
+    const proc = new Ctor()
+    const bytesCopy = wasmBytes.buffer.slice(
+      wasmBytes.byteOffset,
+      wasmBytes.byteOffset + wasmBytes.byteLength
+    )
+
+    proc.port.onmessage?.({
+      data: {
+        type: 'init',
+        wasmBytes: bytesCopy,
+        core: 'mono-lead',
+        maxVoices: 1,
+        sampleRate,
+      },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(posted).toContainEqual({ type: 'ready', core: 'mono-lead' })
+
+    proc.port.onmessage?.({
+      data: { type: 'setParam', param: 'attack', value: 0 },
+    })
+    proc.port.onmessage?.({
+      data: { type: 'setParam', param: 'tone', value: 0.9 },
+    })
+
+    // Queue out-of-order future events: noteOff at frame 300, noteOn at frame 192 (offset 64 in quantum 1).
+    proc.port.onmessage?.({
+      data: { type: 'noteOff', midiNote: 69, at: 300 / sampleRate },
+    })
+    proc.port.onmessage?.({
+      data: {
+        type: 'noteOn',
+        midiNote: 69,
+        velocity: 0.95,
+        at: 192 / sampleRate,
+      },
+    })
+
+    // Quantum 0: frames [0..128) must be completely silent (event is in the future!).
+    const q0L = new Float32Array(128)
+    const q0R = new Float32Array(128)
+    proc.process([], [[q0L, q0R]])
+    expect(measureBlocks(q0L, q0R).peak).toBe(0)
+
+    // Quantum 1: frames [128..256) must be silent on [0..64) and sound starting at sample 64!
+    const q1L = new Float32Array(128)
+    const q1R = new Float32Array(128)
+    proc.process([], [[q1L, q1R]])
+    let prePeak = 0
+    for (let i = 0; i < 64; i++) {
+      prePeak = Math.max(prePeak, Math.abs(q1L[i] ?? 0), Math.abs(q1R[i] ?? 0))
+    }
+    let postPeak = 0
+    for (let i = 64; i < 128; i++) {
+      postPeak = Math.max(
+        postPeak,
+        Math.abs(q1L[i] ?? 0),
+        Math.abs(q1R[i] ?? 0)
+      )
+    }
+    expect(prePeak).toBe(0)
+    expect(postPeak).toBeGreaterThan(0.02)
+
+    // Verify noteOff fires at frame 300 and eventually decays to silence.
+    const qL = new Float32Array(128)
+    const qR = new Float32Array(128)
+    for (let b = 0; b < 250; b++) {
+      proc.process([], [[qL, qR]])
+    }
+    expect(measureBlocks(qL, qR).peak).toBeLessThan(0.001)
+
+    proc.port.onmessage?.({ data: { type: 'dispose' } })
+  })
+
+  it('ramps parameters smoothly over `over` seconds inside Rust DSP without snapping', async () => {
+    const sampleRate = 44_100
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: 'va-supersaw',
+      maxVoices: 4,
+    })
+
+    synth.setParam('tone', 0.1, 0)
+    expect(synth.getParam('tone')).toBeCloseTo(0.1, 4)
+
+    // Start a 0.1s linear ramp from 0.1 -> 0.9 (4410 frames).
+    synth.setParam('tone', 0.9, 0.1)
+    // Before rendering, parameter has NOT snapped.
+    expect(synth.getParam('tone')).toBeCloseTo(0.1, 4)
+
+    // Render ~50ms (17 blocks * 128 = 2176 frames ≈ 49.3% of 4410).
+    for (let b = 0; b < 17; b++) synth.render(128)
+    const mid = synth.getParam('tone')
+    expect(mid).toBeGreaterThan(0.45)
+    expect(mid).toBeLessThan(0.55)
+
+    // Render another 20 blocks (past 0.1s total): must land cleanly on target 0.9.
+    for (let b = 0; b < 20; b++) synth.render(128)
+    expect(synth.getParam('tone')).toBeCloseTo(0.9, 4)
+  })
+
+  it('supports highpass and sub parameter parity in Rust WASM synths', async () => {
+    const sampleRate = 44_100
+    const renderRms = async (params: { highpass: number; sub: number }) => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate,
+        core: 'va-supersaw',
+        maxVoices: 4,
+      })
+      synth.setParam('tone', 0.35)
+      synth.setParam('color', 0.2)
+      synth.setParam('space', 0.0)
+      synth.setParam('attack', 0.01)
+      synth.setParam('sustain', 0.9)
+      synth.setParam('highpass', params.highpass)
+      synth.setParam('sub', params.sub)
+      synth.noteOn(33, 0.85) // A1 = 55 Hz
+
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 45; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 8) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          sumSq += l * l + r * r
+          count += 2
+        }
+      }
+      return Math.sqrt(sumSq / Math.max(1, count))
+    }
+
+    const dryRms = await renderRms({ highpass: 0, sub: 0 })
+    const hpRms = await renderRms({ highpass: 0.75, sub: 0 }) // 300 Hz HPF on 55 Hz note
+    const subRms = await renderRms({ highpass: 0, sub: 0.85 })
+
+    // Highpass attenuates low-end 55 Hz energy significantly.
+    expect(hpRms).toBeLessThan(dryRms * 0.6)
+    // Sub oscillator adds clean low-octave body energy.
+    expect(subRms).toBeGreaterThan(dryRms * 1.1)
+  })
 })

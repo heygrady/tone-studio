@@ -8,6 +8,7 @@ export const sh101Bass: SynthProfile = {
   oscillator: { type: 'square', copies: 1, spread: 0 },
   sub: -10,
   glide: 0.035,
+  pitchEnv: { amount: 0.08, decay: 0.035 },
   velocityFilter: 0.5,
   filter: {
     closed: 160,

@@ -791,6 +791,8 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   const masterProfile = createMemo(() => props.rig.masterProfile)
   const tapeDrive = createMemo(() => masterProfile()?.tapeDrive ?? 0.22)
+  const ceilingDb = createMemo(() => masterProfile()?.ceilingDb)
+  const limiterEnabled = createMemo(() => masterProfile()?.limiter)
   const warmthLowpassHz = createMemo(() => {
     const hz = masterProfile()?.warmthLowpassHz
     if (hz === null) return 22_000
@@ -828,7 +830,12 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
 
   return (
     <Console>
-      <Master level={props.rig.master.level} tapeDrive={tapeDrive()}>
+      <Master
+        level={props.rig.master.level}
+        tapeDrive={tapeDrive()}
+        ceiling={ceilingDb()}
+        limiter={limiterEnabled()}
+      >
         <Compressor
           threshold={compressorSpec().threshold}
           ratio={compressorSpec().ratio}

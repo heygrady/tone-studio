@@ -1,5 +1,5 @@
 import { STYLE_NAMES } from '@heygrady/tone-song'
-import { outrunPack } from '@heygrady/tone-song/packs'
+import { PACKS, type PackName } from '@heygrady/tone-song/packs'
 import { createRoot, createSignal, flush, untrack } from 'solid-js'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { cueMoods } from '../src/director.js'
@@ -49,7 +49,9 @@ describe('Round 1 Lane 3 — DjSoundtrack 4-tier mood precedence & wiring', () =
 
     const last = capturedProps.at(-1)
     expect(last).toBeDefined()
-    expect(last?.pack).toBe(outrunPack)
+    const style = last?.sheets?.[0]?.style
+    expect(style).toBeDefined()
+    expect(last?.pack).toBe(PACKS[style as PackName])
     expect(last?.cue).toBe('peak')
     // Explicit moods must remain undefined when caller did not pass moods,
     // so <Soundtrack> resolves sheetMoods < baseMoods < cue("peak") < moods.

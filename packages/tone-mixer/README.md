@@ -47,12 +47,12 @@ An effect goes around what it works on: around the synth, or around the return w
 
 `useConsole().outputs()` has what leaves each strip, by its name. Read its level with `createMeter`.
 
-## Also here for now
+## Dual-deck DJ mixing
 
-- **Devices**: `DeviceChain`, `DrumRack`, `DrumPad`, `VoiceAllocator`
-- **Presets** (`/presets`): 84 instruments as plain data. See [how to write one](docs/presets.md).
-
-They are instruments and will move to the live room, `tone-rack`.
+- **`DeckIsolator`**: 3-band 4th-order Linkwitz-Riley kill EQ (`250 Hz` / `2500 Hz`), bipolar Color FX filter, and fader
+- **`DeckMixer`**: permanent 2-slot A/B `<DeckIsolator>` bus with equal-power crossfader and `computeDeckTransition` choreography
+- **`createDeckMixer`**: pure state machine (`PLAYING_A -> CUED_B -> CROSSFADING -> PLAYING_B`, symmetric `B -> A`) synchronized to a shared `Clock`
+- **`PreDelay`**: fixed-time pre-delay for reverb return strips
 
 ## Installation
 
