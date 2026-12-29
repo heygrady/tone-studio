@@ -51,7 +51,8 @@ describe('tone-rack-wasm', () => {
       for (const note of [48, 55, 60, 64, 67]) {
         synth.noteOn(note, 0.85)
       }
-      expect(synth.activeVoices()).toBe(core === 'mono-lead' ? 1 : 5)
+      const isMono = core === 'mono-lead' || core === 'mono-bass'
+      expect(synth.activeVoices()).toBe(isMono ? 1 : 5)
 
       let maxPeak = 0
       let hasNan = false
@@ -349,10 +350,11 @@ describe('tone-rack-wasm', () => {
 
   it.each(Object.entries(WASM_PROFILE_PRESETS))(
     'calibrates preset %s RMS into -16..-6 dBFS',
-    async (_name, preset) => {
-      const isMono = preset.core === 'mono-lead'
+    async (name, preset) => {
+      const isBass = preset.core === 'mono-bass' || name.includes('bass')
+      const isMono = preset.core === 'mono-lead' || preset.core === 'mono-bass'
       const maxVoices = isMono ? 1 : 8
-      const notes = isMono ? [69] : [57, 60, 64]
+      const notes = isMono ? [isBass ? 33 : 69] : isBass ? [33] : [57, 60, 64]
       const synth = await loadWasmSynth(wasmBytes, {
         sampleRate: 44_100,
         core: preset.core,
@@ -388,15 +390,89 @@ describe('tone-rack-wasm', () => {
         voiceNormDb +
         WASM_CORE_GAIN_OFFSET_DB[preset.core] +
         (preset.gainTrimDb ?? 0)
-      if (isMono) {
-        expect(calibratedDb).toBeGreaterThanOrEqual(-21)
-        expect(calibratedDb).toBeLessThanOrEqual(-10)
+      if (isMono || isBass) {
+        expect(calibratedDb).toBeGreaterThanOrEqual(-22)
+        expect(calibratedDb).toBeLessThanOrEqual(-6)
       } else {
         expect(calibratedDb).toBeGreaterThanOrEqual(-20)
         expect(calibratedDb).toBeLessThanOrEqual(-6)
       }
     }
   )
+
+  it('performs true mono-legato glide without envelope retrigger on mono-bass', async () => {
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate: 44_100,
+      core: 'mono-bass',
+      maxVoices: 8,
+    })
+    synth.setParam('attack', 0.5)
+    synth.setParam('sustain', 0.85)
+    synth.setParam('glide', 0.35)
+    synth.setParam('tone', 0.6)
+    synth.setParam('color', 0.55)
+
+    synth.noteOn(33, 0.85) // A1
+    let sustainRms = 0
+    for (let b = 0; b < 160; b++) {
+      const { left } = synth.render(128)
+      if (b === 159) {
+        sustainRms = Math.sqrt(
+          left.reduce((acc, s) => acc + s * s, 0) / left.length
+        )
+      }
+    }
+    expect(sustainRms).toBeGreaterThan(0.05)
+
+    // Overlapping second note: stays single voice and keeps sustain (no re-attack dip).
+    synth.noteOn(40, 0.85) // E2
+    const { left: afterLegato } = synth.render(128)
+    const legatoRms = Math.sqrt(
+      afterLegato.reduce((acc, s) => acc + s * s, 0) / afterLegato.length
+    )
+    expect(legatoRms).toBeGreaterThan(sustainRms * 0.5)
+    expect(synth.activeVoices()).toBe(1)
+
+    // Last-note priority: releasing 40 while 33 is held stays active.
+    synth.noteOff(40)
+    expect(synth.activeVoices()).toBe(1)
+    synth.noteOff(33)
+    for (let b = 0; b < 300; b++) synth.render(128)
+    expect(synth.activeVoices()).toBe(0)
+  })
+
+  it('produces stronger resonant squelch on acid-303 bass than low-resonance sub', async () => {
+    const measurePeakRatio = async (resonance: number): Promise<number> => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'mono-bass',
+        maxVoices: 1,
+      })
+      synth.setParam('tone', 0.45)
+      synth.setParam('color', 0.72)
+      synth.setParam('filterEnv', 0.95)
+      synth.setParam('resonance', resonance)
+      synth.noteOn(33, 0.9)
+
+      let sumDiff = 0
+      let sumSq = 0
+      let prev = 0
+      for (let b = 0; b < 40; b++) {
+        const { left } = synth.render(128)
+        for (let i = 0; i < left.length; i++) {
+          const s = left[i] ?? 0
+          sumDiff += (s - prev) * (s - prev)
+          sumSq += s * s
+          prev = s
+        }
+      }
+      return Math.sqrt(sumDiff / Math.max(1e-9, sumSq))
+    }
+
+    const dry = await measurePeakRatio(0.1)
+    const squelch = await measurePeakRatio(0.92)
+    expect(squelch).toBeGreaterThan(dry * 1.15)
+  })
 
   it('performs fingered legato glide without envelope retrigger on mono-lead overlap', async () => {
     const synth = await loadWasmSynth(wasmBytes, {

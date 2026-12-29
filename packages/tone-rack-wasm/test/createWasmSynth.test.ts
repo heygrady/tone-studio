@@ -61,8 +61,14 @@ describe('createWasmSynth', () => {
     expect(selectWasmCore('formant-vox')).toBe('wavetable')
     expect(selectWasmCore('moog-bass')).toBe('mono-bass')
     expect(selectWasmCore('sh101-bass')).toBe('mono-bass')
-    expect(selectWasmCore('fm-bass')).toBeUndefined()
+    expect(selectWasmCore('acid-303')).toBe('mono-bass')
+    expect(selectWasmCore('sub-drone')).toBe('mono-bass')
+    expect(selectWasmCore('rolling-saw')).toBe('mono-bass')
+    expect(selectWasmCore('reese-dark')).toBe('mono-bass')
+    expect(selectWasmCore('fm-bass')).toBe('fm-dx')
+    expect(selectWasmCore('slap-bass')).toBe('fm-dx')
     expect(selectWasmCore('gated-80s')).toBeUndefined()
+    expect(selectWasmCore('cinema-drums')).toBeUndefined()
     expect(selectWasmCore('fm-bass', { 'fm-bass': 'wavetable' })).toBe(
       'wavetable'
     )
