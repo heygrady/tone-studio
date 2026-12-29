@@ -1,0 +1,731 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createDj, DJ_STATION_IDS, type DjStationId } from '@heygrady/tone-dj'
+import { STEPS_PER_BAR } from '@heygrady/tone-midi'
+import {
+  WASM_CORE_GAIN_OFFSET_DB,
+  WASM_PROFILE_PRESETS,
+} from '@heygrady/tone-rack-wasm'
+import {
+  loadWasmSynth,
+  WASM_SYNTH_PARAM_ID,
+  type WasmSynthCoreName,
+  type WasmSynthParam,
+} from '@heygrady/tone-rack-wasm/worklet'
+import { SYNTHS, type SynthName } from '@heygrady/tone-rack/profiles'
+import { mutateRig, type Sound, turnKnobs } from '@heygrady/tone-session'
+import { getRigById, nightdrive } from '@heygrady/tone-session/rigs'
+import { compose } from '@heygrady/tone-song'
+import { outrunPack } from '@heygrady/tone-song/packs'
+import {
+  crestDbOf,
+  measure,
+  SILENCE,
+  type Spectral4,
+  spectral4Of,
+  subMonoCorrOf,
+  truePeakOf,
+} from './measure.js'
+
+export const CALIBRATION_SAMPLE_RATE = 44100
+export const CALIBRATION_PARTS = ['bass', 'chords', 'arp', 'lead'] as const
+export type CalibrationPart = (typeof CALIBRATION_PARTS)[number]
+
+/** Preset roster audited by `yarn calibrate` (8 leads, 8 basses, 7 chords, 7 arps). */
+export const CALIBRATION_PRESETS: Readonly<
+  Record<CalibrationPart, readonly SynthName[]>
+> = {
+  lead: [
+    'neon-lead',
+    'sync-scream',
+    'analog-brass',
+    'cs80-sweep',
+    'dream-bell',
+    'fm-glass-lead',
+    'pwm-flute',
+    'formant-vox',
+  ],
+  bass: [
+    'fm-bass',
+    'moog-bass',
+    'sh101-bass',
+    'rolling-saw',
+    'sub-drone',
+    'slap-bass',
+    'acid-303',
+    'reese-dark',
+  ],
+  chords: [
+    'cinema-strings',
+    'hybrid-strings',
+    'warm-pad',
+    'juno-poly',
+    'prophet-brass',
+    'dx7-ep',
+    'glass-pad',
+  ],
+  arp: [
+    'modular-arp',
+    'glass-pluck',
+    'dream-bell',
+    'trance-pluck',
+    'fm-marimba',
+    'chip-pulse',
+    'analog-harp',
+  ],
+}
+
+const DEFAULT_WASM_CANDIDATES = [
+  fileURLToPath(
+    new URL('../../tone-rack-wasm/wasm/tone_synth.wasm', import.meta.url)
+  ),
+  fileURLToPath(
+    new URL(
+      '../../../packages/tone-rack-wasm/wasm/tone_synth.wasm',
+      import.meta.url
+    )
+  ),
+]
+
+const dbToGain = (db: number): number => 10 ** (db / 20)
+const toDb = (power: number): number =>
+  power <= 1e-12 ? SILENCE : Math.round(10 * Math.log10(power) * 10) / 10
+
+function rmsDbOf(left: Float32Array, right: Float32Array): number {
+  let sum = 0
+  const len = Math.min(left.length, right.length)
+  if (len === 0) return SILENCE
+  for (let i = 0; i < len; i++) {
+    const l = left[i] ?? 0
+    const r = right[i] ?? 0
+    sum += (l * l + r * r) * 0.5
+  }
+  return toDb(sum / len)
+}
+
+function peakDbOf(left: Float32Array, right: Float32Array): number {
+  let peak = 0
+  const len = Math.min(left.length, right.length)
+  for (let i = 0; i < len; i++) {
+    const l = Math.abs(left[i] ?? 0)
+    const r = Math.abs(right[i] ?? 0)
+    if (l > peak) peak = l
+    if (r > peak) peak = r
+  }
+  return peak <= 1e-12 ? SILENCE : Math.round(20 * Math.log10(peak) * 10) / 10
+}
+
+function hasNaN(left: Float32Array, right: Float32Array): boolean {
+  for (let i = 0; i < left.length; i++) {
+    if (!Number.isFinite(left[i] ?? 0) || !Number.isFinite(right[i] ?? 0)) {
+      return true
+    }
+  }
+  return false
+}
+
+let cachedWasmBytes: ArrayBuffer | undefined
+
+/** Load the compiled `tone_synth.wasm` binary once for offline Node rendering. */
+export function readWasmSynthBytes(wasmPath?: string): ArrayBuffer {
+  if (wasmPath === undefined && cachedWasmBytes !== undefined) {
+    return cachedWasmBytes
+  }
+  const path =
+    wasmPath ??
+    DEFAULT_WASM_CANDIDATES.find((candidate) => existsSync(candidate))
+  if (path === undefined) {
+    throw new Error(
+      `Could not find tone_synth.wasm. Checked: ${DEFAULT_WASM_CANDIDATES.join(', ')}`
+    )
+  }
+  const raw = readFileSync(path)
+  const buffer = raw.buffer.slice(
+    raw.byteOffset,
+    raw.byteOffset + raw.byteLength
+  )
+  if (wasmPath === undefined) cachedWasmBytes = buffer
+  return buffer
+}
+
+/**
+ * Encode stereo floating-point audio (`-1..+1`) as a 16-bit signed PCM WAV file.
+ */
+export function encodeStereoWav(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate = CALIBRATION_SAMPLE_RATE
+): Uint8Array {
+  const frames = Math.min(left.length, right.length)
+  const channels = 2
+  const bytesPerSample = 2
+  const dataBytes = frames * channels * bytesPerSample
+  const buffer = new ArrayBuffer(44 + dataBytes)
+  const view = new DataView(buffer)
+  const writeAscii = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i++) {
+      view.setUint8(offset + i, text.charCodeAt(i))
+    }
+  }
+
+  writeAscii(0, 'RIFF')
+  view.setUint32(4, 36 + dataBytes, true)
+  writeAscii(8, 'WAVE')
+  writeAscii(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true) // PCM
+  view.setUint16(22, channels, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * channels * bytesPerSample, true)
+  view.setUint16(32, channels * bytesPerSample, true)
+  view.setUint16(34, 16, true) // 16-bit
+  writeAscii(36, 'data')
+  view.setUint32(40, dataBytes, true)
+
+  let offset = 44
+  for (let i = 0; i < frames; i++) {
+    const l = Math.max(-1, Math.min(1, left[i] ?? 0))
+    const r = Math.max(-1, Math.min(1, right[i] ?? 0))
+    view.setInt16(offset, Math.round(l < 0 ? l * 0x8000 : l * 0x7fff), true)
+    view.setInt16(offset + 2, Math.round(r < 0 ? r * 0x8000 : r * 0x7fff), true)
+    offset += 4
+  }
+
+  return new Uint8Array(buffer)
+}
+
+export interface PresetMixMeasurement {
+  readonly profile: SynthName
+  readonly core: WasmSynthCoreName
+  readonly part: CalibrationPart
+  readonly faderDb: number
+  readonly rmsDb: number
+  readonly peakDb: number
+  readonly crestDb: number
+  readonly hasNaN: boolean
+}
+
+export interface MeasurePresetOptions {
+  readonly profile: SynthName
+  readonly part: CalibrationPart
+  readonly faderDb?: number | undefined
+  readonly sampleRate?: number | undefined
+  readonly wasmBytes?: ArrayBuffer | undefined
+}
+
+/**
+ * Render a WASM preset through its real `nightdrive` Chorus fader (single-note
+ * A1 for basses, A4 for leads/arps, 3-note Am for chords) and measure RMS, peak,
+ * and crest factor.
+ */
+export async function measurePresetInMix(
+  options: MeasurePresetOptions
+): Promise<PresetMixMeasurement> {
+  const { profile, part, sampleRate = CALIBRATION_SAMPLE_RATE } = options
+  const preset = WASM_PROFILE_PRESETS[profile]
+  if (preset === undefined) {
+    throw new Error(`No WASM preset registered for profile "${profile}"`)
+  }
+  const spec = SYNTHS[profile]
+  const baseFader = nightdrive.parts[part]?.channel.level ?? 0
+  const faderDb = options.faderDb ?? baseFader
+  const maxVoices = Math.max(1, Math.min(16, Math.round(spec.voices ?? 8)))
+  const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+  const gainOffsetDb =
+    WASM_CORE_GAIN_OFFSET_DB[preset.core] + (preset.gainTrimDb ?? 0)
+  const totalGain = dbToGain(spec.level + voiceNormDb + gainOffsetDb + faderDb)
+
+  const synth = await loadWasmSynth(options.wasmBytes ?? readWasmSynthBytes(), {
+    sampleRate,
+    core: preset.core,
+    maxVoices,
+  })
+
+  for (const [param, value] of Object.entries(preset.params)) {
+    if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+      synth.setParam(param as WasmSynthParam, value)
+    }
+  }
+  const knobs = nightdrive.parts[part]?.knobs
+  if (knobs !== undefined) {
+    synth.setParam('tone', knobs.tone)
+    synth.setParam('decay', knobs.decay)
+    synth.setParam('color', knobs.color)
+    synth.setParam('space', knobs.space)
+  }
+
+  const notes =
+    part === 'bass'
+      ? [33] // A1
+      : part === 'chords'
+        ? [57, 60, 64] // Am triad
+        : [69] // A4
+  const totalFrames = Math.round(sampleRate * 2.0)
+  const releaseFrame = Math.round(sampleRate * 1.5)
+  const left = new Float32Array(totalFrames)
+  const right = new Float32Array(totalFrames)
+
+  for (const note of notes) {
+    synth.noteOn(note, 0.82)
+  }
+
+  let released = false
+  const blockSize = synth.maxBlockFrames
+  for (let frame = 0; frame < totalFrames; frame += blockSize) {
+    if (!released && frame >= releaseFrame) {
+      for (const note of notes) synth.noteOff(note)
+      released = true
+    }
+    const count = Math.min(blockSize, totalFrames - frame)
+    const out = synth.render(count)
+    for (let i = 0; i < count; i++) {
+      left[frame + i] = (out.left[i] ?? 0) * totalGain
+      right[frame + i] = (out.right[i] ?? 0) * totalGain
+    }
+  }
+
+  const rmsDb = rmsDbOf(left, right)
+  const peakDb = peakDbOf(left, right)
+  const sound: Sound = { left, right }
+  const crestDb = crestDbOf(sound, sampleRate)
+
+  return {
+    profile,
+    core: preset.core,
+    part,
+    faderDb: Math.round(faderDb * 100) / 100,
+    rmsDb,
+    peakDb,
+    crestDb,
+    hasNaN: hasNaN(left, right),
+  }
+}
+
+export interface TrackStemReport {
+  readonly part: CalibrationPart
+  readonly profile: string
+  readonly core: WasmSynthCoreName
+  readonly faderDb: number
+  readonly pan: number
+  readonly rmsDb: number
+  readonly peakDb: number
+  readonly noteCount: number
+}
+
+export interface TrackWindowReport {
+  readonly station: DjStationId
+  readonly seed: string
+  readonly track: number
+  readonly trackSeed: string
+  readonly sheet: string
+  readonly style: string
+  readonly form: string
+  readonly rigId: string
+  readonly key: string
+  readonly tempo: number
+  readonly bar: number
+  readonly bars: number
+  readonly loudness: number
+  readonly truePeak: number
+  readonly spectral4: Spectral4
+  readonly subMonoCorr: number
+  readonly crestDb: number
+  readonly hasNaN: boolean
+  readonly stems: readonly TrackStemReport[]
+}
+
+export interface RenderTrackWindowOptions {
+  readonly station: DjStationId
+  readonly seed: string
+  readonly track: number
+  readonly bar?: number | undefined
+  readonly bars?: number | undefined
+  readonly stems?: boolean | undefined
+  readonly sampleRate?: number | undefined
+  readonly wasmBytes?: ArrayBuffer | undefined
+}
+
+export interface RenderTrackWindowResult {
+  readonly mixL: Float32Array
+  readonly mixR: Float32Array
+  readonly sampleRate: number
+  readonly stems?:
+    | Readonly<
+        Record<
+          CalibrationPart,
+          { readonly left: Float32Array; readonly right: Float32Array }
+        >
+      >
+    | undefined
+  readonly report: TrackWindowReport
+}
+
+/**
+ * Reconstruct a deterministic DJ track window (`createDj` + `compose` with
+ * `effects`, `breathe`, `interlock` + `mutateRig` + `turnKnobs`) and render the
+ * full melodic stereo mix offline through real Rust/WASM synths.
+ */
+export async function renderTrackWindow(
+  options: RenderTrackWindowOptions
+): Promise<RenderTrackWindowResult> {
+  const {
+    station,
+    seed,
+    track: targetTrack,
+    bar = 0,
+    bars = 8,
+    stems: includeStems = false,
+    sampleRate = CALIBRATION_SAMPLE_RATE,
+  } = options
+
+  const dj = createDj({ station, seed })
+  let snapshot = dj.snapshot()
+  while (snapshot.current.index < targetTrack) {
+    snapshot = dj.skipNext()
+  }
+  const active = snapshot.current
+  const baseRig = getRigById(active.rigId)
+  const mutated = mutateRig(baseRig, `${active.sheet.name}:${active.seed}`, 1)
+  const moods = {
+    energy: active.arcStep.moods.energy ?? 0.65,
+    brightness: active.arcStep.moods.brightness ?? 0.5,
+    space: active.arcStep.moods.space ?? 0.5,
+  }
+  const rig = turnKnobs(mutated, moods, 0.5)
+
+  const clips = compose(
+    active.sheet,
+    outrunPack.library,
+    active.seed,
+    { from: bar, to: bar + bars },
+    { effects: true, breathe: true, interlock: true }
+  )
+
+  const secondsPerStep = 60 / active.tempo / 4
+  const totalSteps = bars * STEPS_PER_BAR
+  const tailSeconds = 0.6
+  const totalFrames = Math.ceil(
+    (totalSteps * secondsPerStep + tailSeconds) * sampleRate
+  )
+  const mixL = new Float32Array(totalFrames)
+  const mixR = new Float32Array(totalFrames)
+  const masterGain = dbToGain(rig.master.level)
+  const wasmBytes = options.wasmBytes ?? readWasmSynthBytes()
+
+  const stemReports: TrackStemReport[] = []
+  const stemAudio: Partial<
+    Record<
+      CalibrationPart,
+      { readonly left: Float32Array; readonly right: Float32Array }
+    >
+  > = {}
+
+  for (const part of CALIBRATION_PARTS) {
+    const partRig = rig.parts[part]
+    if (partRig === undefined) continue
+    const profileName = partRig.profile
+    const preset = WASM_PROFILE_PRESETS[profileName]
+    const spec =
+      profileName in SYNTHS ? SYNTHS[profileName as SynthName] : undefined
+    if (preset === undefined || spec === undefined) continue
+
+    const maxVoices = Math.max(1, Math.min(16, Math.round(spec.voices ?? 8)))
+    const voiceNormDb = 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+    const gainOffsetDb =
+      WASM_CORE_GAIN_OFFSET_DB[preset.core] + (preset.gainTrimDb ?? 0)
+    const partGain = dbToGain(
+      spec.level + voiceNormDb + gainOffsetDb + partRig.channel.level
+    )
+    const pan = Math.max(-1, Math.min(1, partRig.channel.pan))
+    const panAngle = ((pan + 1) * Math.PI) / 4
+    const panL = Math.cos(panAngle) * partGain
+    const panR = Math.sin(panAngle) * partGain
+
+    const synth = await loadWasmSynth(wasmBytes, {
+      sampleRate,
+      core: preset.core,
+      maxVoices,
+    })
+    for (const [param, value] of Object.entries(preset.params)) {
+      if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+        synth.setParam(param as WasmSynthParam, value)
+      }
+    }
+    synth.setParam('tone', partRig.knobs.tone)
+    synth.setParam('decay', partRig.knobs.decay)
+    synth.setParam('color', partRig.knobs.color)
+    synth.setParam('space', partRig.knobs.space)
+
+    interface ScheduledEvent {
+      readonly frame: number
+      readonly kind: 'on' | 'off'
+      readonly note: number
+      readonly velocity: number
+    }
+    const events: ScheduledEvent[] = []
+    let noteCount = 0
+    for (const clip of clips) {
+      if (clip.part !== part) continue
+      for (const note of clip.notes) {
+        const relStep = note.step
+        if (relStep < 0 || relStep >= totalSteps) continue
+        noteCount++
+        const onFrame = Math.floor(relStep * secondsPerStep * sampleRate)
+        const offFrame = Math.min(
+          totalFrames - 1,
+          Math.floor((relStep + note.length) * secondsPerStep * sampleRate)
+        )
+        const velocity = Math.max(0.05, Math.min(1, note.loudness / 127))
+        events.push({ frame: onFrame, kind: 'on', note: note.note, velocity })
+        events.push({ frame: offFrame, kind: 'off', note: note.note, velocity })
+      }
+    }
+    events.sort((a, b) => a.frame - b.frame || (a.kind === 'off' ? -1 : 1))
+
+    const stemL = new Float32Array(totalFrames)
+    const stemR = new Float32Array(totalFrames)
+    let eventIdx = 0
+    const blockSize = synth.maxBlockFrames
+    for (let frame = 0; frame < totalFrames; frame += blockSize) {
+      const blockEnd = Math.min(totalFrames, frame + blockSize)
+      while (eventIdx < events.length) {
+        const ev = events[eventIdx]
+        if (ev === undefined || ev.frame >= blockEnd) break
+        if (ev.kind === 'on') {
+          synth.noteOn(ev.note, ev.velocity)
+        } else {
+          synth.noteOff(ev.note)
+        }
+        eventIdx++
+      }
+      const count = blockEnd - frame
+      const out = synth.render(count)
+      for (let i = 0; i < count; i++) {
+        const l = (out.left[i] ?? 0) * panL
+        const r = (out.right[i] ?? 0) * panR
+        stemL[frame + i] = l
+        stemR[frame + i] = r
+        mixL[frame + i] = (mixL[frame + i] ?? 0) + l * masterGain
+        mixR[frame + i] = (mixR[frame + i] ?? 0) + r * masterGain
+      }
+    }
+
+    stemReports.push({
+      part,
+      profile: profileName,
+      core: preset.core,
+      faderDb: Math.round(partRig.channel.level * 100) / 100,
+      pan: Math.round(pan * 100) / 100,
+      rmsDb: rmsDbOf(stemL, stemR),
+      peakDb: peakDbOf(stemL, stemR),
+      noteCount,
+    })
+
+    if (includeStems) {
+      stemAudio[part] = { left: stemL, right: stemR }
+    }
+  }
+
+  const mixSound: Sound = { left: mixL, right: mixR }
+  const measured = measure(mixSound, sampleRate)
+  const report: TrackWindowReport = {
+    station,
+    seed,
+    track: active.index,
+    trackSeed: active.seed,
+    sheet: active.sheet.name,
+    style: active.style,
+    form: active.form,
+    rigId: active.rigId,
+    key: active.key,
+    tempo: active.tempo,
+    bar,
+    bars,
+    loudness: measured.loudness,
+    truePeak: Math.round(truePeakOf(mixSound) * 10) / 10,
+    spectral4: spectral4Of(mixSound, sampleRate),
+    subMonoCorr: subMonoCorrOf(mixSound, sampleRate),
+    crestDb: crestDbOf(mixSound, sampleRate),
+    hasNaN: hasNaN(mixL, mixR),
+    stems: stemReports,
+  }
+
+  return {
+    mixL,
+    mixR,
+    sampleRate,
+    ...(includeStems && {
+      stems: stemAudio as Record<
+        CalibrationPart,
+        { readonly left: Float32Array; readonly right: Float32Array }
+      >,
+    }),
+    report,
+  }
+}
+
+const MAX_PEAK_DB = -0.5
+const MAX_PRESET_DEVIATION_DB = 2.2
+const MIN_SUB_MONO_CORR = 0.85
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].toSorted((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  if (sorted.length === 0) return 0
+  if (sorted.length % 2 === 1) return sorted[mid] ?? 0
+  return ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
+}
+
+function flagValue(args: readonly string[], name: string): string | undefined {
+  const idx = args.indexOf(name)
+  if (idx === -1) return undefined
+  return args[idx + 1]
+}
+
+async function runAudit(): Promise<number> {
+  const failures: string[] = []
+  console.log('# WASM Preset Pocket Audit\n')
+  console.log(
+    '| Part | Profile | Core | Fader (dB) | RMS (dBFS) | Median Δ | Peak (dBFS) | Crest (dB) | Status |'
+  )
+  console.log(
+    '| ---- | ------- | ---- | ---------: | ---------: | -------: | ----------: | ---------: | ------ |'
+  )
+
+  for (const part of CALIBRATION_PARTS) {
+    const rows: PresetMixMeasurement[] = []
+    for (const profile of CALIBRATION_PRESETS[part]) {
+      rows.push(await measurePresetInMix({ profile, part }))
+    }
+    const med = median(rows.map((r) => r.rmsDb))
+    for (const row of rows) {
+      const delta = Math.round((row.rmsDb - med) * 10) / 10
+      const issues: string[] = []
+      if (row.hasNaN) issues.push('NaN')
+      if (row.peakDb > MAX_PEAK_DB) issues.push(`clip>${MAX_PEAK_DB}`)
+      if (Math.abs(delta) > MAX_PRESET_DEVIATION_DB) {
+        issues.push(`Δ>${MAX_PRESET_DEVIATION_DB}`)
+      }
+      const status = issues.length === 0 ? 'OK' : `FAIL (${issues.join(', ')})`
+      if (issues.length > 0) failures.push(`${part}/${row.profile}: ${status}`)
+      console.log(
+        `| ${part} | ${row.profile} | ${row.core} | ${row.faderDb.toFixed(1)} | ${row.rmsDb.toFixed(1)} | ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} | ${row.peakDb.toFixed(1)} | ${row.crestDb.toFixed(1)} | ${status} |`
+      )
+    }
+  }
+
+  console.log('\n# Station 8-Bar Chorus Sweep\n')
+  console.log(
+    '| Station | Sheet | Key | BPM | LUFS | True Peak | Sub / LM / PRS / AIR | Sub Corr | Crest | Status |'
+  )
+  console.log(
+    '| ------- | ----- | --- | --: | ---: | --------: | -------------------- | -------: | ----: | ------ |'
+  )
+
+  for (const station of DJ_STATION_IDS) {
+    const { report } = await renderTrackWindow({
+      station,
+      seed: 'calibrate-sweep',
+      track: 0,
+      bar: 16,
+      bars: 8,
+    })
+    const issues: string[] = []
+    if (report.hasNaN) issues.push('NaN')
+    if (report.truePeak > MAX_PEAK_DB) issues.push(`clip>${MAX_PEAK_DB}`)
+    if (report.subMonoCorr < MIN_SUB_MONO_CORR) {
+      issues.push(`subCorr<${MIN_SUB_MONO_CORR}`)
+    }
+    const status = issues.length === 0 ? 'OK' : `FAIL (${issues.join(', ')})`
+    if (issues.length > 0) failures.push(`station/${station}: ${status}`)
+    const s4 = `${report.spectral4.sub}/${report.spectral4.lowMid}/${report.spectral4.presence}/${report.spectral4.air}`
+    console.log(
+      `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${s4} | ${report.subMonoCorr.toFixed(3)} | ${report.crestDb.toFixed(1)} | ${status} |`
+    )
+  }
+
+  if (failures.length > 0) {
+    console.error(`\nCalibration FAILED (${failures.length} issues):`)
+    for (const f of failures) console.error(`- ${f}`)
+    return 1
+  }
+  console.log('\nCalibration PASSED.')
+  return 0
+}
+
+async function runReplay(args: readonly string[]): Promise<number> {
+  const station = (flagValue(args, '--station') ??
+    'synthwave-fm') as DjStationId
+  if (!DJ_STATION_IDS.includes(station)) {
+    console.error(
+      `Unknown station "${station}". Valid: ${DJ_STATION_IDS.join(', ')}`
+    )
+    return 1
+  }
+  const seed = flagValue(args, '--seed') ?? 'calibrate-replay'
+  const track = Number.parseInt(flagValue(args, '--track') ?? '0', 10)
+  const bar = Number.parseInt(flagValue(args, '--bar') ?? '0', 10)
+  const bars = Number.parseInt(flagValue(args, '--bars') ?? '8', 10)
+  const outDir = flagValue(args, '--out') ?? '.local/calibration'
+  const includeStems = args.includes('--stems')
+
+  const result = await renderTrackWindow({
+    station,
+    seed,
+    track,
+    bar,
+    bars,
+    stems: includeStems,
+  })
+  const { report } = result
+
+  mkdirSync(outDir, { recursive: true })
+  const baseName = `${station}-t${track}-b${bar}-${bars}bars`
+  const mixPath = join(outDir, `${baseName}.wav`)
+  writeFileSync(
+    mixPath,
+    encodeStereoWav(result.mixL, result.mixR, result.sampleRate)
+  )
+
+  const writtenFiles = [mixPath]
+  if (includeStems && result.stems !== undefined) {
+    for (const part of CALIBRATION_PARTS) {
+      const stem = result.stems[part]
+      if (stem === undefined) continue
+      const stemPath = join(outDir, `${baseName}-${part}.wav`)
+      writeFileSync(
+        stemPath,
+        encodeStereoWav(stem.left, stem.right, result.sampleRate)
+      )
+      writtenFiles.push(stemPath)
+    }
+  }
+
+  console.log(
+    `Replay: ${station} seed=${seed} track=${track} bars=${bar}..${bar + bars} (${report.sheet}, ${report.style}, ${report.key}, ${report.tempo} BPM)`
+  )
+  console.log(
+    `Mix: loudness=${report.loudness.toFixed(1)} LUFS  truePeak=${report.truePeak.toFixed(1)} dBTP  subCorr=${report.subMonoCorr.toFixed(3)}  crest=${report.crestDb.toFixed(1)} dB`
+  )
+  console.log(
+    `Spectral4 (dB): sub=${report.spectral4.sub} lowMid=${report.spectral4.lowMid} presence=${report.spectral4.presence} air=${report.spectral4.air}`
+  )
+  console.log('Files:')
+  for (const file of writtenFiles) console.log(`  - ${file}`)
+  console.log('\nJSON:')
+  console.log(JSON.stringify(report, null, 2))
+  return 0
+}
+
+/** Run the calibration audit or exact track replay CLI and set `process.exitCode`. */
+export async function runCalibrationCli(
+  args: readonly string[] = process.argv.slice(2)
+): Promise<number> {
+  const code =
+    args[0] === 'replay' ? await runReplay(args.slice(1)) : await runAudit()
+  process.exitCode = code
+  return code
+}
+
+export { DJ_STATION_IDS, type DjStationId }

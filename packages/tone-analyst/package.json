@@ -41,8 +41,10 @@
   },
   "dependencies": {
     "@fontsource-variable/saira": "^5.0.0",
+    "@heygrady/tone-dj": "workspace:^",
     "@heygrady/tone-midi": "workspace:^",
     "@heygrady/tone-rack": "workspace:^",
+    "@heygrady/tone-rack-wasm": "workspace:^",
     "@heygrady/tone-session": "workspace:^",
     "@heygrady/tone-song": "workspace:^",
     "@napi-rs/canvas": "^1.2.1",
