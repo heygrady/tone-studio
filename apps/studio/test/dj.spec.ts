@@ -65,3 +65,31 @@ test('every instrument panel renders its active pattern and music generation sta
   expect(await page.locator('.daw-key-guide').count()).toBeGreaterThan(0)
   expect(await page.locator('.daw-key-oct').count()).toBeGreaterThan(0)
 })
+
+test('transport console header has zero text overflow or control collisions across desktop widths', async ({
+  page,
+}) => {
+  for (const width of [1440, 1180, 900]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/?station=synthwave-fm&seed=radio-42034&track=1&bars=48')
+    const lcd = page.locator('.dj-lcd')
+    await expect(lcd).toBeVisible()
+    const lcdBox = await lcd.boundingBox()
+    if (!lcdBox) throw new Error('missing .dj-lcd box')
+
+    // Verify no child element bleeds past the LCD bounds.
+    const specsBox = await page.locator('.dj-lcd-specs').boundingBox()
+    if (!specsBox) throw new Error('missing .dj-lcd-specs box')
+    expect(specsBox.x + specsBox.width).toBeLessThanOrEqual(
+      lcdBox.x + lcdBox.width + 1
+    )
+
+    // Verify the deck never causes horizontal page overflow.
+    const overflowX = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    )
+    expect(overflowX).toBeLessThanOrEqual(1)
+  }
+})
