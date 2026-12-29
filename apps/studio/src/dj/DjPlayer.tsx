@@ -315,6 +315,11 @@ export function DjPlayer(): JSX.Element {
     maybeSyncUrl(nextSnap)
   }
 
+  const toggleAutoRotate = () => {
+    const nextSnap = dj.setAutoRotate(!snapshot().autoRotate.enabled)
+    setSnapshot(nextSnap)
+  }
+
   const selectEngineMode = (mode: DjEngineMode) => {
     setEngineMode(mode)
     if (mode === 'wasm') {
@@ -564,6 +569,7 @@ export function DjPlayer(): JSX.Element {
         onTogglePlay={togglePlay}
         onNextTrack={nextTrack}
         onSelectStation={selectStation}
+        onToggleAutoRotate={toggleAutoRotate}
         onSelectBarsPerTrack={selectBarsPerTrack}
         onSelectEngineMode={selectEngineMode}
         onSelectVisualSync={setVisualSync}

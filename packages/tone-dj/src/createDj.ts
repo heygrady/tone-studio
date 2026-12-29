@@ -17,6 +17,7 @@ import {
   pickNextHarmonicKey,
 } from './camelot.js'
 import {
+  DJ_STATION_IDS,
   DJ_STATIONS,
   type DjRigId,
   type DjStation,
@@ -30,6 +31,7 @@ export { DJ_TRANSITION_STYLES, type DjTransitionStyle }
 export interface DjTrack {
   readonly index: number
   readonly seed: string
+  readonly stationId: DjStationId
   readonly sheet: SongSheet
   readonly style: StyleName
   readonly form: FormName
@@ -43,10 +45,17 @@ export interface DjTrack {
   readonly transitionStyle: DjTransitionStyle
 }
 
+export interface DjAutoRotateSnapshot {
+  readonly enabled: boolean
+  readonly everyTracks: number
+  readonly tracksRemaining: number
+}
+
 /** Structured read-only snapshot of the live DJ state. */
 export interface DjSnapshot {
   readonly stationId: DjStationId
   readonly station: DjStation
+  readonly autoRotate: DjAutoRotateSnapshot
   readonly barsPerTrack: number
   readonly bar: number
   readonly trackBarsPlayed: number
@@ -103,6 +112,17 @@ export interface CreateDjOptions {
   seed?: string | number | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   barsPerTrack?: number | undefined
+  /**
+   * Automatically drift to a new station every `everyTracks` tracks (default `3`).
+   * Disabled by default so game/planet stations stay locked unless opted in.
+   */
+  autoRotate?:
+    | boolean
+    | {
+        readonly enabled: boolean
+        readonly everyTracks?: number | undefined
+      }
+    | undefined
 }
 
 export interface DjControl {
@@ -110,8 +130,10 @@ export interface DjControl {
   onBar: (bar: number) => boolean
   /** Immediately promote Deck B to Deck A (caller transitions `<Soundtrack>` at next phrase). */
   skipNext: () => DjSnapshot
-  /** Switch station (updates upcoming Deck B immediately). */
+  /** Switch station (updates upcoming Deck B immediately and resets drift counter). */
   setStation: (id: DjStationId) => DjSnapshot
+  /** Enable/disable automatic station rotation and optionally change interval (tracks). */
+  setAutoRotate: (enabled: boolean, everyTracks?: number) => DjSnapshot
   /** Update target track length in bars (clamped `16..128`). */
   setBarsPerTrack: (bars: number) => DjSnapshot
   /** Return the current full snapshot for UI & telemetry. */
@@ -337,6 +359,7 @@ function generateTrack(
   return {
     index,
     seed: trackSeed,
+    stationId: station.id,
     sheet,
     style,
     form,
@@ -351,6 +374,19 @@ function generateTrack(
   }
 }
 
+function pickNextStation(
+  currentId: DjStationId,
+  rng: Rng,
+  recent: readonly DjStationId[]
+): DjStationId {
+  const others = DJ_STATION_IDS.filter((id) => id !== currentId)
+  if (others.length === 0) return currentId
+  const recentSet = new Set(recent.slice(0, 3))
+  const fresh = others.filter((id) => !recentSet.has(id))
+  const pool = fresh.length > 0 ? fresh : others
+  return pool[Math.floor(rng.next() * pool.length)] ?? others[0] ?? currentId
+}
+
 /**
  * Stateful infinite DJ engine generating consecutive harmonically mixed tracks
  * with journey arcs, Deck A / Deck B lookahead, and structured telemetry export.
@@ -360,10 +396,44 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
   let station: DjStation = DJ_STATIONS[stationId]
   const baseSeed = String(options.seed ?? 'radio-1')
   let barsPerTrack = clamp(Math.round(options.barsPerTrack ?? 48), 16, 128)
+  let autoRotateEnabled =
+    typeof options.autoRotate === 'boolean'
+      ? options.autoRotate
+      : (options.autoRotate?.enabled ?? false)
+  let autoRotateEvery = clamp(
+    Math.round(
+      typeof options.autoRotate === 'object'
+        ? (options.autoRotate.everyTracks ?? 3)
+        : 3
+    ),
+    1,
+    24
+  )
+  let tracksOnStation = 1
+  const recentStations: DjStationId[] = [stationId]
+
+  const recordRecentStation = (id: DjStationId) => {
+    recentStations.unshift(id)
+    if (recentStations.length > MAX_HISTORY) recentStations.length = MAX_HISTORY
+  }
+
+  const pickDeckBStation = (): DjStation => {
+    if (!autoRotateEnabled || tracksOnStation < autoRotateEvery) {
+      return station
+    }
+    const rng = new Rng(`${baseSeed}-drift-${trackIndex}`)
+    const targetId = pickNextStation(stationId, rng, recentStations)
+    return DJ_STATIONS[targetId]
+  }
 
   let trackIndex = 1
   let current: DjTrack = generateTrack(trackIndex, baseSeed, station, undefined)
-  let next: DjTrack = generateTrack(trackIndex + 1, baseSeed, station, current)
+  let next: DjTrack = generateTrack(
+    trackIndex + 1,
+    baseSeed,
+    pickDeckBStation(),
+    current
+  )
   let currentBar = 0
   let trackStartBar = 0
   let handoffTriggered = false
@@ -391,16 +461,30 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     pushHistory(current)
     trackIndex += 1
     current = next
-    next = generateTrack(trackIndex + 1, baseSeed, station, current)
+    if (current.stationId !== stationId) {
+      stationId = current.stationId
+      station = DJ_STATIONS[stationId]
+      tracksOnStation = 1
+      recordRecentStation(stationId)
+    } else {
+      tracksOnStation += 1
+    }
+    next = generateTrack(trackIndex + 1, baseSeed, pickDeckBStation(), current)
     trackStartBar = bar
     handoffTriggered = false
   }
 
   const buildSnapshot = (): DjSnapshot => {
     const trackBarsPlayed = Math.max(0, currentBar - trackStartBar)
+    const tracksRemaining = Math.max(0, autoRotateEvery - tracksOnStation)
     return {
       stationId,
       station,
+      autoRotate: {
+        enabled: autoRotateEnabled,
+        everyTracks: autoRotateEvery,
+        tracksRemaining,
+      },
       barsPerTrack,
       bar: currentBar,
       trackBarsPlayed,
@@ -430,10 +514,30 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     },
 
     setStation(id) {
-      if (id === stationId) return buildSnapshot()
-      stationId = id
-      station = DJ_STATIONS[id]
-      next = generateTrack(trackIndex + 1, baseSeed, station, current)
+      tracksOnStation = 1
+      if (id !== stationId) {
+        stationId = id
+        station = DJ_STATIONS[id]
+        recordRecentStation(id)
+      }
+      next = generateTrack(
+        trackIndex + 1,
+        baseSeed,
+        pickDeckBStation(),
+        current
+      )
+      return buildSnapshot()
+    },
+
+    setAutoRotate(enabled, everyTracks) {
+      autoRotateEnabled = enabled
+      if (everyTracks !== undefined) {
+        autoRotateEvery = clamp(Math.round(everyTracks), 1, 24)
+      }
+      const targetStation = pickDeckBStation()
+      if (targetStation.id !== next.stationId) {
+        next = generateTrack(trackIndex + 1, baseSeed, targetStation, current)
+      }
       return buildSnapshot()
     },
 

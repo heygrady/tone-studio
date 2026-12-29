@@ -209,4 +209,53 @@ describe('createDj', () => {
       activeRig: snap.current.rigId,
     })
   })
+
+  it('auto-rotates stations every everyTracks tracks, resets on setStation, and locks when disabled', () => {
+    const dj = createDj({
+      station: 'synthwave-fm',
+      seed: 'drift-test',
+      autoRotate: { enabled: true, everyTracks: 3 },
+    })
+    expect(dj.snapshot().autoRotate).toEqual({
+      enabled: true,
+      everyTracks: 3,
+      tracksRemaining: 2,
+    })
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().next.stationId).toBe('synthwave-fm')
+
+    // Track 2: still on synthwave-fm, remaining = 1
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(1)
+
+    // Track 3: still on synthwave-fm, Deck B queued for a NEW station!
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('synthwave-fm')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(0)
+    const driftTarget = dj.snapshot().next.stationId
+    expect(driftTarget).not.toBe('synthwave-fm')
+
+    // Track 4: promotes Deck B and switches snapshot.stationId
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe(driftTarget)
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(2)
+
+    // Manual setStation resets counter and eventually drifts off tron-grid after 3 tracks
+    dj.setStation('tron-grid')
+    expect(dj.snapshot().stationId).toBe('tron-grid')
+    expect(dj.snapshot().autoRotate.tracksRemaining).toBe(2)
+    dj.skipNext()
+    dj.skipNext()
+    expect(dj.snapshot().stationId).toBe('tron-grid')
+    expect(dj.snapshot().next.stationId).not.toBe('tron-grid')
+
+    // Disabling autoRotate locks onto the current station indefinitely
+    dj.setAutoRotate(false)
+    expect(dj.snapshot().autoRotate.enabled).toBe(false)
+    expect(dj.snapshot().next.stationId).toBe('tron-grid')
+    for (let i = 0; i < 6; i++) {
+      expect(dj.skipNext().stationId).toBe('tron-grid')
+    }
+  })
 })

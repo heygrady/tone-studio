@@ -29,6 +29,7 @@ export interface TransportBarProps {
   readonly onTogglePlay: () => void
   readonly onNextTrack: () => void
   readonly onSelectStation: (id: DjStationId) => void
+  readonly onToggleAutoRotate: () => void
   readonly onSelectBarsPerTrack: (bars: number) => void
   readonly onSelectEngineMode: (mode: DjEngineMode) => void
   readonly onSelectVisualSync: (mode: DjVisualSync) => void
@@ -359,6 +360,27 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
               </button>
             )}
           </For>
+          <button
+            type="button"
+            class={{
+              pill: true,
+              compact: true,
+              active: props.snapshot.autoRotate.enabled,
+            }}
+            title={
+              props.snapshot.autoRotate.enabled
+                ? `Auto-rotating stations every ${props.snapshot.autoRotate.everyTracks} tracks (${props.snapshot.autoRotate.tracksRemaining === 0 ? 'next track' : `in ${props.snapshot.autoRotate.tracksRemaining}t`}). Click to lock current station.`
+                : 'Station locked. Click to auto-rotate every 3 tracks.'
+            }
+            onClick={() => props.onToggleAutoRotate()}
+          >
+            Drift ({props.snapshot.autoRotate.everyTracks}t)
+            {props.snapshot.autoRotate.enabled
+              ? props.snapshot.autoRotate.tracksRemaining === 0
+                ? ' · next'
+                : ` · ${props.snapshot.autoRotate.tracksRemaining}`
+              : ''}
+          </button>
         </div>
         <span class="dj-station-tagline">{props.snapshot.station.tagline}</span>
       </div>

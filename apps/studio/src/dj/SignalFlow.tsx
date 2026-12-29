@@ -1,9 +1,9 @@
 import type { Rig, SoundMoods } from '@heygrady/tone-session'
 import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
-import { createMemo, For } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { formatDb } from '../shared/format.js'
-import { type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
+import { DJ_STATIONS, type DjSnapshot, TRANSITION_LABELS } from './djAdapter.js'
 
 export interface SignalFlowProps {
   readonly snapshot: DjSnapshot
@@ -122,6 +122,18 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                 <span class="dj-badge pink">
                   In {props.snapshot.barsToTransition}b
                 </span>
+                <Show
+                  when={
+                    props.snapshot.next.stationId !== props.snapshot.station.id
+                  }
+                >
+                  <span class="dj-badge amber">
+                    →{' '}
+                    {DJ_STATIONS.find(
+                      (s) => s.id === props.snapshot.next.stationId
+                    )?.shortLabel ?? props.snapshot.next.stationId}
+                  </span>
+                </Show>
               </div>
             </article>
           </div>
