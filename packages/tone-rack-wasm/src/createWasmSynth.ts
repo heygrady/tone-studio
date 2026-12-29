@@ -180,14 +180,14 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
       params: {
         attack: 0.015,
         sustain: 0.78,
-        color: 0.88,
+        color: 0.78,
         filterEnv: 0.78,
         glide: 0.14,
-        resonance: 0.38,
+        resonance: 0.24,
         vibrato: 0.3,
         vibratoDelay: 0.48,
         velocityFilter: 0.7,
-        pitchEnv: 0.42,
+        pitchEnv: 0.16,
         drift: 0.2,
       },
       gainTrimDb: -2.5,
@@ -207,7 +207,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.35,
       },
-      gainTrimDb: -1,
+      gainTrimDb: -6.5,
     },
     'glass-pluck': {
       core: 'fm-dx',
@@ -269,7 +269,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.35,
       },
-      gainTrimDb: 0,
+      gainTrimDb: 5,
     },
     'moog-bass': {
       core: 'mono-bass',
@@ -284,6 +284,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.25,
       },
+      gainTrimDb: 2,
     },
     'sh101-bass': {
       core: 'mono-bass',
@@ -297,6 +298,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.22,
         velocityFilter: 0.68,
       },
+      gainTrimDb: 2.5,
     },
     'acid-303': {
       core: 'mono-bass',
@@ -350,6 +352,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.58,
         drift: 0.4,
       },
+      gainTrimDb: -1.2,
     },
     'fm-bass': {
       core: 'fm-dx',
@@ -361,6 +364,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.08,
         velocityFilter: 0.65,
       },
+      gainTrimDb: -2,
     },
     'slap-bass': {
       core: 'fm-dx',
@@ -373,6 +377,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.14,
         velocityFilter: 0.75,
       },
+      gainTrimDb: -1.5,
     },
   }
 
