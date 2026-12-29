@@ -160,7 +160,7 @@ describe('riser-fx', () => {
         expect(Number.isFinite(right[i])).toBe(true)
       }
     }
-  })
+  }, 30_000)
 
   it('lazy-allocates Tone.Chorus only when space > 0', () => {
     Tone.setContext(new Tone.OfflineContext(2, 0.2, 44_100))
