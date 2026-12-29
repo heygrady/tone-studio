@@ -128,7 +128,7 @@ export function voiceSection(
 
     return [...Map.groupBy(spans, (span) => span.round).values()].map(
       (round) => {
-        const bar = (round[0]?.from ?? 0) / STEPS_PER_BAR
+        const bar = Math.floor((round[0]?.from ?? 0) / STEPS_PER_BAR)
         const chords = round.map(({ chord }) => chord)
         const voicings = voiceChords(chords, pickInversion(at, bar))
         return { spans: round, voicings }

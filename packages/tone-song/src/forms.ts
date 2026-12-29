@@ -248,7 +248,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'chorus-a',
         role: 'peak',
-        bars: 12,
+        bars: 16,
         harmonyRole: 'tension',
         drums: 'core',
         drumBreathBars: 2,
@@ -331,7 +331,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'outro',
         role: 'outro',
-        bars: 8,
+        bars: 4,
         harmonyRole: 'resolve',
         drums: 'none',
         fill: 'none',

@@ -1,6 +1,11 @@
 import { Rng } from '@heygrady/tone-math'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
-import { type AssembleOptions, assembleSong } from './assembleSong.js'
+import {
+  type AssembleOptions,
+  assembleSong,
+  resolveSongForm,
+} from './assembleSong.js'
+import { FORMS } from './forms.js'
 import type { GenrePack } from './pack.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { Library, Pattern, PatternBar, Seed, SongSheet } from './types.js'
@@ -693,14 +698,11 @@ export function assembleSongWithMotifs(
     style,
     `motif-b-${seedKey}`
   )
-  const provisional = assembleSong(
-    library,
-    { ...options, ...(pack ? { pack } : {}) },
-    seed
-  )
+  const formName = resolveSongForm(options, pack, style, seed)
+  const targetPhrase = FORMS[formName].phrase
   const fitPhrase = (pattern: Pattern): Pattern =>
-    pattern.bars.length > provisional.phrase
-      ? { ...pattern, bars: pattern.bars.slice(0, provisional.phrase) }
+    pattern.bars.length > targetPhrase
+      ? { ...pattern, bars: pattern.bars.slice(0, targetPhrase) }
       : pattern
 
   const motifA = fitPhrase(rawA)
@@ -709,12 +711,12 @@ export function assembleSongWithMotifs(
     baseMotif,
     style,
     `motif-arp-${seedKey}`,
-    provisional.phrase
+    targetPhrase
   )
   const bassAnchor = deriveBassAnchor(
     baseMotif,
     `motif-bass-${seedKey}`,
-    provisional.phrase
+    targetPhrase
   )
 
   const localPatterns: Record<string, Pattern> = {

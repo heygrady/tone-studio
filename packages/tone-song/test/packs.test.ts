@@ -18,7 +18,15 @@ import {
 
 describe('genre packs', () => {
   it('exposes nightdrive, grid, outrun, and ambient packs cleanly', () => {
-    expect(PACK_NAMES).toEqual(['nightdrive', 'grid', 'outrun', 'ambient'])
+    expect(PACK_NAMES).toEqual([
+      'nightdrive',
+      'grid',
+      'outrun',
+      'ambient',
+      'dreamwave',
+      'darksynth',
+      'starlight',
+    ])
     expect(PACKS.nightdrive).toBe(nightdrivePack)
     expect(PACKS.grid).toBe(gridPack)
     expect(PACKS.outrun).toBe(outrunPack)
