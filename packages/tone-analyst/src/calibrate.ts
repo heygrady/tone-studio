@@ -1236,6 +1236,30 @@ export const STATION_REFERENCE_TARGETS: Readonly<
       lead: [-2.5, 1.5],
     },
   },
+  'french-disco': {
+    lufs: [-17.5, -8.5],
+    crestDb: [7.0, 15.0],
+    widthPct: [18, 42],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-6.0, 2.0],
+      chords: [-12.0, 2.0],
+      arp: [-14.0, 4.0],
+      lead: [-10.0, 4.0],
+    },
+  },
+  'space-prog': {
+    lufs: [-21.0, -10.5],
+    crestDb: [8.0, 18.0],
+    widthPct: [18, 52],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-8.0, 4.0],
+      chords: [-14.0, 4.0],
+      arp: [-16.0, 6.0],
+      lead: [-12.0, 6.0],
+    },
+  },
 }
 
 /** Compare a rendered station report against its commercial reference targets. */
