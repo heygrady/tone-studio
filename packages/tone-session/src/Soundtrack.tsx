@@ -4,6 +4,7 @@ import {
 } from '@heygrady/solid-tone/primitives'
 import {
   type AudioHealthEvent,
+  type AudioHealthSnapshot,
   createAudioMonitor,
   safeRamp,
 } from '@heygrady/tone-core/nodes'
@@ -53,7 +54,11 @@ import type { Rig, SoundMoods } from './session.js'
 import { createSongWindow, type SongWindow } from './songWindow.js'
 import { mutateRig } from './timbreDna.js'
 
-export { DjSoundtrack, type DjSoundtrackProps } from './DjSoundtrack.js'
+export {
+  type DjController,
+  DjSoundtrack,
+  type DjSoundtrackProps,
+} from './DjSoundtrack.js'
 export {
   backbeatDelayForStyle,
   chordStrumForStyle,
@@ -189,6 +194,10 @@ export interface SoundtrackProps {
   ahead?: number | undefined
   /** Fade duration in seconds when toggling `playing` or crossfading rigs. Default 0.25. */
   fade?: number | undefined
+  /** Optional set of muted musical roles (`drums`, `bass`, `chords`, `arp`, `lead`, `effects`). */
+  mutedParts?: ReadonlySet<string> | undefined
+  /** Optional soloed musical role (wired natively via `<Channel solo>` across parts & layers). */
+  soloPart?: string | null | undefined
   /**
    * Optional factory to swap in custom synth `Instrument` implementations (e.g.
    * Rust/WASM `AudioWorklet` synths) for matching profiles.
@@ -216,6 +225,11 @@ export interface SoundtrackProps {
    * and `recovered` events from the master output monitor.
    */
   onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  /**
+   * Optional periodic + event-driven snapshot callback from the built-in
+   * `AudioMonitor`, eliminating host polling of `window.__toneAudioMonitor`.
+   */
+  onHealthSnapshot?: ((snapshot: AudioHealthSnapshot) => void) | undefined
 }
 
 function baseSheets(
@@ -309,6 +323,8 @@ function SoundtrackRoom(props: {
   moods?: Partial<Moods> | undefined
   dnaStrength: number
   mixEngineer: MixEngineer
+  mutedParts?: ReadonlySet<string> | undefined
+  soloPart?: string | null | undefined
   synthFactory?: SynthInstrumentFactory | undefined
   humanizeEnabled: boolean
   autoGroove: boolean
@@ -670,6 +686,8 @@ function SoundtrackRoom(props: {
       tempo={delayTempo()}
       rootMidi={activeTonic().rootMidi}
       patchBay={patchBay}
+      mutedParts={props.mutedParts}
+      soloPart={props.soloPart}
       synthFactory={props.synthFactory}
       onReady={handleReady}
     />
@@ -695,6 +713,8 @@ function SoundtrackPlayer(props: {
   mixEngineer: MixEngineer
   ahead: number
   fade: number
+  mutedParts?: ReadonlySet<string> | undefined
+  soloPart?: string | null | undefined
   synthFactory?: SynthInstrumentFactory | undefined
   onReady?: (() => void) | undefined
   onStatus?: ((status: SoundtrackStatus) => void) | undefined
@@ -702,6 +722,7 @@ function SoundtrackPlayer(props: {
   onActivity?: ((midi: Parameters<PatchBay['play']>[0]) => void) | undefined
   onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
   onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  onHealthSnapshot?: ((snapshot: AudioHealthSnapshot) => void) | undefined
 }): JSX.Element {
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
@@ -717,11 +738,26 @@ function SoundtrackPlayer(props: {
       healthListener = fn
     }
   )
+  let snapshotListener = untrack(() => props.onHealthSnapshot)
+  createAudioEffect(
+    () => props.onHealthSnapshot,
+    (fn) => {
+      snapshotListener = fn
+    }
+  )
   if (monitor !== undefined) {
     const offHealth = monitor.onEvent((event) => {
+      snapshotListener?.(monitor.snapshot())
       healthListener?.(event)
     })
+    const snapshotTimer =
+      typeof setInterval === 'function'
+        ? setInterval(() => {
+            snapshotListener?.(monitor.snapshot())
+          }, 1000)
+        : undefined
     onCleanup(() => {
+      if (snapshotTimer !== undefined) clearInterval(snapshotTimer)
       offHealth()
       monitor.dispose()
     })
@@ -828,6 +864,8 @@ function SoundtrackPlayer(props: {
           moods={props.moods}
           dnaStrength={props.production.timbreDna}
           mixEngineer={props.mixEngineer}
+          mutedParts={props.mutedParts}
+          soloPart={props.soloPart}
           synthFactory={props.synthFactory}
           humanizeEnabled={props.production.humanize !== undefined}
           autoGroove={props.autoGroove}
@@ -909,6 +947,8 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         mixEngineer={props.mixEngineer ?? defaultMixEngineer}
         ahead={props.ahead ?? DEFAULT_AHEAD}
         fade={fade()}
+        mutedParts={props.mutedParts}
+        soloPart={props.soloPart}
         synthFactory={props.synthFactory}
         onReady={props.onReady}
         onStatus={props.onStatus}
@@ -916,6 +956,7 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         onActivity={props.onActivity}
         onLiveRig={props.onLiveRig}
         onHealthEvent={props.onHealthEvent}
+        onHealthSnapshot={props.onHealthSnapshot}
       />
     </Show>
   )

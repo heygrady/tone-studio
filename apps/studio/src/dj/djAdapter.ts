@@ -233,7 +233,7 @@ function toUiTrack(track: EngineTrack, station: EngineStation): DjTrack {
   }
 }
 
-function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
+export function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
   return {
     raw: snap,
     station: toUiStation(snap.station),
@@ -246,6 +246,36 @@ function toUiSnapshot(snap: EngineSnapshot): DjSnapshot {
     current: toUiTrack(snap.current, snap.station),
     next: toUiTrack(snap.next, snap.station),
     history: snap.history,
+  }
+}
+
+export function buildTelemetryEvent(
+  raw: EngineSnapshot,
+  payload: EngineTelemetryEvent,
+  tags: readonly DjTelemetryTag[],
+  note: string
+): DjTelemetryEvent {
+  const baseSeed = raw.current.seed.replace(/-track-\d+$/, '')
+  const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${baseSeed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
+  return {
+    id: payload.id,
+    at: payload.at,
+    kind: payload.kind,
+    tags,
+    ...(note.length > 0 && { note }),
+    replayCommand,
+    track: {
+      index: raw.current.index,
+      name: raw.current.sheet.name,
+      seed: raw.current.seed,
+      style: raw.current.style,
+      form: raw.current.form,
+      key: raw.current.key,
+      tempo: raw.current.tempo,
+      rig: raw.current.rigId,
+      transitionStyle: raw.current.transitionStyle,
+    },
+    payload,
   }
 }
 

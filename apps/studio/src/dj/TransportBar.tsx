@@ -111,7 +111,9 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
       return
     }
     try {
-      await navigator.clipboard.writeText(JSON.stringify(latest, null, 2))
+      await navigator.clipboard.writeText(
+        JSON.stringify(latest.payload, null, 2)
+      )
       flash('Copied latest JSON')
     } catch {
       flash('Clipboard unavailable')
@@ -230,16 +232,16 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 }}
                 title={
                   props.wasmStatus === 'ready'
-                    ? '8.6 KB Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable)'
+                    ? '15.0 KB (4.9 KB gz) Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable / mono-bass / mono-lead)'
                     : props.wasmStatus === 'loading'
                       ? 'Loading tone_synth.wasm AudioWorklet…'
                       : props.wasmStatus === 'unavailable'
                         ? 'AudioWorklet unavailable — falling back to Web Audio'
-                        : 'Will boot 8.6 KB Rust/WASM AudioWorklet on play'
+                        : 'Will boot 15.0 KB (4.9 KB gz) Rust/WASM AudioWorklet on play'
                 }
                 onClick={() => props.onSelectEngineMode('wasm')}
               >
-                WASM 8KB
+                WASM 15KB
               </button>
               <button
                 type="button"

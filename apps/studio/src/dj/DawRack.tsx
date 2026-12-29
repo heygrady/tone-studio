@@ -1,5 +1,6 @@
 import { DRUM_NOTES } from '@heygrady/tone-midi'
 import { selectWasmCore } from '@heygrady/tone-rack-wasm'
+import { PROFILES } from '@heygrady/tone-rack/profiles'
 import type { ChannelInsert, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show } from 'solid-js'
@@ -245,28 +246,40 @@ function DrumPads(props: {
   )
 }
 
-const KEYBOARD_RANGES: Readonly<
-  Record<string, { readonly low: number; readonly high: number }>
-> = {
-  bass: { low: 28, high: 55 }, // E1–G3
-  chords: { low: 48, high: 77 }, // C3–F5
-  arp: { low: 48, high: 96 }, // C3–C7
-  lead: { low: 55, high: 91 }, // G3–G6
+function keyboardRangeForProfile(profile: string): {
+  readonly low: number
+  readonly high: number
+} {
+  const spec =
+    profile in PROFILES ? PROFILES[profile as keyof typeof PROFILES] : undefined
+  if (spec === undefined) return { low: 48, high: 79 }
+  const low = Math.max(24, spec.range[0])
+  const high = Math.min(96, Math.max(low + 24, spec.range[1]))
+  return { low, high }
 }
 
 /**
- * Scrollable Modular DAW Rack showing every active synth/drum instrument,
- * SVG rotary arc knobs, real-time MIDI keyboard / drum pads, channel inserts,
- * pan/send staging, and the connected master bus signal path.
+ * Scrollable Modular DAW Rack showing every active synth/drum instrument
+ * (including `rig.layers`), SVG rotary arc knobs, real-time MIDI keyboard /
+ * drum pads, channel inserts, pan/send staging, and the master bus signal path.
  */
 export function DawRack(props: DawRackProps): JSX.Element {
-  const modules = createMemo(() =>
-    PART_ORDER.map((part) => {
+  const modules = createMemo(() => {
+    const primary = PART_ORDER.flatMap((part) => {
       const spec = props.rig.parts[part]
-      if (spec === undefined) return undefined
-      return { part, spec }
-    }).filter((item) => item !== undefined)
-  )
+      if (spec === undefined) return []
+      return [{ id: part, role: part, label: part, spec }]
+    })
+    const layers = Object.entries(props.rig.layers ?? {}).map(
+      ([name, layer]) => ({
+        id: `layer:${name}`,
+        role: layer.role,
+        label: `${name} (${layer.role})`,
+        spec: layer,
+      })
+    )
+    return [...primary, ...layers]
+  })
 
   return (
     <section class="daw-rack" aria-label="Modular DAW rack">
@@ -280,17 +293,20 @@ export function DawRack(props: DawRackProps): JSX.Element {
         </div>
         <span class="daw-rack-badge dj-mono">
           {props.engineMode === 'wasm'
-            ? 'WASM 8.6 KB + Web Audio'
+            ? 'WASM 15.0 KB (4.9 KB gz) + Web Audio'
             : 'Web Audio'}
         </span>
       </div>
 
       <div class="daw-rack-grid">
         <For each={modules()}>
-          {({ part, spec }) => {
-            const isLit = () => props.playing && props.activeParts.has(part)
+          {({ role, label, spec }) => {
+            const isLit = () => props.playing && props.activeParts.has(role)
             const engine = createMemo(() =>
               describeEngine(spec.profile, props.engineMode, props.wasmStatus)
+            )
+            const kbdRange = createMemo(() =>
+              keyboardRangeForProfile(spec.profile)
             )
             const panPct = createMemo(
               () =>
@@ -303,7 +319,7 @@ export function DawRack(props: DawRackProps): JSX.Element {
                 <header class="daw-panel-head">
                   <div class="daw-panel-title-wrap">
                     <span class={{ 'daw-led': true, on: isLit() }} />
-                    <h3 class="daw-panel-part">{part}</h3>
+                    <h3 class="daw-panel-part">{label}</h3>
                     <span class="daw-panel-profile dj-mono">
                       {spec.profile}
                     </span>
@@ -330,18 +346,18 @@ export function DawRack(props: DawRackProps): JSX.Element {
                 </div>
 
                 <Show
-                  when={part === 'drums'}
+                  when={role === 'drums'}
                   fallback={
                     <MiniKeyboard
-                      low={KEYBOARD_RANGES[part]?.low ?? 48}
-                      high={KEYBOARD_RANGES[part]?.high ?? 79}
-                      activeNotes={props.activeNotes[part]}
+                      low={kbdRange().low}
+                      high={kbdRange().high}
+                      activeNotes={props.activeNotes[role]}
                       playing={props.playing}
                     />
                   }
                 >
                   <DrumPads
-                    activeNotes={props.activeNotes[part]}
+                    activeNotes={props.activeNotes[role]}
                     playing={props.playing}
                   />
                 </Show>

@@ -74,8 +74,9 @@ const INITIAL_PARAMS: Record<WasmSynthParam, number> = {
 }
 
 /**
- * Interactive audition panel for the 8.2 KB Rust/WASM `AudioWorklet` synth
- * cores (`va-supersaw`, `fm-dx`, `wavetable`).
+ * Interactive audition panel for the 15.0 KB (4.9 KB gz) Rust/WASM
+ * `AudioWorklet` synth cores (`va-supersaw`, `fm-dx`, `wavetable`,
+ * `mono-bass`, `mono-lead`).
  */
 export function WasmRack(): JSX.Element {
   const startAudio = useStartAudio()
@@ -335,14 +336,14 @@ export function WasmRack(): JSX.Element {
     <section class="wasm-rack" aria-label="WASM Synth Cores">
       <header class="wasm-rack-header">
         <div class="wasm-rack-title">
-          <h2>WASM Synth Cores (8.2 KB Rust AudioWorklet)</h2>
+          <h2>WASM Synth Cores (15.0 KB / 4.9 KB gz Rust AudioWorklet)</h2>
           <p>
             Zero-dependency <code>no_std</code> DSP running in a single
             AudioWorkletNode with 16-voice polyphony.
           </p>
         </div>
         <div class="wasm-badges">
-          <span class="wasm-badge">8.2 KB WASM</span>
+          <span class="wasm-badge">15.0 KB WASM</span>
           <span class="wasm-badge">Core ID: {WASM_SYNTH_CORE_ID[core()]}</span>
           <span class="wasm-badge">Active Voices: {activeVoices()}</span>
         </div>
