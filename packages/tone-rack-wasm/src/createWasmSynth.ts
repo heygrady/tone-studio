@@ -167,7 +167,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.08,
         drift: 0.35,
       },
-      gainTrimDb: 5,
+      gainTrimDb: 0,
     },
     'sync-scream': {
       core: 'mono-lead',
@@ -184,7 +184,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.42,
         drift: 0.2,
       },
-      gainTrimDb: 2,
+      gainTrimDb: -2.5,
     },
     'pwm-flute': {
       core: 'mono-lead',
@@ -201,7 +201,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.35,
       },
-      gainTrimDb: 1,
+      gainTrimDb: -1,
     },
     'glass-pluck': {
       core: 'fm-dx',
@@ -223,7 +223,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         vibratoDelay: 0.45,
         drift: 0.2,
       },
-      gainTrimDb: 1.5,
+      gainTrimDb: -1,
     },
     'fm-glass-lead': {
       core: 'fm-dx',
@@ -238,6 +238,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.1,
         drift: 0.2,
       },
+      gainTrimDb: -2,
     },
     'modular-arp': {
       core: 'wavetable',
@@ -262,7 +263,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.35,
       },
-      gainTrimDb: 6,
+      gainTrimDb: 0,
     },
     'moog-bass': {
       core: 'mono-bass',

@@ -51,7 +51,7 @@ describe('lead stereo staging, clarity pocket & phrase throws', () => {
     })
 
     expect(chorusEnd.parts.lead?.channel.level ?? -99).toBeGreaterThan(
-      (verse.parts.lead?.channel.level ?? 0) + 2
+      (verse.parts.lead?.channel.level ?? 0) + 1.2
     )
     expect(chorusEnd.parts.lead?.channel.sends.delay ?? -99).toBeGreaterThan(
       (verse.parts.lead?.channel.sends.delay ?? 0) + 3

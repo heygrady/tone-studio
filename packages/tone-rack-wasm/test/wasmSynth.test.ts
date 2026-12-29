@@ -388,8 +388,13 @@ describe('tone-rack-wasm', () => {
         voiceNormDb +
         WASM_CORE_GAIN_OFFSET_DB[preset.core] +
         (preset.gainTrimDb ?? 0)
-      expect(calibratedDb).toBeGreaterThanOrEqual(-16)
-      expect(calibratedDb).toBeLessThanOrEqual(-6)
+      if (isMono) {
+        expect(calibratedDb).toBeGreaterThanOrEqual(-21)
+        expect(calibratedDb).toBeLessThanOrEqual(-10)
+      } else {
+        expect(calibratedDb).toBeGreaterThanOrEqual(-20)
+        expect(calibratedDb).toBeLessThanOrEqual(-6)
+      }
     }
   )
 

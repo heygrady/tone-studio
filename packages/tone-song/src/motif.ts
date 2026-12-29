@@ -6,6 +6,8 @@ import {
   resolveSongForm,
 } from './assembleSong.js'
 import { FORMS } from './forms.js'
+import { keyOf } from './harmony/key.js'
+import { layChords } from './harmony/layChords.js'
 import type { GenrePack } from './pack.js'
 import type { StyleName } from './reinterpretSheet.js'
 import type { Library, Pattern, PatternBar, Seed, SongSheet } from './types.js'
@@ -922,6 +924,64 @@ export function assembleSongWithMotifs(
     },
     seed
   )
+
+  // Re-synthesize motifA (Verse) & motifB (Chorus) locked to the song's real
+  // chord progression so strong beats always target active chord tones.
+  const songKey = keyOf(sheet)
+  const buildChordLookup = (
+    section: SongSheet['sections'][number] | undefined
+  ): ((step: number) => readonly number[]) | undefined => {
+    if (section === undefined) return undefined
+    const spans = layChords(section, songKey, library, sheet)
+    if (spans.length === 0) return undefined
+    const scaleOffsets = songKey.scale
+    return (step: number) => {
+      const totalSteps = section.bars * STEPS_PER_BAR
+      const wrapped = totalSteps > 0 ? step % totalSteps : step
+      const span =
+        spans.find((s) => wrapped >= s.from && wrapped < s.to) ?? spans[0]
+      if (span === undefined) return [1, 3, 5]
+      const degrees = span.chord.intervals
+        .map((semi) => {
+          const pc = (((span.chord.root + semi - songKey.root) % 12) + 12) % 12
+          const idx = scaleOffsets.indexOf(pc)
+          return idx >= 0 ? idx + 1 : 0
+        })
+        .filter((d) => d > 0)
+      return degrees.length > 0 ? degrees : [1, 3, 5]
+    }
+  }
+  const verseSection =
+    sheet.sections.find((s) => s.role === 'verse') ??
+    sheet.sections.find((s) => s.layers.lead !== undefined)
+  const chorusSection =
+    sheet.sections.find((s) => s.role === 'peak') ??
+    sheet.sections.find((s) => s.layers.lead !== undefined)
+  const verseChords = buildChordLookup(verseSection)
+  const chorusChords = buildChordLookup(chorusSection)
+  const lockedA =
+    verseChords !== undefined
+      ? fitPhrase(
+          synthesizeLeadPattern(`${seedKey}-a`, style, `motif-a-${seedKey}`, {
+            role: 'verse',
+            chordDegreesAtStep: verseChords,
+          })
+        )
+      : motifA
+  const lockedB =
+    chorusChords !== undefined
+      ? fitPhrase(
+          synthesizeLeadPattern(`${seedKey}-b`, style, `motif-b-${seedKey}`, {
+            role: 'chorus',
+            chordDegreesAtStep: chorusChords,
+          })
+        )
+      : motifB
+  localPatterns[lockedA.name] = lockedA
+  localPatterns[lockedB.name] = lockedB
+  extended.patterns[lockedA.name] = lockedA
+  extended.patterns[lockedB.name] = lockedB
+
   const useBassAnchor =
     new Rng(`motif-bass-enable/${style}/${seedKey}`).next() < 0.35
   let singleCount = 0
@@ -936,9 +996,9 @@ export function assembleSongWithMotifs(
       const lead = nextLayers.lead
       if (lead) {
         if (lead.patterns.length >= 2) {
-          nextLayers.lead = { patterns: [motifA.name, motifB.name] }
+          nextLayers.lead = { patterns: [lockedA.name, lockedB.name] }
         } else {
-          const chosen = singleCount % 2 === 0 ? motifA.name : motifB.name
+          const chosen = singleCount % 2 === 0 ? lockedA.name : lockedB.name
           singleCount += 1
           nextLayers.lead = { patterns: [chosen] }
         }

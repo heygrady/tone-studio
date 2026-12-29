@@ -201,7 +201,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       }
       // Verse -> Chorus lead presence & drum punch lift.
       if (part === 'lead' && isChorusEnergy) {
-        levelDelta += 1.2
+        levelDelta += 0.4
         if (toneReach > 0) partTone += 0.06
       }
       if (part === 'drums' && isChorusEnergy) {
