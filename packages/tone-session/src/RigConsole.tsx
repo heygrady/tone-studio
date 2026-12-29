@@ -474,9 +474,29 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
           delay: delaySend() ?? -Infinity,
         }))
         const eq = createMemo(() => layer().channel.eq)
+        const grit = createMemo(() => layer().channel.grit ?? 0)
+        const crush = createMemo(() => layer().channel.crush ?? 0)
         const inserts = createMemo(() => layer().channel.inserts, {
           equals: sameInserts,
         })
+        const renderLayerRack = () => (
+          <ChannelFxRack
+            inserts={inserts()}
+            eq={eq()}
+            allowChorus={layer().role === 'chords'}
+          >
+            <Show when={layer().profile}>
+              {(profile) => (
+                <Player
+                  part={layer().role}
+                  profile={profile()}
+                  knobs={layer().knobs}
+                  transpose={layer().transpose}
+                />
+              )}
+            </Show>
+          </ChannelFxRack>
+        )
         return (
           <Channel
             name={own.name}
@@ -486,22 +506,15 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
             sends={sends()}
           >
             <Ducker depth={duck()} by={kick()}>
-              <ChannelFxRack
-                inserts={inserts()}
-                eq={eq()}
-                allowChorus={layer().role === 'chords'}
-              >
-                <Show when={layer().profile}>
-                  {(profile) => (
-                    <Player
-                      part={layer().role}
-                      profile={profile()}
-                      knobs={layer().knobs}
-                      transpose={layer().transpose}
-                    />
-                  )}
-                </Show>
-              </ChannelFxRack>
+              {layer().role === 'bass' ? (
+                <ParallelGrit grit={grit()}>{renderLayerRack()}</ParallelGrit>
+              ) : layer().role === 'drums' ? (
+                <ParallelCrush crush={crush()}>
+                  {renderLayerRack()}
+                </ParallelCrush>
+              ) : (
+                renderLayerRack()
+              )}
             </Ducker>
           </Channel>
         )
