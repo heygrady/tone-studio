@@ -61,7 +61,7 @@ export const dreamwave: Rig = {
       profile: 'dream-bell',
       knobs: { tone: 0.58, decay: 0.58, color: 0.05, space: 0.95 },
       channel: {
-        level: 1,
+        level: -2,
         pan: -0.52,
         mute: false,
         duck: 2,

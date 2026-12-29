@@ -62,7 +62,7 @@ export const tron: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.62, decay: 0.46, color: 0.14, space: 0.9 },
       channel: {
-        level: 1,
+        level: -2,
         pan: -0.56,
         mute: false,
         duck: 3,

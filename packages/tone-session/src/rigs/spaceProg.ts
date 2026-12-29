@@ -61,7 +61,7 @@ export const spaceProg: Rig = {
       profile: 'pink-arp-guitar',
       knobs: { tone: 0.66, decay: 0.66, color: 0.42, space: 0.78 },
       channel: {
-        level: 0.5,
+        level: -2,
         pan: -0.35,
         mute: false,
         duck: 0,

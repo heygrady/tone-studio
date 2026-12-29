@@ -61,7 +61,7 @@ export const outrun: Rig = {
       profile: 'glass-pluck',
       knobs: { tone: 0.62, decay: 0.5, color: 0, space: 0.9 },
       channel: {
-        level: 1.5,
+        level: -1.5,
         pan: -0.55,
         mute: false,
         duck: 3,

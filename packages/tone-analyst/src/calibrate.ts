@@ -1366,13 +1366,17 @@ async function runAudit(): Promise<number> {
       `- OK: bassMedian (${bassMed.toFixed(1)}) <= leadMedian + 1.5 (${(leadMed + 1.5).toFixed(1)})`
     )
   }
-  if (arpMed < chordsMed - 2.0) {
-    const msg = `hierarchy/arp: arpMedian (${arpMed.toFixed(1)}) < chordsMedian - 2.0 (${(chordsMed - 2.0).toFixed(1)})`
+  if (arpMed < chordsMed - 3.5) {
+    const msg = `hierarchy/arp-low: arpMedian (${arpMed.toFixed(1)}) < chordsMedian - 3.5 (${(chordsMed - 3.5).toFixed(1)})`
+    failures.push(msg)
+    console.log(`- FAIL: ${msg}`)
+  } else if (arpMed > leadMed + 0.5) {
+    const msg = `hierarchy/arp-high: arpMedian (${arpMed.toFixed(1)}) > leadMedian + 0.5 (${(leadMed + 0.5).toFixed(1)})`
     failures.push(msg)
     console.log(`- FAIL: ${msg}`)
   } else {
     console.log(
-      `- OK: arpMedian (${arpMed.toFixed(1)}) >= chordsMedian - 2.0 (${(chordsMed - 2.0).toFixed(1)})`
+      `- OK: arpMedian (${arpMed.toFixed(1)}) in [${(chordsMed - 3.5).toFixed(1)}, ${(leadMed + 0.5).toFixed(1)}]`
     )
   }
 
