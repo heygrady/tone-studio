@@ -67,12 +67,15 @@ export {
 export { type GenrePack } from './pack.js'
 export {
   ambientPack,
+  darksynthPack,
+  dreamwavePack,
   gridPack,
   nightdrivePack,
   outrunPack,
   PACK_NAMES,
   type PackName,
   PACKS,
+  starlightPack,
 } from './packs.js'
 export {
   type ReinterpretOptions,

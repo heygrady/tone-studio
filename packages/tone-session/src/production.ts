@@ -1,4 +1,8 @@
-import type { HumanizeOptions, StyleName } from '@heygrady/tone-song'
+import {
+  type HumanizeOptions,
+  STYLE_DESCRIPTORS,
+  type StyleName,
+} from '@heygrady/tone-song'
 
 /** Calibrated studio groove humanization defaults. */
 export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
@@ -10,41 +14,8 @@ export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
 /** Default laid-back snare/clap backbeat pocket delay on beats 2 & 4, in ms. */
 export const BACKBEAT_DELAY_MS = 5.5
 
-/** Exhaustive style map for laid-back backbeat pocket feel (`1.1%` of a beat). */
-const BACKBEAT_LAID_BACK: Readonly<Record<StyleName, boolean>> = {
-  ambient: true,
-  darksynth: false,
-  dreamwave: true,
-  grid: false,
-  nightdrive: true,
-  outrun: false,
-  starlight: true,
-}
-
-/** Exhaustive style map for ascending chord micro-strum roll, in ms. */
-const CHORD_STRUM_MS: Readonly<Record<StyleName, number>> = {
-  ambient: 9,
-  darksynth: 0,
-  dreamwave: 8,
-  grid: 0,
-  nightdrive: 6,
-  outrun: 0,
-  starlight: 7,
-}
-
-/** Exhaustive style map for studio groove & swing humanization defaults. */
-const STYLE_GROOVE: Readonly<Record<StyleName, Readonly<HumanizeOptions>>> = {
-  ambient: { timing: 0.035, velocity: 0.08, swing: 0.04 },
-  darksynth: STUDIO_HUMANIZE,
-  dreamwave: { timing: 0.03, velocity: 0.07, swing: 0.08 },
-  grid: STUDIO_HUMANIZE,
-  nightdrive: { timing: 0.025, velocity: 0.06, swing: 0.06 },
-  outrun: STUDIO_HUMANIZE,
-  starlight: { timing: 0.025, velocity: 0.06, swing: 0.05 },
-}
-
 const isStyleName = (style: string | undefined): style is StyleName =>
-  style !== undefined && Object.hasOwn(STYLE_GROOVE, style)
+  style !== undefined && Object.hasOwn(STYLE_DESCRIPTORS, style)
 
 /**
  * Tempo-proportional and style-aware backbeat pocket delay on beats 2 & 4, in ms.
@@ -53,10 +24,12 @@ const isStyleName = (style: string | undefined): style is StyleName =>
  * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock dead-on at `0ms`.
  */
 export function backbeatDelayForStyle(style?: string, tempo = 120): number {
-  if (!isStyleName(style) || !BACKBEAT_LAID_BACK[style]) return 0
+  if (!isStyleName(style)) return 0
+  const ratio = STYLE_DESCRIPTORS[style].backbeatRatio
+  if (ratio <= 0) return 0
   const bpm = Math.max(40, Math.min(240, tempo))
   const beatMs = 60_000 / bpm
-  return Math.round(beatMs * 0.011 * 10) / 10
+  return Math.round(beatMs * ratio * 10) / 10
 }
 
 /**
@@ -66,7 +39,7 @@ export function backbeatDelayForStyle(style?: string, tempo = 120): number {
  * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock at `0ms`.
  */
 export function chordStrumForStyle(style?: string): number {
-  return isStyleName(style) ? CHORD_STRUM_MS[style] : 0
+  return isStyleName(style) ? STYLE_DESCRIPTORS[style].strumMs : 0
 }
 
 /**
@@ -76,7 +49,7 @@ export function chordStrumForStyle(style?: string): number {
  * - Driving electronic styles (`outrun`, `grid`, `darksynth`) lock tight (`0`).
  */
 export function grooveForStyle(style?: string): Readonly<HumanizeOptions> {
-  return isStyleName(style) ? STYLE_GROOVE[style] : STUDIO_HUMANIZE
+  return isStyleName(style) ? STYLE_DESCRIPTORS[style].groove : STUDIO_HUMANIZE
 }
 
 /** Fine-grained production pipeline toggles for `<Soundtrack>` and `songSession`. */

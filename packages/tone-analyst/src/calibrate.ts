@@ -15,6 +15,7 @@ import {
   type WasmSynthParam,
 } from '@heygrady/tone-rack-wasm/worklet'
 import {
+  CAST_POOLS,
   DRUM_MACHINES,
   type DrumMachineName,
   SYNTHS,
@@ -52,48 +53,14 @@ export const ALL_TRACK_PARTS = [
 ] as const
 export type TrackStemPart = (typeof ALL_TRACK_PARTS)[number]
 
-/** Preset roster audited by `yarn calibrate` (8 leads, 8 basses, 7 chords, 7 arps). */
+/** Preset roster audited by `yarn calibrate` (derived from `CAST_POOLS`). */
 export const CALIBRATION_PRESETS: Readonly<
   Record<CalibrationPart, readonly SynthName[]>
 > = {
-  lead: [
-    'neon-lead',
-    'sync-scream',
-    'analog-brass',
-    'cs80-sweep',
-    'dream-bell',
-    'fm-glass-lead',
-    'pwm-flute',
-    'formant-vox',
-  ],
-  bass: [
-    'fm-bass',
-    'moog-bass',
-    'sh101-bass',
-    'rolling-saw',
-    'sub-drone',
-    'slap-bass',
-    'acid-303',
-    'reese-dark',
-  ],
-  chords: [
-    'cinema-strings',
-    'hybrid-strings',
-    'warm-pad',
-    'juno-poly',
-    'prophet-brass',
-    'dx7-ep',
-    'glass-pad',
-  ],
-  arp: [
-    'modular-arp',
-    'glass-pluck',
-    'dream-bell',
-    'trance-pluck',
-    'fm-marimba',
-    'chip-pulse',
-    'analog-harp',
-  ],
+  lead: CAST_POOLS.lead,
+  bass: CAST_POOLS.bass,
+  chords: CAST_POOLS.chords,
+  arp: CAST_POOLS.arp,
 }
 
 const DEFAULT_WASM_CANDIDATES = [

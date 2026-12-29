@@ -6,17 +6,45 @@ created: 2026-12-29
 updated: 2026-12-29
 ---
 
-Tracks features implemented in lower packages that were only partially wired or stranded before reaching the live studio app, offline calibrator, or host game.
+Comprehensive inventory of features implemented across `tone-studio` packages that were only partially rolled out or stranded before reaching the live studio app, offline calibrator, or host game — plus a prioritized rollout burn-down checklist.
 
-## Audited Gaps
+## Landed in Round 1 Integration
 
-- [x] `createEffects` split `subOutput`/`airOutput` existed in `tone-rack` but `RigConsole` only routed unified `output` through wet returns (fixed in Round 1 Lane 3).
-- [x] `createMusicDirector` and `StingerPlayer` `beatQuantize` existed in `tone-session` but were not yet wired in the host game (fixed in Round 1 Lane 3).
-- [x] `transitionStyleForContext` was exported in host game `moods.ts` without being passed into `<DjSoundtrack>` (fixed in Round 1 Lane 3).
-- [x] `defaultMixEngineer` spotlight/tonicHz/phrasePhase and `grooveForStyle` existed in `tone-session` but offline `tone-analyst` `renderTrackWindow` called bare `turnKnobs(..., 0.5)` without spotlight/tonic/groove (fixed in Round 1 Lane 3).
-- [ ] Macro parity & `InstrumentDescriptor` adoption across Web Audio and WASM engines (tracked in `261229-r1-lane1-macro-unity-catalog`).
-- [ ] `BandBarContext` / `NoteIntent` & zero orphaned patterns across all styles (tracked in `261229-r1-lane2-band-context-styles`).
+- [x] `createEffects` split `subOutput`/`airOutput` wired in `RigConsole` (`SplitEffectsPlayer`).
+- [x] `createMusicDirector`, `transitionStyleForContext`, and quantized un-ducked `StingerPlayer` wired in the host game.
+- [x] `defaultMixEngineer` spotlight/tonicHz/phrasePhase (`resolveBarMixState`) and `grooveForStyle` wired into offline `tone-analyst` `calibrate.ts`.
+- [x] `<Sequencer>` forwards `backbeatDelayMs` and `chordStrumMs` (`packages/tone-sequencer/src/Sequencer.tsx`).
+- [x] `GameMixBus` dual-follower gain scaling fixed (`0.5 / threshold`, `packages/tone-mixer/src/console/GameMixBus.tsx`).
+- [x] `RIGS` covers all 7 styles (`darksynth`, `starlight`, `ambient` mapped in `packages/tone-session/src/rigs/index.ts`).
+- [x] `tone-song` main barrel exports all 7 packs (`darksynthPack`, `dreamwavePack`, `starlightPack`).
+- [x] `apps/studio` `djAdapter.ts` reads `layer.patterns` and formats `replayCommand` with base seed.
+- [x] Single-source-of-truth `CAST_POOLS` / `INSTRUMENT_CATALOG` and `STYLE_DESCRIPTORS` wired across `tone-rack`, `tone-rack-wasm`, `tone-song`, `tone-session`, and `tone-analyst`.
+
+## Remaining Rollout Burn-Down
+
+### P0 — Silent Drops, Parity & Consumer Consolidation
+
+- [ ] **Adopt `<GameMixBus>` / `<PauseMuffle>` in host game** (replace custom `MusicRoomNode` now that dual-follower scaling is fixed).
+- [ ] **Unify Studio `DjPlayer` on `<DjSoundtrack>`** (expose `autoRotate`, `initialTrack`, imperative skip/station controls, and telemetry hooks on `<DjSoundtrack>` so Studio and game run the exact same controller).
+- [ ] **Render `rig.layers` in Studio `ConsoleStrip` & `DawRack`** (e.g., `tron`'s `bass-bite` strip) and wire native `Channel` `solo` through `RigConsole.tsx`.
+- [ ] **Derive `DawRack` keyboard ranges from `PROFILES[spec.profile].range`** (replace hardcoded `KEYBOARD_RANGES`) and unify WASM bundle size badge string (`15.0 KB` / `4.9 KB gz`).
+- [ ] **Fix `createDj` `handoffTriggered` always-`false` flag**, use `pickFormForStyle(style, rng)`, seed Track 1 key from `rng`, and choose station pack dynamically instead of hardcoding `outrunPack`.
+- [ ] **Lazy-allocate `Tone.Chorus` in `createEffects.ts`** when `space === 0` (matching `createSynth.ts`).
+
+### P1 — Shared Modules, Offline Parity & Engine Symmetry
+
+- [ ] **Close remaining `calibrate.ts` & `songSession.ts` parity gaps:** include `effects` stem, `rig.layers` (`bass-bite`), `delay` return, `relStems` check in `compareStationToReference`, `checkDnaSpread` gate in `runAudit`, and per-bar `resolveBarMixState` in `songSession.ts`.
+- [ ] **Extract shared Studio hooks & reuse `createMeter`:** move duplicated `pointerdown`/Spacebar unlock listeners into one shared hook; replace raw `ChannelSplitterNode`/`AnalyserNode` boilerplate in `ConsoleStrip.tsx` with `createMeter`; unify DJ & Soundtrack URL state codecs + telemetry payloads; share `prepareWasmSynthEngine` helper with `WasmRack.tsx`.
+- [ ] **Close top Web Audio ↔ WASM parity gaps:** add `highpass` & `sub` params to WASM, honor `over` ramp duration in `createWasmSynth.turn()`, move WASM `noteOn`/`noteOff` off `setTimeout` onto sample-accurate worklet offsets, and add `pitchEnv` to Web Audio `SynthProfile`.
+- [ ] **Expose `Master` `tapeDrive`, `ceiling`, `limiter` in `Rig` schema** and promote inline `PreDelay` from `RigConsole.tsx` into `tone-mixer/console`.
+- [ ] **Wire or A/B-evaluate Wave 3 adaptive mixer utilities** (`createStemRider`, `computeDuganGains`, `iso226ContourDb`) and lead-sidechain unmasking in `RigConsole.tsx`.
+- [ ] **Implement `'final-chorus-lift'` and resolve `'stop-time'`** in `tone-song` `SECTION_MOMENTS`; add `moment`/`harmonicPush` round-trip to `.txt` format & `show`.
+
+### P2 — Rationalize Stranded Subsystems & Cleanup
+
+- [ ] **Decide fate of stranded subpaths:** `@heygrady/tone-mixer/devices` (duplicate `VoicePool`, `DrumRack`), `@heygrady/tone-mixer/presets` (84 unused presets), `SYNTH_PLATFORMS` / `createBakedSynth` / `Sampler` in `tone-rack`, `safeMute` / `safeSet` in `tone-core`, and unused velocity/pitch-bend validators in `tone-midi` — either wire into live paths or retire cleanly.
+- [ ] **Host game polish:** route `menuSounds.ts` through the `solid-tone` bus, trigger `'victory'` / `'danger'` stingers, remove dead `playlist.ts` (`buildPlacePlaylist`) & unused `rig: 'nightdrive'` metadata in `moods.ts`.
 
 ## Log
 
-- 2026-12-29: Filed from Round 1 systemic gremlin hunt.
+- 2026-12-29: Filed from Round 1 systemic gremlin hunt; populated with complete P0/P1/P2 burn-down from 3-slice Feature Rollout & Adoption Study (`DSP/Mixer`, `Song/DJ/Analyst`, `Studio/Game`).

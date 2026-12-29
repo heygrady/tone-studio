@@ -1,60 +1,10 @@
 import { Rng } from '@heygrady/tone-math'
+import { CAST_POOLS } from '@heygrady/tone-rack/profiles'
 import type { Seed } from '@heygrady/tone-song'
 import type { Rig } from './session.js'
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value))
-
-/** Compatible synth & drum kit cast pools rotated deterministically per song seed. */
-const CAST_POOLS = {
-  drums: [
-    'gated-80s',
-    'cinema-drums',
-    'linndrum',
-    'tr-808',
-    'tr-909',
-    'simmons-hex',
-    'industrial-forge',
-  ],
-  bass: [
-    'fm-bass',
-    'moog-bass',
-    'sh101-bass',
-    'rolling-saw',
-    'sub-drone',
-    'slap-bass',
-    'acid-303',
-    'reese-dark',
-  ],
-  chords: [
-    'cinema-strings',
-    'hybrid-strings',
-    'warm-pad',
-    'juno-poly',
-    'prophet-brass',
-    'dx7-ep',
-    'glass-pad',
-  ],
-  arp: [
-    'modular-arp',
-    'glass-pluck',
-    'dream-bell',
-    'trance-pluck',
-    'fm-marimba',
-    'chip-pulse',
-    'analog-harp',
-  ],
-  lead: [
-    'neon-lead',
-    'sync-scream',
-    'analog-brass',
-    'cs80-sweep',
-    'dream-bell',
-    'fm-glass-lead',
-    'pwm-flute',
-    'formant-vox',
-  ],
-} as const
 
 /** Deterministic per-song drum room character presets. */
 export const DRUM_ROOM_ARCHETYPES = [

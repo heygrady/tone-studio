@@ -192,11 +192,16 @@ function extractActivePatterns(
       map[part] = layer
     } else if (Array.isArray(layer) && layer.length > 0) {
       map[part] = String(layer[0])
-    } else if (typeof layer === 'object' && 'pattern' in layer) {
-      const pattern = (layer as { pattern?: unknown }).pattern
-      if (typeof pattern === 'string') map[part] = pattern
-      else if (Array.isArray(pattern) && pattern.length > 0) {
-        map[part] = String(pattern[0])
+    } else if (typeof layer === 'object') {
+      const patterns =
+        'patterns' in layer
+          ? (layer as { patterns?: unknown }).patterns
+          : 'pattern' in layer
+            ? (layer as { pattern?: unknown }).pattern
+            : undefined
+      if (typeof patterns === 'string') map[part] = patterns
+      else if (Array.isArray(patterns) && patterns.length > 0) {
+        map[part] = String(patterns[0])
       }
     }
   }
@@ -305,7 +310,8 @@ export function createLiveDj(
         ...(typeof window !== 'undefined' && { url: window.location.href }),
         ...(liveState !== undefined && { liveState }),
       })
-      const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${raw.current.seed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
+      const baseSeed = raw.current.seed.replace(/-track-\d+$/, '')
+      const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${baseSeed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
       return {
         id: payload.id,
         at: payload.at,

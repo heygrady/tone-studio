@@ -80,7 +80,8 @@ export function GameMixBus(props: GameMixBusProps): JSX.Element {
   const slowFollower = new Tone.Follower({
     smoothing: DEFAULT_DUCK_RELEASE_SEC,
   })
-  const sensitivity = new Tone.Gain(1 / DEFAULT_DUCK_THRESHOLD)
+  // Scale by 0.5 / threshold because fast + slow followers sum additively into sensitivity.
+  const sensitivity = new Tone.Gain(0.5 / DEFAULT_DUCK_THRESHOLD)
   const clamp01 = new Tone.WaveShaper(CLAMP_01_CURVE)
   const depthScale = new Tone.Gain(0)
 
@@ -130,7 +131,7 @@ export function GameMixBus(props: GameMixBusProps): JSX.Element {
     ({ depthDb, threshold, attack, release }) => {
       fastFollower.smoothing = attack
       slowFollower.smoothing = release
-      safeRamp(sensitivity.gain, 1 / threshold, 0.04)
+      safeRamp(sensitivity.gain, 0.5 / threshold, 0.04)
       safeRamp(depthScale.gain, Tone.dbToGain(-depthDb) - 1, 0.04)
     }
   )

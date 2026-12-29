@@ -39,4 +39,7 @@ export const RIGS: Readonly<Record<string, Rig | undefined>> = {
   nightdrive,
   tron,
   dreamwave,
+  darksynth: grid,
+  starlight: dreamwave,
+  ambient: dreamwave,
 }
