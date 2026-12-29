@@ -90,6 +90,20 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
     flash(`Saved snapshot for Track #${event.track.index}`)
   }
 
+  const copyLatestReplay = async () => {
+    const latest = props.telemetryEvents[0]
+    if (latest === undefined) {
+      flash('No telemetry snapshots yet')
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(latest.replayCommand)
+      flash('Copied replay command')
+    } catch {
+      flash('Clipboard unavailable')
+    }
+  }
+
   const copyLatestJson = async () => {
     const latest = props.telemetryEvents[0]
     if (latest === undefined) {
@@ -427,6 +441,13 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
           <div class="dj-popover-actions">
             <button type="button" class="dj-bad-btn" onClick={submitBad}>
               Save Snapshot
+            </button>
+            <button
+              type="button"
+              class="pill compact"
+              onClick={() => void copyLatestReplay()}
+            >
+              Copy Replay
             </button>
             <button
               type="button"

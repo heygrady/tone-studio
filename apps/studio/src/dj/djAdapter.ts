@@ -140,6 +140,7 @@ export interface DjTelemetryEvent {
   readonly kind: 'sounds-bad' | 'sounds-good'
   readonly tags: readonly DjTelemetryTag[]
   readonly note?: string | undefined
+  readonly replayCommand: string
   readonly track: {
     readonly index: number
     readonly name: string
@@ -304,12 +305,14 @@ export function createLiveDj(
         ...(typeof window !== 'undefined' && { url: window.location.href }),
         ...(liveState !== undefined && { liveState }),
       })
+      const replayCommand = `yarn calibrate:replay --station ${raw.current.stationId} --seed ${raw.current.seed} --track ${raw.current.index} --bar ${raw.trackBarsPlayed}`
       return {
         id: payload.id,
         at: payload.at,
         kind: payload.kind,
         tags,
         ...(note.length > 0 && { note }),
+        replayCommand,
         track: {
           index: raw.current.index,
           name: raw.current.sheet.name,

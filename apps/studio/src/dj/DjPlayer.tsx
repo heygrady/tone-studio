@@ -11,7 +11,7 @@ import {
   type WasmSynthFactory,
 } from '@heygrady/tone-rack-wasm'
 import wasmUrl from '@heygrady/tone-rack-wasm/wasm/tone_synth.wasm?url'
-import type { Rig, SoundMoods } from '@heygrady/tone-session'
+import type { MixSpotlight, Rig, SoundMoods } from '@heygrady/tone-session'
 import { DJ_STATION_IDS } from '@heygrady/tone-session/dj'
 import {
   Soundtrack,
@@ -191,6 +191,13 @@ export function DjPlayer(): JSX.Element {
   const [activePlan, setActivePlan] = createSignal<BarInspection | undefined>(
     undefined
   )
+  const [spotlight, setSpotlight] = createSignal<MixSpotlight | undefined>(
+    undefined
+  )
+  const [mutedParts, setMutedParts] = createSignal<ReadonlySet<string>>(
+    new Set()
+  )
+  const [soloPart, setSoloPart] = createSignal<string | null>(null)
   const [liveRig, setLiveRig] = createSignal<Rig | undefined>(undefined)
   const [liveMoods, setLiveMoods] = createSignal<SoundMoods | undefined>(
     undefined
@@ -282,7 +289,47 @@ export function DjPlayer(): JSX.Element {
   })
 
   const baseRig = createMemo(() => getRig(playingRigId()))
-  const displayRig = createMemo(() => liveRig() ?? baseRig())
+  const soundtrackRig = createMemo((): Rig => {
+    const rig = baseRig()
+    const muted = mutedParts()
+    const solo = soloPart()
+    if (solo === null && muted.size === 0) return rig
+    const muteOf = <T extends NonNullable<Rig['parts'][keyof Rig['parts']]>>(
+      part: keyof Rig['parts'],
+      strip: T | undefined
+    ): T | undefined => {
+      if (strip === undefined) return undefined
+      const isMuted = solo !== null ? part !== solo : muted.has(part)
+      return { ...strip, channel: { ...strip.channel, mute: isMuted } }
+    }
+    return {
+      ...rig,
+      parts: {
+        ...rig.parts,
+        drums: muteOf('drums', rig.parts.drums),
+        bass: muteOf('bass', rig.parts.bass),
+        chords: muteOf('chords', rig.parts.chords),
+        arp: muteOf('arp', rig.parts.arp),
+        lead: muteOf('lead', rig.parts.lead),
+      },
+    }
+  })
+  const toggleMute = (part: string) => {
+    setMutedParts((prev) => {
+      const next = new Set(prev)
+      if (next.has(part)) next.delete(part)
+      else next.add(part)
+      return next
+    })
+  }
+  const toggleSolo = (part: string) => {
+    setSoloPart((prev) => (prev === part ? null : part))
+  }
+  const resetMuteSolo = () => {
+    setMutedParts(new Set<string>())
+    setSoloPart(null)
+  }
+  const displayRig = createMemo(() => liveRig() ?? soundtrackRig())
   const targetMoods = createMemo(() => {
     const snap = snapshot()
     const stage = snap.station.arc[snap.current.arcStageIndex]
@@ -337,6 +384,7 @@ export function DjPlayer(): JSX.Element {
     if (status.plan !== undefined) {
       setActivePlan(status.plan)
     }
+    setSpotlight(status.spotlight)
 
     const currentSnap = snapshot()
     // Sync rig crossfade strictly when the new track actually enters on switchBar,
@@ -538,7 +586,7 @@ export function DjPlayer(): JSX.Element {
   return (
     <main class="dj-shell">
       <Soundtrack
-        rig={baseRig()}
+        rig={soundtrackRig()}
         sheets={[snapshot().current.sheet, snapshot().next.sheet]}
         targetSheet={snapshot().current.sheet}
         library={library}
@@ -600,6 +648,12 @@ export function DjPlayer(): JSX.Element {
         playing={playing()}
         activeParts={activeParts()}
         volume={volume()}
+        spotlight={spotlight()}
+        mutedParts={mutedParts()}
+        soloPart={soloPart()}
+        onToggleMute={toggleMute}
+        onToggleSolo={toggleSolo}
+        onResetMuteSolo={resetMuteSolo}
       />
     </main>
   )

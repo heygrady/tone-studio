@@ -35,6 +35,7 @@ import { cueMoods, type MusicCue } from './director.js'
 import {
   defaultMixEngineer,
   type MixEngineer,
+  type MixSpotlight,
   phrasePhaseAt,
 } from './mixEngineer.js'
 import {
@@ -77,6 +78,25 @@ export interface SoundtrackStatus {
   pendingSheet?: string | undefined
   switchBar?: number | undefined
   plan?: BarInspection | undefined
+  spotlight?: MixSpotlight | undefined
+}
+
+function spotlightFromPlan(
+  plan: BarInspection | undefined
+): MixSpotlight | undefined {
+  if (plan === undefined) return undefined
+  const leadActive = plan.patterns.lead !== undefined
+  const bassActive = plan.patterns.bass !== undefined
+  const chordsActive = plan.patterns.chords !== undefined
+  const drumsActive = plan.patterns.drums !== undefined
+  return {
+    leadActive,
+    bassSolo: bassActive && !leadActive && !chordsActive,
+    drumBreak: drumsActive && !bassActive && !leadActive && !chordsActive,
+    ...(plan.sectionRole !== undefined && {
+      sectionKind: plan.sectionRole,
+    }),
+  }
 }
 
 export interface SoundtrackProps {
@@ -414,10 +434,12 @@ function SoundtrackRoom(props: {
     }
     const activeSheet = props.window.findSheet(bar).name
     const plan = props.window.findPlan(bar)
+    const spotlight = spotlightFromPlan(plan)
     props.onStatus?.({
       bar,
       activeSheet,
       ...(plan !== undefined && { plan }),
+      ...(spotlight !== undefined && { spotlight }),
       ...(pending !== undefined && {
         pendingSheet: pending.sheet,
         switchBar: pending.switchBar,
@@ -556,24 +578,7 @@ function SoundtrackRoom(props: {
         : undefined
     const barIndex = Math.floor(bar)
     const plan = props.window.findPlan(barIndex)
-    const spotlight =
-      plan === undefined
-        ? undefined
-        : (() => {
-            const leadActive = plan.patterns.lead !== undefined
-            const bassActive = plan.patterns.bass !== undefined
-            const chordsActive = plan.patterns.chords !== undefined
-            const drumsActive = plan.patterns.drums !== undefined
-            return {
-              leadActive,
-              bassSolo: bassActive && !leadActive && !chordsActive,
-              drumBreak:
-                drumsActive && !bassActive && !leadActive && !chordsActive,
-              ...(plan.sectionRole !== undefined && {
-                sectionKind: plan.sectionRole,
-              }),
-            }
-          })()
+    const spotlight = spotlightFromPlan(plan)
     return props.mixEngineer(dnaRig(), {
       moods: effectiveMoods(),
       phrasePhase: phrasePhaseAt(mixStep()),

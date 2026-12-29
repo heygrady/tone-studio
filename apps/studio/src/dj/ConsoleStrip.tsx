@@ -1,6 +1,6 @@
-import type { Rig } from '@heygrady/tone-session'
+import type { MixSpotlight, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, For, onCleanup } from 'solid-js'
+import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
 import { formatDb, formatDuck, formatSend } from '../shared/format.js'
 import './dawRack.css'
@@ -10,6 +10,12 @@ export interface ConsoleStripProps {
   readonly playing: boolean
   readonly activeParts: ReadonlySet<string>
   readonly volume: number
+  readonly spotlight?: MixSpotlight | undefined
+  readonly mutedParts?: ReadonlySet<string> | undefined
+  readonly soloPart?: string | null | undefined
+  readonly onToggleMute?: ((part: string) => void) | undefined
+  readonly onToggleSolo?: ((part: string) => void) | undefined
+  readonly onResetMuteSolo?: (() => void) | undefined
 }
 
 const PART_ORDER = ['drums', 'bass', 'chords', 'arp', 'lead'] as const
@@ -32,10 +38,30 @@ function linearToDb(amp: number): number {
   return 20 * Math.log10(amp)
 }
 
+function avgBandPct(
+  bins: Uint8Array,
+  sampleRate: number,
+  fftSize: number,
+  lowHz: number,
+  highHz: number
+): number {
+  const hzPerBin = sampleRate / fftSize
+  const start = Math.max(0, Math.floor(lowHz / hzPerBin))
+  const end = Math.min(bins.length - 1, Math.ceil(highHz / hzPerBin))
+  if (end < start) return 0
+  let sum = 0
+  let count = 0
+  for (let i = start; i <= end; i++) {
+    sum += bins[i] ?? 0
+    count++
+  }
+  return count > 0 ? Math.min(100, (sum / count / 255) * 100) : 0
+}
+
 /**
  * SSL-inspired vertical studio mixing console strip paired with a live
- * stereo Master VU / Peak meter driven by a read-only `AnalyserNode`
- * tapped from `Tone.getDestination()` only while playback is active.
+ * stereo Master VU / Peak meter, Stereo Correlation readout, and 4-band
+ * mini spectrum driven by read-only `AnalyserNode` taps.
  */
 export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
   const [meterL, setMeterL] = createSignal(0)
@@ -43,6 +69,10 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
   const [peakL, setPeakL] = createSignal(0)
   const [peakR, setPeakR] = createSignal(0)
   const [peakDb, setPeakDb] = createSignal(-Infinity)
+  const [corr, setCorr] = createSignal(1)
+  const [spec4, setSpec4] = createSignal<
+    readonly [number, number, number, number]
+  >([0, 0, 0, 0])
 
   let peakHoldTimerL = 0
   let peakHoldTimerR = 0
@@ -58,6 +88,8 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         setPeakL(0)
         setPeakR(0)
         setPeakDb(-Infinity)
+        setCorr(1)
+        setSpec4([0, 0, 0, 0])
         heldL = 0
         heldR = 0
         return
@@ -82,27 +114,38 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
         splitter = rawCtx.createChannelSplitter(2)
         analyserL = rawCtx.createAnalyser()
         analyserR = rawCtx.createAnalyser()
-        analyserL.fftSize = 256
-        analyserR.fftSize = 256
+        analyserL.fftSize = 1024
+        analyserR.fftSize = 1024
         destNative.connect(splitter)
         splitter.connect(analyserL, 0)
         splitter.connect(analyserR, 1)
 
         const bufL = new Float32Array(analyserL.fftSize)
         const bufR = new Float32Array(analyserR.fftSize)
+        const freqBuf = new Uint8Array(analyserL.frequencyBinCount)
+        const sr = rawCtx.sampleRate || 48_000
 
         const tick = (now: number) => {
           if (disposed || !analyserL || !analyserR) return
           analyserL.getFloatTimeDomainData(bufL)
           analyserR.getFloatTimeDomainData(bufR)
+          analyserL.getByteFrequencyData(freqBuf)
 
           let maxL = 0
           let maxR = 0
+          let dot = 0
+          let sqL = 0
+          let sqR = 0
           for (let i = 0; i < bufL.length; i++) {
-            const al = Math.abs(bufL[i] ?? 0)
-            const ar = Math.abs(bufR[i] ?? 0)
+            const l = bufL[i] ?? 0
+            const r = bufR[i] ?? 0
+            const al = Math.abs(l)
+            const ar = Math.abs(r)
             if (al > maxL) maxL = al
             if (ar > maxR) maxR = ar
+            dot += l * r
+            sqL += l * l
+            sqR += r * r
           }
 
           const dbL = linearToDb(maxL)
@@ -113,6 +156,16 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
           setMeterL(pctL)
           setMeterR(pctR)
           setPeakDb(Math.max(dbL, dbR))
+
+          const denom = Math.sqrt(sqL * sqR)
+          setCorr(denom > 1e-6 ? Math.max(-1, Math.min(1, dot / denom)) : 1)
+
+          setSpec4([
+            avgBandPct(freqBuf, sr, analyserL.fftSize, 20, 120),
+            avgBandPct(freqBuf, sr, analyserL.fftSize, 120, 500),
+            avgBandPct(freqBuf, sr, analyserL.fftSize, 500, 5000),
+            avgBandPct(freqBuf, sr, analyserL.fftSize, 5000, 18_000),
+          ])
 
           if (pctL >= heldL || now - peakHoldTimerL > PEAK_HOLD_MS) {
             heldL = pctL
@@ -155,10 +208,41 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
       return [{ part, strip }]
     })
 
+  const hasMuteSolo = () =>
+    (props.soloPart ?? null) !== null || (props.mutedParts?.size ?? 0) > 0
+
+  const isChorusBloom = () => {
+    const kind = props.spotlight?.sectionKind
+    return kind === 'chorus' || kind === 'peak'
+  }
+
   return (
     <section class="console-strip-section" aria-label="Studio mixing console">
       <div class="console-strip-head">
         <h2>Mixing Console</h2>
+        <div class="console-spotlight-row">
+          <Show when={props.spotlight?.leadActive}>
+            <span class="console-spotlight-pill lead">LEAD POCKET</span>
+          </Show>
+          <Show when={props.spotlight?.bassSolo}>
+            <span class="console-spotlight-pill bass">BASS SOLO</span>
+          </Show>
+          <Show when={props.spotlight?.drumBreak}>
+            <span class="console-spotlight-pill drums">DRUM BREAK</span>
+          </Show>
+          <Show when={isChorusBloom()}>
+            <span class="console-spotlight-pill chorus">CHORUS BLOOM</span>
+          </Show>
+          <Show when={hasMuteSolo() && props.onResetMuteSolo !== undefined}>
+            <button
+              type="button"
+              class="console-ms-reset"
+              onClick={() => props.onResetMuteSolo?.()}
+            >
+              Reset M/S
+            </button>
+          </Show>
+        </div>
         <span class="dj-mono console-strip-sub">
           {channels().length} strips · dual returns · master stereo bus
         </span>
@@ -167,23 +251,61 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
       <div class="console-strip-grid">
         <For each={channels()}>
           {({ part, strip }) => {
-            const isLit = () => props.playing && props.activeParts.has(part)
+            const isMuted = () => {
+              const solo = props.soloPart ?? null
+              return solo !== null
+                ? part !== solo
+                : (props.mutedParts?.has(part) ?? false)
+            }
+            const isSolo = () => props.soloPart === part
+            const isLit = () =>
+              props.playing && !isMuted() && props.activeParts.has(part)
             const panPct = () => ((strip.channel.pan + 1) / 2) * 100
             const insertCount = () => strip.channel.inserts?.length ?? 0
             const revDb = () => strip.channel.sends?.['reverb']
             const pltDb = () => strip.channel.sends?.['plate']
             const dlyDb = () => strip.channel.sends?.['delay']
+            const hasGrit = () => (strip.channel.grit ?? 0) > 0.05
+            const hasCrush = () => (strip.channel.crush ?? 0) > 0.05
+            const hasEq = () => strip.channel.eq !== undefined
 
             return (
               <div
                 class={{
                   'console-channel': true,
                   lit: isLit(),
+                  muted: isMuted(),
                 }}
               >
                 <div class="console-ch-top">
                   <span class={{ 'daw-led': true, lit: isLit() }} />
                   <span class="console-ch-name">{part}</span>
+                  <div class="console-ms-group">
+                    <button
+                      type="button"
+                      class={{
+                        'console-ms-btn': true,
+                        mute: true,
+                        active: props.mutedParts?.has(part) ?? false,
+                      }}
+                      title={`Mute ${part}`}
+                      onClick={() => props.onToggleMute?.(part)}
+                    >
+                      M
+                    </button>
+                    <button
+                      type="button"
+                      class={{
+                        'console-ms-btn': true,
+                        solo: true,
+                        active: isSolo(),
+                      }}
+                      title={`Solo ${part}`}
+                      onClick={() => props.onToggleSolo?.(part)}
+                    >
+                      S
+                    </button>
+                  </div>
                 </div>
 
                 <div class="console-sends">
@@ -244,6 +366,18 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                   </div>
                 </div>
 
+                <div class="console-fx-badges dj-mono">
+                  <Show when={hasEq()}>
+                    <span class="console-fx-badge eq">EQ</span>
+                  </Show>
+                  <Show when={hasGrit()}>
+                    <span class="console-fx-badge grit">GRIT</span>
+                  </Show>
+                  <Show when={hasCrush()}>
+                    <span class="console-fx-badge crush">CRUSH</span>
+                  </Show>
+                </div>
+
                 <div class="console-ch-foot dj-mono">
                   <strong>{formatDb(strip.channel.level)}</strong>
                   <span>
@@ -287,6 +421,47 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                 />
               </div>
               <span class="dj-mono">R</span>
+            </div>
+          </div>
+
+          <div
+            class="console-corr-row dj-mono"
+            title="Stereo correlation (-1..+1)"
+          >
+            <span>CORR</span>
+            <div class="console-corr-track">
+              <span
+                class="console-corr-dot"
+                style={{ left: `${((corr() + 1) / 2) * 100}%` }}
+              />
+            </div>
+            <strong>{corr().toFixed(2)}</strong>
+          </div>
+
+          <div class="console-spec4" aria-label="4-band master spectrum">
+            <div class="console-spec4-col">
+              <div class="console-spec4-track">
+                <span style={{ height: `${spec4()[0]}%` }} />
+              </div>
+              <span>SUB</span>
+            </div>
+            <div class="console-spec4-col">
+              <div class="console-spec4-track">
+                <span style={{ height: `${spec4()[1]}%` }} />
+              </div>
+              <span>LM</span>
+            </div>
+            <div class="console-spec4-col">
+              <div class="console-spec4-track">
+                <span style={{ height: `${spec4()[2]}%` }} />
+              </div>
+              <span>PRS</span>
+            </div>
+            <div class="console-spec4-col">
+              <div class="console-spec4-track">
+                <span style={{ height: `${spec4()[3]}%` }} />
+              </div>
+              <span>AIR</span>
             </div>
           </div>
 
