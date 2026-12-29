@@ -1,5 +1,6 @@
 import { useStartAudio } from '@heygrady/solid-tone/components'
 import {
+  WASM_SYNTH_BUNDLE_LABEL,
   WASM_SYNTH_CORE_ID,
   WASM_SYNTH_CORES,
   WASM_SYNTH_PARAMS,
@@ -336,14 +337,16 @@ export function WasmRack(): JSX.Element {
     <section class="wasm-rack" aria-label="WASM Synth Cores">
       <header class="wasm-rack-header">
         <div class="wasm-rack-title">
-          <h2>WASM Synth Cores (15.0 KB / 4.9 KB gz Rust AudioWorklet)</h2>
+          <h2>
+            WASM Synth Cores ({WASM_SYNTH_BUNDLE_LABEL} Rust AudioWorklet)
+          </h2>
           <p>
             Zero-dependency <code>no_std</code> DSP running in a single
             AudioWorkletNode with 16-voice polyphony.
           </p>
         </div>
         <div class="wasm-badges">
-          <span class="wasm-badge">15.0 KB WASM</span>
+          <span class="wasm-badge">{WASM_SYNTH_BUNDLE_LABEL} WASM</span>
           <span class="wasm-badge">Core ID: {WASM_SYNTH_CORE_ID[core()]}</span>
           <span class="wasm-badge">Active Voices: {activeVoices()}</span>
         </div>

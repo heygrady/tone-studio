@@ -1,4 +1,5 @@
 import type { AudioHealthSnapshot } from '@heygrady/tone-core'
+import { WASM_SYNTH_BUNDLE_LABEL } from '@heygrady/tone-rack-wasm'
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import {
@@ -232,12 +233,12 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
                 }}
                 title={
                   props.wasmStatus === 'ready'
-                    ? '15.0 KB (4.9 KB gz) Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable / mono-bass / mono-lead)'
+                    ? `${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet active (va-supersaw / fm-dx / wavetable / mono-bass / mono-lead)`
                     : props.wasmStatus === 'loading'
                       ? 'Loading tone_synth.wasm AudioWorklet…'
                       : props.wasmStatus === 'unavailable'
                         ? 'AudioWorklet unavailable — falling back to Web Audio'
-                        : 'Will boot 15.0 KB (4.9 KB gz) Rust/WASM AudioWorklet on play'
+                        : `Will boot ${WASM_SYNTH_BUNDLE_LABEL} Rust/WASM AudioWorklet on play`
                 }
                 onClick={() => props.onSelectEngineMode('wasm')}
               >

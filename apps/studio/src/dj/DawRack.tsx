@@ -1,5 +1,8 @@
 import { DRUM_NOTES } from '@heygrady/tone-midi'
-import { selectWasmCore } from '@heygrady/tone-rack-wasm'
+import {
+  selectWasmCore,
+  WASM_SYNTH_BUNDLE_LABEL,
+} from '@heygrady/tone-rack-wasm'
 import { PROFILES } from '@heygrady/tone-rack/profiles'
 import type { ChannelInsert, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
@@ -293,7 +296,7 @@ export function DawRack(props: DawRackProps): JSX.Element {
         </div>
         <span class="daw-rack-badge dj-mono">
           {props.engineMode === 'wasm'
-            ? 'WASM 15.0 KB (4.9 KB gz) + Web Audio'
+            ? `WASM ${WASM_SYNTH_BUNDLE_LABEL} + Web Audio`
             : 'Web Audio'}
         </span>
       </div>

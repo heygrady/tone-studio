@@ -7,7 +7,6 @@ import {
 } from '@heygrady/solid-tone/components'
 import {
   createAudioEffect,
-  createAudioNode,
   useConnect,
   useUpstream,
 } from '@heygrady/solid-tone/primitives'
@@ -23,6 +22,7 @@ import {
   Master,
   ParallelCrush,
   ParallelGrit,
+  PreDelay,
   Return,
 } from '@heygrady/tone-mixer'
 import {
@@ -99,17 +99,6 @@ function sameInserts(
       return other !== undefined && sameInsert(item, other)
     })
   )
-}
-
-/** Fixed-time pre-delay placed before Hall/Plate reverbs so dry transients punch forward. */
-function PreDelay(props: { seconds: number; children: JSX.Element }) {
-  const { Provider } = createAudioNode(props, {
-    factory: () => new Tone.Delay({ delayTime: props.seconds, maxDelay: 0.1 }),
-    sync: (node, { seconds }) => {
-      safeRamp(node.delayTime, seconds, 0.05)
-    },
-  })
-  return <Provider>{props.children}</Provider>
 }
 
 /**
