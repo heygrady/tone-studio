@@ -10,7 +10,7 @@ export const outrun: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.58, decay: 0.5, color: 0, space: 1 },
       channel: {
-        level: -5,
+        level: -5.5,
         pan: 0,
         mute: false,
         group: 'rhythm',

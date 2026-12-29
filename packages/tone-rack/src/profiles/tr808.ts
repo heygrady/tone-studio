@@ -13,6 +13,7 @@ const tom = (hz: number, pan: number): Drum => ({
 const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
   pan,
+  drive: 2.0,
   layers: [{ source: { metal: 620 }, level: 1, decay, above: 7600 }],
 })
 
@@ -51,7 +52,8 @@ export const tr808: DrumProfile = {
       ],
     },
     clap: {
-      level: -6,
+      level: -1.5,
+      drive: 2.0,
       layers: [0, 0.01, 0.02, 0.031].map((wait) => ({
         source: 'noise',
         level: 1,
@@ -68,32 +70,36 @@ export const tr808: DrumProfile = {
         { source: { sine: [1650, 1520], fall: 0.006 }, level: 1, decay: 0.01 },
       ],
     },
-    hat: hat(0.016, -9.5, 0.18),
-    open: hat(0.16, -10.5, 0.22),
+    hat: hat(0.016, 2, 0.18),
+    open: hat(0.16, -2, 0.22),
     tomhi: tom(160, -0.55),
     tommid: tom(115, 0),
     tomlo: tom(80, 0.55),
     crash: {
-      level: -9.5,
+      level: -3.5,
       pan: -0.15,
+      drive: 2.0,
       layers: [
-        { source: { metal: 420 }, level: 0.65, decay: 0.58, above: 4800 },
-        { source: 'noise', level: 0.45, decay: 0.42, above: 5200 },
+        { source: { metal: 420 }, level: 0.65, decay: 0.58, above: 4400 },
+        { source: 'noise', level: 0.45, decay: 0.42, above: 4600 },
       ],
     },
     ride: {
-      level: -12.5,
+      level: -5.5,
       pan: -0.25,
+      drive: 1.9,
       layers: [{ source: { metal: 640 }, level: 1, decay: 0.34, above: 4800 }],
     },
     shaker: {
-      level: -18,
+      level: -10,
       pan: -0.4,
+      drive: 1.8,
       layers: [{ source: 'noise', level: 1, decay: 0.024, above: 6800 }],
     },
     tamb: {
-      level: -18,
+      level: -8.5,
       pan: 0.4,
+      drive: 1.8,
       layers: [
         { source: { metal: 1850 }, level: 1, decay: 0.045, above: 6200 },
       ],

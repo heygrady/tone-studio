@@ -11,7 +11,7 @@ export const grid: Rig = {
       profile: 'cinema-drums',
       knobs: { tone: 0.6, decay: 0.55, color: 0.1, space: 1 },
       channel: {
-        level: -4.5,
+        level: -5,
         pan: 0,
         mute: false,
         group: 'rhythm',

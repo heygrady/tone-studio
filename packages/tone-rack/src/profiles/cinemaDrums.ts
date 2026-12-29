@@ -22,6 +22,7 @@ const taiko = (hz: number, pan: number): Drum => ({
 const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
   pan,
+  drive: 2.0,
   layers: [
     { source: { metal: 610 }, level: 1, decay, above: 7500 },
     { source: 'noise', level: 0.6, decay, above: 8000 },
@@ -77,7 +78,8 @@ export const cinemaDrums: DrumProfile = {
       ],
     },
     clap: {
-      level: -6.5,
+      level: -2,
+      drive: 2.0,
       layers: [0, 0.009, 0.019, 0.028].map((wait) => ({
         source: 'noise',
         level: 1,
@@ -95,36 +97,40 @@ export const cinemaDrums: DrumProfile = {
         { source: 'noise', level: 0.35, decay: 0.01, above: 900 },
       ],
     },
-    hat: hat(0.015, -9.5, 0.18),
-    open: hat(0.11, -10.5, 0.22),
+    hat: hat(0.015, -3, 0.18),
+    open: hat(0.11, -6.5, 0.22),
     tomhi: taiko(140, -0.55),
     tommid: taiko(98, 0),
     tomlo: taiko(66, 0.55),
     crash: {
-      level: -7.5,
+      level: -6,
       pan: -0.15,
+      drive: 2.0,
       layers: [
-        { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 4500 },
-        { source: 'noise', level: 0.65, decay: 0.65, above: 4500 },
-        { source: 'noise', level: 0.6, decay: 0.09, above: 4500 },
+        { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 3900 },
+        { source: 'noise', level: 0.65, decay: 0.65, above: 3900 },
+        { source: 'noise', level: 0.6, decay: 0.09, above: 3900 },
       ],
     },
     ride: {
-      level: -11.5,
+      level: -6.5,
       pan: -0.25,
+      drive: 1.9,
       layers: [
         { source: { metal: 680 }, level: 1, decay: 0.32, above: 4500 },
         { source: 'noise', level: 0.22, decay: 0.05, above: 4500 },
       ],
     },
     shaker: {
-      level: -17,
+      level: -10.5,
       pan: -0.4,
+      drive: 1.8,
       layers: [{ source: 'noise', level: 1, decay: 0.025, above: 6500 }],
     },
     tamb: {
-      level: -17,
+      level: -10,
       pan: 0.4,
+      drive: 1.8,
       layers: [
         { source: { metal: 2100 }, level: 1, decay: 0.045, above: 6500 },
         { source: 'noise', level: 0.3, decay: 0.045, above: 6500 },

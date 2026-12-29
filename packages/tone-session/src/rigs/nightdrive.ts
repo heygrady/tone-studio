@@ -11,7 +11,7 @@ export const nightdrive: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.6, decay: 0.55, color: 0.1, space: 1 },
       channel: {
-        level: -5.5,
+        level: -6,
         pan: 0,
         mute: false,
         group: 'rhythm',

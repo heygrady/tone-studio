@@ -20,6 +20,7 @@ const hexTom = (hz: number, pan: number): Drum => ({
 const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
   pan,
+  drive: 2.0,
   layers: [
     { source: { metal: 660 }, level: 1, decay, above: 7400 },
     { source: 'noise', level: 0.45, decay, above: 7800 },
@@ -65,7 +66,8 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     clap: {
-      level: -6.5,
+      level: -2,
+      drive: 2.0,
       layers: [0, 0.01, 0.02, 0.029].map((wait) => ({
         source: 'noise',
         level: 1,
@@ -82,32 +84,36 @@ export const simmonsHex: DrumProfile = {
         { source: { sine: [1300, 900], fall: 0.012 }, level: 1, decay: 0.014 },
       ],
     },
-    hat: hat(0.018, -9.5, 0.18),
-    open: hat(0.14, -10.5, 0.22),
+    hat: hat(0.018, -3, 0.18),
+    open: hat(0.14, -5.5, 0.22),
     tomhi: hexTom(190, -0.55),
     tommid: hexTom(130, 0),
     tomlo: hexTom(86, 0.55),
     crash: {
-      level: -8.5,
+      level: -5,
       pan: -0.15,
+      drive: 2.0,
       layers: [
-        { source: { metal: 510 }, level: 0.5, decay: 0.62, above: 4500 },
-        { source: 'noise', level: 0.6, decay: 0.55, above: 4600 },
+        { source: { metal: 510 }, level: 0.5, decay: 0.62, above: 4300 },
+        { source: 'noise', level: 0.6, decay: 0.55, above: 4400 },
       ],
     },
     ride: {
-      level: -12,
+      level: -6,
       pan: -0.25,
+      drive: 1.9,
       layers: [{ source: { metal: 720 }, level: 1, decay: 0.3, above: 4600 }],
     },
     shaker: {
-      level: -17.5,
+      level: -10.5,
       pan: -0.4,
+      drive: 1.8,
       layers: [{ source: 'noise', level: 1, decay: 0.026, above: 6500 }],
     },
     tamb: {
-      level: -17,
+      level: -8.5,
       pan: 0.4,
+      drive: 1.8,
       layers: [
         { source: { metal: 2000 }, level: 1, decay: 0.048, above: 6400 },
       ],
