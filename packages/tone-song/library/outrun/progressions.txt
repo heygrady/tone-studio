@@ -249,3 +249,123 @@ mode: minor
 role: period
 note: Eight-bar nocturnal minor period pairing suspended four-bar question with warm VI lift.
 harmony: i | iv | VII | Vsus4 | VI | III | iv | V7
+
+progression: hr-hold-min-1
+mode: minor
+role: standard
+note: 6+2 asymmetric hold and walkdown into minor six and dominant seventh.
+harmony: i | i VII | VI | V7
+
+progression: hr-hold-min-2
+mode: minor
+role: standard
+note: 6+2 nocturnal minor sway leaning early into minor four before resolving home.
+harmony: i | i iv | VI | VII
+
+progression: hr-hold-maj-1
+mode: major
+role: standard
+note: 6+2 bright major hold stepping smoothly through five to relative minor.
+harmony: I | I V | vi | IV
+
+progression: hr-hold-dor-1
+mode: dorian
+role: standard
+note: 6+2 floating Dorian hold slipping into major three before lifting to four.
+harmony: i | i III | IV | VII
+
+progression: hr-hold-lyd-1
+mode: lydian
+role: standard
+note: 6+2 radiant Lydian hold gliding through major two into vi and five.
+harmony: I | I II | vi | V
+
+progression: hr-accel-min-1
+mode: minor
+role: borrow
+note: 1-1-half-half pre-chorus acceleration driving into a sharp dominant turnaround.
+harmony: VI | VII | i VII | VI V7
+
+progression: hr-accel-maj-1
+mode: major
+role: standard
+note: 1-1-half-half anthem lift accelerating across bars three and four.
+harmony: vi | IV | I V | vi IV
+
+progression: hr-accel-dor-1
+mode: dorian
+role: standard
+note: 1-1-half-half Dorian bounce cycling briskly home in bars three and four.
+harmony: i | IV | III VII | IV i
+
+progression: hr-accel-lyd-1
+mode: lydian
+role: standard
+note: 1-1-half-half shimmering Lydian chorus push through major two.
+harmony: I | II | vi V | IV II
+
+progression: hr-pick-min-1
+mode: minor
+role: borrow
+note: 3+1 beat-four passing dominant pickup into the next minor phrase.
+harmony: i | VI | III | VII VII VII V7
+
+progression: hr-pick-maj-1
+mode: major
+role: standard
+note: 3+1 upbeat major passing pickup leaning from four into five.
+harmony: I | V | vi | IV IV IV V
+
+progression: hr-pick-min-2
+mode: minor
+role: borrow
+note: 3+1 darksynth pedal pickup snapping to V7 on beat four.
+harmony: i | VII | VI | VI VI VI V7
+
+progression: hr-pick-dor-1
+mode: dorian
+role: borrow
+note: 3+1 Dorian groove turnaround touching suspended five on beat four.
+harmony: i | IV | i | VII VII VII Vsus4
+
+progression: hr-swell-min-1
+mode: minor
+role: slow
+note: 2-1-half-half cinematic minor swell breaking into a double-time turnaround.
+harmony: i | i | VI | III VII
+
+progression: hr-swell-maj-1
+mode: major
+role: slow
+note: 2-1-half-half wide major swell turning quickly through vi and five.
+harmony: I | I | IV | vi V
+
+progression: hr-swell-dor-1
+mode: dorian
+role: slow
+note: 2-1-half-half expansive Dorian swell resolving with a crisp bar-four lift.
+harmony: i | i | IV | III VII
+
+progression: hr-period-min-1
+mode: minor
+role: period
+note: 8-bar asymmetric minor period pairing two-bar holds with half-bar V7 turnaround.
+harmony: i | i | VI | III VII | i | iv | VI VII | i V7
+
+progression: hr-period-maj-1
+mode: major
+role: period
+note: 8-bar asymmetric major period answering wide holds with bright passing pushes.
+harmony: I | I V | vi | IV | I | vi | IV V | ii V7
+
+progression: hr-period-dor-1
+mode: dorian
+role: period
+note: 8-bar asymmetric Dorian period drifting on two-bar holds before lifting home.
+harmony: i | i | IV | IV III | i | II | IV VII | i IV
+
+progression: hr-period-lyd-1
+mode: lydian
+role: period
+note: 8-bar asymmetric Lydian period balancing open shimmer with a quick bar-eight lift.
+harmony: I | I | II | vi V | I | II | vii V | IV I

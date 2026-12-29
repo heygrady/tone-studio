@@ -63,5 +63,20 @@ export function layChords(
       else spans.push({ chord, from, to, round })
     }
   }
+  if (section.harmonicPush) {
+    for (let i = 1; i < spans.length; i++) {
+      const prev = spans[i - 1]
+      const curr = spans[i]
+      if (!prev || !curr) continue
+      const mod = curr.from % 64
+      if ((mod === 16 || mod === 48) && prev.to - prev.from >= 8) {
+        const shifted = Math.max(0, curr.from - 2)
+        if (shifted > prev.from) {
+          prev.to = shifted
+          curr.from = shifted
+        }
+      }
+    }
+  }
   return spans
 }

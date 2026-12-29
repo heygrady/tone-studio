@@ -105,6 +105,8 @@ export interface Section {
   bars: number
   /** Semantic structural role driving risers, impacts, and pocket drops. */
   role?: SectionRole
+  /** Anticipate bar-2 and bar-4 downbeat chord changes by 2 steps (`& of 4`). */
+  harmonicPush?: boolean
   /** The name of a progression, or the chords themselves */
   harmony: string | ChordBars
   /** A part that is not here is silent */
