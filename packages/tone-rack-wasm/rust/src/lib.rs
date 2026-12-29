@@ -672,25 +672,48 @@ impl SynthState {
                     }
                     CORE_FM_DX => {
                         // 4-op DX-style FM: op4 -> op3 -> op1 (carrier), op2 -> op1 (bell)
+                        // with DX7 Keyboard Level Scaling (KLS), Nyquist-safe operator fade,
+                        // and gentle tone-controlled 1-pole warmth lowpass.
+                        let raw_dt2 = base_freq * 3.0 * inv_sr;
+                        let raw_dt4 = base_freq * 7.0 * inv_sr;
                         let dt1 = clamp(base_freq * inv_sr, 0.00001, 0.45);
-                        let dt2 = clamp(base_freq * 3.0 * inv_sr, 0.00001, 0.45);
+                        let dt2 = clamp(raw_dt2, 0.00001, 0.45);
                         let dt3 = clamp(base_freq * 2.0 * inv_sr, 0.00001, 0.45);
-                        let dt4 = clamp(base_freq * 7.0 * inv_sr, 0.00001, 0.45);
+                        let dt4 = clamp(raw_dt4, 0.00001, 0.45);
                         v.phases[0] = wrap01(v.phases[0] + dt1);
                         v.phases[1] = wrap01(v.phases[1] + dt2);
                         v.phases[2] = wrap01(v.phases[2] + dt3);
                         v.phases[3] = wrap01(v.phases[3] + dt4);
 
-                        let mod_index = (0.3 + color * 2.2) * vel;
-                        let op4 = fast_sin_turns(v.phases[3] + v.fm_feedback * 0.08) * v.mod_env2;
+                        // DX7 Keyboard Level Scaling: smoothly attenuate mod_index above C5 (523.25 Hz)
+                        // so high notes stay crystalline without harsh FM sideband foldover.
+                        let kls = if base_freq > 523.25 {
+                            clamp(523.25 / base_freq, 0.18, 1.0)
+                        } else {
+                            1.0
+                        };
+                        let op4_fade = clamp((0.32 - raw_dt4) * (1.0 / 0.14), 0.0, 1.0);
+                        let op2_fade = clamp((0.38 - raw_dt2) * (1.0 / 0.14), 0.0, 1.0);
+
+                        let mod_index = (0.3 + color * 2.2) * vel * kls;
+                        let op4 = fast_sin_turns(v.phases[3] + v.fm_feedback * 0.08)
+                            * v.mod_env2
+                            * op4_fade;
                         v.fm_feedback = op4;
                         let op3 = fast_sin_turns(v.phases[2] + op4 * 0.25 * mod_index) * v.mod_env1;
-                        let op2 = fast_sin_turns(v.phases[1]) * v.mod_env2 * 0.32 * mod_index;
+                        let op2 =
+                            fast_sin_turns(v.phases[1]) * v.mod_env2 * 0.32 * mod_index * op2_fade;
                         let op1_l = fast_sin_turns(v.phases[0] + (op3 * 0.38 + op2) * mod_index);
                         let op1_r = fast_sin_turns(
                             v.phases[0] + 0.006 * spread + (op3 * 0.38 - op2 * spread * 0.45) * mod_index,
                         );
-                        (op1_l * 0.72, op1_r * 0.72)
+
+                        // Gentle tone-controlled 1-pole warmth lowpass (1.6 kHz .. 13.0 kHz).
+                        let fm_cut_hz = 1600.0 + self.tone * 11400.0;
+                        let fm_g = clamp(fm_cut_hz * 3.14159265 * inv_sr, 0.02, 0.65);
+                        v.lp_l[0] += (op1_l * 0.72 - v.lp_l[0]) * fm_g;
+                        v.lp_r[0] += (op1_r * 0.72 - v.lp_r[0]) * fm_g;
+                        (v.lp_l[0], v.lp_r[0])
                     }
                     CORE_MONO_BASS => {
                         // Punchy analog ladder bass: 2 detuned PolyBLEP saws + tight mono sub-octave.

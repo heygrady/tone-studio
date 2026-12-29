@@ -677,9 +677,9 @@ const KNOB_RAMP_SLICE_MS = 16
 /** Minimum `over` duration in seconds before interpolating knob ramps. */
 const KNOB_RAMP_MIN_SEC = 0.02
 /** Canonical compiled `wasm/tone_synth.wasm` size in bytes. */
-export const WASM_SYNTH_BUNDLE_BYTES = 15_022
+export const WASM_SYNTH_BUNDLE_BYTES = 15_275
 /** Canonical UI display badge for the compiled WASM synth binary. */
-export const WASM_SYNTH_BUNDLE_LABEL = '15.0 KB (4.9 KB gz)'
+export const WASM_SYNTH_BUNDLE_LABEL = '15.3 KB (5.0 KB gz)'
 
 /**
  * Return the recommended Rust/WASM synth core for a studio synth profile name,

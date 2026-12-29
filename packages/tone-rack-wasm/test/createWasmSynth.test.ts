@@ -235,7 +235,7 @@ describe('createWasmSynth', () => {
   it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
     vi.useFakeTimers()
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(10_000)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.0 KB')
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.3 KB')
 
     const mock = createMockWorklet()
     const synth = createWasmSynth({
@@ -350,7 +350,7 @@ describe('createWasmSynth', () => {
   it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
     vi.useFakeTimers()
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(10_000)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.0 KB')
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.3 KB')
 
     const mock = createMockWorklet()
     const synth = createWasmSynth({

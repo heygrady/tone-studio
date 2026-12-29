@@ -600,4 +600,51 @@ describe('tone-rack-wasm', () => {
     const loud = await renderBright(1.0)
     expect(loud).toBeGreaterThan(soft * 1.2)
   })
+
+  it('applies DX7 KLS, Nyquist-safe operator fade, and tone warmth LP to fm-dx at high register (MIDI 93 A6)', async () => {
+    const renderFm = async (midiNote: number, tone: number) => {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: 'fm-dx',
+        maxVoices: 6,
+      })
+      synth.setParam('tone', tone)
+      synth.setParam('decay', 0.48)
+      synth.setParam('color', 0.85)
+      synth.setParam('sustain', 0.35)
+      synth.noteOn(midiNote, 0.9)
+
+      let sumSq = 0
+      let sumDiff = 0
+      let peak = 0
+      let prev = 0
+      let count = 0
+      for (let b = 0; b < 50; b++) {
+        const { left, right } = synth.render(128)
+        if (b < 2) continue
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          expect(Number.isFinite(l) && Number.isFinite(r)).toBe(true)
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          sumSq += l * l
+          sumDiff += (l - prev) * (l - prev)
+          prev = l
+          count += 1
+        }
+      }
+      return {
+        peak,
+        rms: Math.sqrt(sumSq / Math.max(1, count)),
+        hfRatio: Math.sqrt(sumDiff / Math.max(1e-9, sumSq)),
+      }
+    }
+
+    const a6Warm = await renderFm(93, 0.25)
+    const a6Bright = await renderFm(93, 0.9)
+    // Bounded, non-silent, and tone knob audibly warms/brightens fm-dx
+    expect(a6Bright.peak).toBeLessThanOrEqual(0.95)
+    expect(a6Bright.rms).toBeGreaterThan(0.01)
+    expect(a6Warm.hfRatio).toBeLessThan(a6Bright.hfRatio)
+  })
 })
