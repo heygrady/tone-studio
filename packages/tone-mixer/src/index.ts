@@ -6,5 +6,6 @@
  * @packageDocumentation
  */
 
+export * from './adaptive/index.js'
 export * from './console/index.js'
 export * from './devices/index.js'
