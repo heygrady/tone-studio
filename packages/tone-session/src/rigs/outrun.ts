@@ -26,8 +26,8 @@ export const outrun: Rig = {
         pan: 0,
         mute: false,
         group: 'rhythm',
-        duck: 7,
-        sends: { reverb: -32 },
+        duck: 8.5,
+        sends: {},
       },
     },
     chords: {
