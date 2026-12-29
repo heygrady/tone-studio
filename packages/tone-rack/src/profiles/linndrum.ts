@@ -83,13 +83,13 @@ export const linndrum: DrumProfile = {
         { source: 'noise', level: 0.35, decay: 0.01, above: 700 },
       ],
     },
-    hat: hat(0.02, -12, 0.18),
-    open: hat(0.14, -13, 0.22),
+    hat: hat(0.02, -8.5, 0.18),
+    open: hat(0.14, -9.5, 0.22),
     tomhi: tom(175, -0.55),
     tommid: tom(128, 0),
     tomlo: tom(92, 0.55),
     crash: {
-      level: -12,
+      level: -8.5,
       pan: -0.15,
       layers: [
         { source: { metal: 460 }, level: 0.5, decay: 0.55, above: 4400 },
@@ -97,7 +97,7 @@ export const linndrum: DrumProfile = {
       ],
     },
     ride: {
-      level: -15,
+      level: -11.5,
       pan: -0.25,
       layers: [
         { source: { metal: 650 }, level: 1, decay: 0.32, above: 4400 },

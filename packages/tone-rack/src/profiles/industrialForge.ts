@@ -39,7 +39,7 @@ export const industrialForge: DrumProfile = {
   description:
     'Heavily driven darksynth kick, metallic clang snare and razor-tight gates',
   range: [36, 70],
-  level: -6,
+  level: -8.5,
   drums: {
     kick: {
       level: -2,
@@ -86,13 +86,13 @@ export const industrialForge: DrumProfile = {
         { source: 'noise', level: 0.38, decay: 0.01, above: 1000 },
       ],
     },
-    hat: hat(0.014, -12.5, 0.18),
-    open: hat(0.11, -13.5, 0.22),
+    hat: hat(0.014, -9, 0.18),
+    open: hat(0.11, -10, 0.22),
     tomhi: forgeTom(148, -0.55),
     tommid: forgeTom(102, 0),
     tomlo: forgeTom(68, 0.55),
     crash: {
-      level: -11,
+      level: -7.5,
       pan: -0.15,
       drive: 1.4,
       layers: [
@@ -101,7 +101,7 @@ export const industrialForge: DrumProfile = {
       ],
     },
     ride: {
-      level: -15,
+      level: -11.5,
       pan: -0.25,
       layers: [
         { source: { metal: 740 }, level: 1, decay: 0.28, above: 5000 },

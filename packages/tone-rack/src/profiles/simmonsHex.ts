@@ -82,13 +82,13 @@ export const simmonsHex: DrumProfile = {
         { source: { sine: [1300, 900], fall: 0.012 }, level: 1, decay: 0.014 },
       ],
     },
-    hat: hat(0.018, -13, 0.18),
-    open: hat(0.14, -14, 0.22),
+    hat: hat(0.018, -9.5, 0.18),
+    open: hat(0.14, -10.5, 0.22),
     tomhi: hexTom(190, -0.55),
     tommid: hexTom(130, 0),
     tomlo: hexTom(86, 0.55),
     crash: {
-      level: -12,
+      level: -8.5,
       pan: -0.15,
       layers: [
         { source: { metal: 510 }, level: 0.5, decay: 0.62, above: 4500 },
@@ -96,7 +96,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     ride: {
-      level: -15.5,
+      level: -12,
       pan: -0.25,
       layers: [{ source: { metal: 720 }, level: 1, decay: 0.3, above: 4600 }],
     },

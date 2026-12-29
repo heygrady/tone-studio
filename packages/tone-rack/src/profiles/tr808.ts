@@ -68,13 +68,13 @@ export const tr808: DrumProfile = {
         { source: { sine: [1650, 1520], fall: 0.006 }, level: 1, decay: 0.01 },
       ],
     },
-    hat: hat(0.016, -13, 0.18),
-    open: hat(0.16, -14, 0.22),
+    hat: hat(0.016, -9.5, 0.18),
+    open: hat(0.16, -10.5, 0.22),
     tomhi: tom(160, -0.55),
     tommid: tom(115, 0),
     tomlo: tom(80, 0.55),
     crash: {
-      level: -13,
+      level: -9.5,
       pan: -0.15,
       layers: [
         { source: { metal: 420 }, level: 0.65, decay: 0.58, above: 4800 },
@@ -82,7 +82,7 @@ export const tr808: DrumProfile = {
       ],
     },
     ride: {
-      level: -16,
+      level: -12.5,
       pan: -0.25,
       layers: [{ source: { metal: 640 }, level: 1, decay: 0.34, above: 4800 }],
     },

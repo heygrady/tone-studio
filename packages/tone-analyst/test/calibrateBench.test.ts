@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { encodeStereoWav, renderTrackWindow } from '../src/calibrate.js'
+import {
+  compareStationToReference,
+  DJ_STATION_IDS,
+  encodeStereoWav,
+  renderTrackWindow,
+  STATION_REFERENCE_TARGETS,
+} from '../src/calibrate.js'
 
 describe('calibration & replay bench', () => {
   it('encodes valid 16-bit stereo PCM WAV headers and data', () => {
@@ -69,4 +75,38 @@ describe('calibration & replay bench', () => {
     expect(report.spectral4.air).toBeGreaterThan(-40)
     expect(report.truePeak).toBeLessThanOrEqual(-0.5)
   }, 15000)
+
+  it('exports commercial STATION_REFERENCE_TARGETS for all 7 DJ stations', () => {
+    for (const station of DJ_STATION_IDS) {
+      const target = STATION_REFERENCE_TARGETS[station]
+      expect(target, `missing reference target for ${station}`).toBeDefined()
+      expect(target.lufs[0]).toBeLessThan(target.lufs[1])
+      expect(target.crestDb[0]).toBeLessThan(target.crestDb[1])
+      expect(target.widthPct[0]).toBeLessThan(target.widthPct[1])
+      expect(target.minSubMonoCorr).toBeGreaterThanOrEqual(0.85)
+    }
+    const notes = compareStationToReference({
+      station: 'synthwave-fm',
+      seed: 'ref',
+      track: 0,
+      trackSeed: 'ref',
+      sheet: 'test',
+      style: 'outrun',
+      form: 'verse-chorus',
+      rigId: 'outrun',
+      key: 'A minor',
+      tempo: 112,
+      bar: 16,
+      bars: 8,
+      loudness: -14.0,
+      truePeak: -1.2,
+      width: 28.0,
+      spectral4: { sub: -3.2, lowMid: -6.5, presence: -6.2, air: -11.0 },
+      subMonoCorr: 0.96,
+      crestDb: 10.5,
+      hasNaN: false,
+      stems: [],
+    })
+    expect(notes).toEqual([])
+  })
 })

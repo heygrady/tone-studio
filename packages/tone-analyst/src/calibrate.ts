@@ -954,6 +954,137 @@ const MAX_PEAK_DB = -0.5
 const MAX_PRESET_DEVIATION_DB = 2.2
 const MIN_SUB_MONO_CORR = 0.85
 
+export interface StationReferenceTarget {
+  readonly lufs: readonly [min: number, max: number]
+  readonly crestDb: readonly [min: number, max: number]
+  readonly widthPct: readonly [min: number, max: number]
+  readonly minSubMonoCorr: number
+  /** Target stem levels in dB relative to drums (`0.0 dB`). */
+  readonly relStems: Readonly<
+    Record<CalibrationPart, readonly [min: number, max: number]>
+  >
+}
+
+/**
+ * Commercial mastering & 5-stem hierarchy reference targets for all 7 DJ
+ * stations (derived from `reference-targets.md` / streaming `-14 LUFS` norms).
+ */
+export const STATION_REFERENCE_TARGETS: Readonly<
+  Record<DjStationId, StationReferenceTarget>
+> = {
+  'synthwave-fm': {
+    lufs: [-16.5, -10.0],
+    crestDb: [8.5, 12.5],
+    widthPct: [22, 36],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-3.5, 0.5],
+      chords: [-7.0, -3.0],
+      arp: [-6.5, -2.5],
+      lead: [-3.5, 0.5],
+    },
+  },
+  'nightdrive-radio': {
+    lufs: [-16.5, -9.5],
+    crestDb: [8.5, 12.0],
+    widthPct: [20, 34],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-2.5, 1.0],
+      chords: [-6.0, -2.5],
+      arp: [-7.0, -3.0],
+      lead: [-4.5, -0.5],
+    },
+  },
+  'tron-grid': {
+    lufs: [-16.5, -8.5],
+    crestDb: [8.0, 12.5],
+    widthPct: [22, 38],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-3.0, 0.5],
+      chords: [-7.5, -3.5],
+      arp: [-5.0, -1.5],
+      lead: [-3.5, 0.5],
+    },
+  },
+  'outrun-arcade': {
+    lufs: [-16.5, -8.5],
+    crestDb: [7.5, 11.5],
+    widthPct: [20, 35],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-3.5, 0.5],
+      chords: [-8.0, -4.0],
+      arp: [-5.5, -1.5],
+      lead: [-2.5, 1.5],
+    },
+  },
+  'deep-space': {
+    lufs: [-18.0, -11.0],
+    crestDb: [9.5, 13.5],
+    widthPct: [26, 44],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-3.5, 1.0],
+      chords: [-4.5, 0.5],
+      arp: [-5.5, -1.5],
+      lead: [-5.0, -1.0],
+    },
+  },
+  'solar-flare': {
+    lufs: [-16.5, -9.5],
+    crestDb: [8.5, 12.5],
+    widthPct: [26, 44],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-3.5, 0.5],
+      chords: [-4.0, 0.0],
+      arp: [-6.0, -2.0],
+      lead: [-3.0, 1.0],
+    },
+  },
+  'forge-dark': {
+    lufs: [-16.0, -5.5],
+    crestDb: [5.5, 10.5],
+    widthPct: [22, 38],
+    minSubMonoCorr: 0.85,
+    relStems: {
+      bass: [-2.0, 1.5],
+      chords: [-6.5, -2.5],
+      arp: [-6.0, -2.0],
+      lead: [-2.5, 1.5],
+    },
+  },
+}
+
+/** Compare a rendered station report against its commercial reference targets. */
+export function compareStationToReference(
+  report: TrackWindowReport
+): readonly string[] {
+  const ref = STATION_REFERENCE_TARGETS[report.station]
+  const notes: string[] = []
+  if (report.loudness < ref.lufs[0]) {
+    notes.push(`LUFS<${ref.lufs[0]}`)
+  } else if (report.loudness > ref.lufs[1]) {
+    notes.push(`LUFS>${ref.lufs[1]}`)
+  }
+  if (report.crestDb < ref.crestDb[0]) {
+    notes.push(`Crest<${ref.crestDb[0]}`)
+  } else if (report.crestDb > ref.crestDb[1]) {
+    notes.push(`Crest>${ref.crestDb[1]}`)
+  }
+  if (report.width < ref.widthPct[0]) {
+    notes.push(`W<${ref.widthPct[0]}%`)
+  } else if (report.width > ref.widthPct[1]) {
+    notes.push(`W>${ref.widthPct[1]}%`)
+  }
+  if (report.subMonoCorr < ref.minSubMonoCorr) {
+    notes.push(`SubC<${ref.minSubMonoCorr}`)
+  }
+  return notes
+}
+
 function median(values: readonly number[]): number {
   const sorted = [...values].toSorted((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
@@ -1141,10 +1272,10 @@ async function runStations(args: readonly string[]): Promise<number> {
 
   console.log('# Full-Band 5-Piece Station Mastering Report\n')
   console.log(
-    '| Station | Sheet | Key | BPM | LUFS | Peak | Width | Crest | Sub Corr | Sub/LM/PRS/AIR | Stems (D / B / C / A / L dBFS) |'
+    '| Station | Sheet | Key | BPM | LUFS | Peak | Width | Crest | Sub Corr | Sub/LM/PRS/AIR | Stems (D / B / C / A / L dBFS) | vs Ref |'
   )
   console.log(
-    '| ------- | ----- | --- | --: | ---: | ---: | ----: | ----: | -------: | -------------- | ------------------------------ |'
+    '| ------- | ----- | --- | --: | ---: | ---: | ----: | ----: | -------: | -------------- | ------------------------------ | ------ |'
   )
 
   for (const station of DJ_STATION_IDS) {
@@ -1167,8 +1298,10 @@ async function runStations(args: readonly string[]): Promise<number> {
     }
     const s4 = `${report.spectral4.sub}/${report.spectral4.lowMid}/${report.spectral4.presence}/${report.spectral4.air}`
     const stemsCol = `${stemDb('drums')} / ${stemDb('bass')} / ${stemDb('chords')} / ${stemDb('arp')} / ${stemDb('lead')}`
+    const refNotes = compareStationToReference(report)
+    const vsRef = refNotes.length === 0 ? 'OK' : refNotes.join(', ')
     console.log(
-      `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${report.width.toFixed(1)}% | ${report.crestDb.toFixed(1)} | ${report.subMonoCorr.toFixed(3)} | ${s4} | ${stemsCol} |`
+      `| ${station} | ${report.sheet} | ${report.key} | ${report.tempo} | ${report.loudness.toFixed(1)} | ${report.truePeak.toFixed(1)} | ${report.width.toFixed(1)}% | ${report.crestDb.toFixed(1)} | ${report.subMonoCorr.toFixed(3)} | ${s4} | ${stemsCol} | ${vsRef} |`
     )
   }
   console.log(`\nWrote 7 full-band station WAVs to ${outDir}/`)
