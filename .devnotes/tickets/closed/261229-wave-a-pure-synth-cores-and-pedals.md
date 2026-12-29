@@ -1,6 +1,6 @@
 ---
 title: Wave A — Pure-synthesis WASM cores (plucked-string, drawbar-organ) & 6-pedal Stompbox Board
-status: done
+status: closed
 track: studio
 created: 2026-12-29
 updated: 2026-12-29
@@ -21,4 +21,4 @@ updated: 2026-12-29
 ## Log
 
 - 2026-12-29: Filed from Wave A architecture blueprint (`architecture-pedals-and-synth-guitar.md`).
-- 2026-12-29: Completed and merged into `feat/studio-next` (`3987668`).
+- 2026-12-29: Completed and merged into `feat/studio-next` (`3987668`). Closed.
