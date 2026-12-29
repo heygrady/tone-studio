@@ -10,7 +10,7 @@ export const dreamwave: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.48, decay: 0.52, color: 0.08, space: 1 },
       channel: {
-        level: -3.5,
+        level: -6,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -24,7 +24,7 @@ export const dreamwave: Rig = {
       profile: 'moog-bass',
       knobs: { tone: 0.5, decay: 0.56, color: 0.16, space: 0.08 },
       channel: {
-        level: -1.5,
+        level: 0,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -38,14 +38,14 @@ export const dreamwave: Rig = {
       profile: 'warm-pad',
       knobs: { tone: 0.48, decay: 0.65, color: 0.06, space: 1 },
       channel: {
-        level: -6.5,
+        level: -5,
         pan: 0,
         mute: false,
         duck: 7,
         eq: { midDb: -2.5, midHz: 300, highDb: 1 },
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
-          { type: 'lowpass', frequency: 3200, Q: 0.6 },
+          { type: 'lowpass', frequency: 5800, Q: 0.6 },
           {
             type: 'chorus',
             frequency: 0.5,
@@ -61,7 +61,7 @@ export const dreamwave: Rig = {
       profile: 'dream-bell',
       knobs: { tone: 0.58, decay: 0.58, color: 0.05, space: 0.95 },
       channel: {
-        level: -3.5,
+        level: 1,
         pan: -0.52,
         mute: false,
         duck: 2,
@@ -74,7 +74,7 @@ export const dreamwave: Rig = {
       profile: 'analog-brass',
       knobs: { tone: 0.56, decay: 0.62, color: 0.14, space: 0.84 },
       channel: {
-        level: -4,
+        level: -1,
         pan: 0.22,
         mute: false,
         duck: 2,
@@ -101,5 +101,5 @@ export const dreamwave: Rig = {
     reverb: { level: 0, decay: 4 },
     delay: { level: 0, steps: 3, feedback: 0.38, reverb: -9 },
   },
-  master: { level: -5.5 },
+  master: { level: -2 },
 }

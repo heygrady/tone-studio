@@ -11,7 +11,7 @@ export const nightdrive: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.6, decay: 0.55, color: 0.1, space: 1 },
       channel: {
-        level: -2.5,
+        level: -5.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -25,7 +25,7 @@ export const nightdrive: Rig = {
       profile: 'fm-bass',
       knobs: { tone: 0.52, decay: 0.55, color: 0.2, space: 0.05 },
       channel: {
-        level: -1.5,
+        level: 0,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -39,14 +39,14 @@ export const nightdrive: Rig = {
       profile: 'cinema-strings',
       knobs: { tone: 0.5, decay: 0.62, color: 0, space: 1 },
       channel: {
-        level: -7,
+        level: -5.5,
         pan: 0,
         mute: false,
         duck: 7,
         eq: { midDb: -2.5, midHz: 300, highDb: 1 },
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
-          { type: 'lowpass', frequency: 3500, Q: 0.6 },
+          { type: 'lowpass', frequency: 6200, Q: 0.6 },
           {
             type: 'chorus',
             frequency: 0.45,
@@ -62,7 +62,7 @@ export const nightdrive: Rig = {
       profile: 'modular-arp',
       knobs: { tone: 0.62, decay: 0.48, color: 0.12, space: 0.9 },
       channel: {
-        level: -3,
+        level: 1.5,
         pan: -0.54,
         mute: false,
         duck: 3,
@@ -75,7 +75,7 @@ export const nightdrive: Rig = {
       profile: 'analog-brass',
       knobs: { tone: 0.58, decay: 0.58, color: 0.2, space: 0.78 },
       channel: {
-        level: -4,
+        level: -1,
         pan: 0.25,
         mute: false,
         duck: 2,
@@ -102,5 +102,5 @@ export const nightdrive: Rig = {
     reverb: { level: 0, decay: 3.6 },
     delay: { level: 0, steps: 3, feedback: 0.34, reverb: -10 },
   },
-  master: { level: -5.5 },
+  master: { level: -2 },
 }
