@@ -4,6 +4,7 @@ import {
   DJ_TRANSITION_STYLES,
   type DjTransitionStyle,
   type FormName,
+  type GenrePack,
   type Moods,
   pickFormForStyle,
   type SongSheet,
@@ -118,6 +119,15 @@ export interface DjTelemetryEvent {
 export interface CreateDjOptions {
   /** Initial station ID. Default `'synthwave-fm'`. */
   station?: DjStationId | undefined
+  /** Optional custom stations merged with built-in `DJ_STATIONS` for multi-genre packs. */
+  stations?: Readonly<Record<string, DjStation>> | undefined
+  /** Optional custom genre packs merged with built-in `PACKS` keyed by style name. */
+  packs?: Readonly<Record<string, GenrePack>> | undefined
+  /**
+   * When `true`, cue track handoffs from `current.sheet.cueSheet.mixOutStartBar`
+   * if present instead of cutting at `barsPerTrack`. Default `false`.
+   */
+  useNaturalCueOut?: boolean | undefined
   /** Base seed driving the infinite deterministic sequence of tracks. */
   seed?: string | number | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
@@ -279,7 +289,8 @@ function generateTrack(
   index: number,
   baseSeed: string,
   station: DjStation,
-  prev: DjTrack | undefined
+  prev: DjTrack | undefined,
+  customPacks?: Readonly<Record<string, GenrePack>>
 ): DjTrack {
   const trackSeed = `${baseSeed}-track-${index}`
   const rng = new Rng(trackSeed)
@@ -362,7 +373,9 @@ function generateTrack(
     rng
   )
 
-  const pack = style in PACKS ? PACKS[style as PackName] : outrunPack
+  const pack =
+    customPacks?.[style] ??
+    (style in PACKS ? PACKS[style as PackName] : outrunPack)
 
   const { sheet: rawSheet } = assembleSongWithMotifs(
     pack,
@@ -417,8 +430,18 @@ function pickNextStation(
  * with journey arcs, Deck A / Deck B lookahead, and structured telemetry export.
  */
 export function createDj(options: CreateDjOptions = {}): DjControl {
+  const stationMap: Readonly<Record<string, DjStation>> =
+    options.stations === undefined
+      ? DJ_STATIONS
+      : { ...DJ_STATIONS, ...options.stations }
+  const stationIds = Object.keys(stationMap) as DjStationId[]
+  const getStation = (id: DjStationId): DjStation =>
+    stationMap[id] ?? DJ_STATIONS['synthwave-fm']
+  const customPacks = options.packs
+  const useNaturalCueOut = options.useNaturalCueOut === true
+
   let stationId: DjStationId = options.station ?? 'synthwave-fm'
-  let station: DjStation = DJ_STATIONS[stationId]
+  let station: DjStation = getStation(stationId)
   const baseSeed = String(options.seed ?? 'radio-1')
   let barsPerTrack = clamp(Math.round(options.barsPerTrack ?? 48), 16, 128)
   let autoRotateEnabled =
@@ -448,16 +471,41 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     }
     const rng = new Rng(`${baseSeed}-drift-${trackIndex}`)
     const targetId = pickNextStation(stationId, rng, recentStations)
-    return DJ_STATIONS[targetId]
+    return getStation(targetId)
+  }
+
+  const effectiveTrackBars = (track: DjTrack): number => {
+    if (!useNaturalCueOut) return barsPerTrack
+    const maybeCue = (
+      track.sheet as {
+        readonly cueSheet?: { readonly mixOutStartBar?: number } | undefined
+      }
+    ).cueSheet
+    const mixOutStart = maybeCue?.mixOutStartBar
+    if (
+      typeof mixOutStart === 'number' &&
+      Number.isFinite(mixOutStart) &&
+      mixOutStart >= 16
+    ) {
+      return Math.round(mixOutStart + HANDOFF_LEAD_BARS)
+    }
+    return barsPerTrack
   }
 
   let trackIndex = 1
-  let current: DjTrack = generateTrack(trackIndex, baseSeed, station, undefined)
+  let current: DjTrack = generateTrack(
+    trackIndex,
+    baseSeed,
+    station,
+    undefined,
+    customPacks
+  )
   let next: DjTrack = generateTrack(
     trackIndex + 1,
     baseSeed,
     pickDeckBStation(),
-    current
+    current,
+    customPacks
   )
   let currentBar = 0
   let trackStartBar = 0
@@ -489,19 +537,26 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     current = next
     if (current.stationId !== stationId) {
       stationId = current.stationId
-      station = DJ_STATIONS[stationId]
+      station = getStation(stationId)
       tracksOnStation = 1
       recordRecentStation(stationId)
     } else {
       tracksOnStation += 1
     }
-    next = generateTrack(trackIndex + 1, baseSeed, pickDeckBStation(), current)
+    next = generateTrack(
+      trackIndex + 1,
+      baseSeed,
+      pickDeckBStation(),
+      current,
+      customPacks
+    )
     trackStartBar = bar
     handoffTriggered = false
     pendingHandoff = undefined
   }
 
   const buildSnapshot = (): DjSnapshot => {
+    const activeTargetBars = effectiveTrackBars(current)
     const trackBarsPlayed = Math.max(0, currentBar - trackStartBar)
     const tracksRemaining = Math.max(0, autoRotateEvery - tracksOnStation)
     return {
@@ -513,10 +568,10 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         everyTracks: autoRotateEvery,
         tracksRemaining,
       },
-      barsPerTrack,
+      barsPerTrack: activeTargetBars,
       bar: currentBar,
       trackBarsPlayed,
-      barsRemaining: Math.max(0, barsPerTrack - trackBarsPlayed),
+      barsRemaining: Math.max(0, activeTargetBars - trackBarsPlayed),
       handoffTriggered,
       pendingHandoff,
       current,
@@ -536,13 +591,14 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         return false
       }
       const played = currentBar - trackStartBar
+      const activeTargetBars = effectiveTrackBars(current)
       if (
         pendingHandoff === undefined &&
-        played >= barsPerTrack - HANDOFF_LEAD_BARS
+        played >= activeTargetBars - HANDOFF_LEAD_BARS
       ) {
         handoffTriggered = true
         pendingHandoff = {
-          switchBar: trackStartBar + barsPerTrack,
+          switchBar: trackStartBar + activeTargetBars,
           target: next,
         }
         return true
@@ -564,16 +620,17 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
 
     setStation(id) {
       tracksOnStation = 1
-      if (id !== stationId) {
+      if (id !== stationId && stationIds.includes(id)) {
         stationId = id
-        station = DJ_STATIONS[id]
+        station = getStation(id)
         recordRecentStation(id)
       }
       next = generateTrack(
         trackIndex + 1,
         baseSeed,
         pickDeckBStation(),
-        current
+        current,
+        customPacks
       )
       if (pendingHandoff !== undefined) {
         pendingHandoff = { ...pendingHandoff, target: next }

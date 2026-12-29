@@ -283,6 +283,9 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
     const tProg =
       transition === undefined ? 0 : between0And1(transition.progress)
     const tStyle = transition?.style
+    const dryBass = rig.mixPolicy?.dryBass ?? true
+    const allowBuildHpfSweep = rig.mixPolicy?.allowBuildHpfSweep ?? true
+    const allowTransitionFx = rig.mixPolicy?.allowTransitionFx ?? true
 
     const turn = <T extends Settings>(
       part: Part,
@@ -294,16 +297,17 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       let levelDelta = moods === undefined ? 0 : stemOffset(part, moods.energy)
       let partTone = tone + (part === 'arp' ? arpToneLift : 0)
       // Keep tight plate warm on grooves while Hall blooms wider as space rises.
-      // Keep bass strictly bone-dry (no reverb/plate/delay send automation).
+      // Keep bass bone-dry unless mixPolicy explicitly opts out (`dryBass: false`).
       const isBass = part === 'bass'
-      let partReverbSend = isBass
+      const keepDry = isBass && dryBass
+      let partReverbSend = keepDry
         ? 0
         : space + (part === 'lead' || part === 'chords' ? throwSend : 0)
-      let partPlateSend = isBass
+      let partPlateSend = keepDry
         ? 0
         : space * 0.45 +
           (part === 'lead' || part === 'chords' ? throwSend * 0.5 : 0)
-      let partDelaySend = isBass
+      let partDelaySend = keepDry
         ? 0
         : part === 'lead'
           ? space + leadDelayThrow
@@ -395,8 +399,12 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           }
         }
         // Intra-song pre-drop HPF + wash tension sweep across the final 2 build bars.
-        if (buildTension > 0 && !(tStyle === 'riser-drop' && tProg > 0)) {
-          if (!isBass) {
+        if (
+          allowBuildHpfSweep &&
+          buildTension > 0 &&
+          !(tStyle === 'riser-drop' && tProg > 0)
+        ) {
+          if (!keepDry) {
             partReverbSend += 2.5 * buildTension
           }
           if (part === 'drums') {
@@ -430,7 +438,7 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           }
         }
       }
-      if (tStyle !== undefined && tProg > 0) {
+      if (allowTransitionFx && tStyle !== undefined && tProg > 0) {
         if (tStyle === 'bass-swap') {
           const rawSwap = Math.max(0, (tProg - 0.5) * 2)
           const swap = rawSwap * rawSwap * (3 - 2 * rawSwap)
@@ -438,20 +446,20 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
           if (part === 'drums') levelDelta -= 3 * swap
         } else if (tStyle === 'filter-wash') {
           if (part === 'chords' || part === 'arp') partTone -= 0.25 * tProg
-          if (!isBass) {
+          if (!keepDry) {
             partReverbSend += 4 * tProg
             partPlateSend -= 2 * tProg
             partDelaySend += 4 * tProg
           }
         } else if (tStyle === 'ambient-bridge') {
           if (part === 'drums') levelDelta -= 8 * tProg
-          if (!isBass) {
+          if (!keepDry) {
             partReverbSend += 5 * tProg
             partPlateSend -= 2 * tProg
           }
         } else if (tStyle === 'riser-drop') {
           partTone += 0.12 * tProg
-          if (!isBass) partDelaySend += 2.5 * tProg
+          if (!keepDry) partDelaySend += 2.5 * tProg
           if (part === 'drums') {
             // Classic DJ HPF buildup sweep using the permanent ChannelFxRack slot.
             const sweepHz = Math.round(20 * 21 ** tProg)
