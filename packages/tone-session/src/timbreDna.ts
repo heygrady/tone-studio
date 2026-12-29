@@ -26,7 +26,15 @@ const CAST_POOLS = {
     'acid-303',
     'reese-dark',
   ],
-  chords: ['cinema-strings', 'hybrid-strings', 'warm-pad'],
+  chords: [
+    'cinema-strings',
+    'hybrid-strings',
+    'warm-pad',
+    'juno-poly',
+    'prophet-brass',
+    'dx7-ep',
+    'glass-pad',
+  ],
   arp: ['modular-arp', 'glass-pluck', 'dream-bell'],
   lead: [
     'neon-lead',
