@@ -90,13 +90,13 @@ export const gated80s: DrumProfile = {
         { source: 'noise', level: 0.3, decay: 0.012, above: 500 },
       ],
     },
-    hat: hat(0.018, -13, 0.18),
-    open: hat(0.12, -14, 0.22),
+    hat: hat(0.018, -9.5, 0.18),
+    open: hat(0.12, -10.5, 0.22),
     tomhi: tom(165, -0.55),
     tommid: tom(120, 0),
     tomlo: tom(85, 0.55),
     crash: {
-      level: -12,
+      level: -8.5,
       pan: -0.15,
       layers: [
         { source: { metal: 430 }, level: 0.4, decay: 0.6, above: 4200 },
@@ -105,7 +105,7 @@ export const gated80s: DrumProfile = {
       ],
     },
     ride: {
-      level: -16,
+      level: -12.5,
       pan: -0.25,
       layers: [
         { source: { metal: 620 }, level: 1, decay: 0.35, above: 4200 },

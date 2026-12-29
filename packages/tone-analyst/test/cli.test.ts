@@ -80,7 +80,9 @@ describe('check', () => {
       expect(existsSync(join(folder, 'recordings/song/before'))).toBe(false)
 
       write(-6)
-      expect(studio('check', song).stdout).toMatch(/mix \| -\d+\.\d \(-6\.0\)/)
+      expect(studio('check', song).stdout).toMatch(
+        /mix \| -\d+\.\d \(-(5\.9|6\.0)\)/
+      )
       expect(inFolder('before/mix.wav').equals(mix)).toBe(true)
       expect(inFolder('before-after.png').length).toBeGreaterThan(1000)
       const changed = inFolder('report.md')

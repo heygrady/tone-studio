@@ -31,7 +31,7 @@ export const tr909: DrumProfile = {
   description:
     'High-drive punchy 909 arcade kick, cracking snare and sizzling bright hats',
   range: [36, 70],
-  level: -6,
+  level: -7.5,
   drums: {
     kick: {
       level: -1.5,
@@ -74,13 +74,13 @@ export const tr909: DrumProfile = {
         { source: 'noise', level: 0.4, decay: 0.009, above: 900 },
       ],
     },
-    hat: hat(0.022, -12, 0.18),
-    open: hat(0.2, -13, 0.22),
+    hat: hat(0.022, -8.5, 0.18),
+    open: hat(0.2, -9.5, 0.22),
     tomhi: tom(185, -0.55),
     tommid: tom(132, 0),
     tomlo: tom(92, 0.55),
     crash: {
-      level: -11,
+      level: -7.5,
       pan: -0.15,
       layers: [
         { source: { metal: 490 }, level: 0.45, decay: 0.72, above: 4800 },
@@ -88,7 +88,7 @@ export const tr909: DrumProfile = {
       ],
     },
     ride: {
-      level: -14.5,
+      level: -11,
       pan: -0.25,
       layers: [
         { source: { metal: 710 }, level: 1, decay: 0.36, above: 5000 },

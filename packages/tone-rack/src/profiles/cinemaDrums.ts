@@ -36,7 +36,7 @@ export const cinemaDrums: DrumProfile = {
   level: -6,
   drums: {
     kick: {
-      level: -2,
+      level: -3,
       drive: 2.1,
       layers: [
         { source: { sine: [185, 39], fall: 0.036 }, level: 1, decay: 0.19 },
@@ -95,13 +95,13 @@ export const cinemaDrums: DrumProfile = {
         { source: 'noise', level: 0.35, decay: 0.01, above: 900 },
       ],
     },
-    hat: hat(0.015, -13, 0.18),
-    open: hat(0.11, -14, 0.22),
+    hat: hat(0.015, -9.5, 0.18),
+    open: hat(0.11, -10.5, 0.22),
     tomhi: taiko(140, -0.55),
     tommid: taiko(98, 0),
     tomlo: taiko(66, 0.55),
     crash: {
-      level: -11,
+      level: -7.5,
       pan: -0.15,
       layers: [
         { source: { metal: 470 }, level: 0.45, decay: 0.65, above: 4500 },
@@ -110,7 +110,7 @@ export const cinemaDrums: DrumProfile = {
       ],
     },
     ride: {
-      level: -15,
+      level: -11.5,
       pan: -0.25,
       layers: [
         { source: { metal: 680 }, level: 1, decay: 0.32, above: 4500 },
