@@ -1,7 +1,7 @@
 import type { AudioHealthEvent } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
-import type { Moods, Seed } from '@heygrady/tone-song'
-import { nightdrivePack } from '@heygrady/tone-song/packs'
+import type { DjTransitionStyle, Moods, Seed } from '@heygrady/tone-song'
+import { outrunPack } from '@heygrady/tone-song/packs'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import type { MusicCue } from './director.js'
@@ -33,9 +33,11 @@ export interface DjSoundtrackProps {
   readonly fade?: number | undefined
   /** Tempo glide duration in bars across track handoffs. Default `8`. */
   readonly tempoBars?: number | undefined
+  /** Optional transition choreography override (`'riser-drop' | 'bass-swap' | 'filter-wash' | 'ambient-bridge'`). */
+  readonly transitionStyle?: DjTransitionStyle | undefined
   /** Semantic game-state cue (`'calm' | 'cruise' | 'build' | 'peak' | 'breather' | 'tension'`). */
   readonly cue?: MusicCue | undefined
-  /** Live mood overrides merged above `cue`. */
+  /** Live mood overrides merged strictly above `cue` and DJ journey `baseMoods`. */
   readonly moods?: Partial<Moods> | undefined
   /** Production pipeline mode. Default `'studio'`. */
   readonly production?: ProductionMode | undefined
@@ -108,10 +110,10 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
 
   const activeRig = createMemo<Rig>(() => getRigById(playingRigId()))
   const playlist = createMemo(() => [snap().current.sheet, snap().next.sheet])
-  const effectiveMoods = createMemo<Partial<Moods>>(() => {
-    const journey = dj.targetMoods()
-    const overrides = props.moods
-    return overrides === undefined ? journey : { ...journey, ...overrides }
+  const journeyMoods = createMemo<Partial<Moods>>(() => {
+    // Track snapshot updates so base DJ journey moods advance with each track/arc step.
+    snap()
+    return dj.targetMoods()
   })
 
   const handleStatus = (status: SoundtrackStatus) => {
@@ -136,17 +138,18 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   return (
     <Soundtrack
       rig={activeRig()}
-      pack={nightdrivePack}
+      pack={outrunPack}
       sheets={playlist()}
       targetSheet={snap().current.sheet}
-      transitionStyle={snap().current.transitionStyle}
+      transitionStyle={props.transitionStyle ?? snap().current.transitionStyle}
       seed={playingSeed()}
       playing={props.playing}
       volume={props.volume}
       fade={props.fade ?? 1.5}
       tempoBars={props.tempoBars}
+      baseMoods={journeyMoods()}
       cue={props.cue}
-      moods={effectiveMoods()}
+      moods={props.moods}
       production={props.production}
       mixEngineer={props.mixEngineer}
       synthFactory={props.synthFactory}
