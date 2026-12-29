@@ -139,6 +139,101 @@ function hasNaN(left: Float32Array, right: Float32Array): boolean {
   return false
 }
 
+function applyBiquadCoeffsInPlace(
+  samples: Float32Array,
+  b0: number,
+  b1: number,
+  b2: number,
+  a1: number,
+  a2: number
+): void {
+  let x1 = 0
+  let x2 = 0
+  let y1 = 0
+  let y2 = 0
+  for (let i = 0; i < samples.length; i++) {
+    const x = samples[i] ?? 0
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+    x2 = x1
+    x1 = x
+    y2 = y1
+    y1 = y
+    samples[i] = y
+  }
+}
+
+function applyBiquadInPlace(
+  samples: Float32Array,
+  type: 'highpass' | 'lowpass',
+  frequency: number,
+  q: number,
+  sampleRate: number
+): void {
+  const clampedFreq = Math.max(10, Math.min(sampleRate * 0.45, frequency))
+  const w0 = (2 * Math.PI * clampedFreq) / sampleRate
+  const cosW0 = Math.cos(w0)
+  const sinW0 = Math.sin(w0)
+  const alpha = sinW0 / (2 * Math.max(0.1, q))
+  const a0 = 1 + alpha
+  const a1 = (-2 * cosW0) / a0
+  const a2 = (1 - alpha) / a0
+  const b0 = (type === 'highpass' ? (1 + cosW0) / 2 : (1 - cosW0) / 2) / a0
+  const b1 = (type === 'highpass' ? -(1 + cosW0) : 1 - cosW0) / a0
+  const b2 = b0
+  applyBiquadCoeffsInPlace(samples, b0, b1, b2, a1, a2)
+}
+
+function applyEqBandInPlace(
+  samples: Float32Array,
+  type: 'lowshelf' | 'peaking' | 'highshelf',
+  frequency: number,
+  gainDb: number,
+  q: number,
+  sampleRate: number
+): void {
+  if (Math.abs(gainDb) < 0.01) return
+  const clampedFreq = Math.max(10, Math.min(sampleRate * 0.45, frequency))
+  const a = 10 ** (gainDb / 40)
+  const w0 = (2 * Math.PI * clampedFreq) / sampleRate
+  const cosW0 = Math.cos(w0)
+  const sinW0 = Math.sin(w0)
+  let b0: number
+  let b1: number
+  let b2: number
+  let a0: number
+  let a1: number
+  let a2: number
+
+  if (type === 'peaking') {
+    const alpha = sinW0 / (2 * Math.max(0.1, q))
+    b0 = 1 + alpha * a
+    b1 = -2 * cosW0
+    b2 = 1 - alpha * a
+    a0 = 1 + alpha / a
+    a1 = -2 * cosW0
+    a2 = 1 - alpha / a
+  } else {
+    const alpha = (sinW0 / 2) * Math.SQRT2
+    const twoSqrtAAlpha = 2 * Math.sqrt(a) * alpha
+    if (type === 'lowshelf') {
+      b0 = a * (a + 1 - (a - 1) * cosW0 + twoSqrtAAlpha)
+      b1 = 2 * a * (a - 1 - (a + 1) * cosW0)
+      b2 = a * (a + 1 - (a - 1) * cosW0 - twoSqrtAAlpha)
+      a0 = a + 1 + (a - 1) * cosW0 + twoSqrtAAlpha
+      a1 = -2 * (a - 1 + (a + 1) * cosW0)
+      a2 = a + 1 + (a - 1) * cosW0 - twoSqrtAAlpha
+    } else {
+      b0 = a * (a + 1 + (a - 1) * cosW0 + twoSqrtAAlpha)
+      b1 = -2 * a * (a - 1 + (a + 1) * cosW0)
+      b2 = a * (a + 1 + (a - 1) * cosW0 - twoSqrtAAlpha)
+      a0 = a + 1 - (a - 1) * cosW0 + twoSqrtAAlpha
+      a1 = 2 * (a - 1 - (a + 1) * cosW0)
+      a2 = a + 1 - (a - 1) * cosW0 - twoSqrtAAlpha
+    }
+  }
+  applyBiquadCoeffsInPlace(samples, b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
+}
+
 let cachedWasmBytes: ArrayBuffer | undefined
 
 /** Load the compiled `tone_synth.wasm` binary once for offline Node rendering. */
@@ -520,13 +615,53 @@ export async function renderTrackWindow(
       const count = blockEnd - frame
       const out = synth.render(count)
       for (let i = 0; i < count; i++) {
-        const l = (out.left[i] ?? 0) * panL
-        const r = (out.right[i] ?? 0) * panR
-        stemL[frame + i] = l
-        stemR[frame + i] = r
-        mixL[frame + i] = (mixL[frame + i] ?? 0) + l * masterGain
-        mixR[frame + i] = (mixR[frame + i] ?? 0) + r * masterGain
+        stemL[frame + i] = (out.left[i] ?? 0) * panL
+        stemR[frame + i] = (out.right[i] ?? 0) * panR
       }
+    }
+
+    for (const insert of partRig.channel.inserts ?? []) {
+      if (insert.type === 'highpass' || insert.type === 'lowpass') {
+        const q = insert.Q ?? Math.SQRT1_2
+        applyBiquadInPlace(stemL, insert.type, insert.frequency, q, sampleRate)
+        applyBiquadInPlace(stemR, insert.type, insert.frequency, q, sampleRate)
+      }
+    }
+
+    const eq = partRig.channel.eq
+    if (eq !== undefined) {
+      if (eq.lowDb !== undefined) {
+        applyEqBandInPlace(stemL, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
+        applyEqBandInPlace(stemR, 'lowshelf', 80, eq.lowDb, 0.707, sampleRate)
+      }
+      if (eq.midDb !== undefined) {
+        const midHz = eq.midHz ?? 1000
+        applyEqBandInPlace(stemL, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
+        applyEqBandInPlace(stemR, 'peaking', midHz, eq.midDb, 1.0, sampleRate)
+      }
+      if (eq.highDb !== undefined) {
+        applyEqBandInPlace(
+          stemL,
+          'highshelf',
+          10000,
+          eq.highDb,
+          0.707,
+          sampleRate
+        )
+        applyEqBandInPlace(
+          stemR,
+          'highshelf',
+          10000,
+          eq.highDb,
+          0.707,
+          sampleRate
+        )
+      }
+    }
+
+    for (let i = 0; i < totalFrames; i++) {
+      mixL[i] = (mixL[i] ?? 0) + (stemL[i] ?? 0) * masterGain
+      mixR[i] = (mixR[i] ?? 0) + (stemR[i] ?? 0) * masterGain
     }
 
     stemReports.push({
