@@ -1,5 +1,25 @@
 # @heygrady/tone-session
 
+## 1.5.0
+
+### Minor Changes
+
+- 6114ce4: - Add sample-accurate AudioWorklet note scheduling (`at`/`currentFrame` sub-quantum splitting), smooth in-Rust `turn()` parameter ramping (`synth_set_param_ramp`), and `highpass`/`sub` DSP parity in `@heygrady/tone-rack-wasm` (21.3 KB / 7.0 KB gz), plus matching bass `pitchEnv` presets in `@heygrady/tone-rack`.
+  - Add true overlapping Dual-Deck `createDeckMixer` (`PLAYING_A -> CUED_B -> CROSSFADING -> PLAYING_B`) and lazily latched `<DualDeckSoundtrack>` (`dualDeck={true}` on `<DjSoundtrack>`) locked to `ArrangementCueSheet.mixOutStartBar`, with dynamic genre packs and `masterProfile.ceilingDb`/`limiter` support.
+  - Upgrade Synthwave's 8 legacy forms onto the 13-role architecture (`pre-chorus`, modulating `bridge`, `solo`, `overture`/`reprise`/`coda`), implement audible `stop-time` and `final-chorus-lift` moments, and add lossless `.txt` round-tripping for `moment`, `harmonicPush`, `preDropRoll`, `keyShift`, and `modeShift`.
+- 6114ce4: Add genre-specific procedural `effects` profiles (`disco-sweep` for French Disco and `prog-wash` for Space Prog alongside `riser-fx`), wire true SSL unconditional solo-overrides-mute and `soloSafe` aux channel support in `Channel`, and mark `RigConsole`'s delay return `soloSafe` with SSL `subMute` parity for split effects.
+- 6114ce4: Add genre-native song forms for French Disco (`disco-groove`, `french-filter`, `disco-anthem`) and Space Prog (`prog-suite`, `floyd-ballad`, `space-odyssey`), expand `SECTION_ROLES` to 13 semantic roles with `sectionRoleCategory`, add section-level harmonic modulation (`keyShift` / `modeShift`) via `effectiveSectionKey`, and wire solo/reprise/bridge/coda mix automation and live Studio timeline & modulation displays.
+
+### Patch Changes
+
+- Updated dependencies [6114ce4]
+- Updated dependencies [6114ce4]
+- Updated dependencies [6114ce4]
+  - @heygrady/tone-mixer@1.3.0
+  - @heygrady/tone-rack@1.3.0
+  - @heygrady/tone-song@1.3.0
+  - @heygrady/tone-dj@0.3.0
+
 ## 1.4.0
 
 ### Minor Changes
