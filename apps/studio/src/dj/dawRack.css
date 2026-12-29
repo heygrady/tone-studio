@@ -58,18 +58,8 @@
   padding: 16px 18px;
   border-radius: 12px;
   background: linear-gradient(180deg, #110e20 0%, #0b0916 100%);
-  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.daw-panel.active {
-  border-color: color-mix(in srgb, #2df0c8 55%, var(--line));
-  box-shadow:
-    inset 0 1px 0 rgba(45, 240, 200, 0.12),
-    0 0 18px rgba(45, 240, 200, 0.08);
 }
 
 .daw-panel-head {
@@ -606,12 +596,42 @@
   background: color-mix(in srgb, #c084fc 16%, #0a0816);
 }
 
-.daw-step.now {
-  border-color: #fde68a;
-  box-shadow: 0 0 8px rgba(253, 230, 138, 0.45);
+/* Single-attribute step playhead (1 DOM write per 16th note, zero per-cell reactive effects) */
+.daw-rack[data-step='0'] .daw-step[data-s='0'],
+.daw-rack[data-step='1'] .daw-step[data-s='1'],
+.daw-rack[data-step='2'] .daw-step[data-s='2'],
+.daw-rack[data-step='3'] .daw-step[data-s='3'],
+.daw-rack[data-step='4'] .daw-step[data-s='4'],
+.daw-rack[data-step='5'] .daw-step[data-s='5'],
+.daw-rack[data-step='6'] .daw-step[data-s='6'],
+.daw-rack[data-step='7'] .daw-step[data-s='7'],
+.daw-rack[data-step='8'] .daw-step[data-s='8'],
+.daw-rack[data-step='9'] .daw-step[data-s='9'],
+.daw-rack[data-step='10'] .daw-step[data-s='10'],
+.daw-rack[data-step='11'] .daw-step[data-s='11'],
+.daw-rack[data-step='12'] .daw-step[data-s='12'],
+.daw-rack[data-step='13'] .daw-step[data-s='13'],
+.daw-rack[data-step='14'] .daw-step[data-s='14'],
+.daw-rack[data-step='15'] .daw-step[data-s='15'] {
+  border-color: color-mix(in srgb, #fde68a 75%, transparent);
 }
 
-.daw-step.now.hit:not(.thinned) {
+.daw-rack[data-step='0'] .daw-step[data-s='0'].hit:not(.thinned),
+.daw-rack[data-step='1'] .daw-step[data-s='1'].hit:not(.thinned),
+.daw-rack[data-step='2'] .daw-step[data-s='2'].hit:not(.thinned),
+.daw-rack[data-step='3'] .daw-step[data-s='3'].hit:not(.thinned),
+.daw-rack[data-step='4'] .daw-step[data-s='4'].hit:not(.thinned),
+.daw-rack[data-step='5'] .daw-step[data-s='5'].hit:not(.thinned),
+.daw-rack[data-step='6'] .daw-step[data-s='6'].hit:not(.thinned),
+.daw-rack[data-step='7'] .daw-step[data-s='7'].hit:not(.thinned),
+.daw-rack[data-step='8'] .daw-step[data-s='8'].hit:not(.thinned),
+.daw-rack[data-step='9'] .daw-step[data-s='9'].hit:not(.thinned),
+.daw-rack[data-step='10'] .daw-step[data-s='10'].hit:not(.thinned),
+.daw-rack[data-step='11'] .daw-step[data-s='11'].hit:not(.thinned),
+.daw-rack[data-step='12'] .daw-step[data-s='12'].hit:not(.thinned),
+.daw-rack[data-step='13'] .daw-step[data-s='13'].hit:not(.thinned),
+.daw-rack[data-step='14'] .daw-step[data-s='14'].hit:not(.thinned),
+.daw-rack[data-step='15'] .daw-step[data-s='15'].hit:not(.thinned) {
   background: linear-gradient(180deg, #2df0c8 0%, #ff3b9a 100%);
   color: #07060f;
 }
@@ -1155,11 +1175,6 @@
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   background: rgba(20, 23, 35, 0.72);
-  transition: border-color 120ms ease;
-}
-
-.console-channel.lit {
-  border-color: rgba(255, 92, 168, 0.38);
 }
 
 .console-master {

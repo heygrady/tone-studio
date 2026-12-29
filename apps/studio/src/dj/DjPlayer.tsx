@@ -84,9 +84,28 @@ export function DjPlayer(): JSX.Element {
   const [activeParts, setActiveParts] = createSignal<ReadonlySet<string>>(
     new Set()
   )
-  const [activeNotes, setActiveNotes] = createSignal<
-    Readonly<Record<string, ReadonlySet<number>>>
-  >({})
+  // Per-part note signals so a hit on one part (e.g. drums) never re-runs
+  // keyboard or pad reactivity on any other instrument.
+  const partNoteSignals = new Map<
+    string,
+    {
+      readonly get: () => ReadonlySet<number>
+      readonly set: (
+        updater: (prev: ReadonlySet<number>) => ReadonlySet<number>
+      ) => void
+    }
+  >()
+  const getPartNoteSignal = (part: string) => {
+    let entry = partNoteSignals.get(part)
+    if (entry === undefined) {
+      const [get, set] = createSignal<ReadonlySet<number>>(new Set())
+      entry = { get, set }
+      partNoteSignals.set(part, entry)
+    }
+    return entry
+  }
+  const readPartNotes = (part: string): ReadonlySet<number> =>
+    getPartNoteSignal(part).get()
   const [activePlan, setActivePlan] = createSignal<BarInspection | undefined>(
     undefined
   )
@@ -190,29 +209,28 @@ export function DjPlayer(): JSX.Element {
     void startAudio().then(refreshAudioState)
   }
 
-  // Persist DJ session continuously so HMR, Vite full reloads, and dev server
-  // restarts always resume seamlessly on the same track and mix state.
+  // Persist DJ session only when transport/track/mix preferences actually change
+  // (avoiding per-bar sessionStorage writes while playing).
+  const persistedSessionKey = createMemo(() => {
+    const snap = snapshot()
+    return JSON.stringify({
+      playing: playing(),
+      station: snap?.station.id ?? stationId(),
+      seed: initial.seed,
+      bars: snap?.barsPerTrack ?? barsPerTrack(),
+      track: snap?.current.index ?? initial.track,
+      drift: snap?.autoRotate.enabled ?? initial.drift,
+      volume: volume(),
+      engineMode: engineMode(),
+      visualSync: visualSync(),
+      mutedParts: [...mutedParts()],
+      soloPart: soloPart(),
+    })
+  })
   createEffect(
+    () => persistedSessionKey(),
     () => {
-      const snap = snapshot()
-      return {
-        playing: playing(),
-        station: snap?.station.id ?? stationId(),
-        bars: snap?.barsPerTrack ?? barsPerTrack(),
-        track: snap?.current.index ?? initial.track,
-        drift: snap?.autoRotate.enabled ?? initial.drift,
-        volume: volume(),
-        engineMode: engineMode(),
-        visualSync: visualSync(),
-        mutedParts: [...mutedParts()],
-        soloPart: soloPart(),
-      }
-    },
-    (state) => {
-      saveDjSessionState({
-        ...state,
-        seed: initial.seed,
-      })
+      persistCurrentState()
     }
   )
 
@@ -345,7 +363,6 @@ export function DjPlayer(): JSX.Element {
         setActiveStep(-1)
         return
       }
-      let rafId = 0
       const tick = () => {
         const snap = untrack(snapshot)
         const tempo = snap?.current.tempo ?? 110
@@ -360,10 +377,10 @@ export function DjPlayer(): JSX.Element {
           )
           setActiveStep((prev) => (prev === step ? prev : step))
         }
-        rafId = requestAnimationFrame(tick)
       }
-      rafId = requestAnimationFrame(tick)
-      onCleanup(() => cancelAnimationFrame(rafId))
+      tick()
+      const timer = setInterval(tick, 50)
+      onCleanup(() => clearInterval(timer))
     }
   )
 
@@ -469,12 +486,12 @@ export function DjPlayer(): JSX.Element {
       clearTimeout(existing)
       noteTimers.delete(key)
     }
-    setActiveNotes((prev) => {
-      const current = prev[part]
-      if (current === undefined || !current.has(note)) return prev
+    const { set: setPartNotes } = getPartNoteSignal(part)
+    setPartNotes((current) => {
+      if (!current.has(note)) return current
       const nextSet = new Set(current)
       nextSet.delete(note)
-      return { ...prev, [part]: nextSet }
+      return nextSet
     })
   }
 
@@ -509,12 +526,12 @@ export function DjPlayer(): JSX.Element {
     const noteKey = `${part}:${midi.note}`
     const existingNoteTimer = noteTimers.get(noteKey)
     if (existingNoteTimer !== undefined) clearTimeout(existingNoteTimer)
-    setActiveNotes((prev) => {
-      const current = prev[part]
-      if (current !== undefined && current.has(midi.note)) return prev
+    const { set: setPartNotes } = getPartNoteSignal(part)
+    setPartNotes((current) => {
+      if (current.has(midi.note)) return current
       const nextSet = new Set(current)
       nextSet.add(midi.note)
-      return { ...prev, [part]: nextSet }
+      return nextSet
     })
     const autoMs = part === 'drums' ? DRUM_NOTE_DECAY_MS : SYNTH_NOTE_DECAY_MS
     noteTimers.set(
@@ -688,11 +705,10 @@ export function DjPlayer(): JSX.Element {
         engineMode={engineMode()}
         wasmStatus={wasmStatus()}
         activeParts={activeParts()}
-        activeNotes={activeNotes()}
+        getPartNotes={readPartNotes}
         snapshot={snapshot()}
         plan={activePlan()}
         spotlight={spotlight()}
-        moods={displayMoods()}
         activeStep={activeStep()}
       />
 

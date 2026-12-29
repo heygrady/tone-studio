@@ -14,7 +14,6 @@ import type {
   LayerTrack,
   MixSpotlight,
   Rig,
-  SoundMoods,
 } from '@heygrady/tone-session'
 import type { BarInspection } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
@@ -36,11 +35,10 @@ export interface DawRackProps {
   readonly engineMode: DjEngineMode
   readonly wasmStatus: 'idle' | 'loading' | 'ready' | 'unavailable'
   readonly activeParts: ReadonlySet<string>
-  readonly activeNotes: Readonly<Record<string, ReadonlySet<number>>>
+  readonly getPartNotes: (part: string) => ReadonlySet<number> | undefined
   readonly snapshot?: DjSnapshot | undefined
   readonly plan?: BarInspection | undefined
   readonly spotlight?: MixSpotlight | undefined
-  readonly moods?: SoundMoods | undefined
   readonly activeStep?: number | undefined
 }
 
@@ -92,6 +90,22 @@ const MASTER_CHAIN = [
 
 const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i])
+
+const sameRange = (
+  a: { readonly low: number; readonly high: number },
+  b: { readonly low: number; readonly high: number }
+): boolean => a.low === b.low && a.high === b.high
+
+const sameInserts = (
+  a: readonly ChannelInsert[],
+  b: readonly ChannelInsert[]
+): boolean =>
+  a.length === b.length &&
+  a.every((ins, i) => {
+    const other = b[i]
+    if (other === undefined || ins.type !== other.type) return false
+    return formatInsert(ins) === formatInsert(other)
+  })
 
 function formatInsert(insert: ChannelInsert): string {
   switch (insert.type) {
@@ -187,11 +201,9 @@ function RotaryKnob(props: {
   )
 }
 
-/** 16-step pattern blueprint grid with fixed-height row slots so bar/fill switches never jump. */
+/** 16-step pattern blueprint grid with fixed-height row slots; playhead is driven by a single parent `data-step` attribute. */
 function PatternBlueprint(props: {
   readonly rows: readonly PatternRowView[]
-  readonly activeStep: number
-  readonly playing: boolean
   readonly isDrums: boolean
 }): JSX.Element {
   return (
@@ -211,6 +223,7 @@ function PatternBlueprint(props: {
               <For each={row.steps}>
                 {(cell) => (
                   <span
+                    data-s={cell.step}
                     class={{
                       'daw-step': true,
                       tall: cell.resolvedNote !== undefined,
@@ -221,7 +234,6 @@ function PatternBlueprint(props: {
                       accent: cell.loud === 'accent',
                       soft: cell.loud === 'soft',
                       thinned: cell.thinned,
-                      now: props.playing && props.activeStep === cell.step,
                     }}
                     title={
                       cell.thinned
@@ -251,7 +263,6 @@ function PartGenerationPanel(props: {
   readonly gen: PartGenerationState
   readonly activeNotes: ReadonlySet<number> | undefined
   readonly transpose: number
-  readonly activeStep: number
   readonly playing: boolean
 }): JSX.Element {
   const soundingLabels = createMemo(() => {
@@ -509,12 +520,7 @@ function PartGenerationPanel(props: {
           </div>
         }
       >
-        <PatternBlueprint
-          rows={props.gen.stepRows}
-          activeStep={props.activeStep}
-          playing={props.playing}
-          isDrums={isDrums()}
-        />
+        <PatternBlueprint rows={props.gen.stepRows} isDrums={isDrums()} />
       </Show>
 
       <div class="daw-gen-pitch-row dj-mono">
@@ -836,169 +842,155 @@ function InstrumentPanel(props: {
   readonly engineMode: DjEngineMode
   readonly wasmStatus: DawRackProps['wasmStatus']
   readonly activeParts: ReadonlySet<string>
-  readonly activeNotes: Readonly<Record<string, ReadonlySet<number>>>
+  readonly getPartNotes: (part: string) => ReadonlySet<number> | undefined
   readonly snapshot?: DjSnapshot | undefined
   readonly plan?: BarInspection | undefined
   readonly spotlight?: MixSpotlight | undefined
-  readonly moods?: SoundMoods | undefined
-  readonly activeStep: number
 }): JSX.Element {
   const mod = createMemo(() => lookupModule(props.rig, props.moduleId))
+  const hasMod = createMemo(() => mod() !== undefined)
+  // Memoize structural primitives so MixEngineer's per-beat knob/level
+  // updates never tear down MiniKeyboard keys or recompute generation state.
+  const role = createMemo(() => mod()?.role ?? 'bass')
+  const label = createMemo(() => mod()?.label ?? '')
+  const profile = createMemo(() => mod()?.spec.profile ?? '')
+  const transpose = createMemo(() => mod()?.transpose ?? 0)
+  const isLit = createMemo(() => props.playing && props.activeParts.has(role()))
+  const partNotes = createMemo(() => props.getPartNotes(role()))
+  const engine = createMemo(() =>
+    describeEngine(profile(), props.engineMode, props.wasmStatus)
+  )
+  const kbdRange = createMemo(
+    () => keyboardRangeForProfile(profile(), transpose()),
+    { equals: sameRange }
+  )
+  const panPct = createMemo(
+    () =>
+      ((Math.max(-1, Math.min(1, mod()?.spec.channel.pan ?? 0)) + 1) / 2) * 100
+  )
+  const inserts = createMemo(() => mod()?.spec.channel.inserts ?? [], {
+    equals: sameInserts,
+  })
+  const generation = createMemo<PartGenerationState | undefined>(() => {
+    const snap = props.snapshot
+    if (snap === undefined) return undefined
+    return resolvePartGeneration({
+      role: role(),
+      transpose: transpose(),
+      snapshot: snap,
+      plan: props.plan,
+      spotlight: props.spotlight,
+    })
+  })
 
   return (
-    <Show when={mod()}>
-      {(entry) => {
-        const isLit = () => props.playing && props.activeParts.has(entry().role)
-        const engine = createMemo(() =>
-          describeEngine(
-            entry().spec.profile,
-            props.engineMode,
-            props.wasmStatus
-          )
-        )
-        const kbdRange = createMemo(() =>
-          keyboardRangeForProfile(entry().spec.profile, entry().transpose)
-        )
-        const panPct = createMemo(
-          () =>
-            ((Math.max(-1, Math.min(1, entry().spec.channel.pan)) + 1) / 2) *
-            100
-        )
-        const inserts = createMemo(() => entry().spec.channel.inserts ?? [])
-        const generation = createMemo<PartGenerationState | undefined>(() => {
-          const snap = props.snapshot
-          if (snap === undefined) return undefined
-          return resolvePartGeneration({
-            role: entry().role,
-            transpose: entry().transpose,
-            snapshot: snap,
-            plan: props.plan,
-            spotlight: props.spotlight,
-            liveMoods: props.moods ?? {
-              energy: 0.6,
-              brightness: 0.55,
-              space: 0.65,
-            },
-          })
-        })
+    <Show when={hasMod()}>
+      <article class="daw-panel">
+        <header class="daw-panel-head">
+          <div class="daw-panel-title-wrap">
+            <span class={{ 'daw-led': true, on: isLit() }} />
+            <h3 class="daw-panel-part">{label()}</h3>
+            <span class="daw-panel-profile dj-mono">{profile()}</span>
+          </div>
+          <span
+            class={{
+              'daw-engine-badge': true,
+              'dj-mono': true,
+              wasm: engine().kind === 'wasm',
+              bbd: engine().kind === 'bbd',
+            }}
+          >
+            {engine().label}
+          </span>
+        </header>
 
-        return (
-          <article class={{ 'daw-panel': true, active: isLit() }}>
-            <header class="daw-panel-head">
-              <div class="daw-panel-title-wrap">
-                <span class={{ 'daw-led': true, on: isLit() }} />
-                <h3 class="daw-panel-part">{entry().label}</h3>
-                <span class="daw-panel-profile dj-mono">
-                  {entry().spec.profile}
-                </span>
-              </div>
-              <span
-                class={{
-                  'daw-engine-badge': true,
-                  'dj-mono': true,
-                  wasm: engine().kind === 'wasm',
-                  bbd: engine().kind === 'bbd',
-                }}
-              >
-                {engine().label}
-              </span>
-            </header>
+        <div class="daw-knobs-strip">
+          <div class="daw-knobs-line" aria-hidden="true" />
+          <For each={KNOB_NAMES}>
+            {(knob) => (
+              <RotaryKnob label={knob} value={mod()?.spec.knobs[knob] ?? 0} />
+            )}
+          </For>
+        </div>
 
-            <div class="daw-knobs-strip">
-              <div class="daw-knobs-line" aria-hidden="true" />
-              <For each={KNOB_NAMES}>
-                {(knob) => (
-                  <RotaryKnob label={knob} value={entry().spec.knobs[knob]} />
-                )}
-              </For>
+        <Show when={generation()}>
+          {(gen) => (
+            <PartGenerationPanel
+              gen={gen()}
+              activeNotes={partNotes()}
+              transpose={transpose()}
+              playing={props.playing}
+            />
+          )}
+        </Show>
+
+        <Show
+          when={role() === 'drums'}
+          fallback={
+            <MiniKeyboard
+              low={kbdRange().low}
+              high={kbdRange().high}
+              activeNotes={partNotes()}
+              transpose={transpose()}
+              composerRange={generation()?.composerRange}
+              harmonicGuide={generation()?.harmonicGuide}
+              playing={props.playing}
+            />
+          }
+        >
+          <DrumPads activeNotes={partNotes()} playing={props.playing} />
+        </Show>
+
+        <footer class="daw-channel">
+          <div class="daw-channel-stats dj-mono">
+            <div class="daw-stat">
+              <span>Level</span>
+              <strong>
+                {formatDb(mod()?.spec.channel.level ?? -Infinity)}
+              </strong>
             </div>
+            <div class="daw-stat daw-pan-stat">
+              <span>Pan</span>
+              <div
+                class="daw-pan-bar"
+                title={`Pan ${(mod()?.spec.channel.pan ?? 0).toFixed(2)}`}
+              >
+                <i class="daw-pan-center" />
+                <i class="daw-pan-thumb" style={{ left: `${panPct()}%` }} />
+              </div>
+            </div>
+            <div class="daw-stat">
+              <span>Duck</span>
+              <strong>{formatDuck(mod()?.spec.channel.duck ?? 0)}</strong>
+            </div>
+            <div class="daw-stat">
+              <span>Rev</span>
+              <strong>{formatSend(mod()?.spec.channel.sends.reverb)}</strong>
+            </div>
+            <div class="daw-stat">
+              <span>Dly</span>
+              <strong>{formatSend(mod()?.spec.channel.sends.delay)}</strong>
+            </div>
+          </div>
 
-            <Show when={generation()}>
-              {(gen) => (
-                <PartGenerationPanel
-                  gen={gen()}
-                  activeNotes={props.activeNotes[entry().role]}
-                  transpose={entry().transpose}
-                  activeStep={props.activeStep}
-                  playing={props.playing}
-                />
-              )}
-            </Show>
-
+          <div class="daw-inserts">
             <Show
-              when={entry().role === 'drums'}
+              when={inserts().length > 0}
               fallback={
-                <MiniKeyboard
-                  low={kbdRange().low}
-                  high={kbdRange().high}
-                  activeNotes={props.activeNotes[entry().role]}
-                  transpose={entry().transpose}
-                  composerRange={generation()?.composerRange}
-                  harmonicGuide={generation()?.harmonicGuide}
-                  playing={props.playing}
-                />
+                <span class="daw-pedal-empty dj-mono">
+                  Direct (no FX inserts)
+                </span>
               }
             >
-              <DrumPads
-                activeNotes={props.activeNotes[entry().role]}
-                playing={props.playing}
-              />
+              <For each={inserts()}>
+                {(ins) => (
+                  <span class="daw-pedal dj-mono">{formatInsert(ins)}</span>
+                )}
+              </For>
             </Show>
-
-            <footer class="daw-channel">
-              <div class="daw-channel-stats dj-mono">
-                <div class="daw-stat">
-                  <span>Level</span>
-                  <strong>{formatDb(entry().spec.channel.level)}</strong>
-                </div>
-                <div class="daw-stat daw-pan-stat">
-                  <span>Pan</span>
-                  <div
-                    class="daw-pan-bar"
-                    title={`Pan ${entry().spec.channel.pan.toFixed(2)}`}
-                  >
-                    <i class="daw-pan-center" />
-                    <i class="daw-pan-thumb" style={{ left: `${panPct()}%` }} />
-                  </div>
-                </div>
-                <div class="daw-stat">
-                  <span>Duck</span>
-                  <strong>{formatDuck(entry().spec.channel.duck)}</strong>
-                </div>
-                <div class="daw-stat">
-                  <span>Rev</span>
-                  <strong>
-                    {formatSend(entry().spec.channel.sends.reverb)}
-                  </strong>
-                </div>
-                <div class="daw-stat">
-                  <span>Dly</span>
-                  <strong>
-                    {formatSend(entry().spec.channel.sends.delay)}
-                  </strong>
-                </div>
-              </div>
-
-              <div class="daw-inserts">
-                <Show
-                  when={inserts().length > 0}
-                  fallback={
-                    <span class="daw-pedal-empty dj-mono">
-                      Direct (no FX inserts)
-                    </span>
-                  }
-                >
-                  <For each={inserts()}>
-                    {(ins) => (
-                      <span class="daw-pedal dj-mono">{formatInsert(ins)}</span>
-                    )}
-                  </For>
-                </Show>
-              </div>
-            </footer>
-          </article>
-        )
-      }}
+          </div>
+        </footer>
+      </article>
     </Show>
   )
 }
@@ -1024,7 +1016,11 @@ export function DawRack(props: DawRackProps): JSX.Element {
   )
 
   return (
-    <section class="daw-rack" aria-label="Modular DAW rack">
+    <section
+      class="daw-rack"
+      data-step={props.playing ? (props.activeStep ?? -1) : -1}
+      aria-label="Modular DAW rack"
+    >
       <div class="daw-rack-header">
         <div>
           <h2 class="daw-rack-title">Modular DAW Rack</h2>
@@ -1050,12 +1046,10 @@ export function DawRack(props: DawRackProps): JSX.Element {
               engineMode={props.engineMode}
               wasmStatus={props.wasmStatus}
               activeParts={props.activeParts}
-              activeNotes={props.activeNotes}
+              getPartNotes={props.getPartNotes}
               snapshot={props.snapshot}
               plan={props.plan}
               spotlight={props.spotlight}
-              moods={props.moods}
-              activeStep={props.activeStep ?? -1}
             />
           )}
         </For>

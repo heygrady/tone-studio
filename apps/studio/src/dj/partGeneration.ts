@@ -5,7 +5,7 @@ import {
   type Part,
   STEPS_PER_BAR,
 } from '@heygrady/tone-midi'
-import type { MixSpotlight, SoundMoods } from '@heygrady/tone-session'
+import type { MixSpotlight } from '@heygrady/tone-session'
 import {
   backbeatDelayForStyle,
   chordStrumForStyle,
@@ -785,9 +785,8 @@ export function resolvePartGeneration(input: {
   readonly snapshot: DjSnapshot
   readonly plan?: BarInspection | undefined
   readonly spotlight?: MixSpotlight | undefined
-  readonly liveMoods: SoundMoods
 }): PartGenerationState {
-  const { role, snapshot, plan, spotlight, liveMoods } = input
+  const { role, snapshot, plan, spotlight } = input
   const transpose = input.transpose ?? 0
   const sheet = snapshot.current.sheet
   const { section, barInSection } = resolveSection(
@@ -1286,7 +1285,7 @@ export function resolvePartGeneration(input: {
         title: 'Phrase cadence bar boosts lead ping-pong delay send',
         tone: 'pink',
       })
-    } else if (liveMoods.energy >= 0.65) {
+    } else if (composerMoods.energy >= 0.65) {
       directives.push({
         label: 'CHORUS LIFT',
         title: 'High energy lifts lead presence and tone',
