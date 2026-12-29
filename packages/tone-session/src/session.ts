@@ -225,6 +225,34 @@ const LayerTrackSchema = v.strictObject({
 /** An extra role-based instrument layer routed from a musical part. */
 export type LayerTrack = v.InferOutput<typeof LayerTrackSchema>
 
+const MasterCompressorSchema = v.strictObject({
+  thresholdDb: between(-60, 0),
+  ratio: between(1, 20),
+  attackSec: between(0.001, 1),
+  releaseSec: between(0.01, 2),
+})
+
+const MasterProfileSchema = v.strictObject({
+  tapeDrive: v.optional(between(0, 1)),
+  warmthLowpassHz: v.optional(v.nullable(between(1000, 22_000))),
+  compressor: v.optional(v.nullable(MasterCompressorSchema)),
+  reverbHighpassHz: v.optional(between(20, 1000)),
+  ceilingDb: v.optional(between(-12, 0)),
+})
+
+/** Per-rig mastering bus profile overriding synthwave defaults for new genres. */
+export type MasterProfile = v.InferOutput<typeof MasterProfileSchema>
+
+const MixPolicySchema = v.strictObject({
+  allowBuildHpfSweep: v.optional(v.boolean()),
+  allowTransitionFx: v.optional(v.boolean()),
+  dryBass: v.optional(v.boolean()),
+  counterPanArp: v.optional(v.boolean()),
+})
+
+/** Per-rig mix-automation and Timbral DNA policy flags. */
+export type MixPolicy = v.InferOutput<typeof MixPolicySchema>
+
 const RigSchema = v.strictObject({
   parts: v.strictObject({
     drums: v.optional(DrumsSchema),
@@ -239,6 +267,10 @@ const RigSchema = v.strictObject({
   groups: v.optional(v.record(v.string(), v.strictObject({ level })), {}),
   returns: v.optional(ReturnsSchema, {}),
   master: v.optional(v.strictObject({ level }), {}),
+  /** Optional genre-specific master bus voicing (defaults to calibrated synthwave profile). */
+  masterProfile: v.optional(MasterProfileSchema),
+  /** Optional mix-engineer & Timbral DNA policy overrides (defaults to synthwave policies). */
+  mixPolicy: v.optional(MixPolicySchema),
 })
 
 const mood = between(0, 1)

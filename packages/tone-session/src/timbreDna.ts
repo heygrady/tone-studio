@@ -85,9 +85,11 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
 
     // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28),
     // counter-pan arp onto the opposite side (0.46..0.64), and gently counter-stage
-    // chords (±0.08) so melodic voices never crowd the same speaker.
+    // chords (±0.08) unless rig.mixPolicy opts out (`counterPanArp: false`).
+    const counterPanArp = rig.mixPolicy?.counterPanArp ?? true
+    const dryBass = rig.mixPolicy?.dryBass ?? true
     let nextPan = channel.pan
-    if (name === 'arp') {
+    if (name === 'arp' && counterPanArp) {
       const arpSide = leadStagePan < 0 ? 1 : -1
       const arpMag = clamp(
         Math.abs(channel.pan || 0.55) + jitter(0.12),
@@ -142,9 +144,9 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
         ...channel,
         ...(nextInserts !== undefined && { inserts: nextInserts }),
         pan: nextPan,
-        // Keep bass strictly bone-dry: never auto-synthesize plate/reverb sends.
+        // Keep bass bone-dry unless rig.mixPolicy opts out (`dryBass: false`).
         sends:
-          name === 'bass'
+          name === 'bass' && dryBass
             ? {}
             : {
                 ...(reverb !== undefined && {

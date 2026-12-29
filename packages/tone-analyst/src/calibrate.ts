@@ -1240,9 +1240,10 @@ export const STATION_REFERENCE_TARGETS: Readonly<
 
 /** Compare a rendered station report against its commercial reference targets. */
 export function compareStationToReference(
-  report: TrackWindowReport
+  report: TrackWindowReport,
+  customTarget?: StationReferenceTarget
 ): readonly string[] {
-  const ref = STATION_REFERENCE_TARGETS[report.station]
+  const ref = customTarget ?? STATION_REFERENCE_TARGETS[report.station]
   const notes: string[] = []
   if (report.loudness < ref.lufs[0]) {
     notes.push(`LUFS<${ref.lufs[0]}`)

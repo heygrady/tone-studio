@@ -772,18 +772,46 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
     </Show>
   )
 
+  const masterProfile = createMemo(() => props.rig.masterProfile)
+  const tapeDrive = createMemo(() => masterProfile()?.tapeDrive ?? 0.22)
+  const warmthLowpassHz = createMemo(() => {
+    const hz = masterProfile()?.warmthLowpassHz
+    if (hz === null) return 22_000
+    return hz ?? TAPE_WARMTH_HZ
+  })
+  const compressorSpec = createMemo(() => {
+    const comp = masterProfile()?.compressor
+    if (comp === null) {
+      return { threshold: 0, ratio: 1, attack: 0.02, release: 0.18 }
+    }
+    return {
+      threshold: comp?.thresholdDb ?? -14,
+      ratio: comp?.ratio ?? 2.5,
+      attack: comp?.attackSec ?? 0.02,
+      release: comp?.releaseSec ?? 0.18,
+    }
+  })
+  const reverbHighpassHz = createMemo(
+    () => masterProfile()?.reverbHighpassHz ?? REVERB_FROM
+  )
+
   return (
     <Console>
-      <Master level={props.rig.master.level} tapeDrive={0.22}>
-        <Compressor threshold={-14} ratio={2.5} attack={0.02} release={0.18}>
-          <Filter type="lowpass" frequency={TAPE_WARMTH_HZ} Q={0.5}>
+      <Master level={props.rig.master.level} tapeDrive={tapeDrive()}>
+        <Compressor
+          threshold={compressorSpec().threshold}
+          ratio={compressorSpec().ratio}
+          attack={compressorSpec().attack}
+          release={compressorSpec().release}
+        >
+          <Filter type="lowpass" frequency={warmthLowpassHz()} Q={0.5}>
             <MasterBusProvider>
               <Reverb
                 decay={untrack(() => props.rig.returns.reverb.decay)}
                 wet={1}
                 onReady={() => props.onReady?.()}
               >
-                <Filter type="highpass" frequency={REVERB_FROM}>
+                <Filter type="highpass" frequency={reverbHighpassHz()}>
                   <PreDelay seconds={0.032}>
                     <Return
                       name="reverb"
@@ -796,7 +824,7 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                 decay={untrack(() => props.rig.returns.plate?.decay ?? 1.1)}
                 wet={1}
               >
-                <Filter type="highpass" frequency={REVERB_FROM}>
+                <Filter type="highpass" frequency={reverbHighpassHz()}>
                   <PreDelay seconds={0.02}>
                     <Return
                       name="plate"
