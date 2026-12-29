@@ -274,4 +274,42 @@ describe('createDj', () => {
       expect(dj.skipNext().stationId).toBe('tron-grid')
     }
   })
+
+  it('varies phrase-locked track lengths deterministically when variableTrackLength is true', () => {
+    const fixed = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+    })
+    for (let i = 0; i < 8; i++) {
+      expect(fixed.snapshot().barsPerTrack).toBe(48)
+      fixed.skipNext()
+    }
+
+    const djA = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+      variableTrackLength: true,
+    })
+    const djB = createDj({
+      station: 'synthwave-fm',
+      seed: 'var-len-seed',
+      barsPerTrack: 48,
+      variableTrackLength: true,
+    })
+    const lengthsA: number[] = []
+    const lengthsB: number[] = []
+    for (let i = 0; i < 12; i++) {
+      const lenA = djA.snapshot().barsPerTrack
+      const lenB = djB.snapshot().barsPerTrack
+      expect([32, 40, 48, 56, 64]).toContain(lenA)
+      expect(lenA).toBe(lenB)
+      lengthsA.push(lenA)
+      lengthsB.push(lenB)
+      djA.skipNext()
+      djB.skipNext()
+    }
+    expect(new Set(lengthsA).size).toBeGreaterThanOrEqual(2)
+  })
 })

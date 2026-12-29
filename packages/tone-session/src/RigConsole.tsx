@@ -18,6 +18,9 @@ import {
   Console,
   ConsoleEq,
   type ConsoleEqSettings,
+  DeckIsolator,
+  type DeckState,
+  DEFAULT_DECK_STATE,
   Ducker,
   Group,
   Master,
@@ -358,6 +361,8 @@ export interface RigConsoleProps {
    * Rust/WASM `AudioWorklet` synths) without coupling `tone-session` to them.
    */
   synthFactory?: SynthInstrumentFactory | undefined
+  /** Optional live DJ deck isolator & Color FX state (3-band kill EQ + bipolar filter). */
+  deckState?: DeckState | undefined
   /** Called when the reverb has made its room. Until then it is silent. */
   onReady?: (() => void) | undefined
   children?: JSX.Element
@@ -808,6 +813,20 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
   const reverbHighpassHz = createMemo(
     () => masterProfile()?.reverbHighpassHz ?? REVERB_FROM
   )
+  const hasDeckIsolator = createOneWayLatch(() => props.deckState !== undefined)
+
+  const ProgramBus = () => (
+    <>
+      <For each={groupNames()}>
+        {(name) => (
+          <Group name={name} level={props.rig.groups[name]?.level}>
+            <Strips group={name} />
+          </Group>
+        )}
+      </For>
+      <Strips />
+    </>
+  )
 
   return (
     <Console>
@@ -867,14 +886,20 @@ export function RigConsole(props: RigConsoleProps): JSX.Element {
                   </Filter>
                 </Filter>
               </Channel>
-              <For each={groupNames()}>
-                {(name) => (
-                  <Group name={name} level={props.rig.groups[name]?.level}>
-                    <Strips group={name} />
-                  </Group>
-                )}
-              </For>
-              <Strips />
+              <Show when={hasDeckIsolator()} fallback={<ProgramBus />}>
+                <DeckIsolator
+                  low={props.deckState?.low ?? DEFAULT_DECK_STATE.low}
+                  mid={props.deckState?.mid ?? DEFAULT_DECK_STATE.mid}
+                  high={props.deckState?.high ?? DEFAULT_DECK_STATE.high}
+                  colorFilter={
+                    props.deckState?.colorFilter ??
+                    DEFAULT_DECK_STATE.colorFilter
+                  }
+                  gain={props.deckState?.gain ?? DEFAULT_DECK_STATE.gain}
+                >
+                  <ProgramBus />
+                </DeckIsolator>
+              </Show>
             </MasterBusProvider>
           </Filter>
         </Compressor>

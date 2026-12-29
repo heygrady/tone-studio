@@ -10,6 +10,11 @@ import {
 } from '@heygrady/tone-core/nodes'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
+  computeDeckTransition,
+  type DeckState,
+  DEFAULT_DECK_STATE,
+} from '@heygrady/tone-mixer'
+import {
   Clock,
   createPatchBay,
   createSequencer,
@@ -731,6 +736,49 @@ function SoundtrackRoom(props: {
       mixEngineer: props.mixEngineer,
     }).rig
   })
+
+  // Drive Pioneer DJM-style 3-band Linkwitz-Riley kill EQ & bipolar Color FX
+  // across track-to-track transition windows with zero reverb duplication.
+  let seenDeckTransition = false
+  const deckState = createMemo<DeckState | undefined>(() => {
+    const bar = mixStep() / STEPS_PER_BAR
+    const activePending = pending
+    const activeReleasing = releasing
+    if (activePending !== undefined && bar >= activePending.switchBar - 4) {
+      seenDeckTransition = true
+      const style = props.transitionStyle ?? activePending.style
+      const progress = Math.max(
+        0,
+        Math.min(1, (bar - (activePending.switchBar - 4)) / 4)
+      )
+      const { deckA } = computeDeckTransition(style, progress * 0.5)
+      return {
+        ...deckA,
+        gain: Math.max(0.45, deckA.gain),
+      }
+    }
+    if (
+      activeReleasing !== undefined &&
+      bar >= activeReleasing.releaseStartBar &&
+      bar < activeReleasing.releaseStartBar + 1
+    ) {
+      seenDeckTransition = true
+      const inProgress = Math.max(
+        0,
+        Math.min(1, bar - activeReleasing.releaseStartBar)
+      )
+      const { deckB } = computeDeckTransition(
+        activeReleasing.style,
+        0.5 + inProgress * 0.5
+      )
+      return {
+        ...deckB,
+        gain: Math.max(0.55, deckB.gain),
+      }
+    }
+    return seenDeckTransition ? DEFAULT_DECK_STATE : undefined
+  })
+
   createAudioEffect(
     () => ({
       rig: mixedRig(),
@@ -753,6 +801,7 @@ function SoundtrackRoom(props: {
       mutedParts={props.mutedParts}
       soloPart={props.soloPart}
       synthFactory={props.synthFactory}
+      deckState={deckState()}
       onReady={handleReady}
     />
   )

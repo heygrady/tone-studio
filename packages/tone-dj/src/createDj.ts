@@ -44,6 +44,8 @@ export interface DjTrack {
   readonly tempoDelta: number
   readonly arcStep: JourneyStep
   readonly transitionStyle: DjTransitionStyle
+  /** Chosen phrase-locked track length in bars when `variableTrackLength: true`. */
+  readonly targetBars?: number | undefined
 }
 
 export interface DjAutoRotateSnapshot {
@@ -132,6 +134,12 @@ export interface CreateDjOptions {
   seed?: string | number | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   barsPerTrack?: number | undefined
+  /**
+   * When `true`, deterministically choose phrase-locked track lengths (`32`, `40`,
+   * `48`, `56`, `64` bars — weighted around `barsPerTrack` and journey energy) per
+   * track so long sessions breathe organically. Default `false`.
+   */
+  variableTrackLength?: boolean | undefined
   /**
    * Automatically drift to a new station every `everyTracks` tracks (default `3`).
    * Disabled by default so game/planet stations stay locked unless opted in.
@@ -285,13 +293,36 @@ function cueInSheetForTransition(
   return sheet
 }
 
+const VARIABLE_BAR_BUCKETS = [32, 40, 48, 56, 64] as const
+
+/** Deterministically pick a phrase-locked track length weighted by `baseBars` and arc energy. */
+function pickVariableTrackBars(
+  baseBars: number,
+  arcStep: JourneyStep,
+  rng: Rng
+): number {
+  const energy = energyOf(arcStep)
+  const preferred: readonly number[] =
+    energy < 0.5 ? [32, 40, 48] : energy < 0.78 ? [40, 48, 56] : [48, 56, 64]
+  const minAllowed = Math.max(32, baseBars - 16)
+  const maxAllowed = Math.min(64, baseBars + 16)
+  const bounded = preferred.filter((b) => b >= minAllowed && b <= maxAllowed)
+  const pool =
+    bounded.length > 0
+      ? bounded
+      : VARIABLE_BAR_BUCKETS.filter((b) => b >= minAllowed && b <= maxAllowed)
+  const finalPool = pool.length > 0 ? pool : VARIABLE_BAR_BUCKETS
+  return finalPool[Math.floor(rng.next() * finalPool.length)] ?? 48
+}
+
 function generateTrack(
   index: number,
   baseSeed: string,
   station: DjStation,
   prev: DjTrack | undefined,
-  targetBars: number,
-  customPacks?: Readonly<Record<string, GenrePack>>
+  baseBarsPerTrack: number,
+  customPacks?: Readonly<Record<string, GenrePack>>,
+  variableTrackLength = false
 ): DjTrack {
   const trackSeed = `${baseSeed}-track-${index}`
   const rng = new Rng(trackSeed)
@@ -378,6 +409,14 @@ function generateTrack(
     customPacks?.[style] ??
     (style in PACKS ? PACKS[style as PackName] : outrunPack)
 
+  const targetBars = variableTrackLength
+    ? pickVariableTrackBars(
+        baseBarsPerTrack,
+        arcStep,
+        new Rng(`${trackSeed}-bars`)
+      )
+    : baseBarsPerTrack
+
   const { sheet: rawSheet } = assembleSongWithMotifs(
     pack,
     {
@@ -411,6 +450,7 @@ function generateTrack(
     tempoDelta,
     arcStep,
     transitionStyle,
+    ...(variableTrackLength ? { targetBars } : {}),
   }
 }
 
@@ -441,6 +481,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     stationMap[id] ?? DJ_STATIONS['synthwave-fm']
   const customPacks = options.packs
   const useNaturalCueOut = options.useNaturalCueOut === true
+  const variableTrackLength = options.variableTrackLength === true
 
   let stationId: DjStationId = options.station ?? 'synthwave-fm'
   let station: DjStation = getStation(stationId)
@@ -477,7 +518,11 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
   }
 
   const effectiveTrackBars = (track: DjTrack): number => {
-    if (!useNaturalCueOut) return barsPerTrack
+    const fallbackBars =
+      variableTrackLength && track.targetBars !== undefined
+        ? track.targetBars
+        : barsPerTrack
+    if (!useNaturalCueOut) return fallbackBars
     const maybeCue = (
       track.sheet as {
         readonly cueSheet?: { readonly mixOutStartBar?: number } | undefined
@@ -491,7 +536,7 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     ) {
       return Math.round(mixOutStart + HANDOFF_LEAD_BARS)
     }
-    return barsPerTrack
+    return fallbackBars
   }
 
   let trackIndex = 1
@@ -501,7 +546,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     station,
     undefined,
     barsPerTrack,
-    customPacks
+    customPacks,
+    variableTrackLength
   )
   let next: DjTrack = generateTrack(
     trackIndex + 1,
@@ -509,7 +555,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
     pickDeckBStation(),
     current,
     barsPerTrack,
-    customPacks
+    customPacks,
+    variableTrackLength
   )
   let currentBar = 0
   let trackStartBar = 0
@@ -553,7 +600,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
       pickDeckBStation(),
       current,
       barsPerTrack,
-      customPacks
+      customPacks,
+      variableTrackLength
     )
     trackStartBar = bar
     handoffTriggered = false
@@ -636,7 +684,8 @@ export function createDj(options: CreateDjOptions = {}): DjControl {
         pickDeckBStation(),
         current,
         barsPerTrack,
-        customPacks
+        customPacks,
+        variableTrackLength
       )
       if (pendingHandoff !== undefined) {
         pendingHandoff = { ...pendingHandoff, target: next }

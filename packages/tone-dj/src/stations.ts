@@ -74,7 +74,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'warmup',
         label: 'Sunset Warmup',
-        moods: { energy: 0.44, brightness: 0.5, space: 0.72 },
+        moods: { energy: 0.56, brightness: 0.54, space: 0.66 },
         tempoOffset: -4,
       },
       {
@@ -98,7 +98,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'cooldown',
         label: 'Velvet Cooldown',
-        moods: { energy: 0.48, brightness: 0.5, space: 0.74 },
+        moods: { energy: 0.54, brightness: 0.52, space: 0.7 },
         tempoOffset: -2,
       },
       {
@@ -133,7 +133,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'midnight',
         label: 'Midnight',
-        moods: { energy: 0.42, brightness: 0.44, space: 0.78 },
+        moods: { energy: 0.5, brightness: 0.46, space: 0.74 },
         tempoOffset: -4,
       },
       {
@@ -163,7 +163,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: '3am',
         label: '3 AM',
-        moods: { energy: 0.46, brightness: 0.4, space: 0.8 },
+        moods: { energy: 0.52, brightness: 0.44, space: 0.76 },
         tempoOffset: -4,
       },
     ],
@@ -173,7 +173,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'Tron Grid',
     description:
       'Hybrid orchestral-electronic journey with bowed strings, deep sub-drone, and cinematic brass.',
-    styles: ['grid', 'darksynth', 'ambient'],
+    styles: ['grid', 'darksynth', 'nightdrive'],
     rigs: ['tron', 'grid'],
     keys: [
       'C minor',
@@ -192,8 +192,8 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'boot',
         label: 'Boot Sequence',
-        moods: { energy: 0.36, brightness: 0.42, space: 0.82 },
-        tempoOffset: -8,
+        moods: { energy: 0.5, brightness: 0.46, space: 0.74 },
+        tempoOffset: -6,
       },
       {
         id: 'the-grid',
@@ -350,7 +350,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
     name: 'Solar Flare',
     description:
       'Radiant starlight synthwave with shimmering arps, soaring leads, and bright Lydian harmonies.',
-    styles: ['starlight', 'dreamwave', 'outrun'],
+    styles: ['starlight', 'outrun', 'nightdrive'],
     rigs: ['dreamwave', 'outrun'],
     keys: [
       'C major',
@@ -368,7 +368,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'dawn',
         label: 'Dawn',
-        moods: { energy: 0.46, brightness: 0.64, space: 0.72 },
+        moods: { energy: 0.56, brightness: 0.66, space: 0.68 },
         tempoOffset: -4,
       },
       {
@@ -398,7 +398,7 @@ export const DJ_STATIONS: Readonly<Record<DjStationId, DjStation>> = {
       {
         id: 'afterglow',
         label: 'Afterglow',
-        moods: { energy: 0.5, brightness: 0.62, space: 0.78 },
+        moods: { energy: 0.56, brightness: 0.64, space: 0.72 },
         tempoOffset: -4,
       },
     ],

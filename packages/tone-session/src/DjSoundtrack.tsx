@@ -57,6 +57,11 @@ export interface DjSoundtrackProps {
   readonly pack?: GenrePack | undefined
   /** Bars to play per track before automatic handoff to Deck B. Default `48`. */
   readonly barsPerTrack?: number | undefined
+  /**
+   * When `true`, deterministically vary each track's length across phrase-locked
+   * buckets (`32`, `40`, `48`, `56`, `64` bars) weighted by journey energy. Default `false`.
+   */
+  readonly variableTrackLength?: boolean | undefined
   /** Whether music is playing. Default `true`. */
   readonly playing?: boolean | undefined
   /** Output volume in dB. Default `0`. */
@@ -124,6 +129,9 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const initialStation = untrack(() => props.station)
   const initialSeed = untrack(() => props.seed ?? 'dj-session')
   const initialBars = untrack(() => props.barsPerTrack ?? 48)
+  const initialVariableLength = untrack(
+    () => props.variableTrackLength === true
+  )
   const initialTrack = untrack(() => Math.max(1, props.initialTrack ?? 1))
   const initialAutoRotate = untrack(() => {
     const raw = props.autoRotate
@@ -135,6 +143,7 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
     station: initialStation,
     seed: initialSeed,
     barsPerTrack: initialBars,
+    ...(initialVariableLength ? { variableTrackLength: true } : {}),
     // Keep autoRotate disabled during fast-forward so URL replays with
     // initialTrack > everyTracks always land on the exact requested station.
     ...(initialAutoRotate !== undefined && {
