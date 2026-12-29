@@ -1022,17 +1022,17 @@ export function resolvePartGeneration(input: {
         })()
       : undefined
 
-  // Build explicit "How notes are chosen" rigging pipeline stages.
+  // Build explicit 4-column "How notes are chosen" rigging telemetry stages.
   const riggingSteps: RiggingStage[] = []
   if (status === 'active') {
     if (role === 'drums') {
       riggingSteps.push({
         stage: 'Source',
         value: preDropRollActive
-          ? 'Build Pre-Drop Roll'
+          ? 'Pre-Drop Roll'
           : fillActiveNow && fillName !== undefined
-            ? `Fill "${fillName}"`
-            : `Pattern Bar ${patternBarIndex + 1}/${Math.max(1, patternBarCount)}`,
+            ? `Fill ${fillName}`
+            : `Pattern ${patternBarIndex + 1}/${Math.max(1, patternBarCount)}`,
         title:
           'Active rhythm source feeding drum MIDI triggers for the current bar',
         tone: fillActiveNow || preDropRollActive ? 'pink' : 'mint',
@@ -1040,8 +1040,8 @@ export function resolvePartGeneration(input: {
       riggingSteps.push({
         stage: 'Density Gate',
         value: densityIgnored
-          ? `${notesTotal}/${notesTotal} (fill bypass)`
-          : `${notesKept}/${notesTotal} hits @ ${Math.round(composerMoods.density * 100)}%`,
+          ? `${notesTotal}/${notesTotal} (bypass)`
+          : `${notesKept}/${notesTotal} @ ${Math.round(composerMoods.density * 100)}%`,
         title:
           'rankNotes keeps beats & accents first, then admits 8ths, 16ths, and ghost notes as density rises',
         tone: notesKept < notesTotal ? 'amber' : 'mint',
@@ -1049,14 +1049,14 @@ export function resolvePartGeneration(input: {
       riggingSteps.push({
         stage: 'Repeat',
         value: isRepeatPass
-          ? `Pass ${passNumber} · ${turnChancePct}% turn`
-          : `Pass 1 (written)`,
+          ? `Pass ${passNumber} · ${turnChancePct}%`
+          : 'Pass 1 (base)',
         title:
           'Pass 1 plays as written; repeat passes roll against variation to turn around the second half',
         tone: isRepeatPass && turnChancePct > 0 ? 'violet' : undefined,
       })
       riggingSteps.push({
-        stage: 'Vel',
+        stage: 'Vel (s/n/l)',
         value: `${targetVelocity.soft}/${targetVelocity.normal}/${targetVelocity.loud}`,
         title:
           'Composed MIDI velocity targets (ghost / normal / accent) scaled by section energy',
@@ -1068,22 +1068,31 @@ export function resolvePartGeneration(input: {
           : harmonicGuide.keyLabel
       riggingSteps.push({
         stage: 'Voicing',
-        value: `${plan?.chord ?? harmonicGuide.keyLabel} (${tones})${chordEnrichment ? ` ${chordEnrichment}` : ''}`,
+        value: `${plan?.chord ?? harmonicGuide.keyLabel} (${tones})`,
         title:
           'Progression numeral resolved in song key and enriched by section tension (>=50% 7th, >=75% 9th)',
         tone: 'amber',
       })
       riggingSteps.push({
         stage: 'Density Gate',
-        value: `${notesKept}/${notesTotal} hits @ ${Math.round(composerMoods.density * 100)}%`,
+        value: `${notesKept}/${notesTotal} @ ${Math.round(composerMoods.density * 100)}%`,
         title: 'Chord rhythm strokes surviving section density thinning',
         tone: notesKept < notesTotal ? 'amber' : 'mint',
+      })
+      riggingSteps.push({
+        stage: 'Repeat',
+        value: isRepeatPass
+          ? `Pass ${passNumber} · ${turnChancePct}%`
+          : 'Pass 1 (base)',
+        title:
+          'First pass plays pattern verbatim; repeat passes roll variation for rhythmic turn-arounds',
+        tone: isRepeatPass && turnChancePct > 0 ? 'violet' : undefined,
       })
       riggingSteps.push({
         stage: 'Register',
         value:
           spotlight?.leadActive === true
-            ? `${composerRange?.label ?? 'D3–E5'} ↓ under lead`
+            ? `${composerRange?.label ?? 'D3–E5'} ↓lead`
             : (composerRange?.label ?? 'D3–E5'),
         title:
           spotlight?.leadActive === true
@@ -1097,8 +1106,8 @@ export function resolvePartGeneration(input: {
         stage: 'Pitch Map',
         value:
           mode === 'key'
-            ? `Key (${harmonicGuide.keyLabel}) + settle`
-            : `Chord (${plan?.chord ?? harmonicGuide.keyLabel})`,
+            ? `Key ${harmonicGuide.keyLabel}`
+            : `Chord ${plan?.chord ?? harmonicGuide.keyLabel}`,
         title:
           mode === 'key'
             ? 'Pattern digits index the song scale and settle half-step rubs onto chord tones'
@@ -1109,8 +1118,8 @@ export function resolvePartGeneration(input: {
         stage: 'Density Gate',
         value:
           role === 'lead'
-            ? `${notesTotal}/${notesTotal} (lead full)`
-            : `${notesKept}/${notesTotal} notes @ ${Math.round(composerMoods.density * 100)}%`,
+            ? `${notesTotal}/${notesTotal} (full)`
+            : `${notesKept}/${notesTotal} @ ${Math.round(composerMoods.density * 100)}%`,
         title:
           role === 'lead'
             ? 'Lead bypasses density thinning so melodic contours remain intact'
@@ -1120,24 +1129,53 @@ export function resolvePartGeneration(input: {
       riggingSteps.push({
         stage: 'Repeat',
         value: isRepeatPass
-          ? `Pass ${passNumber} · ${turnChancePct}% turn`
-          : 'Pass 1 (written)',
+          ? `Pass ${passNumber} · ${turnChancePct}%`
+          : 'Pass 1 (base)',
         title:
           'First pass plays pattern verbatim; repeats roll variation for turn-arounds & velocity drift',
         tone: isRepeatPass && turnChancePct > 0 ? 'violet' : undefined,
       })
-      if (composerRange !== undefined) {
-        riggingSteps.push({
-          stage: 'Fold Range',
-          value:
-            transpose !== 0
+      riggingSteps.push({
+        stage: 'Fold Range',
+        value:
+          composerRange !== undefined
+            ? transpose !== 0
               ? `${composerRange.label} (${transpose > 0 ? `+${transpose}` : transpose}st)`
-              : composerRange.label,
-          title:
-            'Out-of-bounds notes are folded by octaves into the composer pitch range',
-        })
-      }
+              : composerRange.label
+            : '—',
+        title:
+          'Out-of-bounds notes are folded by octaves into the composer pitch range',
+      })
     }
+  } else {
+    riggingSteps.push(
+      {
+        stage: 'Status',
+        value: statusLabel,
+        title: `Instrument state in section "${section.name}"`,
+      },
+      {
+        stage: 'Section',
+        value: `${section.name} (${barInSection + 1}/${sectionBars})`,
+        title: `Current song section and bar position`,
+      },
+      {
+        stage: 'Window',
+        value: layer !== undefined ? windowLabel : 'Not scheduled',
+        title: 'Bars of this section where this part is active',
+      },
+      {
+        stage: role === 'drums' ? 'Vel (s/n/l)' : 'Fold Range',
+        value:
+          role === 'drums'
+            ? `${targetVelocity.soft}/${targetVelocity.normal}/${targetVelocity.loud}`
+            : (composerRange?.label ?? '—'),
+        title:
+          role === 'drums'
+            ? 'Composed MIDI velocity targets scaled by section energy'
+            : 'Composer pitch range constraint for this instrument',
+      }
+    )
   }
 
   const directives: GenerationDirective[] = []

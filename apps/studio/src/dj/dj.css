@@ -638,18 +638,20 @@
   color: var(--hand);
 }
 
-/* --- Journey Arc Strip --- */
+/* --- Journey Arc Strip (fixed 2x3 cell geometry across all stations) --- */
 .dj-arc {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 44px);
   gap: 6px;
 }
 
 .dj-arc-step {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
   background: color-mix(in srgb, var(--line) 8%, var(--night));
@@ -657,6 +659,14 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: color-mix(in srgb, var(--text) 62%, transparent);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dj-arc-step > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dj-arc-step.active {
@@ -740,6 +750,7 @@
 }
 
 .dj-deck-card {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -799,11 +810,42 @@
 .dj-deck-title {
   font-size: 14px;
   font-weight: 500;
+  height: 20px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dj-deck-sub {
-  font-size: 12px;
+  font-size: 11.5px;
+  height: 17px;
+  line-height: 17px;
   color: color-mix(in srgb, var(--text) 74%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dj-deck-badges {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dj-deck-badges::-webkit-scrollbar {
+  display: none;
+}
+
+.dj-deck-badges .dj-badge {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dj-pattern-matrix {
