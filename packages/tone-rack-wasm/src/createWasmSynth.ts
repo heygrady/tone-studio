@@ -340,7 +340,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.5,
         drift: 0.15,
       },
-      gainTrimDb: 5.1,
+      gainTrimDb: 5.7,
     },
     'dream-bell': {
       core: 'fm-dx',
@@ -622,7 +622,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.75,
         drift: 0.12,
       },
-      gainTrimDb: -0.8,
+      gainTrimDb: -2.0,
     },
     'gilmour-lead': {
       core: 'plucked-string',
@@ -642,7 +642,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.08,
         drift: 0.22,
       },
-      gainTrimDb: 6.7,
+      gainTrimDb: 4.4,
     },
     'pink-arp-guitar': {
       core: 'plucked-string',
@@ -658,7 +658,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.58,
         drift: 0.18,
       },
-      gainTrimDb: 2.0,
+      gainTrimDb: 1.5,
     },
     'funk-clav': {
       core: 'plucked-string',
@@ -674,7 +674,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.85,
         drift: 0.08,
       },
-      gainTrimDb: -2.0,
+      gainTrimDb: -0.2,
     },
     'electric-sitar': {
       core: 'plucked-string',
@@ -691,7 +691,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.62,
         drift: 0.25,
       },
-      gainTrimDb: 8.9,
+      gainTrimDb: 7.7,
     },
     'nylon-pluck': {
       core: 'plucked-string',
@@ -707,7 +707,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.45,
         drift: 0.14,
       },
-      gainTrimDb: -0.5,
+      gainTrimDb: -1.4,
     },
     'hammond-b3': {
       core: 'drawbar-organ',
@@ -789,7 +789,7 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   wavetable: 1,
   'mono-bass': 0,
   'mono-lead': 6.3,
-  'plucked-string': 10,
+  'plucked-string': 11.5,
   'drawbar-organ': 0,
 }
 
@@ -855,9 +855,9 @@ const KNOB_RAMP_SLICE_MS = 16
 /** Minimum `over` duration in seconds before interpolating knob ramps. */
 const KNOB_RAMP_MIN_SEC = 0.02
 /** Canonical compiled `wasm/tone_synth.wasm` size in bytes. */
-export const WASM_SYNTH_BUNDLE_BYTES = 20_346
+export const WASM_SYNTH_BUNDLE_BYTES = 20_503
 /** Canonical UI display badge for the compiled WASM synth binary. */
-export const WASM_SYNTH_BUNDLE_LABEL = '20.3 KB (6.8 KB gz)'
+export const WASM_SYNTH_BUNDLE_LABEL = '20.5 KB (6.8 KB gz)'
 
 /**
  * Return the recommended Rust/WASM synth core for a studio synth profile name,
