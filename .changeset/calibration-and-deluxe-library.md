@@ -1,5 +1,4 @@
 ---
-"@heygrady/tone-analyst": minor
 "@heygrady/tone-song": minor
 ---
 
