@@ -27,6 +27,7 @@ import {
   type PatternRowView,
   resolvePartGeneration,
 } from './partGeneration.js'
+import { describePedal, orderInserts, sourceJackLabel } from './pedalboard.js'
 import type { DjEngineMode } from './TransportBar.js'
 
 export interface DawRackProps {
@@ -112,33 +113,10 @@ const sameInserts = (
   a.every((ins, i) => {
     const other = b[i]
     if (other === undefined || ins.type !== other.type) return false
-    return formatInsert(ins) === formatInsert(other)
+    const da = describePedal(ins)
+    const db = describePedal(other)
+    return da.name === db.name && da.param === db.param
   })
-
-function formatInsert(insert: ChannelInsert): string {
-  switch (insert.type) {
-    case 'highpass':
-      return `HPF ${Math.round(insert.frequency)}Hz`
-    case 'lowpass':
-      return `LPF ${insert.frequency >= 1000 ? `${(insert.frequency / 1000).toFixed(1)}kHz` : `${Math.round(insert.frequency)}Hz`}`
-    case 'chorus':
-      return `Chorus ${Math.round(insert.wet * 100)}%`
-    case 'distortion':
-      return `Drive ${Math.round(insert.distortion * 100)}%`
-    case 'overdrive':
-      return `${insert.mode === 'muff' ? 'Muff' : 'TS'} ${Math.round(insert.drive * 100)}%`
-    case 'phaser':
-      return `Phaser ${Math.round(insert.wet * 100)}%`
-    case 'rotary':
-      return `Rotary ${insert.speed}`
-    case 'autowah':
-      return `AutoWah ${Math.round(insert.wet * 100)}%`
-    case 'tremolo':
-      return `Trem ${insert.frequency.toFixed(1)}Hz`
-    case 'tapedelay':
-      return `Tape ${insert.subdivision}`
-  }
-}
 
 function describeEngine(
   profile: string,
@@ -915,9 +893,10 @@ function InstrumentPanel(props: {
     () =>
       ((Math.max(-1, Math.min(1, mod()?.spec.channel.pan ?? 0)) + 1) / 2) * 100
   )
-  const inserts = createMemo(() => mod()?.spec.channel.inserts ?? [], {
-    equals: sameInserts,
-  })
+  const inserts = createMemo(
+    () => orderInserts(mod()?.spec.channel.inserts ?? []),
+    { equals: sameInserts }
+  )
   const generation = createMemo<PartGenerationState | undefined>(() => {
     const snap = props.snapshot
     if (snap === undefined) return undefined
@@ -1028,20 +1007,48 @@ function InstrumentPanel(props: {
             </div>
           </div>
 
-          <div class="daw-inserts">
+          <div
+            class="daw-pedalboard dj-mono"
+            aria-label="Signal-order pedalboard"
+          >
             <Show
               when={inserts().length > 0}
               fallback={
-                <span class="daw-pedal-empty dj-mono">
-                  Direct (no FX inserts)
-                </span>
+                <div class="daw-pedalboard-bypass">
+                  <span class="daw-jack">{sourceJackLabel(role())}</span>
+                  <span class="daw-bypass-line" aria-hidden="true" />
+                  <span class="daw-pedal-empty">Direct to Console</span>
+                  <span class="daw-bypass-line" aria-hidden="true" />
+                  <span class="daw-jack desk">DESK</span>
+                </div>
               }
             >
+              <span class="daw-jack">{sourceJackLabel(role())}</span>
               <For each={inserts()}>
-                {(ins) => (
-                  <span class="daw-pedal dj-mono">{formatInsert(ins)}</span>
-                )}
+                {(ins) => {
+                  const pedal = describePedal(ins)
+                  return (
+                    <>
+                      <span class="daw-patch-arrow" aria-hidden="true">
+                        →
+                      </span>
+                      <span
+                        class="daw-stomp"
+                        style={{ '--stomp-color': pedal.color }}
+                        title={pedal.title}
+                      >
+                        <span class="daw-stomp-led" aria-hidden="true" />
+                        <span class="daw-stomp-name">{pedal.name}</span>
+                        <span class="daw-stomp-param">{pedal.param}</span>
+                      </span>
+                    </>
+                  )
+                }}
               </For>
+              <span class="daw-patch-arrow" aria-hidden="true">
+                →
+              </span>
+              <span class="daw-jack desk">DESK</span>
             </Show>
           </div>
         </footer>

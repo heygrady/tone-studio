@@ -3,7 +3,7 @@ import type { MixSpotlight, Rig } from '@heygrady/tone-session'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import * as Tone from 'tone'
-import { formatDb, formatDuck, formatSend } from '../shared/format.js'
+import { formatDb, formatSend } from '../shared/format.js'
 import './dawRack.css'
 
 export interface ConsoleStripProps {
@@ -41,20 +41,31 @@ function sendToPct(db: number | undefined): number {
   return dbToPct(db, -36, 0)
 }
 
-function formatEqSummary(
-  eq: NonNullable<NonNullable<Rig['parts']['bass']>['channel']['eq']>
-): string {
-  const parts: string[] = []
-  if (eq.lowDb !== undefined && eq.lowDb !== 0) {
-    parts.push(`L${eq.lowDb > 0 ? '+' : ''}${eq.lowDb.toFixed(1)}`)
+const EQ_CLAMP_DB = 6
+
+function formatEqBand(db: number | undefined): string {
+  if (db === undefined || Math.abs(db) < 0.05) return '0'
+  return `${db > 0 ? '+' : ''}${db.toFixed(1)}`
+}
+
+function eqBandBar(db: number | undefined): {
+  readonly leftPct: number
+  readonly widthPct: number
+  readonly kind: 'flat' | 'boost' | 'cut'
+} {
+  if (db === undefined || Math.abs(db) < 0.05) {
+    return { leftPct: 50, widthPct: 0, kind: 'flat' }
   }
-  if (eq.midDb !== undefined && eq.midDb !== 0) {
-    parts.push(`M${eq.midDb > 0 ? '+' : ''}${eq.midDb.toFixed(1)}`)
-  }
-  if (eq.highDb !== undefined && eq.highDb !== 0) {
-    parts.push(`H${eq.highDb > 0 ? '+' : ''}${eq.highDb.toFixed(1)}`)
-  }
-  return parts.length > 0 ? `EQ ${parts.join('/')}` : 'EQ'
+  const clamped = Math.max(-EQ_CLAMP_DB, Math.min(EQ_CLAMP_DB, db))
+  const magPct = (Math.abs(clamped) / EQ_CLAMP_DB) * 50
+  return clamped > 0
+    ? { leftPct: 50, widthPct: magPct, kind: 'boost' }
+    : { leftPct: 50 - magPct, widthPct: magPct, kind: 'cut' }
+}
+
+function formatPedalCount(count: number): string {
+  if (count <= 0) return 'direct'
+  return count === 1 ? '1 pedal' : `${count} pedals`
 }
 
 function avgBandPct(
@@ -323,7 +334,21 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
             const crushVal = () => strip.channel.crush ?? 0
             const hasGrit = () => gritVal() > 0.05
             const hasCrush = () => crushVal() > 0.05
+            const duckDb = () => strip.channel.duck ?? 0
             const eq = () => strip.channel.eq
+            const lowBar = () => eqBandBar(eq()?.lowDb)
+            const midBar = () => eqBandBar(eq()?.midDb)
+            const highBar = () => eqBandBar(eq()?.highDb)
+            const driveKind = () =>
+              hasCrush() ? 'crush' : hasGrit() ? 'grit' : 'off'
+            const drivePct = () =>
+              hasCrush()
+                ? Math.min(100, Math.round(crushVal() * 100))
+                : hasGrit()
+                  ? Math.min(100, Math.round(gritVal() * 100))
+                  : 0
+            const duckPct = () =>
+              duckDb() > 0.1 ? Math.min(100, (duckDb() / 12) * 100) : 0
 
             return (
               <div
@@ -366,6 +391,136 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                   </div>
                 </div>
 
+                {/* 1. SSL EQ Module (L / M / H center-zero boost/cut) */}
+                <div class="console-eq-section dj-mono" aria-label="Channel EQ">
+                  <div class="console-eq-band">
+                    <span class="console-eq-lbl">L</span>
+                    <div class="console-eq-bar">
+                      <span class="console-eq-zero" aria-hidden="true" />
+                      <span
+                        class={{
+                          'console-eq-fill': true,
+                          boost: lowBar().kind === 'boost',
+                          cut: lowBar().kind === 'cut',
+                        }}
+                        style={{
+                          left: `${lowBar().leftPct}%`,
+                          width: `${lowBar().widthPct}%`,
+                        }}
+                      />
+                    </div>
+                    <strong
+                      class={{
+                        'console-eq-val': true,
+                        flat: lowBar().kind === 'flat',
+                        boost: lowBar().kind === 'boost',
+                        cut: lowBar().kind === 'cut',
+                      }}
+                    >
+                      {formatEqBand(eq()?.lowDb)}
+                    </strong>
+                  </div>
+                  <div class="console-eq-band">
+                    <span class="console-eq-lbl">M</span>
+                    <div class="console-eq-bar">
+                      <span class="console-eq-zero" aria-hidden="true" />
+                      <span
+                        class={{
+                          'console-eq-fill': true,
+                          boost: midBar().kind === 'boost',
+                          cut: midBar().kind === 'cut',
+                        }}
+                        style={{
+                          left: `${midBar().leftPct}%`,
+                          width: `${midBar().widthPct}%`,
+                        }}
+                      />
+                    </div>
+                    <strong
+                      class={{
+                        'console-eq-val': true,
+                        flat: midBar().kind === 'flat',
+                        boost: midBar().kind === 'boost',
+                        cut: midBar().kind === 'cut',
+                      }}
+                    >
+                      {formatEqBand(eq()?.midDb)}
+                    </strong>
+                  </div>
+                  <div class="console-eq-band">
+                    <span class="console-eq-lbl">H</span>
+                    <div class="console-eq-bar">
+                      <span class="console-eq-zero" aria-hidden="true" />
+                      <span
+                        class={{
+                          'console-eq-fill': true,
+                          boost: highBar().kind === 'boost',
+                          cut: highBar().kind === 'cut',
+                        }}
+                        style={{
+                          left: `${highBar().leftPct}%`,
+                          width: `${highBar().widthPct}%`,
+                        }}
+                      />
+                    </div>
+                    <strong
+                      class={{
+                        'console-eq-val': true,
+                        flat: highBar().kind === 'flat',
+                        boost: highBar().kind === 'boost',
+                        cut: highBar().kind === 'cut',
+                      }}
+                    >
+                      {formatEqBand(eq()?.highDb)}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* 2. SSL Dynamics Module (Parallel Drive + Sidechain) */}
+                <div class="console-dyn-section" aria-label="Channel dynamics">
+                  <div
+                    class={{
+                      'console-dyn-row': true,
+                      idle: driveKind() === 'off',
+                    }}
+                  >
+                    <span>
+                      {driveKind() === 'crush'
+                        ? 'CRUSH'
+                        : driveKind() === 'grit'
+                          ? 'GRIT'
+                          : 'DRV'}
+                    </span>
+                    <div
+                      class={{
+                        'console-mini-bar': true,
+                        crush: driveKind() === 'crush',
+                        grit: driveKind() === 'grit',
+                      }}
+                    >
+                      <span style={{ width: `${drivePct()}%` }} />
+                    </div>
+                    <strong class="dj-mono">
+                      {driveKind() === 'off' ? 'off' : `${drivePct()}%`}
+                    </strong>
+                  </div>
+                  <div
+                    class={{
+                      'console-dyn-row': true,
+                      idle: duckDb() <= 0.1,
+                    }}
+                  >
+                    <span>SC</span>
+                    <div class="console-mini-bar sc">
+                      <span style={{ width: `${duckPct()}%` }} />
+                    </div>
+                    <strong class="dj-mono">
+                      {duckDb() <= 0.1 ? 'off' : `-${Math.round(duckDb())} dB`}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* 3. Aux Sends */}
                 <div class="console-sends">
                   <div class="console-send-row">
                     <span>REV</span>
@@ -392,6 +547,7 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                   </div>
                 </div>
 
+                {/* 4. Pan */}
                 <div class="console-pan-row">
                   <span>PAN</span>
                   <div class="daw-pan-track">
@@ -409,7 +565,15 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                   </strong>
                 </div>
 
+                {/* 5. Aligned Fader with hardware scale ticks */}
                 <div class="console-fader-wrap">
+                  <div class="console-fader-ticks" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </div>
                   <div class="console-fader-track">
                     <div
                       class="console-fader-fill"
@@ -426,31 +590,10 @@ export function ConsoleStrip(props: ConsoleStripProps): JSX.Element {
                   </div>
                 </div>
 
-                <div class="console-fx-badges dj-mono">
-                  <Show when={eq()}>
-                    {(settings) => (
-                      <span class="console-fx-badge eq">
-                        {formatEqSummary(settings())}
-                      </span>
-                    )}
-                  </Show>
-                  <Show when={hasGrit()}>
-                    <span class="console-fx-badge grit">
-                      GRIT {Math.round(gritVal() * 100)}%
-                    </span>
-                  </Show>
-                  <Show when={hasCrush()}>
-                    <span class="console-fx-badge crush">
-                      CRUSH {Math.round(crushVal() * 100)}%
-                    </span>
-                  </Show>
-                </div>
-
+                {/* 6. Readout & Insert Count */}
                 <div class="console-ch-foot dj-mono">
                   <strong>{formatDb(strip.channel.level)}</strong>
-                  <span>
-                    SC {formatDuck(strip.channel.duck)} · {insertCount()} FX
-                  </span>
+                  <span>{formatPedalCount(insertCount())}</span>
                 </div>
               </div>
             )
