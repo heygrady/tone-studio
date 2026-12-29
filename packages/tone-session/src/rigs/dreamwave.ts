@@ -24,7 +24,7 @@ export const dreamwave: Rig = {
       profile: 'moog-bass',
       knobs: { tone: 0.5, decay: 0.56, color: 0.16, space: 0.08 },
       channel: {
-        level: 2,
+        level: -1.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -38,7 +38,7 @@ export const dreamwave: Rig = {
       profile: 'warm-pad',
       knobs: { tone: 0.48, decay: 0.65, color: 0.06, space: 1 },
       channel: {
-        level: -10.5,
+        level: -6.5,
         pan: 0,
         mute: false,
         duck: 7,
@@ -61,7 +61,7 @@ export const dreamwave: Rig = {
       profile: 'dream-bell',
       knobs: { tone: 0.58, decay: 0.58, color: 0.05, space: 0.95 },
       channel: {
-        level: -7,
+        level: -3.5,
         pan: -0.52,
         mute: false,
         duck: 2,
@@ -74,7 +74,7 @@ export const dreamwave: Rig = {
       profile: 'analog-brass',
       knobs: { tone: 0.56, decay: 0.62, color: 0.14, space: 0.84 },
       channel: {
-        level: -4.5,
+        level: -4,
         pan: 0.22,
         mute: false,
         duck: 2,

@@ -42,15 +42,15 @@ export const KEY_CAMELOT: Readonly<Record<string, CamelotPosition>> = {
   'Gb minor': { hour: 11, letter: 'A' },
   'C# minor': { hour: 12, letter: 'A' },
   'Db minor': { hour: 12, letter: 'A' },
-  // Dorian / Phrygian (mapped to parallel tonic A-ring slot)
-  'D dorian': { hour: 7, letter: 'A' },
-  'A dorian': { hour: 8, letter: 'A' },
-  'E dorian': { hour: 9, letter: 'A' },
-  'C dorian': { hour: 5, letter: 'A' },
-  'G dorian': { hour: 6, letter: 'A' },
-  'F dorian': { hour: 4, letter: 'A' },
-  'E phrygian': { hour: 9, letter: 'A' },
-  'A phrygian': { hour: 8, letter: 'A' },
+  // Dorian / Phrygian (mapped by true key signature to parent minor A-ring slot)
+  'D dorian': { hour: 8, letter: 'A' },
+  'A dorian': { hour: 9, letter: 'A' },
+  'E dorian': { hour: 10, letter: 'A' },
+  'C dorian': { hour: 6, letter: 'A' },
+  'G dorian': { hour: 7, letter: 'A' },
+  'F dorian': { hour: 5, letter: 'A' },
+  'E phrygian': { hour: 8, letter: 'A' },
+  'A phrygian': { hour: 7, letter: 'A' },
   // Major / Lydian / Mixolydian (B ring)
   'B major': { hour: 1, letter: 'B' },
   'F# major': { hour: 2, letter: 'B' },
@@ -66,12 +66,13 @@ export const KEY_CAMELOT: Readonly<Record<string, CamelotPosition>> = {
   'D major': { hour: 10, letter: 'B' },
   'A major': { hour: 11, letter: 'B' },
   'E major': { hour: 12, letter: 'B' },
-  'F lydian': { hour: 7, letter: 'B' },
-  'C lydian': { hour: 8, letter: 'B' },
-  'G lydian': { hour: 9, letter: 'B' },
-  'Ab lydian': { hour: 4, letter: 'B' },
-  'Eb lydian': { hour: 5, letter: 'B' },
-  'Bb lydian': { hour: 6, letter: 'B' },
+  // Lydian (mapped by true key signature to parent major B-ring slot)
+  'F lydian': { hour: 8, letter: 'B' },
+  'C lydian': { hour: 9, letter: 'B' },
+  'G lydian': { hour: 10, letter: 'B' },
+  'Ab lydian': { hour: 5, letter: 'B' },
+  'Eb lydian': { hour: 6, letter: 'B' },
+  'Bb lydian': { hour: 7, letter: 'B' },
 }
 
 export const DEFAULT_HARMONIC_KEYS: readonly string[] = [

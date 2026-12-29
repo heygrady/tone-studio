@@ -20,7 +20,8 @@ describe('Camelot harmonic mixing', () => {
     )
     expect(classifyHarmonicRelation('A minor', 'E minor')).toBe('+5th Lift')
     expect(classifyHarmonicRelation('A minor', 'D minor')).toBe('-5th Warm')
-    expect(classifyHarmonicRelation('A minor', 'A dorian')).toBe('Modal Shift')
+    expect(classifyHarmonicRelation('A minor', 'A dorian')).toBe('+5th Lift')
+    expect(classifyHarmonicRelation('A minor', 'D dorian')).toBe('Modal Shift')
     expect(classifyHarmonicRelation('A minor', 'F minor')).toBe('Modal Shift')
   })
 

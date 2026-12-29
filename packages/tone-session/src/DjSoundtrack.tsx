@@ -77,6 +77,9 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
   const [playingRigId, setPlayingRigId] = createSignal<DjRigId>(
     dj.snapshot().current.rigId
   )
+  const [playingSeed, setPlayingSeed] = createSignal<Seed>(
+    dj.snapshot().current.seed
+  )
   let activeStation: DjStationId = initialStation
   let lastHandledBar = -1
 
@@ -105,12 +108,20 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
 
   const activeRig = createMemo<Rig>(() => getRigById(playingRigId()))
   const playlist = createMemo(() => [snap().current.sheet, snap().next.sheet])
+  const effectiveMoods = createMemo<Partial<Moods>>(() => {
+    const journey = dj.targetMoods()
+    const overrides = props.moods
+    return overrides === undefined ? journey : { ...journey, ...overrides }
+  })
 
   const handleStatus = (status: SoundtrackStatus) => {
     const current = untrack(snap)
     if (status.activeSheet === current.current.sheet.name) {
       setPlayingRigId((prev) =>
         prev === current.current.rigId ? prev : current.current.rigId
+      )
+      setPlayingSeed((prev) =>
+        prev === current.current.seed ? prev : current.current.seed
       )
     }
     if (status.bar !== lastHandledBar) {
@@ -129,13 +140,13 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       sheets={playlist()}
       targetSheet={snap().current.sheet}
       transitionStyle={snap().current.transitionStyle}
-      seed={snap().current.seed}
+      seed={playingSeed()}
       playing={props.playing}
       volume={props.volume}
       fade={props.fade ?? 1.5}
       tempoBars={props.tempoBars}
       cue={props.cue}
-      moods={props.moods}
+      moods={effectiveMoods()}
       production={props.production}
       mixEngineer={props.mixEngineer}
       synthFactory={props.synthFactory}
