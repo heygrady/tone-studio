@@ -17,6 +17,7 @@ const CORE_VA_SUPERSAW: u32 = 0;
 const CORE_FM_DX: u32 = 1;
 const CORE_WAVETABLE: u32 = 2;
 const CORE_MONO_BASS: u32 = 3;
+const CORE_MONO_LEAD: u32 = 4;
 
 const PARAM_TONE: u32 = 0;
 const PARAM_DECAY: u32 = 1;
@@ -27,6 +28,13 @@ const PARAM_ATTACK: u32 = 5;
 const PARAM_SUSTAIN: u32 = 6;
 const PARAM_FILTER_ENV: u32 = 7;
 const PARAM_GLIDE: u32 = 8;
+const PARAM_VIBRATO: u32 = 9;
+const PARAM_VIBRATO_DELAY: u32 = 10;
+const PARAM_VELOCITY_FILTER: u32 = 11;
+const PARAM_PITCH_ENV: u32 = 12;
+const PARAM_DRIFT: u32 = 13;
+
+const MONO_STACK_CAP: usize = 8;
 
 const SUPERSAW_DETUNE: [f32; SUPERSAW_OSCS] = [
     -0.11002313,
@@ -174,6 +182,10 @@ struct Voice {
     env: f32,
     mod_env1: f32,
     mod_env2: f32,
+    note_age: f32,
+    lfo_phase: f32,
+    drift_phase: f32,
+    pitch_env: f32,
     trigger_seq: u32,
     phases: [f32; SUPERSAW_OSCS],
     fm_feedback: f32,
@@ -193,6 +205,10 @@ impl Voice {
             env: 0.0,
             mod_env1: 0.0,
             mod_env2: 0.0,
+            note_age: 0.0,
+            lfo_phase: 0.0,
+            drift_phase: 0.0,
+            pitch_env: 0.0,
             trigger_seq: 0,
             phases: [0.0; SUPERSAW_OSCS],
             fm_feedback: 0.0,
@@ -218,6 +234,13 @@ struct SynthState {
     sustain: f32,
     filter_env: f32,
     glide: f32,
+    vibrato: f32,
+    vibrato_delay: f32,
+    velocity_filter: f32,
+    pitch_env: f32,
+    drift: f32,
+    mono_stack: [u32; MONO_STACK_CAP],
+    mono_stack_len: usize,
     voices: [Voice; MAX_VOICES],
 }
 
@@ -238,6 +261,13 @@ impl SynthState {
             sustain: 0.62,
             filter_env: 0.45,
             glide: 0.0,
+            vibrato: 0.0,
+            vibrato_delay: 0.35,
+            velocity_filter: 0.4,
+            pitch_env: 0.0,
+            drift: 0.0,
+            mono_stack: [0; MONO_STACK_CAP],
+            mono_stack_len: 0,
             voices: [Voice::new(); MAX_VOICES],
         }
     }
@@ -250,13 +280,15 @@ impl SynthState {
         };
         self.sample_rate = sr;
         self.inv_sample_rate = 1.0 / sr;
-        self.core_id = if core_id <= CORE_MONO_BASS {
+        self.core_id = if core_id <= CORE_MONO_LEAD {
             core_id
         } else {
             CORE_VA_SUPERSAW
         };
         self.max_voices = (max_voices as usize).clamp(1, MAX_VOICES);
         self.seq = 0;
+        self.mono_stack = [0; MONO_STACK_CAP];
+        self.mono_stack_len = 0;
         for v in self.voices.iter_mut() {
             *v = Voice::new();
         }
@@ -307,15 +339,77 @@ impl SynthState {
         old_idx
     }
 
+    fn mono_stack_remove(&mut self, note: u32) {
+        let mut write = 0usize;
+        for read in 0..self.mono_stack_len {
+            if self.mono_stack[read] != note {
+                self.mono_stack[write] = self.mono_stack[read];
+                write += 1;
+            }
+        }
+        self.mono_stack_len = write;
+    }
+
+    fn mono_stack_push(&mut self, note: u32) {
+        self.mono_stack_remove(note);
+        if self.mono_stack_len >= MONO_STACK_CAP {
+            for i in 1..MONO_STACK_CAP {
+                self.mono_stack[i - 1] = self.mono_stack[i];
+            }
+            self.mono_stack_len = MONO_STACK_CAP - 1;
+        }
+        self.mono_stack[self.mono_stack_len] = note;
+        self.mono_stack_len += 1;
+    }
+
     fn note_on(&mut self, midi_note: u32, velocity: f32) {
+        let note = midi_note.min(127);
         let vel = clamp(velocity, 0.01, 1.0);
-        let idx = self.alloc_voice();
         self.seq = self.seq.wrapping_add(1);
+
+        if self.core_id == CORE_MONO_LEAD {
+            self.mono_stack_push(note);
+            let use_glide = self.glide > 0.0;
+            let v = &mut self.voices[0];
+            let legato_overlap = v.stage != STAGE_IDLE && v.stage != STAGE_RELEASE;
+            v.note = note;
+            v.velocity = vel;
+            v.freq = midi_to_hz(note);
+            v.trigger_seq = self.seq;
+            if legato_overlap {
+                // Fingered legato: glide pitch without retriggering amp/filter envelopes.
+                if !use_glide {
+                    v.current_freq = v.freq;
+                }
+            } else {
+                // Detached attack: snap pitch cleanly and retrigger envelopes.
+                v.current_freq = v.freq;
+                if v.stage == STAGE_IDLE {
+                    v.env = 0.0;
+                }
+                v.stage = STAGE_ATTACK;
+                v.mod_env1 = 1.0;
+                v.mod_env2 = 1.0;
+                v.note_age = 0.0;
+                v.lfo_phase = 0.0;
+                v.pitch_env = 1.0;
+                let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
+                v.drift_phase = seed_phase;
+                for osc in 0..SUPERSAW_OSCS {
+                    v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
+                }
+                v.lp_l = [0.0; 4];
+                v.lp_r = [0.0; 4];
+            }
+            return;
+        }
+
+        let idx = self.alloc_voice();
         let use_glide = self.glide > 0.0;
         let v = &mut self.voices[idx];
         let was_active = v.stage != STAGE_IDLE;
         v.stage = STAGE_ATTACK;
-        v.note = midi_note.min(127);
+        v.note = note;
         v.velocity = vel;
         v.freq = midi_to_hz(v.note);
         if !use_glide || !was_active {
@@ -323,10 +417,14 @@ impl SynthState {
         }
         v.mod_env1 = 1.0;
         v.mod_env2 = 1.0;
+        v.note_age = 0.0;
+        v.lfo_phase = 0.0;
+        v.pitch_env = 1.0;
         v.trigger_seq = self.seq;
         // Scatter initial oscillator phases deterministically to avoid sharp DC clicks.
         if !use_glide || !was_active {
             let seed_phase = ((self.seq.wrapping_mul(2654435761)) as f32) * (1.0 / 4294967296.0);
+            v.drift_phase = wrap01(seed_phase + (idx as f32) * 0.173);
             for osc in 0..SUPERSAW_OSCS {
                 v.phases[osc] = wrap01(seed_phase + (osc as f32) * 0.142857);
             }
@@ -338,6 +436,24 @@ impl SynthState {
 
     fn note_off(&mut self, midi_note: u32) {
         let note = midi_note.min(127);
+        if self.core_id == CORE_MONO_LEAD {
+            self.mono_stack_remove(note);
+            if self.mono_stack_len > 0 {
+                let prev_note = self.mono_stack[self.mono_stack_len - 1];
+                let v = &mut self.voices[0];
+                v.note = prev_note;
+                v.freq = midi_to_hz(prev_note);
+                if self.glide <= 0.0 {
+                    v.current_freq = v.freq;
+                }
+            } else {
+                let v = &mut self.voices[0];
+                if v.stage != STAGE_IDLE {
+                    v.stage = STAGE_RELEASE;
+                }
+            }
+            return;
+        }
         for i in 0..self.max_voices {
             let v = &mut self.voices[i];
             if v.stage != STAGE_IDLE && v.stage != STAGE_RELEASE && v.note == note {
@@ -347,6 +463,7 @@ impl SynthState {
     }
 
     fn all_notes_off(&mut self) {
+        self.mono_stack_len = 0;
         for i in 0..self.max_voices {
             if self.voices[i].stage != STAGE_IDLE {
                 self.voices[i].stage = STAGE_RELEASE;
@@ -366,6 +483,11 @@ impl SynthState {
             PARAM_SUSTAIN => self.sustain = v,
             PARAM_FILTER_ENV => self.filter_env = v,
             PARAM_GLIDE => self.glide = v,
+            PARAM_VIBRATO => self.vibrato = v,
+            PARAM_VIBRATO_DELAY => self.vibrato_delay = v,
+            PARAM_VELOCITY_FILTER => self.velocity_filter = v,
+            PARAM_PITCH_ENV => self.pitch_env = v,
+            PARAM_DRIFT => self.drift = v,
             _ => {}
         }
     }
@@ -421,29 +543,79 @@ impl SynthState {
         let spread = self.space;
         let detune_amt = 0.03 + self.color * 0.22;
         let color = self.color;
+        let vib_depth = self.vibrato * 0.28; // up to ~28 cents (0.28 semitones)
+        let vib_delay_sec = 0.04 + self.vibrato_delay * 0.51; // 40ms..550ms
+        let drift_depth = self.drift * 0.08; // up to ±8 cents
+        let pitch_env_depth = self.pitch_env * 2.0; // up to +2 semitones lip-bite/zap
+        let vel_filter_amt = self.velocity_filter;
+        let block_sec = (n as f32) * inv_sr;
+        let vib_lfo_block_inc = 5.4 * block_sec;
+        let drift_lfo_block_inc = 0.41 * block_sec;
+        let pitch_env_block_decay = fast_pow2(-block_sec * (1.0 / (0.035 * 0.6931472)));
+        let pitch_mod_active =
+            vib_depth > 0.0001 || drift_depth > 0.0001 || pitch_env_depth > 0.0001;
 
         for i in 0..n {
             out_l[i] = 0.0;
             out_r[i] = 0.0;
         }
 
-        let norm = 1.0 / ((self.max_voices as f32 * 0.45).max(1.0));
+        let norm = if core_id == CORE_MONO_LEAD {
+            0.95
+        } else {
+            1.0 / ((self.max_voices as f32 * 0.45).max(1.0))
+        };
+        let voice_limit = if core_id == CORE_MONO_LEAD {
+            1
+        } else {
+            self.max_voices
+        };
 
-        for vi in 0..self.max_voices {
+        for vi in 0..voice_limit {
             let v = &mut self.voices[vi];
             if v.stage == STAGE_IDLE {
                 continue;
             }
             let target_freq = v.freq;
             let vel = v.velocity;
+            let vel_filt_mult = clamp(1.0 + (vel - 0.5) * 1.4 * vel_filter_amt, 0.45, 1.9);
+
+            // Control-rate pitch modulation (once per 128-frame block = ~2.7ms, zero per-sample cost).
+            let pitch_mult = if pitch_mod_active {
+                let mut semis = 0.0;
+                if vib_depth > 0.0001 && v.note_age > vib_delay_sec {
+                    let t = clamp((v.note_age - vib_delay_sec) * (1.0 / 0.30), 0.0, 1.0);
+                    let onset = t * t * (3.0 - 2.0 * t);
+                    semis += vib_depth * onset * fast_sin_turns(v.lfo_phase);
+                }
+                if drift_depth > 0.0001 {
+                    semis += drift_depth * fast_sin_turns(v.drift_phase);
+                }
+                if pitch_env_depth > 0.0001 && v.pitch_env > 0.001 {
+                    semis += pitch_env_depth * v.pitch_env;
+                }
+                v.note_age += block_sec;
+                v.lfo_phase = wrap01(v.lfo_phase + vib_lfo_block_inc);
+                v.drift_phase = wrap01(v.drift_phase + drift_lfo_block_inc);
+                v.pitch_env *= pitch_env_block_decay;
+                if semis != 0.0 {
+                    fast_pow2(semis * (1.0 / 12.0))
+                } else {
+                    1.0
+                }
+            } else {
+                1.0
+            };
 
             for i in 0..n {
-                let base_freq = if use_glide {
+                let raw_freq = if use_glide {
                     v.current_freq += (target_freq - v.current_freq) * glide_coeff;
                     v.current_freq
                 } else {
                     target_freq
                 };
+                let base_freq = raw_freq * pitch_mult;
+
                 // Advance ADSR.
                 match v.stage {
                     STAGE_ATTACK => {
@@ -491,7 +663,11 @@ impl SynthState {
                             sum_l += sig * gl;
                             sum_r += sig * gr;
                         }
-                        let g = clamp(g_base * (0.55 + filter_env_depth * v.env), 0.005, 0.48);
+                        let g = clamp(
+                            g_base * (0.55 + filter_env_depth * v.env) * vel_filt_mult,
+                            0.005,
+                            0.48,
+                        );
                         (
                             Self::ladder_filter(&mut v.lp_l, sum_l * 0.48, g, k),
                             Self::ladder_filter(&mut v.lp_r, sum_r * 0.48, g, k),
@@ -534,10 +710,65 @@ impl SynthState {
                             + (if v.phases[2] < 0.5 { 0.35 } else { -0.35 }) * color;
                         let body = fast_tanh(((saw_a + saw_b) * 0.48 + sub * (0.45 + 0.35 * color)) * (1.1 + color * 0.9));
                         let env_sweep = 0.3 + filter_env_depth * (v.mod_env1 * 0.7 + v.env * 0.6);
-                        let g = clamp(g_base * env_sweep, 0.005, 0.48);
+                        let g = clamp(g_base * env_sweep * vel_filt_mult, 0.005, 0.48);
                         let mono = Self::ladder_filter(&mut v.lp_l, body * 0.78, g, k.min(2.4));
                         let width = spread * 0.06 * (saw_a - saw_b);
                         (mono + width, mono - width)
+                    }
+                    CORE_MONO_LEAD => {
+                        // Expressive mono lead:
+                        //   low color  -> PWM / triangle-sine flute
+                        //   mid color  -> dual detuned PolyBLEP saws + sub
+                        //   high color -> oscillator hard-sync scream
+                        let dt_m = clamp(base_freq * inv_sr, 0.00001, 0.45);
+                        let dt_sub = clamp(base_freq * 0.5 * inv_sr, 0.00001, 0.45);
+                        let prev_m = v.phases[0];
+                        v.phases[0] = wrap01(prev_m + dt_m);
+                        v.phases[2] = wrap01(v.phases[2] + dt_sub);
+                        let sub = fast_sin_turns(v.phases[2]) * 0.25;
+
+                        let body = if color < 0.35 {
+                            let pw = clamp(0.5 + 0.24 * fast_sin_turns(v.lfo_phase * 0.37), 0.2, 0.8);
+                            let pulse = (if v.phases[0] < pw { 0.8 } else { -0.8 })
+                                + poly_blep(v.phases[0], dt_m)
+                                - poly_blep(wrap01(v.phases[0] + (1.0 - pw)), dt_m);
+                            let tri = if v.phases[0] < 0.25 {
+                                v.phases[0] * 4.0
+                            } else if v.phases[0] < 0.75 {
+                                2.0 - v.phases[0] * 4.0
+                            } else {
+                                v.phases[0] * 4.0 - 4.0
+                            };
+                            let blend = color * (1.0 / 0.35);
+                            tri * (1.0 - blend * 0.55) + pulse * (0.25 + blend * 0.45) + sub * 0.5
+                        } else if color < 0.72 {
+                            let det = 0.002 + (color - 0.35) * 0.022;
+                            let dt_b = clamp(base_freq * (1.0 + det) * inv_sr, 0.00001, 0.45);
+                            v.phases[1] = wrap01(v.phases[1] + dt_b);
+                            let saw_a = 2.0 * v.phases[0] - 1.0 - poly_blep(v.phases[0], dt_m);
+                            let saw_b = 2.0 * v.phases[1] - 1.0 - poly_blep(v.phases[1], dt_b);
+                            (saw_a + saw_b) * 0.48 + sub
+                        } else {
+                            // Hard-sync slave ratio swept by mod_env1 + color.
+                            let sync_amt = (color - 0.72) * (1.0 / 0.28);
+                            let ratio = 1.4 + sync_amt * 2.4 + v.mod_env1 * (1.2 + sync_amt * 2.2);
+                            let dt_s = clamp(base_freq * ratio * inv_sr, 0.00001, 0.48);
+                            if v.phases[0] < prev_m {
+                                v.phases[1] = v.phases[0] * ratio;
+                            } else {
+                                v.phases[1] = wrap01(v.phases[1] + dt_s);
+                            }
+                            let slave = 2.0 * v.phases[1] - 1.0 - poly_blep(v.phases[1], dt_s);
+                            let master = 2.0 * v.phases[0] - 1.0 - poly_blep(v.phases[0], dt_m);
+                            fast_tanh((slave * 0.78 + master * 0.28 + sub) * (1.15 + sync_amt * 0.55))
+                        };
+
+                        let env_sweep = 0.48 + filter_env_depth * (v.env * 0.65 + v.mod_env1 * 0.45);
+                        let g = clamp(g_base * env_sweep * vel_filt_mult, 0.005, 0.48);
+                        let sig_l = Self::ladder_filter(&mut v.lp_l, body * 0.52, g, k);
+                        let width = spread * 0.08 * (2.0 * v.phases[1] - 1.0 - (2.0 * v.phases[0] - 1.0));
+                        let sig_r = Self::ladder_filter(&mut v.lp_r, (body + width) * 0.52, g, k);
+                        (sig_l, sig_r)
                     }
                     CORE_WAVETABLE | _ => {
                         // CORE_WAVETABLE: stereo unison pair morphing across 4 frames.
@@ -549,7 +780,11 @@ impl SynthState {
                         let morph = clamp(color * 0.75 + v.mod_env1 * 0.35, 0.0, 1.0);
                         let wt_l = wavetable_sample(v.phases[0], dt_l, morph);
                         let wt_r = wavetable_sample(v.phases[1], dt_r, morph);
-                        let g = clamp(g_base * (0.55 + filter_env_depth * v.env), 0.005, 0.48);
+                        let g = clamp(
+                            g_base * (0.55 + filter_env_depth * v.env) * vel_filt_mult,
+                            0.005,
+                            0.48,
+                        );
                         (
                             Self::ladder_filter(&mut v.lp_l, wt_l * 0.72, g, k * 0.85),
                             Self::ladder_filter(&mut v.lp_r, wt_r * 0.72, g, k * 0.85),

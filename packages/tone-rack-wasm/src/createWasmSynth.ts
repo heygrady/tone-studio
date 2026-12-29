@@ -63,11 +63,16 @@ export const WASM_CORE_PROFILE_MAP: Readonly<
   'cinema-strings': 'va-supersaw',
   'hybrid-strings': 'va-supersaw',
   'analog-brass': 'va-supersaw',
+  'cs80-sweep': 'va-supersaw',
   'warm-pad': 'va-supersaw',
-  'neon-lead': 'va-supersaw',
+  'neon-lead': 'mono-lead',
+  'sync-scream': 'mono-lead',
+  'pwm-flute': 'mono-lead',
   'glass-pluck': 'fm-dx',
+  'dream-bell': 'fm-dx',
+  'fm-glass-lead': 'fm-dx',
   'modular-arp': 'wavetable',
-  'dream-bell': 'wavetable',
+  'formant-vox': 'wavetable',
   'moog-bass': 'mono-bass',
   'sh101-bass': 'mono-bass',
 }
@@ -82,7 +87,7 @@ export interface WasmProfilePreset {
 
 /**
  * Curated per-profile presets so every mapped studio profile has its own
- * distinct envelope swell, filter sweep, resonance, and portamento glide.
+ * distinct envelope swell, filter sweep, resonance, expression, and glide.
  */
 export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
   {
@@ -93,6 +98,8 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         sustain: 0.88,
         filterEnv: 0.2,
         resonance: 0.12,
+        drift: 0.35,
+        velocityFilter: 0.25,
       },
     },
     'hybrid-strings': {
@@ -102,6 +109,8 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         sustain: 0.85,
         filterEnv: 0.3,
         resonance: 0.15,
+        drift: 0.3,
+        velocityFilter: 0.3,
       },
     },
     'warm-pad': {
@@ -111,6 +120,8 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         sustain: 0.9,
         filterEnv: 0.18,
         resonance: 0.1,
+        drift: 0.45,
+        velocityFilter: 0.2,
       },
     },
     'analog-brass': {
@@ -120,17 +131,77 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         sustain: 0.72,
         filterEnv: 0.78,
         resonance: 0.3,
+        vibrato: 0.32,
+        vibratoDelay: 0.42,
+        velocityFilter: 0.6,
+        pitchEnv: 0.18,
+        drift: 0.45,
+      },
+    },
+    'cs80-sweep': {
+      core: 'va-supersaw',
+      params: {
+        attack: 0.36,
+        sustain: 0.8,
+        filterEnv: 0.86,
+        resonance: 0.36,
+        vibrato: 0.5,
+        vibratoDelay: 0.38,
+        velocityFilter: 0.75,
+        pitchEnv: 0.14,
+        drift: 0.55,
       },
     },
     'neon-lead': {
-      core: 'va-supersaw',
+      core: 'mono-lead',
       params: {
         attack: 0.03,
         sustain: 0.82,
+        color: 0.55,
         filterEnv: 0.55,
-        glide: 0.22,
-        resonance: 0.24,
+        glide: 0.28,
+        resonance: 0.26,
+        vibrato: 0.4,
+        vibratoDelay: 0.35,
+        velocityFilter: 0.55,
+        pitchEnv: 0.08,
+        drift: 0.35,
       },
+      gainTrimDb: 5,
+    },
+    'sync-scream': {
+      core: 'mono-lead',
+      params: {
+        attack: 0.015,
+        sustain: 0.78,
+        color: 0.88,
+        filterEnv: 0.78,
+        glide: 0.2,
+        resonance: 0.38,
+        vibrato: 0.3,
+        vibratoDelay: 0.4,
+        velocityFilter: 0.7,
+        pitchEnv: 0.42,
+        drift: 0.2,
+      },
+      gainTrimDb: 2,
+    },
+    'pwm-flute': {
+      core: 'mono-lead',
+      params: {
+        attack: 0.18,
+        sustain: 0.85,
+        color: 0.18,
+        filterEnv: 0.25,
+        glide: 0.24,
+        resonance: 0.12,
+        vibrato: 0.36,
+        vibratoDelay: 0.32,
+        velocityFilter: 0.45,
+        pitchEnv: 0.06,
+        drift: 0.35,
+      },
+      gainTrimDb: 1,
     },
     'glass-pluck': {
       core: 'fm-dx',
@@ -138,6 +209,34 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         attack: 0.01,
         sustain: 0.14,
         filterEnv: 0.5,
+        drift: 0.15,
+      },
+    },
+    'dream-bell': {
+      core: 'fm-dx',
+      params: {
+        attack: 0.008,
+        sustain: 0.28,
+        color: 0.42,
+        filterEnv: 0.45,
+        vibrato: 0.16,
+        vibratoDelay: 0.45,
+        drift: 0.2,
+      },
+      gainTrimDb: 1.5,
+    },
+    'fm-glass-lead': {
+      core: 'fm-dx',
+      params: {
+        attack: 0.012,
+        sustain: 0.72,
+        color: 0.68,
+        filterEnv: 0.6,
+        vibrato: 0.34,
+        vibratoDelay: 0.36,
+        velocityFilter: 0.65,
+        pitchEnv: 0.1,
+        drift: 0.2,
       },
     },
     'modular-arp': {
@@ -147,16 +246,23 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         sustain: 0.32,
         filterEnv: 0.65,
         resonance: 0.26,
+        velocityFilter: 0.45,
       },
     },
-    'dream-bell': {
+    'formant-vox': {
       core: 'wavetable',
       params: {
-        attack: 0.01,
-        sustain: 0.28,
-        filterEnv: 0.45,
-        resonance: 0.18,
+        attack: 0.14,
+        sustain: 0.82,
+        color: 0.62,
+        filterEnv: 0.62,
+        resonance: 0.52,
+        vibrato: 0.42,
+        vibratoDelay: 0.36,
+        velocityFilter: 0.55,
+        drift: 0.35,
       },
+      gainTrimDb: 6,
     },
     'moog-bass': {
       core: 'mono-bass',
@@ -166,6 +272,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.72,
         resonance: 0.42,
         glide: 0.06,
+        velocityFilter: 0.55,
       },
     },
     'sh101-bass': {
@@ -176,6 +283,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.85,
         resonance: 0.52,
         glide: 0.0,
+        velocityFilter: 0.65,
       },
     },
   }
@@ -193,6 +301,7 @@ export const WASM_CORE_GAIN_OFFSET_DB: Readonly<
   'fm-dx': -7,
   wavetable: 1,
   'mono-bass': -2,
+  'mono-lead': 3,
 }
 
 /** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
