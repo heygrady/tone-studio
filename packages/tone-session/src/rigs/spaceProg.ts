@@ -126,8 +126,8 @@ export const spaceProg: Rig = {
       },
     },
     effects: {
-      profile: 'riser-fx',
-      knobs: { tone: 0.52, decay: 0.62, color: 0.18, space: 0.92 },
+      profile: 'prog-wash',
+      knobs: { tone: 0.52, decay: 0.66, color: 0.22, space: 0.92 },
       channel: {
         level: -5.5,
         pan: 0,

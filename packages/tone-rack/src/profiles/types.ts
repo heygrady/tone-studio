@@ -136,9 +136,14 @@ export interface DrumProfile extends AnyProfile {
   drums: Readonly<Record<DrumVoice, Drum>>
 }
 
+/** Procedural synthesis character for an `EffectsProfile`. */
+export type EffectsCharacter = 'synthwave' | 'disco' | 'prog'
+
 /** One-shot cinematic transition effect (riser, reverse swell, sub-boom). */
 export interface EffectsProfile extends AnyProfile {
   kind: 'effects'
+  /** Genre-authentic synthesis character (`'synthwave'`, `'disco'`, or `'prog'`). Defaults to `'synthwave'`. */
+  character?: EffectsCharacter | undefined
 }
 
 export type Profile = SynthProfile | DrumProfile | EffectsProfile

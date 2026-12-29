@@ -95,8 +95,8 @@ export const frenchDisco: Rig = {
       },
     },
     effects: {
-      profile: 'riser-fx',
-      knobs: { tone: 0.64, decay: 0.5, color: 0.25, space: 0.8 },
+      profile: 'disco-sweep',
+      knobs: { tone: 0.68, decay: 0.48, color: 0.3, space: 0.78 },
       channel: {
         level: -5.0,
         pan: 0,

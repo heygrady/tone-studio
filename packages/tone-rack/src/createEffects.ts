@@ -11,7 +11,7 @@ import { createColor } from './createColor.js'
 import type { Instrument } from './Instrument.js'
 import { KNOBS, type Knob, PLAIN_KNOBS } from './knobs.js'
 import { EFFECT_NOTES, type EffectVoice } from './profiles/riserFx.js'
-import type { EffectsProfile } from './profiles/types.js'
+import type { EffectsCharacter, EffectsProfile } from './profiles/types.js'
 import { rightNow } from './rightNow.js'
 
 /** `tone` turns the highs this far up and down, in dB. */
@@ -105,35 +105,50 @@ function finalize(
   return samples
 }
 
-/** Deep cinematic key-locked sub-boom drop impact (MIDI 48). */
+/** Deep key-locked sub-boom / club sub-bump / warm harmonic sub-swell (MIDI 48). */
 function makeBoom(
   rate: number,
   longer: number,
-  rootMidi = DEFAULT_ROOT_MIDI
+  rootMidi = DEFAULT_ROOT_MIDI,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
-  const duration = Math.min(MAX_DURATION, 2.4 * longer)
+  const durationBase =
+    character === 'disco' ? 0.9 : character === 'prog' ? 2.8 : 2.4
+  const duration = Math.min(MAX_DURATION, durationBase * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
-  const rng = new Rng('fx-boom')
+  const rng = new Rng(`fx-boom-${character}`)
 
-  // Two-pole lowpass at 320 Hz for the impact thud noise layer.
-  const g = Math.tan((Math.PI * 320) / rate)
+  const thudHz = character === 'disco' ? 420 : character === 'prog' ? 220 : 320
+  const g = Math.tan((Math.PI * thudHz) / rate)
   const a1 = 1 / (1 + g * (g + Math.SQRT2))
   let low = 0
   let band = 0
 
   const tonicHz = tonicSubHz(rootMidi)
-  const startHz = tonicHz * 2.4
+  const pitchMult =
+    character === 'disco' ? 3.1 : character === 'prog' ? 1.35 : 2.4
+  const startHz = tonicHz * pitchMult
+  const pitchTau =
+    character === 'disco' ? 0.08 : character === 'prog' ? 0.45 : 0.22
   let phase = 0
-  const subDecay = 0.9 * longer
-  const thudDecay = 0.16 * longer
-  const attack = 0.005
+  let harmPhase = 0
+  const subDecay =
+    (character === 'disco' ? 0.3 : character === 'prog' ? 1.35 : 0.9) * longer
+  const thudDecay =
+    (character === 'disco' ? 0.07 : character === 'prog' ? 0.24 : 0.16) * longer
+  const attack =
+    character === 'disco' ? 0.003 : character === 'prog' ? 0.085 : 0.005
 
   for (let i = 0; i < total; i++) {
     const t = i / rate
-    const freq = tonicHz + (startHz - tonicHz) * Math.exp(-t / 0.22)
+    const freq = tonicHz + (startHz - tonicHz) * Math.exp(-t / pitchTau)
     phase += freq / rate
-    const sub = Math.sin(2 * Math.PI * phase) * Math.exp(-t / subDecay)
+    harmPhase += (freq * 2) / rate
+    const fundamental = Math.sin(2 * Math.PI * phase)
+    const harmonic =
+      character === 'prog' ? Math.sin(2 * Math.PI * harmPhase) * 0.22 : 0
+    const sub = (fundamental + harmonic) * Math.exp(-t / subDecay)
 
     const white = rng.next() * 2 - 1
     const v3 = white - low
@@ -141,35 +156,44 @@ function makeBoom(
     const v2 = low + g * v1
     band = 2 * v1 - band
     low = 2 * v2 - low
-    const thud = v2 * Math.exp(-t / thudDecay) * 0.65
+    const thudLevel =
+      character === 'disco' ? 0.55 : character === 'prog' ? 0.25 : 0.65
+    const thud = v2 * Math.exp(-t / thudDecay) * thudLevel
 
     const env = Math.min(1, t / attack)
-    samples[i] = Math.tanh((sub + thud) * 1.45) * env
+    const drive = character === 'prog' ? 1.2 : 1.45
+    samples[i] = Math.tanh((sub + thud) * drive) * env
   }
   return finalize(samples, rate, 0.03)
 }
 
-/** Layered cinematic impact: key-locked sub punch + metallic shimmer tail (MIDI 50). */
+/** Layered impact: synthwave cinematic, disco air-impact, or prog shimmer impact (MIDI 50). */
 function makeImpact(
   rate: number,
   longer: number,
-  rootMidi = DEFAULT_ROOT_MIDI
+  rootMidi = DEFAULT_ROOT_MIDI,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
-  const duration = Math.min(MAX_DURATION, 2.2 * longer)
+  const durationBase =
+    character === 'disco' ? 1.5 : character === 'prog' ? 2.6 : 2.2
+  const duration = Math.min(MAX_DURATION, durationBase * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
-  const rng = new Rng('fx-impact')
+  const rng = new Rng(`fx-impact-${character}`)
 
   const tonicHz = tonicSubHz(rootMidi)
-  const startHz = tonicHz * 2.2
+  const startHz = tonicHz * (character === 'disco' ? 2.6 : 2.2)
   let phase = 0
+  const metalBase =
+    character === 'disco' ? 680 : character === 'prog' ? 420 : 520
   const waves = METAL.map((ratio) => ({
-    step: (ratio * 520) / rate,
+    step: (ratio * metalBase) / rate,
     phase: rng.next(),
   }))
 
-  // 2-pole SVF for metallic air wash
-  const cutoff = Math.min(rate * 0.42, 4200)
+  const cutoffHz =
+    character === 'disco' ? 6400 : character === 'prog' ? 2400 : 4200
+  const cutoff = Math.min(rate * 0.42, cutoffHz)
   const g = Math.tan((Math.PI * cutoff) / rate)
   const k = 1 / 1.2
   const a1 = 1 / (1 + g * (g + k))
@@ -178,9 +202,13 @@ function makeImpact(
   let ic1eq = 0
   let ic2eq = 0
 
-  const subDecay = 0.55 * longer
-  const crackDecay = 0.06 * longer
-  const tailDecay = 0.85 * longer
+  const subDecay =
+    (character === 'disco' ? 0.25 : character === 'prog' ? 0.85 : 0.55) * longer
+  const crackDecay =
+    (character === 'disco' ? 0.04 : character === 'prog' ? 0.1 : 0.06) * longer
+  const tailDecay =
+    (character === 'disco' ? 0.65 : character === 'prog' ? 1.25 : 0.85) * longer
+  const attack = character === 'prog' ? 0.025 : 0.002
 
   for (let i = 0; i < total; i++) {
     const t = i / rate
@@ -196,7 +224,12 @@ function makeImpact(
     metal /= waves.length
 
     const white = rng.next() * 2 - 1
-    const rawAir = metal * 0.45 + white * 0.55
+    const rawAir =
+      character === 'disco'
+        ? metal * 0.2 + white * 0.8
+        : character === 'prog'
+          ? metal * 0.5 + white * 0.5
+          : metal * 0.45 + white * 0.55
     const v3 = rawAir - ic2eq
     const v1 = a1 * ic1eq + a2 * v3
     const v2 = ic2eq + a2 * ic1eq + a3 * v3
@@ -204,28 +237,42 @@ function makeImpact(
     ic2eq = 2 * v2 - ic2eq
     const highpass = rawAir - k * v1 - v2
 
-    const crack = white * Math.exp(-t / crackDecay) * 0.7
-    const tail = highpass * Math.exp(-t / tailDecay) * 0.42
-    const env = Math.min(1, t / 0.002)
-    samples[i] = Math.tanh((sub * 0.95 + crack + tail) * 1.35) * env
+    const crackLevel =
+      character === 'disco' ? 0.55 : character === 'prog' ? 0.2 : 0.7
+    const tailLevel =
+      character === 'disco' ? 0.65 : character === 'prog' ? 0.58 : 0.42
+    const subLevel =
+      character === 'disco' ? 0.7 : character === 'prog' ? 0.65 : 0.95
+    const crack = white * Math.exp(-t / crackDecay) * crackLevel
+    const tail =
+      (character === 'prog' ? v1 * 0.55 + highpass * 0.45 : highpass) *
+      Math.exp(-t / tailDecay) *
+      tailLevel
+    const env = Math.min(1, t / attack)
+    samples[i] = Math.tanh((sub * subLevel + crack + tail) * 1.35) * env
   }
   return finalize(samples, rate, 0.03)
 }
 
-/** 2-bar filtered white-noise riser sweep with key-locked harmonic sheen (MIDI 60). */
+/** 2-bar filtered noise riser sweep (MIDI 60). */
 function makeRiser(
   rate: number,
   longer: number,
   tempo = DEFAULT_TEMPO,
-  rootMidi = DEFAULT_ROOT_MIDI
+  rootMidi = DEFAULT_ROOT_MIDI,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
   const twoBarsSeconds = (8 * 60) / Math.max(40, Math.min(240, tempo))
   const duration = Math.min(MAX_DURATION, twoBarsSeconds * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
-  const rng = new Rng('fx-riser')
+  const rng = new Rng(`fx-riser-${character}`)
 
-  const k = 1 / 2.6 // moderate resonance
+  const q = character === 'disco' ? 3.6 : character === 'prog' ? 1.5 : 2.6
+  const k = 1 / q
+  const startHz = character === 'disco' ? 500 : character === 'prog' ? 140 : 220
+  const endHz =
+    character === 'disco' ? 12_000 : character === 'prog' ? 4200 : 8500
   const sheenBaseHz = tonicSubHz(rootMidi) * 2
   let ic1eq = 0
   let ic2eq = 0
@@ -233,8 +280,10 @@ function makeRiser(
 
   for (let i = 0; i < total; i++) {
     const progress = i / total
-    // Exponential sweep from 220 Hz to 8500 Hz
-    const cutoff = Math.min(rate * 0.42, 220 * (8500 / 220) ** progress)
+    const cutoff = Math.min(
+      rate * 0.42,
+      startHz * (endHz / startHz) ** progress
+    )
     const g = Math.tan((Math.PI * cutoff) / rate)
     const a1 = 1 / (1 + g * (g + k))
     const a2 = g * a1
@@ -246,41 +295,55 @@ function makeRiser(
     const v2 = ic2eq + a2 * ic1eq + a3 * v3
     ic1eq = 2 * v1 - ic1eq
     ic2eq = 2 * v2 - ic2eq
+    const highpass = white - k * v1 - v2
 
-    // Blend resonant bandpass and lowpass for a lush sweep
-    const filtered = v1 * 0.7 + v2 * 0.45
+    const filtered =
+      character === 'disco'
+        ? v1 * 0.65 + highpass * 0.45
+        : character === 'prog'
+          ? v1 * 0.5 + v2 * 0.6
+          : v1 * 0.7 + v2 * 0.45
 
-    // Key-locked rising harmonic sheen (2*tonic -> 16*tonic)
-    const sheenFreq = sheenBaseHz * 8 ** progress
+    const sheenFreq = sheenBaseHz * (character === 'prog' ? 4 : 8) ** progress
     sheenPhase += sheenFreq / rate
-    const sheen = Math.sin(2 * Math.PI * sheenPhase) * 0.14
+    const sheenLevel =
+      character === 'disco' ? 0.08 : character === 'prog' ? 0.16 : 0.14
+    const sheen = Math.sin(2 * Math.PI * sheenPhase) * sheenLevel
 
-    const swell = progress ** 2.2
+    const curve = character === 'disco' ? 2.4 : character === 'prog' ? 1.6 : 2.2
+    const swell = progress ** curve
     samples[i] = (filtered + sheen) * swell
   }
   return finalize(samples, rate, 0.025)
 }
 
-/** 1-bar reverse-cymbal swell (MIDI 62). */
+/** 1-bar reverse-cymbal / crash-wash / organic tape-wind swell (MIDI 62). */
 function makeSwell(
   rate: number,
   longer: number,
-  tempo = DEFAULT_TEMPO
+  tempo = DEFAULT_TEMPO,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
   const oneBarSeconds = (4 * 60) / Math.max(40, Math.min(240, tempo))
   const duration = Math.min(MAX_DURATION, oneBarSeconds * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
-  const rng = new Rng('fx-swell')
+  const rng = new Rng(`fx-swell-${character}`)
 
+  const metalBase =
+    character === 'disco' ? 520 : character === 'prog' ? 300 : 380
   const waves = METAL.map((ratio) => ({
-    step: (ratio * 380) / rate,
+    step: (ratio * metalBase) / rate,
     phase: rng.next(),
   }))
 
   let ic1eq = 0
   let ic2eq = 0
-  const k = 1 / 1.4
+  const k = 1 / (character === 'disco' ? 1.8 : character === 'prog' ? 1.1 : 1.4)
+  const startHz =
+    character === 'disco' ? 2400 : character === 'prog' ? 700 : 1400
+  const endHz =
+    character === 'disco' ? 13_500 : character === 'prog' ? 6200 : 10_000
 
   for (let i = 0; i < total; i++) {
     const progress = i / total
@@ -292,10 +355,17 @@ function makeSwell(
     metal /= waves.length
 
     const noise = rng.next() * 2 - 1
-    const raw = metal * 0.55 + noise * 0.45
+    const raw =
+      character === 'disco'
+        ? metal * 0.35 + noise * 0.65
+        : character === 'prog'
+          ? metal * 0.45 + noise * 0.55
+          : metal * 0.55 + noise * 0.45
 
-    // Sweeping high-band filter opening from 1400 Hz to 10000 Hz
-    const cutoff = Math.min(rate * 0.42, 1400 * (10000 / 1400) ** progress)
+    const cutoff = Math.min(
+      rate * 0.42,
+      startHz * (endHz / startHz) ** progress
+    )
     const g = Math.tan((Math.PI * cutoff) / rate)
     const a1 = 1 / (1 + g * (g + k))
     const a2 = g * a1
@@ -307,37 +377,51 @@ function makeSwell(
     ic2eq = 2 * v2 - ic2eq
     const highpass = raw - k * v1 - v2
 
-    // Reverse-exponential swell envelope
-    const env = Math.exp(-4.5 * (1 - progress))
-    samples[i] = (v1 * 0.5 + highpass * 0.5) * env
+    const rateExp =
+      character === 'disco' ? 5.0 : character === 'prog' ? 3.2 : 4.5
+    const env = Math.exp(-rateExp * (1 - progress))
+    samples[i] =
+      (character === 'prog'
+        ? v1 * 0.6 + v2 * 0.35 + highpass * 0.15
+        : v1 * 0.5 + highpass * 0.5) * env
   }
   return finalize(samples, rate, 0.02)
 }
 
-/** 2-bar falling filtered noise wash with key-locked tonal release (MIDI 64). */
+/** 2-bar falling filtered noise wash / club sweep / tape-wind exhale (MIDI 64). */
 function makeDownlifter(
   rate: number,
   longer: number,
   tempo = DEFAULT_TEMPO,
-  rootMidi = DEFAULT_ROOT_MIDI
+  rootMidi = DEFAULT_ROOT_MIDI,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
   const twoBarsSeconds = (8 * 60) / Math.max(40, Math.min(240, tempo))
   const duration = Math.min(MAX_DURATION, twoBarsSeconds * longer)
   const total = Math.ceil(duration * rate)
   const samples = new Float32Array(total)
-  const rng = new Rng('fx-downlifter')
+  const rng = new Rng(`fx-downlifter-${character}`)
 
-  const k = 1 / 2.2
+  const q = character === 'disco' ? 3.2 : character === 'prog' ? 1.5 : 2.2
+  const k = 1 / q
+  const startHz =
+    character === 'disco' ? 12_000 : character === 'prog' ? 4600 : 9500
+  const endHz = character === 'disco' ? 420 : character === 'prog' ? 180 : 260
   const sheenTopHz = tonicSubHz(rootMidi) * 8
   let ic1eq = 0
   let ic2eq = 0
   let sheenPhase = 0
-  const attack = Math.max(1, Math.round(0.015 * rate))
+  const attack = Math.max(
+    1,
+    Math.round((character === 'prog' ? 0.06 : 0.015) * rate)
+  )
 
   for (let i = 0; i < total; i++) {
     const progress = i / total
-    // Inverse exponential sweep from 9500 Hz down to 260 Hz
-    const cutoff = Math.min(rate * 0.42, 9500 * (260 / 9500) ** progress)
+    const cutoff = Math.min(
+      rate * 0.42,
+      startHz * (endHz / startHz) ** progress
+    )
     const g = Math.tan((Math.PI * cutoff) / rate)
     const a1 = 1 / (1 + g * (g + k))
     const a2 = g * a1
@@ -349,35 +433,46 @@ function makeDownlifter(
     const v2 = ic2eq + a2 * ic1eq + a3 * v3
     ic1eq = 2 * v1 - ic1eq
     ic2eq = 2 * v2 - ic2eq
+    const highpass = white - k * v1 - v2
 
-    const filtered = v1 * 0.65 + v2 * 0.45
+    const filtered =
+      character === 'disco'
+        ? v1 * 0.65 + highpass * 0.35
+        : character === 'prog'
+          ? v1 * 0.5 + v2 * 0.55
+          : v1 * 0.65 + v2 * 0.45
 
-    // Key-locked falling tonal tail (8*tonic -> 2*tonic)
     const sheenFreq = sheenTopHz * 0.25 ** progress
     sheenPhase += sheenFreq / rate
-    const sheen = Math.sin(2 * Math.PI * sheenPhase) * 0.12
+    const sheenLevel =
+      character === 'disco' ? 0.07 : character === 'prog' ? 0.14 : 0.12
+    const sheen = Math.sin(2 * Math.PI * sheenPhase) * sheenLevel
 
     const attackEnv = Math.min(1, i / attack)
-    const decayEnv = Math.exp(-3.4 * progress)
+    const decayExp =
+      character === 'disco' ? 4.2 : character === 'prog' ? 2.2 : 3.4
+    const decayEnv = Math.exp(-decayExp * progress)
     samples[i] = (filtered + sheen) * attackEnv * decayEnv
   }
   return finalize(samples, rate, 0.03)
 }
 
-/** Synthesize a deterministic one-shot effect buffer for a voice. */
+/** Synthesize a deterministic one-shot effect buffer for a voice and genre character. */
 export function makeEffect(
   voice: EffectVoice,
   rate: number,
   longer = 1,
   tempo = DEFAULT_TEMPO,
-  rootMidi = DEFAULT_ROOT_MIDI
+  rootMidi = DEFAULT_ROOT_MIDI,
+  character: EffectsCharacter = 'synthwave'
 ): Float32Array {
-  if (voice === 'boom') return makeBoom(rate, longer, rootMidi)
-  if (voice === 'impact') return makeImpact(rate, longer, rootMidi)
-  if (voice === 'riser') return makeRiser(rate, longer, tempo, rootMidi)
+  if (voice === 'boom') return makeBoom(rate, longer, rootMidi, character)
+  if (voice === 'impact') return makeImpact(rate, longer, rootMidi, character)
+  if (voice === 'riser')
+    return makeRiser(rate, longer, tempo, rootMidi, character)
   if (voice === 'downlifter')
-    return makeDownlifter(rate, longer, tempo, rootMidi)
-  return makeSwell(rate, longer, tempo)
+    return makeDownlifter(rate, longer, tempo, rootMidi, character)
+  return makeSwell(rate, longer, tempo, character)
 }
 
 function voiceForNote(
@@ -468,12 +563,13 @@ export function createEffects(
   let currentPc = pitchClassOf(currentRootMidi)
   let synthCount = 0
 
+  const character: EffectsCharacter = profile.character ?? 'synthwave'
   const cache = new Map<string, Tone.ToneAudioBuffer>()
   const activeSources = new Set<Tone.ToneBufferSource>()
 
   const getOrSynthesize = (voice: EffectVoice): Tone.ToneAudioBuffer => {
     const keyPart = isKeyLockedVoice(voice) ? currentPc : 0
-    const cacheKey = `${voice}:${decayBucket}:${keyPart}`
+    const cacheKey = `${character}:${voice}:${decayBucket}:${keyPart}`
     const existing = cache.get(cacheKey)
     if (existing !== undefined) {
       // Refresh LRU insertion order
@@ -489,7 +585,14 @@ export function createEffects(
       oldestBuf?.dispose()
     }
     const buffer = Tone.ToneAudioBuffer.fromArray(
-      makeEffect(voice, sampleRate, longer, DEFAULT_TEMPO, currentRootMidi)
+      makeEffect(
+        voice,
+        sampleRate,
+        longer,
+        DEFAULT_TEMPO,
+        currentRootMidi,
+        character
+      )
     )
     synthCount += 1
     cache.set(cacheKey, buffer)
