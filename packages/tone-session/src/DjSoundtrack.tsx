@@ -290,6 +290,10 @@ export function DjSoundtrack(props: DjSoundtrackProps): JSX.Element {
       lastHandledBar = status.bar
       if (dj.onBar(status.bar)) {
         emitSnap(dj.snapshot())
+      } else {
+        // Notify UI consumers (transport progress bar, bar counter, phrase sweep)
+        // on every bar without triggering internal playlist/deck signal churn.
+        props.onSnapshot?.(dj.snapshot())
       }
     }
     props.onStatus?.(status)

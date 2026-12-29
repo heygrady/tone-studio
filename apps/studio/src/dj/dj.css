@@ -277,9 +277,11 @@
   left: 0;
   z-index: 1;
   background: linear-gradient(90deg, #46f2d2, #a855f7);
-  opacity: 0.68;
+  border-right: 2px solid #f4f0ff;
+  box-shadow: 0 0 8px color-mix(in srgb, #46f2d2 70%, transparent);
+  opacity: 0.72;
   pointer-events: none;
-  transition: width 220ms ease;
+  transition: width 120ms linear;
 }
 
 .dj-progress-labels {

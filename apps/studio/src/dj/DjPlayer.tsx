@@ -813,6 +813,7 @@ export function DjPlayer(): JSX.Element {
               playing={playing()}
               volume={volume()}
               snapshot={snap()}
+              activeStep={activeStep()}
               healthSnapshot={healthSnapshot()}
               engineMode={engineMode()}
               visualSync={visualSync()}
