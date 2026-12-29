@@ -1,4 +1,4 @@
-export { AutoWah, type AutoWahProps } from './AutoWah.js'
+export { AutoWah, type AutoWahMode, type AutoWahProps } from './AutoWah.js'
 export {
   Overdrive,
   type OverdriveMode,

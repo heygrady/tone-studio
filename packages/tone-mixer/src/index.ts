@@ -60,6 +60,7 @@ export {
 } from './dj/index.js'
 export {
   AutoWah,
+  type AutoWahMode,
   type AutoWahProps,
   Overdrive,
   type OverdriveMode,

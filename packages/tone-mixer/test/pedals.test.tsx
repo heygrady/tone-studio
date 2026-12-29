@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { peak, rms } from '../../../test/levels.ts'
 import {
   AutoWah,
+  type AutoWahMode,
   Console,
   Master,
   Overdrive,
@@ -189,6 +190,55 @@ describe('classic 6-pedal zero-churn stompbox pedalboard', () => {
     const wetRms = rms(left, 0.5, 0.85)
     expect(wetRms).toBeGreaterThan(dryRms * 0.4)
     expect(peak(left, 0.05, 0.85)).toBeLessThan(0.95)
+  })
+
+  it('AutoWah honors lowpass and bandpass modes at realistic -20 dBFS studio stem level within ±2.0 dB', async () => {
+    for (const mode of [
+      'lowpass',
+      'bandpass',
+    ] as const satisfies readonly AutoWahMode[]) {
+      const [wet, setWet] = createSignal(0)
+      const [left, right] = await renderChannels(
+        0.9,
+        () => (
+          <Console>
+            <Master level={0}>
+              <AutoWah
+                mode={mode}
+                baseFrequency={320}
+                sensitivity={0.65}
+                q={3.0}
+                octaves={2.5}
+                wet={wet()}
+              >
+                <Synth
+                  id={`aw-${mode}`}
+                  volume={-20}
+                  oscillator={{ type: 'sawtooth' }}
+                  envelope={STEADY}
+                />
+              </AutoWah>
+            </Master>
+          </Console>
+        ),
+        {
+          events: [
+            [0.02, trigger(`aw-${mode}`, 'A3')],
+            [0.35, () => setWet(0.55)],
+          ],
+        }
+      )
+
+      assertFiniteStereo(left, right)
+      if (!left) return
+      const dryRms = rms(left, 0.1, 0.3)
+      const wetRms = rms(left, 0.5, 0.85)
+      expect(dryRms).toBeGreaterThan(0.02)
+      const diffDb = toDb(wetRms / dryRms)
+      expect(diffDb, `AutoWah(${mode}) RMS drift`).toBeGreaterThan(-2.0)
+      expect(diffDb, `AutoWah(${mode}) RMS drift`).toBeLessThan(2.0)
+      expect(peak(left, 0.05, 0.85)).toBeLessThan(0.95)
+    }
   })
 
   it('Tremolo supports mono and stereo modes with unity RMS compensation', async () => {
