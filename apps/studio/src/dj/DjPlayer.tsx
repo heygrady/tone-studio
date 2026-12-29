@@ -443,6 +443,7 @@ export function DjPlayer(): JSX.Element {
         // Pick the latest bar whose target start time has arrived so
         // lookahead status ticks for bar N+1 never stall steps 14–15 of bar N
         // and barInTrack + sub-bar fraction always advance monotonically together.
+        let activeIndex = 0
         let activeAnchor = barAnchors[0]
         for (let i = barAnchors.length - 1; i >= 0; i--) {
           const candidate = barAnchors[i]
@@ -451,16 +452,29 @@ export function DjPlayer(): JSX.Element {
             ? candidate.audibleAt
             : candidate.reportedAt
           if (startAt <= nowAudio) {
+            activeIndex = i
             activeAnchor = candidate
             break
           }
         }
         if (activeAnchor === undefined) return
-        const barDurationSec = (60 / Math.max(40, activeAnchor.tempo)) * 4
-        if (barDurationSec <= 0) return
         const anchorStart = useAudioSync
           ? activeAnchor.audibleAt
           : activeAnchor.reportedAt
+        const nextAnchor = barAnchors[activeIndex + 1]
+        let barDurationSec = (60 / Math.max(40, activeAnchor.tempo)) * 4
+        if (
+          nextAnchor !== undefined &&
+          nextAnchor.bar === activeAnchor.bar + 1
+        ) {
+          const nextAnchorStart = useAudioSync
+            ? nextAnchor.audibleAt
+            : nextAnchor.reportedAt
+          if (nextAnchorStart - anchorStart > 0) {
+            barDurationSec = nextAnchorStart - anchorStart
+          }
+        }
+        if (barDurationSec <= 0) return
         const elapsed = nowAudio - anchorStart
         if (elapsed >= 0) {
           // Clamp rather than modulo-wrap so a slight tempo glide or late tick
@@ -482,8 +496,23 @@ export function DjPlayer(): JSX.Element {
         }
       }
       tick()
-      const timer = setInterval(tick, 25)
-      onCleanup(() => clearInterval(timer))
+      if (typeof requestAnimationFrame === 'function') {
+        let rafId = 0
+        let cancelled = false
+        const loop = () => {
+          if (cancelled) return
+          tick()
+          rafId = requestAnimationFrame(loop)
+        }
+        rafId = requestAnimationFrame(loop)
+        onCleanup(() => {
+          cancelled = true
+          cancelAnimationFrame(rafId)
+        })
+      } else {
+        const timer = setInterval(tick, 25)
+        onCleanup(() => clearInterval(timer))
+      }
     }
   )
 
@@ -607,10 +636,10 @@ export function DjPlayer(): JSX.Element {
   const handleStatus = (status: SoundtrackStatus) => {
     latestStatus = status
     const isNewBar = status.bar !== lastStatusBar
-    let barLeadSec = SOUNDTRACK_LOOKAHEAD_S
+    let planDelayMs = SOUNDTRACK_LOOKAHEAD_S * 1000
     if (isNewBar) {
       const isFirstBar = barAnchors.length === 0
-      barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
+      const barLeadSec = isFirstBar ? CLOCK_RUN_UP_S : SOUNDTRACK_LOOKAHEAD_S
       lastStatusBar = status.bar
       let nowAudio = 0
       try {
@@ -618,6 +647,11 @@ export function DjPlayer(): JSX.Element {
       } catch {
         nowAudio = 0
       }
+      const audibleAt =
+        status.at !== undefined && Number.isFinite(status.at)
+          ? status.at
+          : nowAudio + barLeadSec
+      planDelayMs = Math.max(0, (audibleAt - nowAudio) * 1000)
       const currentSnap = untrack(snapshot)
       barAnchors.push({
         bar: status.bar,
@@ -625,7 +659,7 @@ export function DjPlayer(): JSX.Element {
         trackIndex: currentSnap?.current.index ?? 0,
         tempo: currentSnap?.current.tempo ?? 110,
         reportedAt: nowAudio,
-        audibleAt: nowAudio + barLeadSec,
+        audibleAt,
       })
       if (barAnchors.length > 4) barAnchors.shift()
     }
@@ -644,7 +678,7 @@ export function DjPlayer(): JSX.Element {
       pendingPlanTimers.delete(timer)
       if (scheduledEpoch !== planEpoch) return
       applyStatusPlan(status)
-    }, barLeadSec * 1000)
+    }, planDelayMs)
     pendingPlanTimers.add(timer)
   }
 

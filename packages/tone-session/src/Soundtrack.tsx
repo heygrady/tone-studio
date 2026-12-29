@@ -89,6 +89,8 @@ const EMPTY_LIBRARY: Library = { patterns: {}, progressions: {} }
 /** Live playback position and pending transition status from `<Soundtrack>`. */
 export interface SoundtrackStatus {
   bar: number
+  /** Exact audio-context timestamp (seconds) when this bar begins sounding. */
+  at?: number | undefined
   activeSheet: string
   pendingSheet?: string | undefined
   switchBar?: number | undefined
@@ -486,7 +488,7 @@ function SoundtrackRoom(props: {
     }
   )
 
-  const emitStatus = (bar: number) => {
+  const emitStatus = (bar: number, at?: number) => {
     if (pending !== undefined && bar >= pending.switchBar) {
       if (pending.style !== 'riser-drop') {
         releasing = {
@@ -504,6 +506,7 @@ function SoundtrackRoom(props: {
     const spotlight = spotlightFromPlan(plan)
     props.onStatus?.({
       bar,
+      ...(at !== undefined && { at }),
       activeSheet,
       ...(plan !== undefined && { plan }),
       ...(spotlight !== undefined && { spotlight }),
@@ -515,7 +518,7 @@ function SoundtrackRoom(props: {
   }
 
   const leave = clock.listen({
-    onStep({ index }) {
+    onStep({ index, at }) {
       props.onStepIndex(index)
       const bar = Math.floor(index / STEPS_PER_BAR)
       const feel = resolveFeelAt(bar)
@@ -535,7 +538,7 @@ function SoundtrackRoom(props: {
       if (bar !== lastReportedBar) {
         lastReportedBar = bar
         emitKey(bar)
-        emitStatus(bar)
+        emitStatus(bar, at)
       }
     },
   })
