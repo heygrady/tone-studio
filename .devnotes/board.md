@@ -50,14 +50,24 @@ In the order in which they are done, together with the ones from music.
 | 3 | [261229-wave3-game-music-director](tickets/open/261229-wave3-game-music-director.md) | Stateful `createMusicDirector`, quantized console-routed stingers & `GameMixBus` |
 | 4 | [261229-wave4-evolutionary-mix-calibration](tickets/open/261229-wave4-evolutionary-mix-calibration.md) | Offline `CMAES` rig/cast calibrator & frozen CPPN macro-expression surfaces |
 
-## Round 1 Burn-Down
+## Round 1 & Round 2 Burn-Down (Completed on `feat/studio-next`)
 
-| Lane | Ticket | Summary |
+| Lane | Ticket | Status | Summary |
+| --- | --- | --- | --- |
+| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/open/261229-r1-lane1-macro-unity-catalog.md) | Done | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor`, `CORE_FM_DX` KLS |
+| 2 | [261229-r1-lane2-band-context-styles](tickets/open/261229-r1-lane2-band-context-styles.md) | Done | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, `SECTION_MOMENTS`, zero orphaned patterns, `RANGES.arp.high = 86` |
+| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/open/261229-r1-lane3-session-wiring-hexagonoids.md) | Done | 4-tier moods, `<DjSoundtrack>` unification, `rig.layers` UI, `<GameMixBus>`, Song/Transition Phase 1 (`f836e26`) |
+| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Active | Feature rollout & adoption tracker (P0/P1/P2 burn-down largely complete) |
+
+## Multi-Genre & Pure-Synthesis Architecture Roadmap (Waves A–C)
+
+| Wave | Ticket | Summary |
 | --- | --- | --- |
-| 1 | [261229-r1-lane1-macro-unity-catalog](tickets/open/261229-r1-lane1-macro-unity-catalog.md) | `MacroModulationSpec`, unity `space` blend, `/127` drums, `InstrumentDescriptor` |
-| 2 | [261229-r1-lane2-band-context-styles](tickets/open/261229-r1-lane2-band-context-styles.md) | `BandBarContext` + `NoteIntent`, `StyleDescriptor`, zero orphaned patterns |
-| 3 | [261229-r1-lane3-session-wiring-hexagonoids](tickets/open/261229-r1-lane3-session-wiring-hexagonoids.md) | 4-tier mood precedence, `ActiveDeck` handoff, `resolveBarMixState`, split effects & game wiring |
-| Study | [261229-r1-feature-rollout-adoption-study](tickets/open/261229-r1-feature-rollout-adoption-study.md) | Feature rollout & adoption audit for partial/stranded capabilities |
+| A | [261229-wave-a-pure-synth-cores-and-pedals](tickets/open/261229-wave-a-pure-synth-cores-and-pedals.md) | Rust/WASM `plucked-string` & `drawbar-organ`, 10 pure-synth profiles, 6-pedal zero-churn Stompbox Board |
+| B | [261229-wave-b-song-arrangement-cue-sheets](tickets/open/261229-wave-b-song-arrangement-cue-sheets.md) | Variable-length `buildArrangement`, `ArrangementCueSheet`, smooth mood envelopes, phrase-native motifs |
+| B | [261229-wave-b-genre-pack-v2-decoupling](tickets/open/261229-wave-b-genre-pack-v2-decoupling.md) | `MeterSpec` (4/4, 6/8, 3/4, 5/4, 7/8), open `RoleGraph`, `MixProfile`/`MasterProfile`, `GenreManifest` |
+| C | [261229-wave-c-dual-deck-dj-mixer](tickets/open/261229-wave-c-dual-deck-dj-mixer.md) | True Dual-Deck `DeckMixer` (3-band Kill EQ, Color FX, equal-power crossfader, isolated wet tails) |
+| C | [261229-wave-c-genre2-disco-and-genre3-space-prog](tickets/open/261229-wave-c-genre2-disco-and-genre3-space-prog.md) | Genre #2 Disco / French House & Genre #3 80s Pink Floyd / Space-Prog (100% pure synthesis, zero samples) |
 
 ## Parked
 
