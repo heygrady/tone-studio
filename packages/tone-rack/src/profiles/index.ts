@@ -12,17 +12,21 @@ import { cinemaDrums } from './cinemaDrums.js'
 import { cinemaStrings } from './cinemaStrings.js'
 import { cs80Sweep } from './cs80Sweep.js'
 import { dreamBell } from './dreamBell.js'
+import { dx7Ep } from './dx7Ep.js'
 import { fmBass } from './fmBass.js'
 import { fmGlassLead } from './fmGlassLead.js'
 import { formantVox } from './formantVox.js'
 import { gated80s } from './gated80s.js'
+import { glassPad } from './glassPad.js'
 import { glassPluck } from './glassPluck.js'
 import { hybridStrings } from './hybridStrings.js'
 import { industrialForge } from './industrialForge.js'
+import { junoPoly } from './junoPoly.js'
 import { linndrum } from './linndrum.js'
 import { modularArp } from './modularArp.js'
 import { moogBass } from './moogBass.js'
 import { neonLead } from './neonLead.js'
+import { prophetBrass } from './prophetBrass.js'
 import { pwmFlute } from './pwmFlute.js'
 import { reeseDark } from './reeseDark.js'
 import { EFFECT_NOTES, riserFx } from './riserFx.js'
@@ -52,6 +56,10 @@ export type * from './types.js'
 export const SYNTHS = {
   'rolling-saw': rollingSaw,
   'warm-pad': warmPad,
+  'glass-pad': glassPad,
+  'juno-poly': junoPoly,
+  'prophet-brass': prophetBrass,
+  'dx7-ep': dx7Ep,
   'glass-pluck': glassPluck,
   'neon-lead': neonLead,
   'sync-scream': syncScream,
