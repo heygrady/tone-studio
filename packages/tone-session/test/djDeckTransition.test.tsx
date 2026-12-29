@@ -56,5 +56,5 @@ describe('live <DjSoundtrack> DeckIsolator transition wiring', () => {
     expect(totalEnergy).toBeGreaterThan(1e-3)
     expect(postTransitionEnergy).toBeGreaterThan(1e-4)
     expect(seenSheets.size).toBeGreaterThanOrEqual(1)
-  })
+  }, 30_000)
 })

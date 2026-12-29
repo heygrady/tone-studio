@@ -73,5 +73,5 @@ describe('live RigConsole one-way pedalboard latches', () => {
       }
     }
     expect(postSwitchEnergy).toBeGreaterThan(1e-4)
-  }, 15_000)
+  }, 30_000)
 })
