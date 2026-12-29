@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createDj, DJ_STATION_IDS, type DjStationId } from '@heygrady/tone-dj'
 import { STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
+  resolveWasmKnobValue,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_PROFILE_PRESETS,
 } from '@heygrady/tone-rack-wasm'
@@ -374,10 +375,22 @@ export async function measurePresetInMix(
   }
   const knobs = nightdrive.parts[part]?.knobs
   if (knobs !== undefined) {
-    synth.setParam('tone', knobs.tone)
-    synth.setParam('decay', knobs.decay)
-    synth.setParam('color', knobs.color)
-    synth.setParam('space', knobs.space)
+    synth.setParam(
+      'tone',
+      resolveWasmKnobValue('tone', knobs.tone, preset.params)
+    )
+    synth.setParam(
+      'decay',
+      resolveWasmKnobValue('decay', knobs.decay, preset.params)
+    )
+    synth.setParam(
+      'color',
+      resolveWasmKnobValue('color', knobs.color, preset.params)
+    )
+    synth.setParam(
+      'space',
+      resolveWasmKnobValue('space', knobs.space, preset.params)
+    )
   }
 
   const notes =
@@ -799,10 +812,22 @@ export async function renderTrackWindow(
         synth.setParam(param as WasmSynthParam, value)
       }
     }
-    synth.setParam('tone', partRig.knobs.tone)
-    synth.setParam('decay', partRig.knobs.decay)
-    synth.setParam('color', partRig.knobs.color)
-    synth.setParam('space', partRig.knobs.space)
+    synth.setParam(
+      'tone',
+      resolveWasmKnobValue('tone', partRig.knobs.tone, preset.params)
+    )
+    synth.setParam(
+      'decay',
+      resolveWasmKnobValue('decay', partRig.knobs.decay, preset.params)
+    )
+    synth.setParam(
+      'color',
+      resolveWasmKnobValue('color', partRig.knobs.color, preset.params)
+    )
+    synth.setParam(
+      'space',
+      resolveWasmKnobValue('space', partRig.knobs.space, preset.params)
+    )
 
     interface ScheduledEvent {
       readonly frame: number

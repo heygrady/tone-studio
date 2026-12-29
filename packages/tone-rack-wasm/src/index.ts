@@ -16,6 +16,7 @@ export {
   isMonoWasmCore,
   prepareWasmSynthEngine,
   type PrepareWasmSynthEngineOptions,
+  resolveWasmKnobValue,
   resolveWasmMaxVoices,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,

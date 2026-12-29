@@ -5,8 +5,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   createWasmSynth,
   prepareWasmSynthEngine,
+  resolveWasmKnobValue,
   selectWasmCore,
   WASM_CORE_GAIN_OFFSET_DB,
+  WASM_PROFILE_PRESETS,
   type WorkletMessage,
   type WorkletNodeLike,
 } from '../src/index.js'
@@ -222,6 +224,66 @@ describe('createWasmSynth', () => {
     expect(synth.reconfigure?.({ range: [28, 72], level: -3 }, 'fm-bass')).toBe(
       false
     )
+
+    synth.dispose()
+  })
+
+  it('modulates macro knobs around presetParams base instead of clobbering synthesis identity', () => {
+    const syncPreset = WASM_PROFILE_PRESETS['sync-scream']
+    const flutePreset = WASM_PROFILE_PRESETS['pwm-flute']
+    expect(syncPreset).toBeDefined()
+    expect(flutePreset).toBeDefined()
+
+    // Direct helper checks: sync-scream stays in hard-sync range even on low-color dreamwave rig
+    expect(
+      resolveWasmKnobValue('color', 0.15, syncPreset?.params)
+    ).toBeGreaterThanOrEqual(0.65)
+    // pwm-flute stays in flute range even on high-color outrun rig
+    expect(
+      resolveWasmKnobValue('color', 0.85, flutePreset?.params)
+    ).toBeLessThanOrEqual(0.3)
+
+    // Live createWasmSynth.turn() + reconfigure() preserves lastKnobs around the new preset base
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'mono-lead',
+      profile: { range: [48, 96], level: -9 },
+      presetParams: syncPreset?.params,
+      now: () => 1.0,
+      createWorkletNode: () => mock.node,
+      resolveReconfigure: (name) => {
+        const p = WASM_PROFILE_PRESETS[name]
+        if (p === undefined) return undefined
+        return {
+          core: p.core,
+          presetParams: p.params,
+          gainOffsetDb: WASM_CORE_GAIN_OFFSET_DB[p.core] + (p.gainTrimDb ?? 0),
+        }
+      },
+    })
+
+    synth.turn('color', 0.15)
+    const syncColorMsg = [...mock.messages]
+      .reverse()
+      .find((m) => m.type === 'setParam' && m.param === 'color')
+    expect(syncColorMsg).toBeDefined()
+    if (syncColorMsg?.type === 'setParam') {
+      expect(syncColorMsg.value).toBeGreaterThanOrEqual(0.65)
+    }
+
+    // Now turn color high (0.85) and hot-swap to pwm-flute: lastKnobs.color (0.85) must modulate around flute's 0.18 base!
+    synth.turn('color', 0.85)
+    expect(
+      synth.reconfigure?.({ range: [48, 96], level: -6 }, 'pwm-flute')
+    ).toBe(true)
+    const fluteColorMsg = [...mock.messages]
+      .reverse()
+      .find((m) => m.type === 'setParam' && m.param === 'color')
+    expect(fluteColorMsg).toBeDefined()
+    if (fluteColorMsg?.type === 'setParam') {
+      expect(fluteColorMsg.value).toBeLessThanOrEqual(0.3)
+    }
 
     synth.dispose()
   })

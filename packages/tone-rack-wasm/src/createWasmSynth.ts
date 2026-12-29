@@ -110,18 +110,20 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
       params: {
         attack: 0.68,
         sustain: 0.88,
+        color: 0.55,
         filterEnv: 0.2,
         resonance: 0.12,
         drift: 0.35,
         velocityFilter: 0.25,
       },
-      gainTrimDb: 0.1,
+      gainTrimDb: -1.2,
     },
     'hybrid-strings': {
       core: 'va-supersaw',
       params: {
         attack: 0.56,
         sustain: 0.85,
+        color: 0.5,
         filterEnv: 0.3,
         resonance: 0.15,
         vibrato: 0.22,
@@ -129,44 +131,47 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.3,
         velocityFilter: 0.3,
       },
-      gainTrimDb: 1.1,
+      gainTrimDb: 0.2,
     },
     'warm-pad': {
       core: 'va-supersaw',
       params: {
         attack: 0.62,
         sustain: 0.9,
+        color: 0.35,
         filterEnv: 0.18,
         resonance: 0.1,
         drift: 0.45,
         velocityFilter: 0.2,
       },
-      gainTrimDb: -1.2,
+      gainTrimDb: -1.3,
     },
     'juno-poly': {
       core: 'va-supersaw',
       params: {
         attack: 0.04,
         sustain: 0.58,
+        color: 0.48,
         filterEnv: 0.62,
         resonance: 0.24,
         drift: 0.35,
         velocityFilter: 0.55,
       },
-      gainTrimDb: 2.1,
+      gainTrimDb: 2.0,
     },
     'prophet-brass': {
       core: 'va-supersaw',
       params: {
         attack: 0.14,
         sustain: 0.72,
+        color: 0.62,
         filterEnv: 0.72,
         resonance: 0.28,
         pitchEnv: 0.04,
         drift: 0.48,
         velocityFilter: 0.6,
       },
-      gainTrimDb: 2.4,
+      gainTrimDb: 2.2,
     },
     'dx7-ep': {
       core: 'fm-dx',
@@ -178,7 +183,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.15,
       },
-      gainTrimDb: -0.7,
+      gainTrimDb: 1.6,
     },
     'glass-pad': {
       core: 'wavetable',
@@ -193,13 +198,14 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         drift: 0.35,
         velocityFilter: 0.4,
       },
-      gainTrimDb: -3.7,
+      gainTrimDb: -0.4,
     },
     'analog-brass': {
       core: 'va-supersaw',
       params: {
         attack: 0.24,
         sustain: 0.72,
+        color: 0.6,
         filterEnv: 0.78,
         resonance: 0.3,
         vibrato: 0.32,
@@ -208,13 +214,14 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.45,
       },
-      gainTrimDb: 2.0,
+      gainTrimDb: 1.7,
     },
     'cs80-sweep': {
       core: 'va-supersaw',
       params: {
         attack: 0.36,
         sustain: 0.8,
+        color: 0.68,
         filterEnv: 0.86,
         resonance: 0.36,
         vibrato: 0.5,
@@ -223,7 +230,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.05,
         drift: 0.55,
       },
-      gainTrimDb: 2.6,
+      gainTrimDb: 2.4,
     },
     'neon-lead': {
       core: 'mono-lead',
@@ -240,7 +247,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.08,
         drift: 0.35,
       },
-      gainTrimDb: -2.0,
+      gainTrimDb: 3.0,
     },
     'sync-scream': {
       core: 'mono-lead',
@@ -257,7 +264,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.2,
       },
-      gainTrimDb: -1.0,
+      gainTrimDb: 3.9,
     },
     'pwm-flute': {
       core: 'mono-lead',
@@ -274,7 +281,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.06,
         drift: 0.35,
       },
-      gainTrimDb: -5.9,
+      gainTrimDb: -5.8,
     },
     'glass-pluck': {
       core: 'fm-dx',
@@ -285,7 +292,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         filterEnv: 0.5,
         drift: 0.15,
       },
-      gainTrimDb: 5.9,
+      gainTrimDb: 5.1,
     },
     'dream-bell': {
       core: 'fm-dx',
@@ -320,11 +327,12 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
       params: {
         attack: 0.02,
         sustain: 0.32,
+        color: 0.72,
         filterEnv: 0.65,
         resonance: 0.26,
         velocityFilter: 0.45,
       },
-      gainTrimDb: -3.6,
+      gainTrimDb: 4.3,
     },
     'trance-pluck': {
       core: 'va-supersaw',
@@ -332,12 +340,13 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         attack: 0.008,
         decay: 0.28,
         sustain: 0.16,
+        color: 0.65,
         filterEnv: 0.72,
         resonance: 0.22,
         pitchEnv: 0,
         velocityFilter: 0.55,
       },
-      gainTrimDb: 1.3,
+      gainTrimDb: 0.9,
     },
     'fm-marimba': {
       core: 'fm-dx',
@@ -350,7 +359,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.5,
         drift: 0.1,
       },
-      gainTrimDb: 0.5,
+      gainTrimDb: 2.6,
     },
     'chip-pulse': {
       core: 'wavetable',
@@ -364,7 +373,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.45,
       },
-      gainTrimDb: -1.3,
+      gainTrimDb: 4.4,
     },
     'analog-harp': {
       core: 'wavetable',
@@ -381,7 +390,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         vibratoDelay: 0.48,
         velocityFilter: 0.45,
       },
-      gainTrimDb: -1.7,
+      gainTrimDb: -2.7,
     },
     'formant-vox': {
       core: 'wavetable',
@@ -396,7 +405,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.35,
       },
-      gainTrimDb: 5.0,
+      gainTrimDb: 10.2,
     },
     'moog-bass': {
       core: 'mono-bass',
@@ -411,7 +420,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.55,
         drift: 0.25,
       },
-      gainTrimDb: 1.4,
+      gainTrimDb: 1.7,
     },
     'sh101-bass': {
       core: 'mono-bass',
@@ -425,7 +434,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.04,
         velocityFilter: 0.68,
       },
-      gainTrimDb: 3.4,
+      gainTrimDb: 2.7,
     },
     'acid-303': {
       core: 'mono-bass',
@@ -439,7 +448,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.65,
       },
-      gainTrimDb: 5.4,
+      gainTrimDb: 4.2,
     },
     'sub-drone': {
       core: 'mono-bass',
@@ -453,7 +462,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.22,
         velocityFilter: 0.25,
       },
-      gainTrimDb: -5.1,
+      gainTrimDb: -1.9,
     },
     'rolling-saw': {
       core: 'mono-bass',
@@ -467,7 +476,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0,
         velocityFilter: 0.55,
       },
-      gainTrimDb: -1.9,
+      gainTrimDb: -2.5,
     },
     'reese-dark': {
       core: 'mono-bass',
@@ -482,7 +491,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         velocityFilter: 0.58,
         drift: 0.4,
       },
-      gainTrimDb: 0.9,
+      gainTrimDb: -1.4,
     },
     'fm-bass': {
       core: 'fm-dx',
@@ -494,7 +503,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         glide: 0.08,
         velocityFilter: 0.65,
       },
-      gainTrimDb: -3.5,
+      gainTrimDb: -2.0,
     },
     'slap-bass': {
       core: 'fm-dx',
@@ -507,7 +516,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
         pitchEnv: 0.04,
         velocityFilter: 0.75,
       },
-      gainTrimDb: -3.9,
+      gainTrimDb: -2.4,
     },
   }
 
@@ -552,6 +561,31 @@ export function computeWasmVoiceNormDb(
 ): number {
   if (isMonoWasmCore(core)) return 0
   return 20 * Math.log10(Math.max(1, maxVoices * 0.45))
+}
+
+const WASM_KNOB_NAMES: readonly WasmKnob[] = ['tone', 'decay', 'color', 'space']
+
+const clamp01 = (value: number): number =>
+  Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5
+
+/**
+ * Resolve the effective WASM parameter value for a studio macro knob.
+ *
+ * When a preset explicitly defines a base value for `knob` (e.g. `color`
+ * selecting wavetable morph, `mono-lead` flute/saw/sync mode, or FM index),
+ * the rig/automation knob modulates smoothly around that preset base instead
+ * of clobbering the preset's synthesis identity.
+ */
+export function resolveWasmKnobValue(
+  knob: WasmKnob,
+  rigValue: number,
+  presetParams?: Readonly<Partial<Record<WasmSynthParam, number>>>
+): number {
+  const clampedRig = clamp01(rigValue)
+  const base = presetParams?.[knob]
+  if (base === undefined || !Number.isFinite(base)) return clampedRig
+  const reach = knob === 'color' ? 0.24 : 0.35
+  return clamp01(base + (clampedRig - 0.5) * reach)
 }
 
 /** Immediate send threshold in milliseconds before falling back to `setTimeout`. */
@@ -640,6 +674,8 @@ export function createWasmSynth(
   )
   const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
 
+  let activePresetParams = options.presetParams
+  const lastKnobs: Partial<Record<WasmKnob, number>> = {}
   let disposed = false
   let workletNode: WorkletNodeLike | undefined
 
@@ -723,6 +759,7 @@ export function createWasmSynth(
       pendingTimers.clear()
       ;[lowNote, highNote] = nextProfile.range
       activeCore = resolved.core
+      activePresetParams = resolved.presetParams
       maxVoices = resolveWasmMaxVoices(activeCore, nextProfile.voices)
       output.volume.value =
         nextProfile.level +
@@ -734,15 +771,31 @@ export function createWasmSynth(
         maxVoices,
         sampleRate: rawContext.sampleRate,
       })
-      if (resolved.presetParams !== undefined) {
-        for (const [param, value] of Object.entries(resolved.presetParams)) {
-          if (value !== undefined && param in WASM_SYNTH_PARAM_ID) {
+      if (activePresetParams !== undefined) {
+        for (const [param, value] of Object.entries(activePresetParams)) {
+          if (
+            value !== undefined &&
+            param in WASM_SYNTH_PARAM_ID &&
+            !(WASM_KNOB_NAMES as readonly string[]).includes(param)
+          ) {
             post({
               type: 'setParam',
               param: param as WasmSynthParam,
-              value: Math.max(0, Math.min(1, value)),
+              value: clamp01(value),
             })
           }
+        }
+      }
+      for (const knob of WASM_KNOB_NAMES) {
+        const rigVal = lastKnobs[knob]
+        const effective =
+          rigVal !== undefined
+            ? resolveWasmKnobValue(knob, rigVal, activePresetParams)
+            : activePresetParams?.[knob] !== undefined
+              ? clamp01(activePresetParams[knob])
+              : undefined
+        if (effective !== undefined) {
+          post({ type: 'setParam', param: knob, value: effective })
         }
       }
       return true
@@ -769,8 +822,12 @@ export function createWasmSynth(
       if (disposed) return
       const param: WasmSynthParam = knob
       if (!(param in WASM_SYNTH_PARAM_ID)) return
-      const clamped = Math.max(0, Math.min(1, value))
-      post({ type: 'setParam', param, value: clamped })
+      lastKnobs[knob] = value
+      post({
+        type: 'setParam',
+        param,
+        value: resolveWasmKnobValue(knob, value, activePresetParams),
+      })
     },
 
     dispose() {

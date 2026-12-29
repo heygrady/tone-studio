@@ -4,6 +4,7 @@ import { PROFILES } from '@heygrady/tone-rack/profiles'
 import { describe, expect, it } from 'vite-plus/test'
 import {
   computeWasmVoiceNormDb,
+  resolveWasmKnobValue,
   resolveWasmMaxVoices,
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_CORE_PROFILE_MAP,
@@ -168,10 +169,22 @@ describe('WASM <-> Web Audio parity & pocket audit', () => {
             synth.setParam(param as WasmSynthParam, value)
           }
         }
-        synth.setParam('tone', knobs.tone)
-        synth.setParam('decay', knobs.decay)
-        synth.setParam('color', knobs.color)
-        synth.setParam('space', knobs.space)
+        synth.setParam(
+          'tone',
+          resolveWasmKnobValue('tone', knobs.tone, preset.params)
+        )
+        synth.setParam(
+          'decay',
+          resolveWasmKnobValue('decay', knobs.decay, preset.params)
+        )
+        synth.setParam(
+          'color',
+          resolveWasmKnobValue('color', knobs.color, preset.params)
+        )
+        synth.setParam(
+          'space',
+          resolveWasmKnobValue('space', knobs.space, preset.params)
+        )
         for (const note of notes) synth.noteOn(note, 0.82)
 
         let sumSq = 0
