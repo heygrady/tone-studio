@@ -41,8 +41,15 @@ export const outrun: Rig = {
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
           { type: 'lowpass', frequency: 4000, Q: 0.6 },
+          {
+            type: 'chorus',
+            frequency: 0.4,
+            delayTime: 3.2,
+            depth: 0.35,
+            wet: 0.12,
+          },
         ],
-        sends: { reverb: -6, delay: -14 },
+        sends: { reverb: -7.5, delay: -14 },
       },
     },
     arp: {

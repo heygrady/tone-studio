@@ -42,6 +42,13 @@ export const nightdrive: Rig = {
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
           { type: 'lowpass', frequency: 3500, Q: 0.6 },
+          {
+            type: 'chorus',
+            frequency: 0.45,
+            delayTime: 3.8,
+            depth: 0.45,
+            wet: 0.22,
+          },
         ],
         sends: { reverb: -4.5, delay: -14 },
       },
