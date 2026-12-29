@@ -217,6 +217,9 @@ export function createMixEngineer(config: MixEngineerConfig = {}): MixEngineer {
       if (isBass && isChorusEnergy) {
         if (toneReach > 0) partTone += 0.06
       }
+      if (part === 'chords' && isChorusEnergy) {
+        if (toneReach > 0) partTone += 0.05
+      }
       if (part === 'drums' && isChorusEnergy) {
         partPlateSend += 1.5
         if (toneReach > 0) partTone += 0.08

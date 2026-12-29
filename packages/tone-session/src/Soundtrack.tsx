@@ -39,6 +39,7 @@ import {
 } from './mixEngineer.js'
 import {
   BACKBEAT_DELAY_MS,
+  chordStrumForStyle,
   grooveForStyle,
   type ProductionMode,
   type ResolvedProduction,
@@ -271,6 +272,7 @@ function SoundtrackRoom(props: {
   mixEngineer: MixEngineer
   synthFactory?: SynthInstrumentFactory | undefined
   backbeatDelayMs: number
+  chordStrumMs: number
   window: SongWindow
   onStepIndex: (index: number) => void
   onReady?: (() => void) | undefined
@@ -375,6 +377,7 @@ function SoundtrackRoom(props: {
       loop: false,
       from: initial.from,
       backbeatDelayMs: untrack(() => props.backbeatDelayMs),
+      chordStrumMs: untrack(() => props.chordStrumMs),
     })
   }
 
@@ -431,6 +434,7 @@ function SoundtrackRoom(props: {
           loop: false,
           from: update.from,
           backbeatDelayMs: props.backbeatDelayMs,
+          chordStrumMs: props.chordStrumMs,
         })
       }
       const bar = Math.floor(index / STEPS_PER_BAR)
@@ -585,6 +589,7 @@ function SoundtrackPlayer(props: {
   target?: SongSheet | undefined
   tempoBars?: number | undefined
   transitionStyle?: DjTransitionStyle | undefined
+  styleName?: string | undefined
   library: Library
   seed: Seed
   playing: boolean
@@ -726,6 +731,11 @@ function SoundtrackPlayer(props: {
           backbeatDelayMs={
             props.production.humanize === undefined ? 0 : BACKBEAT_DELAY_MS
           }
+          chordStrumMs={
+            props.production.humanize === undefined
+              ? 0
+              : chordStrumForStyle(props.styleName)
+          }
           window={songWindow}
           onStepIndex={(index) => {
             resumeStep = index + 1
@@ -786,6 +796,11 @@ export function Soundtrack(props: SoundtrackProps): JSX.Element {
         target={playlist().target}
         tempoBars={props.tempoBars}
         transitionStyle={props.transitionStyle}
+        styleName={
+          typeof props.style === 'string'
+            ? props.style
+            : playlist().sheets[0]?.style
+        }
         library={resolvedLibrary()}
         seed={seed()}
         playing={wantPlaying()}

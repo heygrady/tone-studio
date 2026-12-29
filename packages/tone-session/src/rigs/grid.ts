@@ -42,8 +42,15 @@ export const grid: Rig = {
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
           { type: 'lowpass', frequency: 3800, Q: 0.6 },
+          {
+            type: 'chorus',
+            frequency: 0.4,
+            delayTime: 3.6,
+            depth: 0.4,
+            wet: 0.16,
+          },
         ],
-        sends: { reverb: -5, delay: -14 },
+        sends: { reverb: -7.5, delay: -14 },
       },
     },
     arp: {

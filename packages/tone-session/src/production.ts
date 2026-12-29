@@ -11,6 +11,30 @@ export const STUDIO_HUMANIZE: Readonly<HumanizeOptions> = {
 export const BACKBEAT_DELAY_MS = 5.5
 
 /**
+ * Style-aware ascending micro-strum roll between simultaneous chord tones, in ms.
+ * - Warm/dreamy styles (`dreamwave`, `nightdrive`, `starlight`, `ambient`) get
+ *   a gentle `6..9ms` roll so keys and pads feel played instead of block-stamped.
+ * - Tight electronic styles (`grid`, `darksynth`, `outrun`) lock at `0ms`.
+ */
+export function chordStrumForStyle(style?: string): number {
+  switch (style) {
+    case 'ambient':
+      return 9
+    case 'dreamwave':
+      return 8
+    case 'starlight':
+      return 7
+    case 'nightdrive':
+      return 6
+    case 'grid':
+    case 'darksynth':
+    case 'outrun':
+    default:
+      return 0
+  }
+}
+
+/**
  * Style-aware studio groove & swing defaults.
  * - Warm/dreamy styles (`nightdrive`, `dreamwave`, `starlight`, `ambient`) get
  *   subtle pocket swing (`0.04..0.08`).

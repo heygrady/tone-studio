@@ -111,14 +111,26 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
     const { reverb, plate, delay } = channel.sends
 
     // Give lead true per-song stereo staging across L / center / R (-0.28..+0.28)
-    // instead of keeping it permanently parked right of center.
+    // instead of keeping it permanently parked right of center. Gently counter-stage
+    // chords (±0.08) so beds never sit dead-center every song.
     let nextPan = channel.pan
     if (name === 'arp') {
       nextPan = clamp(channel.pan + jitter(0.12), -1, 1)
     } else if (name === 'lead') {
       const stagePan = (rng.next() * 2 - 1) * 0.28
       nextPan = clamp(channel.pan * (1 - scale) + stagePan * scale, -0.28, 0.28)
+    } else if (name === 'chords') {
+      nextPan = clamp(channel.pan + jitter(0.08), -0.12, 0.12)
     }
+
+    const nextInserts =
+      name === 'chords' && channel.inserts !== undefined
+        ? channel.inserts.map((ins) =>
+            ins.type === 'chorus'
+              ? { ...ins, wet: clamp(ins.wet + jitter(0.05), 0.05, 0.45) }
+              : ins
+          )
+        : channel.inserts
 
     // Complementary Hall <-> Plate shift per song seed so room feel breathes
     // smoothly with zero ConvolverNode rebuilds (broader range for lead/drums).
@@ -150,6 +162,7 @@ export function mutateRig(rig: Rig, seed: Seed, strength = 1): Rig {
       },
       channel: {
         ...channel,
+        ...(nextInserts !== undefined && { inserts: nextInserts }),
         pan: nextPan,
         // Keep bass strictly bone-dry: never auto-synthesize plate/reverb sends.
         sends:

@@ -42,6 +42,13 @@ export const tron: Rig = {
         inserts: [
           { type: 'highpass', frequency: 240, Q: 0.7 },
           { type: 'lowpass', frequency: 3600, Q: 0.6 },
+          {
+            type: 'chorus',
+            frequency: 0.42,
+            delayTime: 4.0,
+            depth: 0.45,
+            wet: 0.2,
+          },
         ],
         sends: { reverb: -4.5, delay: -15 },
       },

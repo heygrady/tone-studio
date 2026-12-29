@@ -14,6 +14,8 @@ export interface SequencerOptions {
   from?: number | undefined
   /** Optional laid-back snare/clap backbeat delay on beats 2 & 4, in ms. Default 0. */
   backbeatDelayMs?: number | undefined
+  /** Optional ascending micro-strum roll between simultaneous chord tones, in ms. Default 0. */
+  chordStrumMs?: number | undefined
 }
 
 export interface SequencerControl {
@@ -71,6 +73,7 @@ export function createSequencer(
   let looping = true
   let first = 0
   let backbeatDelaySec = 0
+  let chordStrumSec = 0
 
   const end = (note: SoundingNote, at: number) => {
     if (!sounding.has(note)) return
@@ -98,15 +101,35 @@ export function createSequencer(
     for (const note of sounding) change(note.end, (time) => end(note, time))
     const place = position % length
     const starting = late || position < 0 ? [] : (steps.get(place) ?? [])
-    for (const {
-      part,
-      note,
-      loudness,
-      step,
-      length: held,
-      legato,
-      articulation,
-    } of starting) {
+    // Precompute ascending micro-strum order for simultaneous chord tones.
+    const chordStrumOrder = new Map<PlannedNote, number>()
+    if (chordStrumSec > 0) {
+      const chordGroups = new Map<number, PlannedNote[]>()
+      for (const note of starting) {
+        if (note.part !== 'chords') continue
+        const group = chordGroups.get(note.step)
+        if (group) group.push(note)
+        else chordGroups.set(note.step, [note])
+      }
+      for (const group of chordGroups.values()) {
+        if (group.length < 2) continue
+        const ordered = group.toSorted((a, b) => a.note - b.note)
+        for (let i = 0; i < ordered.length; i++) {
+          const item = ordered[i]
+          if (item !== undefined) chordStrumOrder.set(item, i)
+        }
+      }
+    }
+    for (const planned of starting) {
+      const {
+        part,
+        note,
+        loudness,
+        step,
+        length: held,
+        legato,
+        articulation,
+      } = planned
       const when = index + (step - place)
       const roundEnd = looping ? index - place + length : Infinity
       const gateScale =
@@ -139,7 +162,13 @@ export function createSequencer(
         isBackbeatSnare && seconds > 0
           ? Math.min(0.25, backbeatDelaySec / seconds)
           : 0
-      const whenShifted = when + backbeatOffsetSteps
+      const strumIndex = chordStrumOrder.get(planned) ?? 0
+      const strumOffsetSec = Math.min(0.024, strumIndex * chordStrumSec)
+      const strumOffsetSteps =
+        strumOffsetSec > 0 && seconds > 0
+          ? Math.min(3, strumOffsetSec / seconds)
+          : 0
+      const whenShifted = when + backbeatOffsetSteps + strumOffsetSteps
       const playing = {
         part,
         note,
@@ -177,11 +206,15 @@ export function createSequencer(
   const leave = clock.listen({ onStep, onStop: endAll })
 
   return {
-    load(clips, { loop = true, from = 0, backbeatDelayMs = 0 } = {}) {
+    load(
+      clips,
+      { loop = true, from = 0, backbeatDelayMs = 0, chordStrumMs = 0 } = {}
+    ) {
       ;({ steps, length } = lineUp(clips))
       looping = loop
       first = from * STEPS_PER_BAR
       backbeatDelaySec = Math.max(0, backbeatDelayMs) / 1000
+      chordStrumSec = Math.max(0, chordStrumMs) / 1000
     },
     dispose() {
       leave()
