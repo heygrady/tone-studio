@@ -281,6 +281,7 @@ export const WASM_PROFILE_PRESETS: Readonly<Record<string, WasmProfilePreset>> =
       params: {
         attack: 0.01,
         sustain: 0.14,
+        color: 0.62,
         filterEnv: 0.5,
         drift: 0.15,
       },

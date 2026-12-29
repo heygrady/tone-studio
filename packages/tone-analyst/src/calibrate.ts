@@ -504,8 +504,8 @@ function renderStereoReverbSend(
   const len = inL.length
   const workL = new Float32Array(inL)
   const workR = new Float32Array(inR)
-  applyBiquadInPlace(workL, 'highpass', 250, Math.SQRT1_2, sampleRate)
-  applyBiquadInPlace(workR, 'highpass', 250, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workL, 'highpass', 280, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(workR, 'highpass', 280, Math.SQRT1_2, sampleRate)
 
   const preDelay = Math.max(1, Math.round(0.024 * sampleRate))
   const combMsL = [29.7, 37.1, 41.1, 43.7] as const
@@ -550,10 +550,12 @@ function renderStereoReverbSend(
     return sum
   }
 
-  return {
-    left: processChannel(workL, combMsL),
-    right: processChannel(workR, combMsR),
-  }
+  const outL = processChannel(workL, combMsL)
+  const outR = processChannel(workR, combMsR)
+  // Post-diffuser HPF clears comb-filter sub buildup below 240 Hz (24 dB/oct total).
+  applyBiquadInPlace(outL, 'highpass', 240, Math.SQRT1_2, sampleRate)
+  applyBiquadInPlace(outR, 'highpass', 240, Math.SQRT1_2, sampleRate)
+  return { left: outL, right: outR }
 }
 
 function applyChannelFiltersInPlace(

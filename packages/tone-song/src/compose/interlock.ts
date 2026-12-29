@@ -45,17 +45,36 @@ export function interlockChordsUnderLead(
 }
 
 /**
- * Lead-arp hocket (rhythmic counterpoint): when `lead` attacks on a step,
- * suppress any colliding `arp` onset on that exact step so the arp weaves cleanly
- * into the lead's rhythmic gaps.
+ * Lead-arp hocket (flowing rhythmic counterpoint): keeps the arpeggio's
+ * hypnotic pulse intact by only dropping arp onsets that rub within `<= 2`
+ * semitones of a simultaneous lead onset, and gently ducking arp loudness
+ * (`* 0.72`, floored at `36`) when within `<= 7` semitones of an active lead.
  */
 export function hocketArpAroundLead(
   arpNotes: readonly ClipNote[],
   leadNotes: readonly ClipNote[]
 ): ClipNote[] {
   if (leadNotes.length === 0 || arpNotes.length === 0) return [...arpNotes]
-  const leadOnsets = new Set(leadNotes.map((n) => n.step))
-  return arpNotes.filter((arp) => !leadOnsets.has(arp.step))
+  const out: ClipNote[] = []
+  for (const arp of arpNotes) {
+    let minOnsetDist = Infinity
+    let minActiveDist = Infinity
+    for (const lead of leadNotes) {
+      if (arp.step >= lead.step && arp.step < lead.step + lead.length) {
+        const dist = Math.abs(arp.note - lead.note)
+        if (dist < minActiveDist) minActiveDist = dist
+        if (arp.step === lead.step && dist < minOnsetDist) minOnsetDist = dist
+      }
+    }
+    if (minOnsetDist <= 2) continue
+    if (minActiveDist <= 7) {
+      const loudness = Math.max(36, Math.round(arp.loudness * 0.72))
+      out.push(loudness === arp.loudness ? arp : { ...arp, loudness })
+    } else {
+      out.push(arp)
+    }
+  }
+  return out
 }
 
 /**

@@ -45,7 +45,7 @@ export const tron: Rig = {
         duck: 7,
         eq: { midDb: -2.5, midHz: 300, highDb: 1 },
         inserts: [
-          { type: 'highpass', frequency: 240, Q: 0.7 },
+          { type: 'highpass', frequency: 280, Q: 0.7 },
           { type: 'lowpass', frequency: 6500, Q: 0.6 },
           {
             type: 'chorus',
@@ -67,7 +67,7 @@ export const tron: Rig = {
         mute: false,
         duck: 3,
         eq: { midDb: -1.5, midHz: 350, highDb: 1.5 },
-        inserts: [{ type: 'highpass', frequency: 260, Q: 0.7 }],
+        inserts: [{ type: 'highpass', frequency: 300, Q: 0.7 }],
         sends: { reverb: -9, delay: -6.5 },
       },
     },
