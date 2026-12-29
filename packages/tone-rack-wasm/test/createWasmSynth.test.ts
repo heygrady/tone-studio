@@ -236,7 +236,7 @@ describe('createWasmSynth', () => {
     vi.useFakeTimers()
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(15_000)
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeLessThanOrEqual(23_552)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.3 KB')
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.5 KB')
 
     const mock = createMockWorklet()
     const synth = createWasmSynth({
@@ -352,7 +352,7 @@ describe('createWasmSynth', () => {
     vi.useFakeTimers()
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(15_000)
     expect(WASM_SYNTH_BUNDLE_BYTES).toBeLessThanOrEqual(23_552)
-    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.3 KB')
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('20.5 KB')
 
     const mock = createMockWorklet()
     const synth = createWasmSynth({

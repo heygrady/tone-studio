@@ -846,4 +846,40 @@ describe('tone-rack-wasm', () => {
     expect(topOctave.peak).toBeLessThanOrEqual(1.0)
     expect(topOctave.rms).toBeGreaterThan(0.01)
   })
+  it('soft-clips plucked-string pick transients so funk-strat never spikes (peak <= 0.98, crest <= 22 dB)', async () => {
+    const preset = WASM_PROFILE_PRESETS['funk-strat']
+    expect(preset).toBeDefined()
+    if (preset === undefined) return
+    for (const notes of [[57], [57, 60, 64, 67]]) {
+      const synth = await loadWasmSynth(wasmBytes, {
+        sampleRate: 44_100,
+        core: preset.core,
+        maxVoices: 6,
+      })
+      for (const [param, value] of Object.entries(preset.params)) {
+        if (value !== undefined) {
+          synth.setParam(param as Parameters<typeof synth.setParam>[0], value)
+        }
+      }
+      for (const note of notes) synth.noteOn(note, 0.95)
+      let peak = 0
+      let sumSq = 0
+      let count = 0
+      for (let b = 0; b < 120; b++) {
+        const { left, right } = synth.render(128)
+        for (let i = 0; i < left.length; i++) {
+          const l = left[i] ?? 0
+          const r = right[i] ?? 0
+          peak = Math.max(peak, Math.abs(l), Math.abs(r))
+          if (b >= 10) {
+            sumSq += l * l + r * r
+            count += 2
+          }
+        }
+      }
+      const crestDb = 20 * Math.log10(peak / Math.sqrt(sumSq / count))
+      expect(peak).toBeLessThanOrEqual(0.98)
+      expect(crestDb, `${notes.length}-note crest`).toBeLessThanOrEqual(22)
+    }
+  })
 })

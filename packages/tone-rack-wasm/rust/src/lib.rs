@@ -1106,7 +1106,10 @@ impl SynthState {
                             let pan = ((p_idx as f32) - 2.5) * 0.16 * spread;
                             let gl = 0.5 * (1.0 - pan);
                             let gr = 0.5 * (1.0 + pan);
-                            (body * gl * 1.45, body * gr * 1.45)
+                            // Soft-clip the voice (tames pick-transient spikes, keeps RMS punch).
+                            let sl = fast_tanh(body * gl * 1.45 * 5.0) * 0.26;
+                            let sr = fast_tanh(body * gr * 1.45 * 5.0) * 0.26;
+                            (sl, sr)
                         };
                         (sig_l, sig_r)
                     }
