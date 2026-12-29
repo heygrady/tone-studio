@@ -4,7 +4,10 @@
  * touching Node APIs.
  */
 
+import { assembleSong } from './assembleSong.js'
 import { STYLE_BLUEPRINTS } from './blueprints.js'
+import { discoLibrary } from './genre/discoLibrary.js'
+import { spaceProgLibrary } from './genre/spaceProgLibrary.js'
 import { library, sheets } from './outrun.js'
 import type { GenrePack } from './pack.js'
 
@@ -16,6 +19,8 @@ export const PACK_NAMES = [
   'dreamwave',
   'darksynth',
   'starlight',
+  'disco',
+  'space-prog',
 ] as const
 
 export type PackName = (typeof PACK_NAMES)[number]
@@ -119,6 +124,48 @@ export const starlightPack: GenrePack = {
   forms: ['pre-chorus-drop', 'verse-chorus', 'cinematic-build', 'progressive'],
 }
 
+/** Sophisticated Disco / French House catalog (Chic, Daft Punk, Parcels, Todd Terje). */
+export const discoPack: GenrePack = {
+  name: 'disco',
+  library: discoLibrary,
+  sheets: [
+    assembleSong(
+      discoLibrary,
+      { style: 'disco', targetBars: 64, name: 'velvet-floor-1' },
+      'velvet-floor-1'
+    ),
+    assembleSong(
+      discoLibrary,
+      { style: 'disco', targetBars: 64, name: 'paris-midnight-1' },
+      'paris-midnight-1'
+    ),
+  ],
+  defaultStyle: 'disco',
+  blueprint: STYLE_BLUEPRINTS.disco,
+  forms: ['verse-chorus', 'progressive', 'driving-opener', 'pre-chorus-drop'],
+}
+
+/** 80s Pink Floyd / Space-Prog synth-rock catalog. */
+export const spaceProgPack: GenrePack = {
+  name: 'space-prog',
+  library: spaceProgLibrary,
+  sheets: [
+    assembleSong(
+      spaceProgLibrary,
+      { style: 'space-prog', targetBars: 64, name: 'astral-echo-1' },
+      'astral-echo-1'
+    ),
+    assembleSong(
+      spaceProgLibrary,
+      { style: 'space-prog', targetBars: 64, name: 'prism-horizon-1' },
+      'prism-horizon-1'
+    ),
+  ],
+  defaultStyle: 'space-prog',
+  blueprint: STYLE_BLUEPRINTS['space-prog'],
+  forms: ['cinematic-build', 'ambient-drift', 'progressive', 'halftime-bridge'],
+}
+
 /** Registry of all built-in genre packs. */
 export const PACKS: Record<PackName, GenrePack> = {
   nightdrive: nightdrivePack,
@@ -128,4 +175,6 @@ export const PACKS: Record<PackName, GenrePack> = {
   dreamwave: dreamwavePack,
   darksynth: darksynthPack,
   starlight: starlightPack,
+  disco: discoPack,
+  'space-prog': spaceProgPack,
 }

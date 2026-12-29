@@ -32,8 +32,8 @@ describe('tone-song unlocks & 7-station packs parity', () => {
     expect(result.sheet.sections.length).toBeGreaterThan(0)
   })
 
-  it('ships all 7 style/station packs in PACK_NAMES and PACKS', () => {
-    expect(PACK_NAMES).toHaveLength(7)
+  it('ships all 9 style/station packs in PACK_NAMES and PACKS', () => {
+    expect(PACK_NAMES).toHaveLength(9)
     for (const name of PACK_NAMES) {
       const pack = PACKS[name]
       expect(pack.name).toBe(name)

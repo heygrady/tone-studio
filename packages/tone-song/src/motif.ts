@@ -4,6 +4,7 @@ import { buildArrangement } from './arrangement.js'
 import {
   type AssembleOptions,
   assembleSong,
+  resolveLibraryForStyle,
   resolveSongForm,
 } from './assembleSong.js'
 import { FORMS } from './forms.js'
@@ -257,6 +258,8 @@ const START_DEGREES: Record<StyleName, readonly number[]> = {
   dreamwave: [5, 3, 6],
   darksynth: [8, 5, 1],
   starlight: [1, 3, 5, 8],
+  disco: [5, 1, 3, 8],
+  'space-prog': [5, 8, 3, 1],
 }
 
 const TRANSITIONS: Readonly<Record<number, readonly number[]>> = {
@@ -365,7 +368,7 @@ export function generateMotif(
     throw new Error('No phrase templates available')
   }
   const template =
-    style === 'ambient' || style === 'dreamwave'
+    style === 'ambient' || style === 'dreamwave' || style === 'space-prog'
       ? pickFrom(rng, AMBIENT_PHRASE_TEMPLATES)
       : options?.role === 'verse'
         ? pickFrom(rng, PHRASE_TEMPLATES.slice(0, 7))
@@ -874,9 +877,10 @@ export function assembleSongWithMotifs(
   options: AssembleOptions | undefined,
   seed: Seed
 ): { sheet: SongSheet; library: Library } {
-  const library: Library = isGenrePack(source) ? source.library : source
+  const baseLibrary: Library = isGenrePack(source) ? source.library : source
   const pack = options?.pack ?? (isGenrePack(source) ? source : undefined)
   const style: StyleName = options?.style ?? pack?.defaultStyle ?? 'nightdrive'
+  const library: Library = resolveLibraryForStyle(baseLibrary, style)
   const seedKey = String(seed)
 
   const formBlueprint =
@@ -1108,12 +1112,42 @@ export function assembleSongWithMotifs(
     }
   })
 
+  const extraPatterns: Record<string, Pattern> = {}
+  const extraProgs: Record<string, (typeof library.progressions)[string]> = {}
+  for (const section of sections) {
+    if (
+      typeof section.harmony === 'string' &&
+      !baseLibrary.progressions[section.harmony] &&
+      library.progressions[section.harmony]
+    ) {
+      const prog = library.progressions[section.harmony]
+      if (prog) extraProgs[section.harmony] = prog
+    }
+    for (const layer of Object.values(section.layers)) {
+      for (const pName of layer?.patterns ?? []) {
+        if (
+          !localPatterns[pName] &&
+          !baseLibrary.patterns[pName] &&
+          library.patterns[pName]
+        ) {
+          const pat = library.patterns[pName]
+          if (pat) extraPatterns[pName] = pat
+        }
+      }
+    }
+  }
+  const hasExtraProgs = Object.keys(extraProgs).length > 0
+
   const withMotifs: SongSheet = {
     ...sheet,
     patterns: {
       ...sheet.patterns,
+      ...extraPatterns,
       ...localPatterns,
     },
+    ...(hasExtraProgs
+      ? { progressions: { ...sheet.progressions, ...extraProgs } }
+      : {}),
     sections,
   }
   return { sheet: withMotifs, library: extended }

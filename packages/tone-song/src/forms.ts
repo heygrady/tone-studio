@@ -1081,6 +1081,13 @@ const STYLE_FORMS: Record<StyleName, readonly FormName[]> = {
     'pre-chorus-drop',
     'cinematic-build',
   ],
+  disco: ['verse-chorus', 'progressive', 'driving-opener', 'pre-chorus-drop'],
+  'space-prog': [
+    'cinematic-build',
+    'ambient-drift',
+    'progressive',
+    'halftime-bridge',
+  ],
 }
 
 /** Pick an appropriate macro-form blueprint for a style deterministically. */

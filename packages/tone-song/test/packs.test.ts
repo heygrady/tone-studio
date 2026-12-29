@@ -26,6 +26,8 @@ describe('genre packs', () => {
       'dreamwave',
       'darksynth',
       'starlight',
+      'disco',
+      'space-prog',
     ])
     expect(PACKS.nightdrive).toBe(nightdrivePack)
     expect(PACKS.grid).toBe(gridPack)

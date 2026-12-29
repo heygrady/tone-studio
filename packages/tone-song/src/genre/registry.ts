@@ -1,8 +1,12 @@
+import { DISCO_MANIFEST } from './discoManifest.js'
+import { SPACE_PROG_MANIFEST } from './spaceProgManifest.js'
 import { SYNTHWAVE_MANIFEST } from './synthwaveManifest.js'
 import type { GenreManifest } from './types.js'
 
 const REGISTRY = new Map<string, GenreManifest>([
   [SYNTHWAVE_MANIFEST.id, SYNTHWAVE_MANIFEST],
+  [DISCO_MANIFEST.id, DISCO_MANIFEST],
+  [SPACE_PROG_MANIFEST.id, SPACE_PROG_MANIFEST],
 ])
 
 /** Register a Genre Pack v2 manifest by its `id` (replacing any prior entry with the same `id`). */

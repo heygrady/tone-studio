@@ -3,6 +3,7 @@ import { STYLE_BLUEPRINTS } from '../src/blueprints.js'
 import { compose } from '../src/compose/compose.js'
 import { assembleSongWithMotifs } from '../src/motif.js'
 import { library } from '../src/outrun.js'
+import { PACKS, type PackName } from '../src/packs.js'
 
 function signatureOf(clips: ReturnType<typeof compose>): string {
   return clips
@@ -85,6 +86,7 @@ describe('dead-plumbing & library integrity audit', () => {
       expect(prog.harmony.length, `${prog.name} harmony`).toBeGreaterThan(0)
     }
     for (const [style, bp] of Object.entries(STYLE_BLUEPRINTS)) {
+      const styleLib = PACKS[style as PackName]?.library ?? library
       const refs = [
         ...bp.drums,
         ...bp.calmDrums,
@@ -99,7 +101,7 @@ describe('dead-plumbing & library integrity audit', () => {
       ]
       for (const name of refs) {
         expect(
-          library.patterns[name],
+          styleLib.patterns[name],
           `${style} missing pattern ${name}`
         ).toBeDefined()
       }

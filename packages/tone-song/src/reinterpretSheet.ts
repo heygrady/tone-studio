@@ -84,6 +84,8 @@ export const STYLE_NAMES = [
   'starlight',
   'grid',
   'nightdrive',
+  'disco',
+  'space-prog',
 ] as const
 
 export type StyleName = (typeof STYLE_NAMES)[number]
@@ -444,6 +446,34 @@ export const STYLES: Record<StyleName, StyleProfile> = {
         'strike-1': ['skyline-lead-1', 'soar-lead-1'],
         'fanfare-1': ['soar-lead-1', 'requiem-1'],
       },
+    },
+  },
+  disco: {
+    name: 'disco',
+    description:
+      'Sophisticated Chic / French-house groove with crisp 4-on-the-floor pulse, octave slap bass, and syncopated guitar skank',
+    tempo: { scale: 1.06, min: 114, max: 124 },
+    moods: {
+      energy: { scale: 0.9, offset: 0.08, min: 0.45, max: 0.95 },
+      density: { scale: 0.9, offset: 0.05, min: 0.45, max: 0.92 },
+      tension: { scale: 0.75, max: 0.65 },
+      brightness: { scale: 0.8, offset: 0.15, min: 0.45, max: 0.92 },
+      space: { scale: 0.65, offset: 0.1, min: 0.25, max: 0.7 },
+      variation: { scale: 0.85, offset: 0.05, min: 0.25, max: 0.6 },
+    },
+  },
+  'space-prog': {
+    name: 'space-prog',
+    description:
+      'Atmospheric 80s Pink Floyd / space-prog synth-rock with spacious half-time pocket, echoing clean guitar arps, and soaring vocal leads',
+    tempo: { scale: 0.84, min: 74, max: 102 },
+    moods: {
+      energy: { scale: 0.8, offset: -0.05, min: 0.25, max: 0.88 },
+      density: { scale: 0.75, max: 0.78 },
+      tension: { scale: 0.85, max: 0.75 },
+      brightness: { scale: 0.85, min: 0.28, max: 0.82 },
+      space: { scale: 0.5, offset: 0.4, min: 0.55, max: 0.96 },
+      variation: { scale: 0.85, max: 0.55 },
     },
   },
 }
