@@ -12,7 +12,7 @@ export const frenchDisco: Rig = {
       profile: 'linndrum',
       knobs: { tone: 0.66, decay: 0.42, color: 0.25, space: 0.55 },
       channel: {
-        level: -5.5,
+        level: -4.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -62,7 +62,7 @@ export const frenchDisco: Rig = {
       profile: 'funk-strat',
       knobs: { tone: 0.74, decay: 0.28, color: 0.64, space: 0.45 },
       channel: {
-        level: -2.0,
+        level: -4.0,
         pan: -0.45,
         mute: false,
         duck: 2,
@@ -141,7 +141,7 @@ export const frenchDisco: Rig = {
   },
   // -3.5 dB keeps the brightest station (open 18.5 kHz top, light tape) in the
   // same -16 LUFS band as the synthwave stations with real true-peak headroom.
-  master: { level: -3.5 },
+  master: { level: -3.0 },
   masterProfile: {
     tapeDrive: 0.08,
     warmthLowpassHz: 18_500,

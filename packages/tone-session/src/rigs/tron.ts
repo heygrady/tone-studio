@@ -104,11 +104,11 @@ export const tron: Rig = {
       profile: 'moog-bass',
       knobs: { tone: 0.58, decay: 0.48, color: 0.22, space: 0.1 },
       channel: {
-        level: -4.5,
+        level: -2.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
-        duck: 7,
+        duck: 5.5,
         eq: { midDb: -2.5, midHz: 300, highDb: 1 },
         inserts: [{ type: 'highpass', frequency: 95, Q: 0.7 }],
         sends: {},
