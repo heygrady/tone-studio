@@ -848,6 +848,7 @@ export function DjPlayer(): JSX.Element {
         autoRotate={{ enabled: initial.drift, everyTracks: 3 }}
         barsPerTrack={barsPerTrack()}
         variableTrackLength={variableLength()}
+        dualDeck={true}
         playing={soundtrackPlaying()}
         volume={volume()}
         tempoBars={8}
