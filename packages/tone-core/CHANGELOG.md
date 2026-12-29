@@ -1,5 +1,15 @@
 # @heygrady/tone-core
 
+## 1.5.0
+
+### Minor Changes
+
+- 3e11456: Add pure zero-Tone `createHealthLogger` to `@heygrady/tone-core` (and `./nodes`), add typed `DJ_RIGS` / `getRigById` to `@heygrady/tone-session/rigs`, add high-level `<DjSoundtrack>` to `@heygrady/tone-session` (and `./soundtrack`), and reuse `getRigById` and `createHealthLogger` in `apps/studio` DJ.
+
+### Patch Changes
+
+- 4d6438a: Round 2 DSP/engine hygiene: split `tone-rack/profiles` barrel into `registry.ts` + `catalog.ts`, lazy-allocate `Tone.Chorus` in `createEffects`, add Web Audio `pitchEnv` and WASM `turn(..., over)` ramping + `WASM_SYNTH_BUNDLE_*` metadata, promote `PreDelay` to `tone-mixer`, fix `safeMute` via `safeRamp`, and retire unused duplicate `tone-mixer` `devices`/`presets` subpaths.
+
 ## 1.4.0
 
 ### Minor Changes

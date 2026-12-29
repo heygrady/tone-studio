@@ -1,5 +1,23 @@
 # @heygrady/tone-sequencer
 
+## 1.1.0
+
+### Minor Changes
+
+- 4be1d9c: Add optional `legato` and `articulation` (`normal | staccato | tenuto | accent`) fields to `ClipNote` and `legato` to `Midi` note-on events. Support true fingered legato overlap ordering (`on` before previous `off`) and articulation gate/loudness shaping in `createSequencer`. Give `lead` true L/C/R stereo staging (`-0.28..+0.28`) in `timbreDna`, add a `leadActive` clarity pocket (`chords -1.5 dB`, `arp -1.8 dB`), Verse→Chorus lead lift, and phrase-tail delay throws in `mixEngineer`.
+- d73d0c1: Add `MeterSpec` (4/4, 3/4, 6/8, 5/4, 7/8), open `RoleId`, MIDI 2.0 per-note `ClipNote` attributes, meter-aware BBS and unified swing math, and meter-aware `createClock`/`createSequencer`.
+
+### Patch Changes
+
+- c4f9942: Add optional ascending `chordStrumMs` micro-roll to `createSequencer` (wired via `chordStrumForStyle` in `Soundtrack`), enable gentle stereo `chorus` inserts across all 5 rigs with style-tiered chord reverb, add subtle chord counter-pan / `chorus.wet` DNA jitter, and add Chorus chord `partTone` bloom.
+- 0dc95ee: Add style-aware `grooveForStyle` swing and optional `backbeatDelayMs` snare/clap pocket delay (`+4..+7ms` on beats 2 & 4). Add `drums` to `CAST_POOLS` and deterministic per-song drum room archetypes (`dry-tight`, `vintage-plate`, `big-80s-hall`) in `timbreDna`. Add Verse→Chorus drum punch lift (`+0.08` tone, `+1.5 dB` plate) and `'riser-drop'` DJ HPF drum sweep using the permanent `ChannelFxRack` HPF slot in `mixEngineer`.
+- Updated dependencies [4be1d9c]
+- Updated dependencies [4d6438a]
+- Updated dependencies [3e11456]
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-midi@0.3.0
+  - @heygrady/tone-core@1.5.0
+
 ## 1.0.1
 
 ### Patch Changes

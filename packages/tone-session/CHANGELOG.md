@@ -1,5 +1,85 @@
 # @heygrady/tone-session
 
+## 1.4.0
+
+### Minor Changes
+
+- 501f967: Counter-pan `arp` onto the opposite stereo side from `lead` in `mutateRig`, add Chorus `arp` sparkle lift (`partTone += 0.05`) and phrase-end `+1.5 dB` delay throw in `mixEngineer`, and tighten `outrun`/`grid` arp reverb sends to `-11 dB`.
+- 4444fa2: Keep bass strictly bone-dry across rigs, `mutateRig`, and `mixEngineer` transitions; differentiate kick-bass sidechain `duck` depth by style; rotate bass profiles for `outrun`, `grid`, `tron`, and `rig.layers`; add Chorus bass tone bite lift, smoothstep `bass-swap`, and `'riser-drop'` bass HPF pull.
+- 8306853: Add optional `eq`, `grit`, and `crush` channel schema fields with tailored per-rig 3-band Console EQ curves; wire live `spotlight` (`leadActive`, `bassSolo`, `drumBreak`, `sectionKind`) from `Soundtrack` into `mixEngineer` for clarity pocket, bass solo lean-in, drum break punch, and pre-chorus→chorus 3D bloom; and add permanent `PreDelay` (`32ms` Hall / `20ms` Plate) and band-limited `400 Hz–5 kHz` `PingPongDelay` returns in `RigConsole`.
+- c4f9942: Add optional ascending `chordStrumMs` micro-roll to `createSequencer` (wired via `chordStrumForStyle` in `Soundtrack`), enable gentle stereo `chorus` inserts across all 5 rigs with style-tiered chord reverb, add subtle chord counter-pan / `chorus.wet` DNA jitter, and add Chorus chord `partTone` bloom.
+- 8982aa4: Add opt-in `variableTrackLength` phrase-locked track durations in `createDj` and `<DjSoundtrack>`, wire live `<DeckIsolator>` 3-band kill EQ + Color FX transitions into `<Soundtrack>` / `<RigConsole>`, and refine synthwave station arcs (`synthwave-fm`, `nightdrive-radio`, `tron-grid`, `solar-flare`) for consistent multi-track energy.
+- 4cfa940: Add tailored per-station DJ journey arcs, expand Timbral DNA into full compatible Instrument Cast rotation (`bass`, `chords`, `arp`, `lead`), drop dead `reverb.decay` jitter under Permanent Console, and add real DJ transition crossfade automation (`bass-swap`, `filter-wash`, `ambient-bridge`, `riser-drop`) in `MixEngineer`.
+- 0dc95ee: Add style-aware `grooveForStyle` swing and optional `backbeatDelayMs` snare/clap pocket delay (`+4..+7ms` on beats 2 & 4). Add `drums` to `CAST_POOLS` and deterministic per-song drum room archetypes (`dry-tight`, `vintage-plate`, `big-80s-hall`) in `timbreDna`. Add Verse→Chorus drum punch lift (`+0.08` tone, `+1.5 dB` plate) and `'riser-drop'` DJ HPF drum sweep using the permanent `ChannelFxRack` HPF slot in `mixEngineer`.
+- 615c950: Keep mounted `<Send>` nodes key-stable in `Channel` (ramping absent sends to `-Infinity` dB instead of tearing down `Tone.Gain`), add a permanent Dual-Aux `plate` return (`1.1s`) alongside the permanent `reverb` hall return in `RigConsole`, and crossfade `reverb`/`plate` send balance per song seed in `mutateRig` with zero `ConvolverNode` rebuilds.
+- d7b324b: Replace recursive `<InsertChain>` in `<RigConsole>` with a permanent fixed-slot bypassable pedalboard (`ChannelFxRack`: `HPF → LPF → Chorus`) so rig swaps that change inserts never unmount channel instruments or WASM `AudioWorkletNode`s. Wire the `plate` aux return send into `defaultMixEngineer` so `space` sweeps and `filter-wash`/`ambient-bridge` transitions dynamically crossfade Hall vs Plate, and add a Node 24 multi-rig node-churn soak test.
+- 4be1d9c: Add optional `legato` and `articulation` (`normal | staccato | tenuto | accent`) fields to `ClipNote` and `legato` to `Midi` note-on events. Support true fingered legato overlap ordering (`on` before previous `off`) and articulation gate/loudness shaping in `createSequencer`. Give `lead` true L/C/R stereo staging (`-0.28..+0.28`) in `timbreDna`, add a `leadActive` clarity pocket (`chords -1.5 dB`, `arp -1.8 dB`), Verse→Chorus lead lift, and phrase-tail delay throws in `mixEngineer`.
+- a1b95ae: Add explicit 4-tier mood precedence (`baseMoods` on `<Soundtrack>`, `<DjSoundtrack>` `transitionStyle` + `outrunPack` alignment), strict `SectionRole` spotlight typing, exported `resolveBarMixState()` shared with offline calibration, exhaustive `StyleName` production tables, and split `createEffects` `subOutput`/`airOutput` routing in `RigConsole`.
+- 8fc1b1b: Consolidate `<DjSoundtrack>` with `DjController` (`onController`), `autoRotate`, `initialTrack`, `pack`, `mutedParts`, `soloPart`, and `onHealthSnapshot`; wire native `<Channel solo>` across `rig.parts` and `rig.layers` in `RigConsole`; wire `grooveForStyle` + `resolveBarMixState` into `songSession`; and replace wildcard re-exports in `rigs/index.ts` with explicit named exports.
+- 3e11456: Add pure zero-Tone `createHealthLogger` to `@heygrady/tone-core` (and `./nodes`), add typed `DJ_RIGS` / `getRigById` to `@heygrady/tone-session/rigs`, add high-level `<DjSoundtrack>` to `@heygrady/tone-session` (and `./soundtrack`), and reuse `getRigById` and `createHealthLogger` in `apps/studio` DJ.
+- 9228cbc: Extend `ChannelInsertSchema` (backward-compatible) with typed stompbox pedalboard inserts (`overdrive`, `phaser` feedback, `rotary`, `autowah`, `tremolo`, `tapedelay`) ready for Wave A pedalboard wiring.
+- eb69203: Decouple `RigConsole`, `mixEngineer`, and `timbreDna` from hardcoded synthwave mastering/mix rules via optional `masterProfile` and `mixPolicy` on `RigSchema`; make `createDj` pluggable for custom stations, genre packs, and `useNaturalCueOut` cue-sheet handoffs; reuse shared `STEPS_PER_BAR` and accept custom `StationReferenceTarget` in `tone-analyst`.
+- 8a52fc8: Add pure-synthesis + stompbox pedalboard rigs `frenchDisco` (`french-disco`) and `spaceProg` (`space-prog`), genre-scoped Timbral DNA cast pools, `french-disco` and `space-prog` DJ radio stations, and matching calibration reference targets.
+- e918d4b: Make `grooveForStyle`, `chordStrumForStyle`, and new tempo-proportional `backbeatDelayForStyle` update reactively per active sheet in `Soundtrack`; wire form-aware `phraseBars` (4 vs 8) into `phrasePhaseAt`; add intra-song pre-drop HPF/wash tension sweeps across the final 2 bars of `'build'` sections; wire `ParallelGrit` and `ParallelCrush` onto `LayerStrip` in `RigConsole`; and add subsonic HPF protection on `effects` channels across all 5 rigs.
+- 12d72e9: Add key-tracked `ConsoleEq` frequency carving (`tonicHz` via `tonicSubHzFromKey`), smooth S-curve Verse/Chorus lift ramps in `mixEngineer`, live key-locked `rootMidi` routing to `EffectsRack` in `RigConsole`, `slewedCueMoods` propagation into `latestMoods` for cue-only callers, stateful `createMusicDirector` with hysteresis and dwell time, and optional `beatQuantize` / `quantizeDelayMs` on `StingerPlayer`.
+
+### Patch Changes
+
+- ce925d4: Extract the zero-Tone, zero-Solid generative DJ radio engine (`camelot`, `stations`, `createDj`, `createTelemetryEvent`) into `@heygrady/tone-dj`. `@heygrady/tone-session/dj` continues to re-export the full API for backwards compatibility.
+- bd7540d: Calibrate full-band 5-stem mix across all 9 stations (`drumsCurve`, rebalanced rigs), tighten kick sidechain `PUSH` release (`0.18s`), add `AutoWah` `bandpass`/`lowpass` mode & `-22 dBFS` envelope scaling, and switch `RigConsole` `ChannelFxRack` to zero-churn one-way reactive pedal latches.
+- a560fa1: Add permanent `AudioWorkletNode` hot-swap (`reconfigure`) and once-per-session `WebAssembly.compile()` caching in `@heygrady/tone-rack-wasm`, and wire in-place `reconfigure()` into `<RigConsole>` in `@heygrady/tone-session` so cast rotations across WASM synth profiles reuse the same worklet node in `<0.01ms` with zero teardown or WASM recompilation.
+- ab39fde: Fix `SongWindow` lookahead blind spot by invalidating and recomposing unplayed transition bars on `transitionTo`/`setSheets`, replace split track identity signals with a single atomic `activeTrack` tuple in `<DjSoundtrack>` / `<Soundtrack>`, smooth non-drop transition release, and protect ringing `PingPongDelay` tails via a brief duck/feedback-clear before tempo retiming.
+- Updated dependencies [9d3a955]
+- Updated dependencies [4fbe44d]
+- Updated dependencies [877afc4]
+- Updated dependencies [186ac9b]
+- Updated dependencies [f5b3446]
+- Updated dependencies [82556a5]
+- Updated dependencies [ddaff34]
+- Updated dependencies [dc5cc55]
+- Updated dependencies [c4f9942]
+- Updated dependencies [0ab30d3]
+- Updated dependencies [8982aa4]
+- Updated dependencies [1b7ffa2]
+- Updated dependencies [f76068b]
+- Updated dependencies [7d5facb]
+- Updated dependencies [0dc95ee]
+- Updated dependencies [0e61ac1]
+- Updated dependencies [615c950]
+- Updated dependencies [ce925d4]
+- Updated dependencies [bd7540d]
+- Updated dependencies [4ae40b2]
+- Updated dependencies [4be1d9c]
+- Updated dependencies [c187ab4]
+- Updated dependencies [3365b16]
+- Updated dependencies [54d469d]
+- Updated dependencies [4b80540]
+- Updated dependencies [4d6438a]
+- Updated dependencies [ece24b8]
+- Updated dependencies [3e11456]
+- Updated dependencies [dab28d0]
+- Updated dependencies [76b2f2d]
+- Updated dependencies [2bcd3d4]
+- Updated dependencies [2493eba]
+- Updated dependencies [542ec40]
+- Updated dependencies [e7e053b]
+- Updated dependencies [eb69203]
+- Updated dependencies [d73d0c1]
+- Updated dependencies [aa96664]
+- Updated dependencies [8a52fc8]
+- Updated dependencies [dc22ad8]
+- Updated dependencies [4c1a3d5]
+- Updated dependencies [7f58bf9]
+- Updated dependencies [40bf91a]
+  - @heygrady/tone-song@1.2.0
+  - @heygrady/tone-rack@1.2.0
+  - @heygrady/tone-mixer@1.2.0
+  - @heygrady/tone-sequencer@1.1.0
+  - @heygrady/tone-dj@0.2.0
+  - @heygrady/tone-midi@0.3.0
+  - @heygrady/tone-core@1.5.0
+  - @heygrady/tone-math@0.4.0
+
 ## 1.3.0
 
 ### Minor Changes

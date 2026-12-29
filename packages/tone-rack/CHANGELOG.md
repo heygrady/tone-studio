@@ -1,5 +1,29 @@
 # @heygrady/tone-rack
 
+## 1.2.0
+
+### Minor Changes
+
+- 4fbe44d: Add 4 new zero-chirp cross-engine arp archetypes (`trance-pluck` on `va-supersaw`, `fm-marimba` on `fm-dx`, `chip-pulse` and `analog-harp` on `wavetable`) with matching Web Audio profiles, keeping `pitchEnv <= 0.04` and `resonance <= 0.45`, calibrated single-note `[69]` through the `nightdrive` Chorus arp fader.
+- 186ac9b: Upgrade `CORE_MONO_BASS` to true mono last-note-priority fingered legato glide (zero envelope retrigger on overlap, single active voice, raised `k.min(3.3)` ladder resonance cap for `acid-303`). Map all 8 bass archetypes to WASM (`moog-bass`, `sh101-bass`, `acid-303`, `sub-drone`, `rolling-saw`, `reese-dark`, `fm-bass`, `slap-bass`), fix single-note bass RMS calibration (`[33]` A1, `maxVoices: 1`), and add matching Web Audio profiles `acid-303` and `reese-dark`.
+- 0ab30d3: Add 4 new cross-engine chord/keys archetypes (`juno-poly` & `prophet-brass` on `va-supersaw`, `dx7-ep` on `fm-dx`, and `glass-pad` on `wavetable`) with matching Web Audio profiles, add `vibrato` parity on `hybrid-strings`, and calibrate 3-note chord RMS against `cinema-strings` through the `nightdrive` Chorus fader.
+- 0e61ac1: Add 5 classic drum kit archetypes (`linndrum`, `tr-808`, `tr-909`, `simmons-hex`, `industrial-forge`) alongside `gated-80s` and `cinema-drums` (7 total, all 14 `DRUM_VOICES`). Upgrade `createDrumMachine` with per-voice deterministic round-robin across `snare`, `clap`, `shaker`, `tamb`, `rim`, and `toms`; dual baked soft/hard `snare` velocity layers + subtle velocity-to-rate tilt; and multi-open-hat choke tracking.
+- 3365b16: Add the 5th zero-dependency Rust/WASM core (`mono-lead` with true last-note-priority fingered legato glide, PWM/saw/hard-sync oscillator modes, and ladder filter), shared control-rate expressive DSP (`vibrato`, `vibratoDelay`, `velocityFilter`, `pitchEnv`, `drift`), fix `dream-bell` → `fm-dx`, and ship matching Web Audio + WASM presets for all 8 lead archetypes (`neon-lead`, `sync-scream`, `analog-brass`, `cs80-sweep`, `dream-bell`, `fm-glass-lead`, `pwm-flute`, `formant-vox`).
+- 4d6438a: Round 2 DSP/engine hygiene: split `tone-rack/profiles` barrel into `registry.ts` + `catalog.ts`, lazy-allocate `Tone.Chorus` in `createEffects`, add Web Audio `pitchEnv` and WASM `turn(..., over)` ramping + `WASM_SYNTH_BUNDLE_*` metadata, promote `PreDelay` to `tone-mixer`, fix `safeMute` via `safeRamp`, and retire unused duplicate `tone-mixer` `devices`/`presets` subpaths.
+- 542ec40: Add `#![no_std]` Rust/WASM `plucked-string` (extended Karplus-Strong waveguide) and `drawbar-organ` (9-drawbar Hammond B3 / Farfisa additive bank) cores plus 10 calibrated pure-synth guitar, clavinet, organ, and Rhodes profiles with Web Audio fallback parity.
+- 7f58bf9: Add key-locked, tempo-glide-safe ear-candy DSP voices (`downlifter`, `impact`) and split `subOutput`/`airOutput` routing in `createEffects` and `EffectsRack`.
+
+### Patch Changes
+
+- bd7540d: Calibrate full-band 5-stem mix across all 9 stations (`drumsCurve`, rebalanced rigs), tighten kick sidechain `PUSH` release (`0.18s`), add `AutoWah` `bandpass`/`lowpass` mode & `-22 dBFS` envelope scaling, and switch `RigConsole` `ChannelFxRack` to zero-churn one-way reactive pedal latches.
+- Updated dependencies [4be1d9c]
+- Updated dependencies [4d6438a]
+- Updated dependencies [3e11456]
+- Updated dependencies [d73d0c1]
+  - @heygrady/tone-midi@0.3.0
+  - @heygrady/tone-core@1.5.0
+  - @heygrady/tone-math@0.4.0
+
 ## 1.1.0
 
 ### Minor Changes
