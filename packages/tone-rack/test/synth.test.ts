@@ -272,4 +272,21 @@ describe('unity-compensated space blend', () => {
       ).toBeLessThanOrEqual(1.5)
     }
   })
+
+  it('applies pitchEnv attack transient in Web Audio createVoice for brass/lead parity', async () => {
+    const steady = { attack: 0.002, decay: 0.01, sustain: 1, release: 0.01 }
+    const withPitchEnv: SynthProfile = {
+      kind: 'synth',
+      description: 'Pitch envelope test',
+      range: [36, 84],
+      level: -6,
+      oscillator: { type: 'sine', copies: 1, spread: 0 },
+      pitchEnv: { amount: 4, decay: 0.06 },
+      filter: { ...steady, closed: 4000, octaves: 1, resonance: 0 },
+      loudness: steady,
+    }
+    const { left } = await listen(withPitchEnv, [[0, 0.4, 69]])
+    expect(pitchAt(left, 0.015)).toBeGreaterThan(465)
+    expect(pitchAt(left, 0.25)).toBeCloseTo(440, 0)
+  })
 })

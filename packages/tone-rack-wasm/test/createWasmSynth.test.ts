@@ -11,6 +11,8 @@ import {
   WASM_CORE_GAIN_OFFSET_DB,
   WASM_CORE_PROFILE_MAP,
   WASM_PROFILE_PRESETS,
+  WASM_SYNTH_BUNDLE_BYTES,
+  WASM_SYNTH_BUNDLE_LABEL,
   type WorkletMessage,
   type WorkletNodeLike,
 } from '../src/index.js'
@@ -230,6 +232,36 @@ describe('createWasmSynth', () => {
     synth.dispose()
   })
 
+  it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
+    vi.useFakeTimers()
+    expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(10_000)
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.0 KB')
+
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'va-supersaw',
+      profile: { range: [36, 96], level: -6, voices: 6 },
+      now: () => 1.0,
+      createWorkletNode: () => mock.node,
+    })
+
+    // First turn sets initial value immediately
+    synth.turn('tone', 0.2, 0)
+    // Subsequent turn with over = 0.08s ramps smoothly across multiple steps
+    synth.turn('tone', 0.8, 0.08)
+    vi.advanceTimersByTime(100)
+
+    const toneValues = mock.messages
+      .filter((m) => m.type === 'setParam' && m.param === 'tone')
+      .map((m) => (m.type === 'setParam' ? m.value : -1))
+    expect(toneValues.length).toBeGreaterThanOrEqual(4)
+    expect(toneValues[0]).toBeCloseTo(0.2, 3)
+    expect(toneValues.at(-1)).toBeCloseTo(0.8, 3)
+
+    synth.dispose()
+  })
+
   it('defines explicit tone, decay, color, and space MacroModulationSpec bases on 100% of INSTRUMENT_CATALOG presets', () => {
     const catalogKeys = Object.keys(INSTRUMENT_CATALOG)
     expect(catalogKeys.length).toBeGreaterThanOrEqual(29)
@@ -311,6 +343,36 @@ describe('createWasmSynth', () => {
     if (fluteColorMsg?.type === 'setParam') {
       expect(fluteColorMsg.value).toBeLessThanOrEqual(0.3)
     }
+
+    synth.dispose()
+  })
+
+  it('interpolates turn(knob, value, over) smoothly and exports canonical WASM bundle metadata', () => {
+    vi.useFakeTimers()
+    expect(WASM_SYNTH_BUNDLE_BYTES).toBeGreaterThan(10_000)
+    expect(WASM_SYNTH_BUNDLE_LABEL).toContain('15.0 KB')
+
+    const mock = createMockWorklet()
+    const synth = createWasmSynth({
+      wasmBytes: new ArrayBuffer(8),
+      core: 'va-supersaw',
+      profile: { range: [36, 96], level: -6, voices: 6 },
+      now: () => 1.0,
+      createWorkletNode: () => mock.node,
+    })
+
+    // First turn sets initial value immediately
+    synth.turn('tone', 0.2, 0)
+    // Subsequent turn with over = 0.08s ramps smoothly across multiple steps
+    synth.turn('tone', 0.8, 0.08)
+    vi.advanceTimersByTime(100)
+
+    const toneValues = mock.messages
+      .filter((m) => m.type === 'setParam' && m.param === 'tone')
+      .map((m) => (m.type === 'setParam' ? m.value : -1))
+    expect(toneValues.length).toBeGreaterThanOrEqual(4)
+    expect(toneValues[0]).toBeCloseTo(0.2, 3)
+    expect(toneValues.at(-1)).toBeCloseTo(0.8, 3)
 
     synth.dispose()
   })

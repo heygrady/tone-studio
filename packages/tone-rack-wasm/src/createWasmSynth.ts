@@ -672,6 +672,14 @@ export function resolveWasmKnobValue(
 const IMMEDIATE_THRESHOLD_MS = 4
 /** Default processor name registered by app worklet wrappers. */
 const DEFAULT_PROCESSOR_NAME = 'tone-synth'
+/** Control-rate ramp slice duration in milliseconds for smooth `turn(..., over)` ramps. */
+const KNOB_RAMP_SLICE_MS = 16
+/** Minimum `over` duration in seconds before interpolating knob ramps. */
+const KNOB_RAMP_MIN_SEC = 0.02
+/** Canonical compiled `wasm/tone_synth.wasm` size in bytes. */
+export const WASM_SYNTH_BUNDLE_BYTES = 15_022
+/** Canonical UI display badge for the compiled WASM synth binary. */
+export const WASM_SYNTH_BUNDLE_LABEL = '15.0 KB (4.9 KB gz)'
 
 /**
  * Return the recommended Rust/WASM synth core for a studio synth profile name,
@@ -756,8 +764,23 @@ export function createWasmSynth(
 
   let activePresetParams = options.presetParams
   const lastKnobs: Partial<Record<WasmKnob, number>> = {}
+  const currentResolvedKnobs: Partial<Record<WasmKnob, number>> = {}
+  const knobRampTimers = new Map<WasmKnob, ReturnType<typeof setInterval>>()
   let disposed = false
   let workletNode: WorkletNodeLike | undefined
+
+  const cancelKnobRamp = (knob: WasmKnob) => {
+    const timer = knobRampTimers.get(knob)
+    if (timer !== undefined) {
+      clearInterval(timer)
+      knobRampTimers.delete(knob)
+    }
+  }
+
+  const cancelAllKnobRamps = () => {
+    for (const timer of knobRampTimers.values()) clearInterval(timer)
+    knobRampTimers.clear()
+  }
 
   const post = (message: WorkletMessage) => {
     if (disposed || workletNode === undefined) return
@@ -837,6 +860,7 @@ export function createWasmSynth(
         clearTimeout(timer)
       }
       pendingTimers.clear()
+      cancelAllKnobRamps()
       ;[lowNote, highNote] = nextProfile.range
       activeCore = resolved.core
       activePresetParams = resolved.presetParams
@@ -875,6 +899,7 @@ export function createWasmSynth(
               ? clamp01(activePresetParams[knob])
               : undefined
         if (effective !== undefined) {
+          currentResolvedKnobs[knob] = effective
           post({ type: 'setParam', param: knob, value: effective })
         }
       }
@@ -898,16 +923,43 @@ export function createWasmSynth(
       }
     },
 
-    turn(knob, value) {
+    turn(knob, value, over = 0) {
       if (disposed) return
       const param: WasmSynthParam = knob
       if (!(param in WASM_SYNTH_PARAM_ID)) return
       lastKnobs[knob] = value
-      post({
-        type: 'setParam',
-        param,
-        value: resolveWasmKnobValue(knob, value, activePresetParams),
-      })
+      const target = resolveWasmKnobValue(knob, value, activePresetParams)
+      cancelKnobRamp(knob)
+      const from = currentResolvedKnobs[knob]
+      if (
+        Number.isFinite(over) &&
+        over > KNOB_RAMP_MIN_SEC &&
+        from !== undefined &&
+        Math.abs(target - from) > 1e-4
+      ) {
+        const steps = Math.max(
+          2,
+          Math.min(20, Math.round((over * 1000) / KNOB_RAMP_SLICE_MS))
+        )
+        const intervalMs = Math.max(4, Math.round((over * 1000) / steps))
+        let step = 0
+        const timer = setInterval(() => {
+          if (disposed) {
+            cancelKnobRamp(knob)
+            return
+          }
+          step += 1
+          const t = Math.min(1, step / steps)
+          const next = from + (target - from) * t
+          currentResolvedKnobs[knob] = next
+          post({ type: 'setParam', param, value: next })
+          if (step >= steps) cancelKnobRamp(knob)
+        }, intervalMs)
+        knobRampTimers.set(knob, timer)
+        return
+      }
+      currentResolvedKnobs[knob] = target
+      post({ type: 'setParam', param, value: target })
     },
 
     dispose() {
@@ -917,6 +969,7 @@ export function createWasmSynth(
         clearTimeout(timer)
       }
       pendingTimers.clear()
+      cancelAllKnobRamps()
       if (workletNode !== undefined) {
         try {
           workletNode.port.postMessage({ type: 'allNotesOff' })

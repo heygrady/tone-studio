@@ -9,6 +9,7 @@ import {
   Master,
   ParallelCrush,
   ParallelGrit,
+  PreDelay,
 } from '../src/index.js'
 
 const STEADY = { attack: 0.002, decay: 0, sustain: 1, release: 0.01 }
@@ -165,5 +166,34 @@ describe('big-mix hardware primitives', () => {
     expect(dryRms).toBeGreaterThan(0.02)
     expect(deltaDb).toBeLessThanOrEqual(0.8)
     expect(peak(left, 0, 0.8)).toBeLessThanOrEqual(1.0)
+  })
+
+  it('mounts PreDelay cleanly and delays audio without Solid diagnostics', async () => {
+    const [left] = await renderChannels(
+      0.5,
+      () => (
+        <Console>
+          <Master level={0}>
+            <PreDelay seconds={0.04}>
+              <Synth
+                id="predelay-osc"
+                volume={-10}
+                oscillator={{ type: 'sine' }}
+                envelope={STEADY}
+              />
+            </PreDelay>
+          </Master>
+        </Console>
+      ),
+      {
+        events: [[0.05, trigger('predelay-osc', 'A4')]],
+      }
+    )
+
+    expect(left).toBeDefined()
+    if (!left) return
+    expect(rms(left, 0.05, 0.08)).toBeLessThan(0.01)
+    expect(rms(left, 0.12, 0.4)).toBeGreaterThan(0.05)
+    expect(peak(left, 0, 0.5)).toBeLessThanOrEqual(1.0)
   })
 })

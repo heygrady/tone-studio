@@ -1,11 +1,48 @@
 /**
- * The console of the studio: sound in, sound out. It never sees a note.
- *
- * The instrument presets are in `@heygrady/tone-mixer/presets`.
+ * The console of the studio: channels, groups, returns, master, game bus,
+ * and adaptive DSP control primitives.
  *
  * @packageDocumentation
  */
 
-export * from './adaptive/index.js'
-export * from './console/index.js'
-export * from './devices/index.js'
+export {
+  computeDuganGains,
+  createStemRider,
+  type Iso226Contour,
+  iso226ContourDb,
+  type StemRider,
+  type StemRiderOptions,
+} from './adaptive/index.js'
+export {
+  Channel,
+  type ChannelProps,
+  Console,
+  ConsoleEq,
+  type ConsoleEqProps,
+  type ConsoleEqSettings,
+  type ConsoleValue,
+  createMeter,
+  Ducker,
+  type DuckerProps,
+  GameMixBus,
+  type GameMixBusProps,
+  Group,
+  type GroupProps,
+  MASTER,
+  Master,
+  type MasterProps,
+  type Meter,
+  ParallelCrush,
+  type ParallelCrushProps,
+  ParallelGrit,
+  type ParallelGritProps,
+  PauseMuffle,
+  type PauseMuffleProps,
+  PreDelay,
+  type PreDelayProps,
+  type Reading,
+  Return,
+  type ReturnProps,
+  type StripProps,
+  useConsole,
+} from './console/index.js'

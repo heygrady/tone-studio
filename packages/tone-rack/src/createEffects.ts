@@ -426,14 +426,6 @@ export function createEffects(
     type: 'highshelf',
     frequency: TONE_FROM,
   })
-  const highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
-  const chorus = new Tone.Chorus({
-    frequency: 0.6,
-    delayTime: 4.5,
-    depth: 0.65,
-    spread: 180,
-    wet: 1,
-  }).start()
   const spaceBlend = createParallelBlend({ initialWet: 0 })
   const subOutput = new Tone.Volume(profile.level)
   const airOutput = new Tone.Volume(profile.level)
@@ -443,13 +435,30 @@ export function createEffects(
   subBus.connect(subOutput)
   subOutput.connect(output)
 
-  // Wide stereo air path (unity-compensated equal-power dry/wet blend)
+  // Wide stereo air path (unity-compensated equal-power dry/wet blend);
+  // chorus LFO is lazy-allocated only when `space > 0`.
   impactAirHpf.connect(toneFilter)
   toneFilter.connect(color.input)
   color.output.connect(spaceBlend.input)
-  spaceBlend.wetSend.chain(highs, chorus, spaceBlend.wetReturn)
   spaceBlend.output.connect(airOutput)
   airOutput.connect(output)
+
+  let highs: Tone.Filter | undefined
+  let chorus: Tone.Chorus | undefined
+  let wideWired = false
+  const ensureWideBranch = (): void => {
+    if (wideWired) return
+    wideWired = true
+    highs = new Tone.Filter({ type: 'highpass', frequency: WIDE_FROM })
+    chorus = new Tone.Chorus({
+      frequency: 0.6,
+      delayTime: 4.5,
+      depth: 0.65,
+      spread: 180,
+      wet: 1,
+    }).start()
+    spaceBlend.wetSend.chain(highs, chorus, spaceBlend.wetReturn)
+  }
 
   const { sampleRate } = Tone.getContext()
   let decayBucket = quantizeDecay(PLAIN_KNOBS.decay)
@@ -498,6 +507,8 @@ export function createEffects(
     },
     color: color.turn,
     space(value, over) {
+      if (value <= 0 && !wideWired) return
+      ensureWideBranch()
       spaceBlend.setWet(value * SPACE_WET_MAX, over)
     },
   }
@@ -596,7 +607,7 @@ export function createEffects(
         airOutput,
         output,
       ]) {
-        disposeNode(node)
+        if (node !== undefined) disposeNode(node)
       }
     },
   }
