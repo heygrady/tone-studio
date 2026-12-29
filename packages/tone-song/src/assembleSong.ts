@@ -210,6 +210,33 @@ function fallbackHarmony(mode: string): ChordBars {
  * Pass `preferredPatterns` and `avoidPatterns` to steer generation using feedback
  * from the Music Review & Label Mining workflow.
  */
+/**
+ * Resolve the exact `FormName` that `assembleSong` will select for a given
+ * style/pack/seed so callers like `assembleSongWithMotifs` know `form.phrase`
+ * in a single pass without building a throwaway sheet.
+ */
+export function resolveSongForm(
+  options: Pick<AssembleOptions, 'form'> | undefined,
+  pack: GenrePack | undefined,
+  style: StyleName,
+  seed: Seed
+): FormName {
+  const seedText = sanitizeToken(String(seed))
+  const rng = new Rng(`assemble/${style}/${seedText}`)
+  const packForms = pack?.forms
+  if (options?.form && FORM_NAMES.includes(options.form)) {
+    return options.form
+  }
+  if (packForms && packForms.length > 0) {
+    return (
+      packForms[Math.floor(rng.next() * packForms.length)] ??
+      packForms[0] ??
+      pickFormForStyle(style, rng)
+    )
+  }
+  return pickFormForStyle(style, rng)
+}
+
 export function assembleSong(
   source: Library | GenrePack,
   options: AssembleOptions | undefined,

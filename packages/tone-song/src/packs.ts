@@ -8,7 +8,15 @@ import { STYLE_BLUEPRINTS } from './blueprints.js'
 import { library, sheets } from './outrun.js'
 import type { GenrePack } from './pack.js'
 
-export const PACK_NAMES = ['nightdrive', 'grid', 'outrun', 'ambient'] as const
+export const PACK_NAMES = [
+  'nightdrive',
+  'grid',
+  'outrun',
+  'ambient',
+  'dreamwave',
+  'darksynth',
+  'starlight',
+] as const
 
 export type PackName = (typeof PACK_NAMES)[number]
 
@@ -64,10 +72,60 @@ export const ambientPack: GenrePack = {
   forms: ['ambient-drift'],
 }
 
+/** Dreamy lush chorus & wide stereo synthwave catalog. */
+export const dreamwavePack: GenrePack = {
+  name: 'dreamwave',
+  library,
+  sheets: pickSheets([
+    'velvet-1',
+    'neon-rain-1',
+    'starway-1',
+    'mist-1',
+    'orbit-1',
+  ]),
+  defaultStyle: 'dreamwave',
+  blueprint: STYLE_BLUEPRINTS.dreamwave,
+  forms: ['progressive', 'verse-chorus', 'cinematic-build', 'ambient-drift'],
+}
+
+/** Heavy, aggressive industrial & darksynth catalog (`Forge Dark`). */
+export const darksynthPack: GenrePack = {
+  name: 'darksynth',
+  library,
+  sheets: pickSheets(['forge-1', 'abyss-1', 'circuit-1', 'crown-1']),
+  defaultStyle: 'darksynth',
+  blueprint: STYLE_BLUEPRINTS.darksynth,
+  forms: [
+    'driving-opener',
+    'pre-chorus-drop',
+    'halftime-bridge',
+    'progressive',
+  ],
+}
+
+/** Radiant Lydian & major shimmering synthwave catalog (`Solar Flare`). */
+export const starlightPack: GenrePack = {
+  name: 'starlight',
+  library,
+  sheets: pickSheets([
+    'starway-1',
+    'horizon-song-1',
+    'crown-1',
+    'midnight-1',
+    'velvet-1',
+  ]),
+  defaultStyle: 'starlight',
+  blueprint: STYLE_BLUEPRINTS.starlight,
+  forms: ['pre-chorus-drop', 'verse-chorus', 'cinematic-build', 'progressive'],
+}
+
 /** Registry of all built-in genre packs. */
 export const PACKS: Record<PackName, GenrePack> = {
   nightdrive: nightdrivePack,
   grid: gridPack,
   outrun: outrunPack,
   ambient: ambientPack,
+  dreamwave: dreamwavePack,
+  darksynth: darksynthPack,
+  starlight: starlightPack,
 }
