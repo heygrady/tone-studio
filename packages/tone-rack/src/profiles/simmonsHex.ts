@@ -2,7 +2,7 @@ import type { Drum, DrumProfile } from './types.js'
 
 /** Iconic Simmons SDS-V electronic hex tom with steep dramatic pitch sweep. */
 const hexTom = (hz: number, pan: number): Drum => ({
-  level: -3.5,
+  level: -0.5,
   pan,
   drive: 1.9,
   layers: [
@@ -20,9 +20,17 @@ const hexTom = (hz: number, pan: number): Drum => ({
 const hat = (decay: number, level: number, pan: number): Drum => ({
   level,
   pan,
+  drive: 2.0,
   layers: [
-    { source: { metal: 660 }, level: 1, decay, above: 7400 },
-    { source: 'noise', level: 0.45, decay, above: 7800 },
+    { source: { metal: 660 }, level: 1, decay, above: 4500, below: 11500 },
+    { source: 'noise', level: 0.45, decay, above: 4800, below: 11000 },
+    {
+      source: { metal: 820 },
+      level: 0.65,
+      decay: 0.012,
+      above: 2700,
+      below: 8600,
+    },
   ],
 })
 
@@ -31,10 +39,10 @@ export const simmonsHex: DrumProfile = {
   description:
     'Iconic pitched-sweep electronic hex toms and resonant synth snare',
   range: [36, 70],
-  level: -4.5,
+  level: -3.5,
   drums: {
     kick: {
-      level: -2,
+      level: 0,
       drive: 1.85,
       layers: [
         { source: { sine: [280, 48], fall: 0.032 }, level: 1, decay: 0.14 },
@@ -42,7 +50,7 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     snare: {
-      level: -1,
+      level: -0.5,
       drive: 1.55,
       layers: [
         { source: { sine: [410, 175], fall: 0.028 }, level: 0.95, decay: 0.09 },
@@ -65,7 +73,8 @@ export const simmonsHex: DrumProfile = {
       ],
     },
     clap: {
-      level: -6.5,
+      level: -1.5,
+      drive: 2.0,
       layers: [0, 0.01, 0.02, 0.029].map((wait) => ({
         source: 'noise',
         level: 1,
@@ -76,44 +85,102 @@ export const simmonsHex: DrumProfile = {
       })),
     },
     rim: {
-      level: -11,
+      level: -2.5,
       pan: -0.2,
       layers: [
         { source: { sine: [1300, 900], fall: 0.012 }, level: 1, decay: 0.014 },
       ],
     },
-    hat: hat(0.018, -9.5, 0.18),
-    open: hat(0.14, -10.5, 0.22),
+    hat: hat(0.042, -2.5, 0.18),
+    open: hat(0.2, -2.0, 0.22),
     tomhi: hexTom(190, -0.55),
     tommid: hexTom(130, 0),
     tomlo: hexTom(86, 0.55),
     crash: {
-      level: -8.5,
+      level: -2.5,
       pan: -0.15,
+      drive: 1.6,
       layers: [
-        { source: { metal: 510 }, level: 0.5, decay: 0.62, above: 4500 },
-        { source: 'noise', level: 0.6, decay: 0.55, above: 4600 },
+        {
+          source: 'noise',
+          level: 1.0,
+          decay: 0.5,
+          above: 1800,
+          below: 9000,
+        },
+        {
+          source: 'noise',
+          level: 0.75,
+          decay: 0.56,
+          above: 4200,
+          below: 11200,
+        },
+        {
+          source: 'noise',
+          level: 0.68,
+          decay: 0.055,
+          above: 2400,
+          below: 10000,
+        },
+        {
+          source: { metal: 780 },
+          level: 0.16,
+          decay: 0.055,
+          above: 3800,
+          below: 9800,
+        },
       ],
     },
     ride: {
-      level: -12,
+      level: -2.0,
       pan: -0.25,
-      layers: [{ source: { metal: 720 }, level: 1, decay: 0.3, above: 4600 }],
+      drive: 1.6,
+      layers: [
+        {
+          source: 'noise',
+          level: 0.8,
+          decay: 0.28,
+          above: 3500,
+          below: 10500,
+        },
+        {
+          source: { metal: 720 },
+          level: 0.38,
+          decay: 0.13,
+          above: 3500,
+          below: 9800,
+        },
+        {
+          source: { sine: [3500, 3050], fall: 0.006 },
+          level: 0.32,
+          decay: 0.012,
+        },
+      ],
     },
     shaker: {
-      level: -17.5,
+      level: -3.0,
       pan: -0.4,
-      layers: [{ source: 'noise', level: 1, decay: 0.026, above: 6500 }],
+      drive: 1.8,
+      layers: [
+        { source: 'noise', level: 1, decay: 0.028, above: 3600, below: 10500 },
+      ],
     },
     tamb: {
-      level: -17,
+      level: -2.5,
       pan: 0.4,
+      drive: 1.8,
       layers: [
-        { source: { metal: 2000 }, level: 1, decay: 0.048, above: 6400 },
+        {
+          source: { metal: 2000 },
+          level: 1,
+          decay: 0.048,
+          above: 3800,
+          below: 10500,
+        },
       ],
     },
     cowbell: {
-      level: -15,
+      level: -2.5,
       pan: 0.3,
       layers: [
         {

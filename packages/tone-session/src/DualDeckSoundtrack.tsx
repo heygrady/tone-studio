@@ -2,7 +2,12 @@ import {
   createAudioEffect,
   createAudioNode,
 } from '@heygrady/solid-tone/primitives'
-import { safeRamp } from '@heygrady/tone-core/nodes'
+import {
+  type AudioHealthEvent,
+  type AudioHealthSnapshot,
+  createAudioMonitor,
+  safeRamp,
+} from '@heygrady/tone-core/nodes'
 import { type Midi, STEPS_PER_BAR } from '@heygrady/tone-midi'
 import {
   DeckMixer,
@@ -15,9 +20,14 @@ import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import * as Tone from 'tone'
 import type { MusicCue } from './director.js'
-import { type DeckSlotAssignment, DualDeckSlot } from './DualDeckSlot.js'
+import {
+  type DeckBarInspection,
+  type DeckSlotAssignment,
+  DualDeckSlot,
+} from './DualDeckSlot.js'
 import { defaultMixEngineer, type MixEngineer } from './mixEngineer.js'
 import type { SynthInstrumentFactory } from './RigConsole.js'
+import type { Rig, SoundMoods } from './session.js'
 
 const DEFAULT_AHEAD = 0.3
 const DEFAULT_FADE = 0.25
@@ -54,7 +64,12 @@ export interface DualDeckSoundtrackProps {
   readonly synthFactory?: SynthInstrumentFactory | undefined
   /** Called on every advancing bar on the shared clock. */
   readonly onBar?:
-    | ((bar: number, at: number, snapshot: DeckMixerSnapshot) => void)
+    | ((
+        bar: number,
+        at: number,
+        snapshot: DeckMixerSnapshot,
+        inspection?: DeckBarInspection
+      ) => void)
     | undefined
   /** Called on beat-quantized mixer snapshot updates. */
   readonly onMixerSnapshot?: ((snapshot: DeckMixerSnapshot) => void) | undefined
@@ -62,6 +77,14 @@ export interface DualDeckSoundtrackProps {
   readonly onReady?: (() => void) | undefined
   /** Called with routed MIDI activity from active decks. */
   readonly onActivity?: ((midi: Midi) => void) | undefined
+  /** Called with live mixed rig and moods from the active primary deck. */
+  readonly onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
+  /** Called when the audio health watchdog emits an event. */
+  readonly onHealthEvent?: ((event: AudioHealthEvent) => void) | undefined
+  /** Called periodically and on health events with the latest `AudioHealthSnapshot`. */
+  readonly onHealthSnapshot?:
+    | ((snapshot: AudioHealthSnapshot) => void)
+    | undefined
 }
 
 function DualDeckOutputFader(props: {
@@ -95,16 +118,24 @@ function DualDeckStage(props: {
   readonly synthFactory?: SynthInstrumentFactory | undefined
   readonly onStepIndex: (index: number) => void
   readonly onBar?:
-    | ((bar: number, at: number, snapshot: DeckMixerSnapshot) => void)
+    | ((
+        bar: number,
+        at: number,
+        snapshot: DeckMixerSnapshot,
+        inspection?: DeckBarInspection
+      ) => void)
     | undefined
   readonly onMixerSnapshot?: ((snapshot: DeckMixerSnapshot) => void) | undefined
   readonly onReady?: (() => void) | undefined
   readonly onActivity?: ((midi: Midi) => void) | undefined
+  readonly onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
 }): JSX.Element {
   const clock = useClock()
   const [mixSnap, setMixSnap] = createSignal<DeckMixerSnapshot>(
     untrack(() => props.mixer.snapshot())
   )
+  let inspectA: ((globalBar: number) => DeckBarInspection) | undefined
+  let inspectB: ((globalBar: number) => DeckBarInspection) | undefined
   // One-way latch: Deck B stays unmounted (0 extra DSP nodes) until the first
   // crossfade/cue assigns a track to it, then stays permanently mounted.
   const [deckBMounted, setDeckBMounted] = createSignal(
@@ -133,7 +164,11 @@ function DualDeckStage(props: {
       }
       if (bar !== lastReportedBar) {
         lastReportedBar = bar
-        props.onBar?.(bar, at, props.mixer.snapshot())
+        const liveSnap = props.mixer.snapshot()
+        const inspector =
+          liveSnap.activeDeck === 'B' ? (inspectB ?? inspectA) : inspectA
+        const inspection = inspector?.(bar)
+        props.onBar?.(bar, at, liveSnap, inspection)
       }
     },
   })
@@ -146,6 +181,7 @@ function DualDeckStage(props: {
         <DualDeckSlot
           assignment={props.deckA}
           active={mixSnap().deckAActive}
+          isPrimary={mixSnap().activeDeck === 'A'}
           baseMoods={props.baseMoods}
           cue={props.cue}
           moods={props.moods}
@@ -155,6 +191,10 @@ function DualDeckStage(props: {
           synthFactory={props.synthFactory}
           onReady={props.onReady}
           onActivity={props.onActivity}
+          onLiveRig={props.onLiveRig}
+          onInspector={(fn) => {
+            inspectA = fn
+          }}
         />
       )}
       renderDeckB={() => (
@@ -163,6 +203,7 @@ function DualDeckStage(props: {
             <DualDeckSlot
               assignment={assignedB()}
               active={mixSnap().deckBActive}
+              isPrimary={mixSnap().activeDeck === 'B'}
               baseMoods={props.baseMoods}
               cue={props.cue}
               moods={props.moods}
@@ -171,6 +212,10 @@ function DualDeckStage(props: {
               soloPart={props.soloPart}
               synthFactory={props.synthFactory}
               onActivity={props.onActivity}
+              onLiveRig={props.onLiveRig}
+              onInspector={(fn) => {
+                inspectB = fn
+              }}
             />
           )}
         </Show>
@@ -189,6 +234,41 @@ export function DualDeckSoundtrack(
   const [clockPlaying, setClockPlaying] = createSignal(false)
   let resumeStep = 0
   let stopTimer: number | undefined
+
+  const monitor = !Tone.getContext().isOffline
+    ? createAudioMonitor({ autoResume: true })
+    : undefined
+  let healthListener = untrack(() => props.onHealthEvent)
+  createAudioEffect(
+    () => props.onHealthEvent,
+    (fn) => {
+      healthListener = fn
+    }
+  )
+  let snapshotListener = untrack(() => props.onHealthSnapshot)
+  createAudioEffect(
+    () => props.onHealthSnapshot,
+    (fn) => {
+      snapshotListener = fn
+    }
+  )
+  if (monitor !== undefined) {
+    const offHealth = monitor.onEvent((event) => {
+      snapshotListener?.(monitor.snapshot())
+      healthListener?.(event)
+    })
+    const snapshotTimer =
+      typeof setInterval === 'function'
+        ? setInterval(() => {
+            snapshotListener?.(monitor.snapshot())
+          }, 1000)
+        : undefined
+    onCleanup(() => {
+      if (snapshotTimer !== undefined) clearInterval(snapshotTimer)
+      offHealth()
+      monitor.dispose()
+    })
+  }
 
   const clearStopTimer = () => {
     if (stopTimer === undefined) return
@@ -269,6 +349,7 @@ export function DualDeckSoundtrack(
           onMixerSnapshot={props.onMixerSnapshot}
           onReady={props.onReady}
           onActivity={props.onActivity}
+          onLiveRig={props.onLiveRig}
         />
       </Clock>
     </DualDeckOutputFader>

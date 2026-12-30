@@ -12,7 +12,7 @@ export const frenchDisco: Rig = {
       profile: 'linndrum',
       knobs: { tone: 0.66, decay: 0.42, color: 0.25, space: 0.55 },
       channel: {
-        level: -5.5,
+        level: -2,
         pan: 0,
         mute: false,
         group: 'rhythm',

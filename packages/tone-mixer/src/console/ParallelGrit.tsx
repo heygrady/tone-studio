@@ -11,10 +11,10 @@ import * as Tone from 'tone'
 const CURVE_LEN = 256
 const GRIT_MAX_GAIN = 0.45
 
-/** Precomputed soft-clip `tanh` waveshaper lookup table (unity-compensated). */
+/** Precomputed soft-clip `tanh` waveshaper lookup table (unity small-signal slope). */
 const GRIT_CURVE = Float32Array.from({ length: CURVE_LEN }, (_, i) => {
   const x = (i / (CURVE_LEN - 1)) * 2 - 1
-  return Math.tanh(x * 2.8) / 2.0
+  return Math.tanh(x * 2.8) / 2.4
 })
 
 const clamp01 = (value: number | undefined): number => {
@@ -29,11 +29,11 @@ export interface ParallelGritProps {
 }
 
 /**
- * Permanent zero-churn bass sub/top crossover processor:
- * - Dry mono sub path (`LPF 120 Hz`) stays bone-dry and untouched.
- * - Parallel top path (`HPF 120 Hz` → gain-compensated dry/wet `tanh`
- *   WaveShaper) adds harmonic growl strictly above 120 Hz with no crossover
- *   notch and no uncompensated loudness jump.
+ * Permanent zero-churn bass parallel upper-band saturation processor:
+ * - Full-band dry path passes untouched (zero crossover notch or resonant bump,
+ *   keeping `< 120 Hz` sub bone-dry and phase-coherent).
+ * - Parallel grit send (`HPF 120 Hz` → `tanh` WaveShaper) blends harmonic growl
+ *   strictly above `120 Hz` with unity RMS compensation across `grit = 0..1`.
  */
 export function ParallelGrit(props: ParallelGritProps): JSX.Element {
   const { instance: output, Provider: OutputProvider } = createAudioNode(
@@ -41,23 +41,18 @@ export function ParallelGrit(props: ParallelGritProps): JSX.Element {
     { factory: () => new Tone.Gain(1) }
   )
   const input = new Tone.Gain(1)
-  const sub = new Tone.Filter({ type: 'lowpass', frequency: 120, Q: 0.707 })
+  const dryGain = new Tone.Gain(1)
   const top = new Tone.Filter({ type: 'highpass', frequency: 120, Q: 0.707 })
-  const dryTopGain = new Tone.Gain(1)
   const shaper = new Tone.WaveShaper(GRIT_CURVE)
   const gritGain = new Tone.Gain(0)
 
-  input.connect(sub)
-  sub.connect(output)
-  input.connect(top)
-  top.chain(dryTopGain, output)
-  top.chain(shaper, gritGain, output)
+  input.chain(dryGain, output)
+  input.chain(top, shaper, gritGain, output)
 
   onCleanup(() => {
     disposeNode(input)
-    disposeNode(sub)
+    disposeNode(dryGain)
     disposeNode(top)
-    disposeNode(dryTopGain)
     disposeNode(shaper)
     disposeNode(gritGain)
   })
@@ -66,7 +61,7 @@ export function ParallelGrit(props: ParallelGritProps): JSX.Element {
     () => clamp01(props.grit),
     (amount) => {
       const wet = amount * GRIT_MAX_GAIN
-      safeRamp(dryTopGain.gain, 1 - wet, 0.05)
+      safeRamp(dryGain.gain, 1 - wet * 0.65, 0.05)
       safeRamp(gritGain.gain, wet, 0.05)
     }
   )

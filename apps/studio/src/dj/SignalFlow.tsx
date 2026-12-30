@@ -1,3 +1,4 @@
+import type { DeckMixerSnapshot } from '@heygrady/tone-mixer'
 import type { MixSpotlight, Rig, SoundMoods } from '@heygrady/tone-session'
 import type { BarInspection, SectionMoment } from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
@@ -13,6 +14,7 @@ export interface SignalFlowProps {
   readonly activeParts: ReadonlySet<string>
   readonly plan?: BarInspection | undefined
   readonly spotlight?: MixSpotlight | undefined
+  readonly deckMixerSnapshot?: DeckMixerSnapshot | undefined
 }
 
 const PATTERN_PARTS = [
@@ -201,8 +203,18 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                 <span class="dj-badge dj-mono">
                   {readSheetMeter(props.snapshot.current.sheet)}
                 </span>
-                <Show when={props.snapshot.inTransitionZone}>
-                  <span class="dj-badge amber">Deck Isolator</span>
+                <Show
+                  when={
+                    props.deckMixerSnapshot?.phase === 'CROSSFADING_TO_B' ||
+                    props.deckMixerSnapshot?.phase === 'CROSSFADING_TO_A'
+                  }
+                  fallback={
+                    <Show when={props.snapshot.inTransitionZone}>
+                      <span class="dj-badge amber">Deck Isolator</span>
+                    </Show>
+                  }
+                >
+                  <span class="dj-badge amber">DECK A ↔ B</span>
                 </Show>
               </div>
             </article>
@@ -241,7 +253,12 @@ export function SignalFlow(props: SignalFlowProps): JSX.Element {
                   {readSheetMeter(props.snapshot.next.sheet)}
                 </span>
                 <span class="dj-badge pink">
-                  In {props.snapshot.barsToTransition}b
+                  {props.deckMixerSnapshot?.phase === 'CROSSFADING_TO_B' ||
+                  props.deckMixerSnapshot?.phase === 'CROSSFADING_TO_A'
+                    ? 'A ↔ B'
+                    : props.snapshot.barsToTransition === 0
+                      ? 'Mixing'
+                      : `In ${props.snapshot.barsToTransition}b`}
                 </span>
                 <Show
                   when={

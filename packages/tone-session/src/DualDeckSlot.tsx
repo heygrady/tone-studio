@@ -6,13 +6,21 @@ import {
   useClock,
   useStep,
 } from '@heygrady/tone-sequencer'
-import type { Library, Moods, Seed, SongSheet } from '@heygrady/tone-song'
+import type {
+  BarInspection,
+  Library,
+  Moods,
+  Seed,
+  SongSheet,
+} from '@heygrady/tone-song'
 import type { JSX } from '@solidjs/web'
 import { createMemo, onCleanup, untrack } from 'solid-js'
 import { cueMoods, type MusicCue } from './director.js'
 import {
   type MixEngineer,
+  type MixSpotlight,
   resolveBarMixState,
+  spotlightFromPlan,
   tonicSubHzFromKey,
 } from './mixEngineer.js'
 import {
@@ -37,9 +45,17 @@ export interface DeckSlotAssignment {
   readonly production: ResolvedProduction
 }
 
+/** Synchronous bar inspection snapshot from an active dual-deck slot. */
+export interface DeckBarInspection {
+  readonly plan?: BarInspection | undefined
+  readonly spotlight?: MixSpotlight | undefined
+  readonly key?: string | undefined
+}
+
 export interface DualDeckSlotProps {
   readonly assignment: DeckSlotAssignment
   readonly active: boolean
+  readonly isPrimary?: boolean | undefined
   readonly baseMoods?: Partial<Moods> | undefined
   readonly cue?: MusicCue | undefined
   readonly moods?: Partial<Moods> | undefined
@@ -49,6 +65,10 @@ export interface DualDeckSlotProps {
   readonly synthFactory?: SynthInstrumentFactory | undefined
   readonly onReady?: (() => void) | undefined
   readonly onActivity?: ((midi: Midi) => void) | undefined
+  readonly onLiveRig?: ((rig: Rig, moods: SoundMoods) => void) | undefined
+  readonly onInspector?:
+    | ((inspect: (globalBar: number) => DeckBarInspection) => void)
+    | undefined
 }
 
 function mergeMoods(
@@ -170,6 +190,22 @@ export function DualDeckSlot(props: DualDeckSlotProps): JSX.Element {
   // Warm bar 0 immediately so the deck is ready before its startBar arrives.
   warmWindow(currentAssignment, 0)
 
+  const inspectAt = (globalBar: number): DeckBarInspection => {
+    const barInDeck = Math.max(
+      0,
+      Math.floor(globalBar) - currentAssignment.startBar
+    )
+    const plan = songWindow.findPlan(barInDeck)
+    const spotlight = spotlightFromPlan(plan)
+    const songKey = songWindow.findKey(barInDeck)
+    return {
+      ...(plan !== undefined && { plan }),
+      ...(spotlight !== undefined && { spotlight }),
+      key: `${songKey.root} ${songKey.mode}`,
+    }
+  }
+  untrack(() => props.onInspector)?.(inspectAt)
+
   createAudioEffect(
     () => ({
       baseMoods: props.baseMoods,
@@ -256,6 +292,19 @@ export function DualDeckSlot(props: DualDeckSlotProps): JSX.Element {
         tonicRoot: tonicRoot(),
         mixEngineer: props.mixEngineer,
       }).rig
+  )
+
+  createAudioEffect(
+    () => ({
+      primary: props.isPrimary === true,
+      rig: mixedRig(),
+      moods: effectiveMoods(),
+      notify: props.onLiveRig,
+    }),
+    (entry) => {
+      if (!entry.primary || entry.notify === undefined) return
+      entry.notify(entry.rig, entry.moods)
+    }
   )
 
   return (

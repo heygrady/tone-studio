@@ -503,7 +503,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'lift',
         role: 'solo',
-        bars: 8,
+        bars: 16,
         harmonyRole: 'tension',
         drums: 'core',
         fill: 'full',
@@ -565,7 +565,7 @@ export const FORMS: Record<FormName, FormBlueprint> = {
       {
         name: 'drive-out',
         role: 'outro',
-        bars: 16,
+        bars: 8,
         harmonyRole: 'resolve',
         drums: 'core',
         fill: 'full',

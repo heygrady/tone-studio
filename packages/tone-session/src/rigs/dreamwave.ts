@@ -10,7 +10,7 @@ export const dreamwave: Rig = {
       profile: 'gated-80s',
       knobs: { tone: 0.48, decay: 0.52, color: 0.08, space: 1 },
       channel: {
-        level: -6.5,
+        level: -4.5,
         pan: 0,
         mute: false,
         group: 'rhythm',
@@ -38,7 +38,7 @@ export const dreamwave: Rig = {
       profile: 'warm-pad',
       knobs: { tone: 0.48, decay: 0.65, color: 0.06, space: 1 },
       channel: {
-        level: -4,
+        level: -3.5,
         pan: 0,
         mute: false,
         duck: 7,

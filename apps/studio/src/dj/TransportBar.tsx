@@ -1,4 +1,5 @@
 import type { AudioHealthSnapshot } from '@heygrady/tone-core'
+import type { DeckMixerSnapshot } from '@heygrady/tone-mixer'
 import {
   WASM_SYNTH_BUNDLE_BYTES,
   WASM_SYNTH_BUNDLE_LABEL,
@@ -26,6 +27,7 @@ export interface TransportBarProps {
   readonly volume: number
   readonly snapshot: DjSnapshot
   readonly plan?: BarInspection | undefined
+  readonly deckMixerSnapshot?: DeckMixerSnapshot | undefined
   readonly playheadBar?: number | undefined
   readonly healthSnapshot?: AudioHealthSnapshot | undefined
   readonly engineMode: DjEngineMode
@@ -119,12 +121,13 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
     toastTimer = setTimeout(() => setToast(undefined), 2800)
   }
 
-  const trackBars = createMemo(() =>
-    Math.max(
-      1,
-      props.snapshot.current.targetBars ?? props.snapshot.barsPerTrack
+  const trackBars = createMemo(() => {
+    const sum = props.snapshot.current.sheet.sections.reduce(
+      (acc, s) => acc + s.bars,
+      0
     )
-  )
+    return Math.max(1, sum > 0 ? sum : props.snapshot.trackBars)
+  })
 
   const visibleSections = createMemo(() => {
     const maxBars = trackBars()
@@ -154,8 +157,26 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
     return out
   })
 
+  const transitionStartBar = createMemo(() =>
+    Math.max(0, Math.min(trackBars(), props.snapshot.transitionStartBar))
+  )
+
+  const transitionEndBar = createMemo(() =>
+    Math.max(
+      transitionStartBar(),
+      Math.min(trackBars(), props.snapshot.transitionEndBar)
+    )
+  )
+
+  const transitionLeftPct = createMemo(
+    () => (transitionStartBar() / trackBars()) * 100
+  )
+
   const transitionZonePct = createMemo(() =>
-    Math.min(100, (4 / trackBars()) * 100)
+    Math.min(
+      100 - transitionLeftPct(),
+      ((transitionEndBar() - transitionStartBar()) / trackBars()) * 100
+    )
   )
 
   const effectiveBar = createMemo(() => {
@@ -168,6 +189,18 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
 
   const displayBarIndex = createMemo(() =>
     Math.min(trackBars() - 1, Math.floor(effectiveBar()))
+  )
+
+  const isCrossfading = createMemo(() => {
+    const phase = props.deckMixerSnapshot?.phase
+    if (phase === 'CROSSFADING_TO_B' || phase === 'CROSSFADING_TO_A') {
+      return true
+    }
+    return displayBarIndex() >= transitionStartBar()
+  })
+
+  const barsUntilMix = createMemo(() =>
+    Math.max(0, transitionStartBar() - displayBarIndex())
   )
 
   const progressPct = createMemo(() =>
@@ -322,8 +355,11 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             </For>
             <div
               class="dj-progress-transition"
-              style={{ width: `${transitionZonePct()}%` }}
-              title={`Transition zone (final 4 bars): ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
+              style={{
+                left: `${transitionLeftPct()}%`,
+                width: `${transitionZonePct()}%`,
+              }}
+              title={`Transition zone (bars ${transitionStartBar() + 1}–${transitionEndBar()}): ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]}`}
             />
             <div
               class="dj-progress-fill"
@@ -337,12 +373,12 @@ export function TransportBar(props: TransportBarProps): JSX.Element {
             </span>
             <span
               class={{
-                'transition-alert': props.snapshot.inTransitionZone,
+                'transition-alert': isCrossfading(),
               }}
             >
-              {props.snapshot.inTransitionZone
-                ? `Mixing ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]} → Track #${props.snapshot.next.index}`
-                : `Next in ${props.snapshot.barsToTransition}b · ${props.snapshot.next.keyRelation}`}
+              {isCrossfading()
+                ? `Crossfading ${TRANSITION_LABELS[props.snapshot.next.transitionStyle]} (A↔B) → Track #${props.snapshot.next.index}`
+                : `Mix in ${barsUntilMix()}b · ${props.snapshot.next.keyRelation}`}
             </span>
           </div>
         </div>

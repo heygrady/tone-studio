@@ -3,6 +3,7 @@ import {
   createHealthLogger,
 } from '@heygrady/tone-core'
 import type { Midi } from '@heygrady/tone-midi'
+import type { DeckMixerSnapshot } from '@heygrady/tone-mixer'
 import {
   prepareWasmSynthEngine,
   type WasmSynthFactory,
@@ -147,6 +148,9 @@ export function DjPlayer(): JSX.Element {
     AudioContextState | 'unknown'
   >('unknown')
   const [reconnecting, setReconnecting] = createSignal(false)
+  const [deckMixerSnapshot, setDeckMixerSnapshot] = createSignal<
+    DeckMixerSnapshot | undefined
+  >(undefined)
 
   const persistCurrentState = () => {
     const snap = untrack(snapshot)
@@ -861,6 +865,7 @@ export function DjPlayer(): JSX.Element {
         }}
         onSnapshot={handleEngineSnapshot}
         onStatus={handleStatus}
+        onDeckMixerSnapshot={setDeckMixerSnapshot}
         onActivity={handleActivity}
         onLiveRig={handleLiveRig}
         onHealthEvent={healthLogger.handleEvent}
@@ -875,6 +880,7 @@ export function DjPlayer(): JSX.Element {
               volume={volume()}
               snapshot={snap()}
               plan={activePlan()}
+              deckMixerSnapshot={deckMixerSnapshot()}
               playheadBar={playheadBar()}
               healthSnapshot={healthSnapshot()}
               engineMode={engineMode()}
@@ -906,6 +912,7 @@ export function DjPlayer(): JSX.Element {
               activeParts={activeParts()}
               plan={activePlan()}
               spotlight={spotlight()}
+              deckMixerSnapshot={deckMixerSnapshot()}
             />
           </>
         )}

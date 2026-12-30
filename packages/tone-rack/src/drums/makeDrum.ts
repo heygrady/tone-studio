@@ -1,3 +1,4 @@
+import { normalizeBufferToRms } from '@heygrady/tone-core'
 import { Rng } from '@heygrady/tone-math'
 import type { Drum, DrumLayer } from '../profiles/types.js'
 
@@ -9,6 +10,15 @@ const HEARD = 6.9
 const LONGEST = 4
 /** Seconds that a gate takes to close, and that the end takes, to not click. */
 const CLOSING = 0.02
+/**
+ * Internal 25ms active-window RMS reference (dBFS) for a drum with `level: 0`.
+ * Normalizing by active-window RMS instead of peak gives sine kicks (`~2 dB`
+ * crest) and metallic/noise cymbals, hats, rims, and shakers (`~8–12 dB` crest)
+ * identical perceptual meaning for `drum.level` across every kit.
+ */
+const DRUM_REFERENCE_RMS_DBFS = -6.0
+/** 25ms window = one full 40 Hz kick cycle, yet tight enough for hats/rims. */
+const RMS_WINDOW_SEC = 0.025
 
 type Filter = (sample: number) => number
 
@@ -93,16 +103,26 @@ export function makeDrum(drum: Drum, rate: number, longer = 1): Float32Array {
   }
 
   const { drive = 0 } = drum
-  let peak = 0
   for (const [i, sample] of samples.entries()) {
-    const pushed = drive > 0 ? Math.tanh(sample * drive) : sample
-    samples[i] = pushed
-    peak = Math.max(peak, Math.abs(pushed))
+    samples[i] = drive > 0 ? Math.tanh(sample * drive) : sample
   }
-  const gain = 10 ** (drum.level / 20) / (peak || 1)
+  const windowSamples = Math.max(
+    1,
+    Math.min(samples.length, Math.round(rate * RMS_WINDOW_SEC))
+  )
+  const normalized = normalizeBufferToRms(
+    samples,
+    DRUM_REFERENCE_RMS_DBFS + drum.level,
+    {
+      windowSamples,
+      ceilingDb: -0.3,
+      softClip: true,
+    }
+  )
   const fade = CLOSING * rate
-  for (const [i, sample] of samples.entries()) {
-    samples[i] = sample * gain * Math.min(1, (samples.length - i) / fade)
+  for (let i = 0; i < normalized.length; i++) {
+    normalized[i] =
+      (normalized[i] ?? 0) * Math.min(1, (normalized.length - i) / fade)
   }
-  return samples
+  return normalized
 }

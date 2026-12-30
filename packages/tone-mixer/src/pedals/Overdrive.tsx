@@ -122,7 +122,7 @@ export function Overdrive(props: OverdriveProps): JSX.Element {
       safeRamp(tsGain.gain, mode === 'ts' ? tsMakeup : 0, 0.05)
 
       const muffDriveGain = 1.4 + drive * 5.6
-      const muffMakeup = 1.05 / (1 + drive * 0.85)
+      const muffMakeup = 0.62 / (1 + drive * 0.95)
       const muffCutoff = 1500 + tone * 5500
       safeRamp(muffDrive.gain, muffDriveGain, 0.05)
       safeRamp(muffTone.frequency, muffCutoff, 0.05)
